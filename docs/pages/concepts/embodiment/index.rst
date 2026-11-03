@@ -257,6 +257,28 @@ without an instance key.
 Arena requires unique scene entity and manager term names across robots.
 Duplicate names raise an error during environment construction.
 
+Updating custom reset and recorder configurations
+-------------------------------------------------
+
+* The removed ``reset_all_articulation_joints`` helper reset every articulation.
+* Call ``reset_articulation_to_default`` per articulation to restore its default root and joint state.
+  Pass the articulation's scene name through the selector:
+
+  .. code-block:: python
+
+     from isaaclab.managers import SceneEntityCfg
+     from isaaclab_arena.terms.events import reset_articulation_to_default
+
+     reset_articulation_to_default(env, env_ids, asset_cfg=SceneEntityCfg("left"))
+
+* ``make_trajectory_recorder_terms_cfg`` includes shared scene recorders by default.
+  Set ``poses_only=True`` to keep only one robot's end-effector pose recorders.
+  Use ``asset_name_by_frame_transformer`` to map each frame transformer name to its articulation's scene name.
+  The ``term_name`` callback receives each default numbered term name.
+  Give each robot's terms distinct names, for example by prefixing them with its instance key.
+* When recording trajectories, ``ArenaEnvBuilder`` adds shared scene recorders once per environment.
+  Custom builders add ``TrajectoryRecorderTermsBaseCfg`` once, separately from each robot's recorders.
+
 More details
 ------------
 
