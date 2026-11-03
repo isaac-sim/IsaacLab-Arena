@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import torch
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 import warp as wp
@@ -296,7 +296,11 @@ class TrajectoryRecorderTermsBaseCfg:
     record_gripper_state: GripperStateRecorderCfg = GripperStateRecorderCfg()
 
 
-def make_trajectory_recorder_terms_cfg(asset_name_by_frame_transformer: Mapping[str, str] | None = None) -> Any:
+def make_trajectory_recorder_terms_cfg(
+    asset_name_by_frame_transformer: Mapping[str, str] | None = None,
+    *,
+    term_name: Callable[[str], str] = str,
+) -> Any:
     """Build the per-step trajectory recorder terms for one embodiment's end-effector frame transformers.
 
     Adds one end-effector pose recorder term per frame transformer, each reading link velocities from the
@@ -309,6 +313,8 @@ def make_trajectory_recorder_terms_cfg(asset_name_by_frame_transformer: Mapping[
     Args:
         asset_name_by_frame_transformer: Scene entity name of the articulation that owns each
             end-effector frame transformer, keyed by the sensor's name. None tracks ``ee_frame`` on ``robot``.
+        term_name: Maps the default numbered recorder term name to the configured name.
+            Defaults to keeping the numbered name.
     """
     if asset_name_by_frame_transformer is None:
         asset_name_by_frame_transformer = {"ee_frame": "robot"}
@@ -318,7 +324,7 @@ def make_trajectory_recorder_terms_cfg(asset_name_by_frame_transformer: Mapping[
             frame_transformer_name=frame_transformer_name, asset_name=asset_name
         )
         ee_pose_recorder_fields.append(
-            (f"record_end_effector_poses_{index}", EndEffectorPosesRecorderCfg, ee_pose_recorder_cfg)
+            (term_name(f"record_end_effector_poses_{index}"), EndEffectorPosesRecorderCfg, ee_pose_recorder_cfg)
         )
     ee_pose_recorders_cfg = make_configclass("EndEffectorPosesRecordersCfg", ee_pose_recorder_fields)()
     return combine_configclass_instances(
