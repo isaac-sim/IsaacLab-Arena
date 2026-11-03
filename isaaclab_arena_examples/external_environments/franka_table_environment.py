@@ -169,7 +169,7 @@ class ExternalFrankaTableEnvironment(ArenaEnvironmentFactory[ExternalFrankaTable
         # Create the environment with the custom episode recorder terms
         return IsaacLabArenaEnvironment(
             name=self.name,
-            embodiment=embodiment,
+            embodiments=[embodiment],
             scene=scene,
             task=task,
             episode_recorder_terms={

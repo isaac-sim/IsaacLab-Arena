@@ -261,8 +261,8 @@ def _test_graph_parses_asset_poses(simulation_app):
 
     # Every posed constructor receives Pose, while the reusable graph retains YAML mappings.
     expected = Pose(position_xyz=(0.1, 0.2, 0.8))
-    assert isinstance(arena_env.embodiment.get_initial_pose(), Pose)
-    assert arena_env.embodiment.get_initial_pose() == expected
+    assert isinstance(arena_env.embodiments[0].get_initial_pose(), Pose)
+    assert arena_env.embodiments[0].get_initial_pose() == expected
     for obj in spec.objects:
         asset = arena_env.scene.assets[obj.id]
         assert asset.get_initial_pose() == expected
@@ -348,7 +348,7 @@ def _test_graph_without_robot(_simulation_app):
         assert spec.objects[0].registry_name == "dex_cube"
         for enable_cameras in (False, True):
             arena_env = spec.to_arena_env(enable_cameras=enable_cameras)
-            assert arena_env.embodiment is None
+            assert arena_env.embodiments == []
             assert arena_env.task.pick_up_object is arena_env.scene.assets["rubiks_cube_hot3d_robolab"]
 
     invalid_relation = {"kind": "on", "subject": "franka_ik", "reference": "maple_table_robolab"}

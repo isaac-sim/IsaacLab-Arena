@@ -162,6 +162,12 @@ Every asset has an object type that determines how it is simulated:
   or other compliant objects).
 - **BASE** — no physics; used for static backgrounds and markers.
 
+Each articulated object has its own joint reset event. When the object manages its root pose
+and pose resets are enabled, a separate event applies the assigned pose or restores the default
+root if no pose is set. The object keeps its joint reset when another event, such as relation
+placement, manages its root pose. Robots likewise reset only their own articulation, so a
+robot's reset never moves scene objects.
+
 Deformable and backend-specific spawn configs must match the environment's resolved physics
 backend (PhysX or Newton). See :doc:`../environment/physics_backend_selection`.
 

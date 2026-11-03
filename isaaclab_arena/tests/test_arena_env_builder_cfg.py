@@ -220,19 +220,20 @@ def _test_builder_applies_camera_renderer(simulation_app):
 
     def arena_environment(default_physics_backend):
         return SimpleNamespace(
-            embodiment=SimpleNamespace(camera_config=FakeCameraRig()), default_physics_backend=default_physics_backend
+            embodiments=[SimpleNamespace(camera_config=FakeCameraRig())],
+            default_physics_backend=default_physics_backend,
         )
 
     # Isaac RTX, the default, renders with either physics backend.
     for physics_backend in PhysicsBackend:
         environment = arena_environment(physics_backend)
         ArenaEnvBuilder(environment, ArenaEnvBuilderCfg())._apply_camera_renderer()
-        assert environment.embodiment.camera_config.renderers == [CameraRenderer.ISAAC_RTX]
+        assert environment.embodiments[0].camera_config.renderers == [CameraRenderer.ISAAC_RTX]
 
     newton_warp_cfg = ArenaEnvBuilderCfg(camera_renderer="newton_warp")
     newton_environment = arena_environment(PhysicsBackend.NEWTON)
     ArenaEnvBuilder(newton_environment, newton_warp_cfg)._apply_camera_renderer()
-    assert newton_environment.embodiment.camera_config.renderers == [CameraRenderer.NEWTON_WARP]
+    assert newton_environment.embodiments[0].camera_config.renderers == [CameraRenderer.NEWTON_WARP]
 
     with pytest.raises(AssertionError, match="requires the Newton physics backend"):
         ArenaEnvBuilder(arena_environment(PhysicsBackend.PHYSX), newton_warp_cfg)._apply_camera_renderer()

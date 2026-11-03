@@ -179,7 +179,6 @@ def _test_post_step_hook_recorder_is_still_needed(_simulation_app):
     import torch
     from unittest.mock import patch
 
-    from isaaclab_arena.embodiments.no_embodiment import NoEmbodiment
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
@@ -187,7 +186,7 @@ def _test_post_step_hook_recorder_is_still_needed(_simulation_app):
 
     # No task progress, no episode recorder term that follows the episode, and no trajectory recording, so Arena
     # adds no recorder term.
-    environment = IsaacLabArenaEnvironment(name="no_recorder_terms", scene=Scene(), embodiment=NoEmbodiment())
+    environment = IsaacLabArenaEnvironment(name="no_recorder_terms", scene=Scene(), embodiments=[])
     builder = ArenaEnvBuilder(environment, ArenaEnvBuilderCfg(num_envs=1, solve_relations=False))
     env = builder.make_registered()
     base_env = env.unwrapped

@@ -127,7 +127,7 @@ def _yam_bimanual_env(env_name: str, backend_name: str):
     embodiment = YamBimanualAbsoluteJointPositionEmbodiment()
     # set_initial_pose also adds the reset event that writes the rig pose back at every episode start.
     embodiment.set_initial_pose(Pose(position_xyz=RIG_POSITION))
-    arena_env = IsaacLabArenaEnvironment(name=env_name, embodiment=embodiment, scene=Scene())
+    arena_env = IsaacLabArenaEnvironment(name=env_name, embodiments=[embodiment], scene=Scene())
     if env_name in gym.registry:
         del gym.registry[env_name]
     builder_cfg = ArenaEnvBuilderCfg(num_envs=1, presets=PhysicsBackend(backend_name))

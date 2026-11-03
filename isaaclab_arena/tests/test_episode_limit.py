@@ -126,7 +126,7 @@ def _create_episode_limit_env(
     arena_environment = IsaacLabArenaEnvironment(
         name="episode_limit",
         scene=Scene(),
-        embodiment=embodiment,
+        embodiments=[embodiment],
         episode_recorder_terms={"step_count": EpisodeRecorderTermCfg(func=StepCount)},
     )
     builder = ArenaEnvBuilder(

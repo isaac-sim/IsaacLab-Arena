@@ -62,7 +62,7 @@ def _test_maple_table_shares_one_ground_plane(simulation_app, cli_options) -> bo
     arena_environment = IsaacLabArenaEnvironment(
         name="maple_table_ground_plane",
         scene=Scene(assets=[background, sphere]),
-        embodiment=NoEmbodiment(),
+        embodiments=[NoEmbodiment()],
     )
     args = get_isaaclab_arena_cli_parser().parse_args(["--num_envs", "2", "--no_solve_relations", *cli_options])
     builder = ArenaEnvBuilder(arena_environment, arena_env_builder_cfg_from_argparse(args))
