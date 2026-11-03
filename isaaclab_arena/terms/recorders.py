@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import torch
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import fields
 from typing import TYPE_CHECKING, Any
 
 import warp as wp
@@ -281,11 +282,11 @@ class GripperStateRecorderCfg(RecorderTermCfg):
 
 @configclass
 class TrajectoryRecorderTermsBaseCfg:
-    """Recorder terms capturing per-step robot and object trajectories.
+    """Scene-wide recorder terms capturing per-step robot and object trajectories.
 
-    End-effector pose terms are not fields here: :func:`make_trajectory_recorder_terms_cfg` adds one
-    per tracked frame transformer, since embodiments with multiple end-effectors (e.g. bi-manual
-    robots) need more than a single fixed field can hold.
+    The environment builder records these terms once, whatever the number of robots. End-effector
+    pose terms are not fields here: each embodiment contributes its own through
+    ``make_trajectory_recorder_terms_cfg`` with ``poses_only=True``.
     """
 
     record_initial_state: InitialStateRecorderCfg = InitialStateRecorderCfg()
@@ -300,6 +301,7 @@ def make_trajectory_recorder_terms_cfg(
     asset_name_by_frame_transformer: Mapping[str, str] | None = None,
     *,
     term_name: Callable[[str], str] = str,
+    poses_only: bool = False,
 ) -> Any:
     """Build the per-step trajectory recorder terms for one embodiment's end-effector frame transformers.
 
@@ -315,6 +317,7 @@ def make_trajectory_recorder_terms_cfg(
             end-effector frame transformer, keyed by the sensor's name. None tracks ``ee_frame`` on ``robot``.
         term_name: Maps the default numbered recorder term name to the configured name.
             Defaults to keeping the numbered name.
+        poses_only: Return only end-effector poses and leave out scene-wide terms.
     """
     if asset_name_by_frame_transformer is None:
         asset_name_by_frame_transformer = {"ee_frame": "robot"}
@@ -327,6 +330,32 @@ def make_trajectory_recorder_terms_cfg(
             (term_name(f"record_end_effector_poses_{index}"), EndEffectorPosesRecorderCfg, ee_pose_recorder_cfg)
         )
     ee_pose_recorders_cfg = make_configclass("EndEffectorPosesRecordersCfg", ee_pose_recorder_fields)()
+    if poses_only:
+        return ee_pose_recorders_cfg
     return combine_configclass_instances(
         "TrajectoryRecorderTermsCfg", TrajectoryRecorderTermsBaseCfg(), ee_pose_recorders_cfg
     )
+
+
+def validate_recorded_frame_names(scene_cfg: Any, recorder_cfg: Any) -> None:
+    """Require explicit, distinct names for the frames that end-effector pose recorders write.
+
+    The recorder stores each tracked frame under its name, so no two recorded frames may share one,
+    even when both belong to one robot.
+
+    Args:
+        scene_cfg: The composed scene configuration holding the frame transformer sensors.
+        recorder_cfg: The composed recorder configuration.
+    """
+    owners: dict[str, str] = {}
+    for field in fields(recorder_cfg):
+        term = getattr(recorder_cfg, field.name)
+        if not isinstance(term, EndEffectorPosesRecorderCfg):
+            continue
+        sensor = getattr(scene_cfg, term.frame_transformer_name, None)
+        for frame in getattr(sensor, "target_frames", ()):
+            assert frame.name, f"Recorded frame in '{term.frame_transformer_name}' needs an explicit name"
+            assert (
+                frame.name not in owners
+            ), f"Recorded frame '{frame.name}' is shared by '{owners[frame.name]}' and '{term.frame_transformer_name}'"
+            owners[frame.name] = term.frame_transformer_name

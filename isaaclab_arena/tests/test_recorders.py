@@ -46,3 +46,16 @@ def test_frame_transformers_on_separate_articulations_keep_their_own():
 
     assert terms_cfg.record_end_effector_poses_0.asset_name == "left_robot"
     assert terms_cfg.record_end_effector_poses_1.asset_name == "right_robot"
+
+
+def test_poses_only_terms_keep_sensor_owners_and_leave_out_scene_wide_terms():
+    terms_cfg = make_trajectory_recorder_terms_cfg(
+        {"left_ee_frame": "left_robot", "right_ee_frame": "right_robot"}, poses_only=True
+    )
+
+    for term_name in TRAJECTORY_TERM_NAMES:
+        assert not hasattr(terms_cfg, term_name), f"unexpected scene-wide term {term_name}"
+    assert terms_cfg.record_end_effector_poses_0.frame_transformer_name == "left_ee_frame"
+    assert terms_cfg.record_end_effector_poses_0.asset_name == "left_robot"
+    assert terms_cfg.record_end_effector_poses_1.frame_transformer_name == "right_ee_frame"
+    assert terms_cfg.record_end_effector_poses_1.asset_name == "right_robot"

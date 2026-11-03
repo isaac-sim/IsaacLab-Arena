@@ -304,11 +304,14 @@ class EmbodimentBase(PlaceableAsset):
         return scene_config
 
     def get_recorder_term_cfg(self, record_trajectories: bool = False) -> Any:
-        """Return this embodiment's recorder terms, or None if it defines none.
+        """Return this embodiment's own recorder terms, or None if it defines none.
+
+        The environment builder records the scene-wide trajectory terms once, so an embodiment
+        returns only the terms about itself.
 
         Args:
-            record_trajectories: Whether to also include the per-step trajectory recorder terms,
-                built with this embodiment's own frame transformers and scene key.
+            record_trajectories: Whether trajectories are recorded, in which case the embodiment
+                returns its end-effector pose terms, built with its own frame transformers and scene key.
         """
         if not record_trajectories:
             return None
@@ -318,7 +321,9 @@ class EmbodimentBase(PlaceableAsset):
             frame_transformer_name: self.get_ee_frame_asset_name(frame_transformer_name)
             for frame_transformer_name in self.get_ee_frame_transformer_names()
         }
-        return make_trajectory_recorder_terms_cfg(asset_name_by_frame_transformer, term_name=self.get_instance_name)
+        return make_trajectory_recorder_terms_cfg(
+            asset_name_by_frame_transformer, term_name=self.get_instance_name, poses_only=True
+        )
 
     def get_scene_key(self) -> str:
         """Return the embodiment's Isaac Lab scene key: the instance key, or "robot" when unkeyed."""

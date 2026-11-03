@@ -14,6 +14,18 @@ from isaaclab.utils.configclass import configclass
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
 
 
+def record_embodiment_types(_env, _env_id: int, embodiments: dict[str, str]) -> dict[str, str]:
+    """Return the registered robot types by scene key."""
+    return dict(embodiments)
+
+
+@configclass
+class EmbodimentsEpisodeRecorderTermCfg(EpisodeRecorderTermCfg):
+    """Term recording the robots in the environment."""
+
+    func: Callable[..., dict[str, str]] = record_embodiment_types
+
+
 def record_variation_samples(env, env_id: int) -> dict[str, Any] | None:
     """Return the variation values drawn for env_id's finished episode, or None if there are none."""
     recorder = env.variation_recorder
