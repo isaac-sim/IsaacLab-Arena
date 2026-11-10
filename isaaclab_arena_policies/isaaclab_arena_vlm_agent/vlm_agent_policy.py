@@ -173,11 +173,19 @@ class VLMGoalPolicyCfg(VLMPolicyCfg):
     rotation_tolerance_rad: float = 0.1
     """Maximum rotation error for the configured pose motion generator."""
 
+    prediction_interval_steps: int = 1
+    """Check finished goals every control step, but request replacements on shared step boundaries.
+
+    Larger intervals group parallel requests while holding finished goals until the next boundary.
+    The per-goal step limit still ends execution immediately.
+    """
+
     def __post_init__(self):
         super().__post_init__()
         assert (
             type(self.max_steps_per_goal) is int and self.max_steps_per_goal > 0
         ), "max_steps_per_goal must be a positive integer"
+        assert type(self.prediction_interval_steps) is int and self.prediction_interval_steps > 0
 
 
 class VLMPolicy(PolicyBase[VLMPolicyCfg]):
@@ -185,6 +193,11 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
 
     Each request contains the observations selected by the adapter and the task description.
     """
+
+    @classmethod
+    def default_image_size(cls, config: VLMPolicyCfg) -> tuple[int, int]:
+        """Fit rendered cameras to the image size transmitted to the inference endpoint."""
+        return config.image_max_width_or_height, config.image_max_width_or_height
 
     def __init__(
         self,
@@ -235,6 +248,15 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         self._request_executor = ThreadPoolExecutor(
             max_workers=config.max_concurrent_requests, thread_name_prefix="vlm_inference"
         )
+        self._last_actions: dict[int, torch.Tensor] = {}
+
+    def reset(self, env_ids: torch.Tensor | None = None) -> None:
+        """Discard held actions for environments starting a new episode."""
+        if env_ids is None:
+            self._last_actions.clear()
+        else:
+            for env_id in env_ids.reshape(-1).tolist():
+                self._last_actions.pop(env_id, None)
 
     def get_inference_usage(self) -> InferenceUsage:
         """Return the endpoint, model, and the VLM requests and tokens since the policy was created."""
@@ -300,7 +322,9 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
             assert (
                 action.ndim == 1 and action.numel() > 0 and torch.isfinite(action).all()
             ), "Expected a finite action vector"
-            actions.append(action.to(device=env.unwrapped.device))
+            action = action.to(device=env.unwrapped.device)
+            self._last_actions[env_id] = action.clone()
+            actions.append(action)
         return torch.stack(actions)
 
     def _update_prediction_state(self, env: gym.Env, env_id: int) -> None:
@@ -565,6 +589,9 @@ class VLMGoalPolicy(VLMPolicy, PolicyBase[VLMGoalPolicyCfg]):
         if env_id in self._current_goals:
             current_goal, executed_steps = self._current_goals[env_id]
             outcome = self._get_goal_outcome(env, env_id, current_goal, executed_steps)
+            if self.config.prediction_interval_steps > 1 and executed_steps < self.config.max_steps_per_goal:
+                if env.unwrapped.common_step_counter % self.config.prediction_interval_steps != 0:
+                    return
             if outcome is not GoalOutcome.STILL_EXECUTING:
                 self._previous_goals[env_id] = {
                     "values": [round(value, 4) for value in current_goal.tolist()],
