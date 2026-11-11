@@ -240,15 +240,6 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         self._request_executor = ThreadPoolExecutor(
             max_workers=config.max_concurrent_requests, thread_name_prefix="vlm_inference"
         )
-        self._last_actions: dict[int, torch.Tensor] = {}
-
-    def reset(self, env_ids: torch.Tensor | None = None) -> None:
-        """Discard held actions for environments starting a new episode."""
-        if env_ids is None:
-            self._last_actions.clear()
-        else:
-            for env_id in env_ids.reshape(-1).tolist():
-                self._last_actions.pop(env_id, None)
 
     def get_inference_usage(self) -> InferenceUsage:
         """Return the endpoint, model, and the VLM requests and tokens since the policy was created."""
@@ -314,9 +305,7 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
             assert (
                 action.ndim == 1 and action.numel() > 0 and torch.isfinite(action).all()
             ), "Expected a finite action vector"
-            action = action.to(device=env.unwrapped.device)
-            self._last_actions[env_id] = action.clone()
-            actions.append(action)
+            actions.append(action.to(device=env.unwrapped.device))
         return torch.stack(actions)
 
     def _update_prediction_state(self, env: gym.Env, env_id: int) -> None:
@@ -518,7 +507,6 @@ class VLMChunkPolicy(VLMPolicy, PolicyBase[VLMChunkPolicyCfg]):
 
     def reset(self, env_ids: torch.Tensor | None = None) -> None:
         """Discard pending commands for selected environments, or all environments."""
-        super().reset(env_ids)
         if env_ids is None:
             self._chunks.clear()
         else:
@@ -634,7 +622,6 @@ class VLMGoalPolicy(VLMPolicy, PolicyBase[VLMGoalPolicyCfg]):
 
     def reset(self, env_ids: torch.Tensor | None = None) -> None:
         """Discard pending and previous goals for selected environments, or all environments."""
-        super().reset(env_ids)
         if env_ids is None:
             self._current_goals.clear()
             self._previous_goals.clear()
