@@ -59,6 +59,17 @@ class CosmosRemotePolicyCfg(PolicyCfg):
     """Number of action steps to replay per server inference call before refetching.
     None selects the policy variant's default (see ``COSMOS_OPEN_LOOP_HORIZON_BY_POLICY_VARIANT``)."""
 
+    batch_chunk_fetches: bool = True
+    """Send the chunk requests of the environments that request on the same step as one batched request.
+
+    Takes effect when the server advertises ``batch_inference`` in its connect metadata, as the batched
+    openpi server (``isaaclab_arena_policies/isaaclab_arena_openpi/server/serve_batched_policy.py``) does; against any other server
+    requests go out one per environment.
+    """
+
+    max_batch_size: int | None = None
+    """Largest number of environments per batched request, or None to use the server's advertised limit."""
+
     ping_interval: float | None = 20.0
     """Seconds between websocket keepalive pings, or None to disable pings."""
 
