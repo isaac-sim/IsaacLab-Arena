@@ -15,7 +15,7 @@ import websockets.exceptions
 from openpi_client import websocket_client_policy
 
 from isaaclab_arena.policy.idle_envs import idle_env_ids
-from isaaclab_arena.policy.policy_base import PolicyCfg
+from isaaclab_arena.policy.remote_policy_config import RemoteChunkReplayPolicyCfg
 from isaaclab_arena.policy.websocket_client import WebsocketClientPolicy
 
 MAX_RECONNECT_ATTEMPTS = 3
@@ -52,7 +52,7 @@ class RemoteChunkReplayPolicy:
 
     The envs that request a chunk on the same step share one ``{"batch": [obs, ...]}`` request when
     ``config.batch_chunk_fetches`` is set and the server advertises ``batch_inference`` in its connect
-    metadata, which the batched openpi server in ``isaaclab_arena_openpi/server`` does; otherwise each
+    metadata, which the batched openpi server in ``isaaclab_arena_policies/isaaclab_arena_openpi/server`` does; otherwise each
     env gets its own request.
 
     Concrete policies inherit (RemoteChunkReplayPolicy, PolicyBase[ConcreteCfg]).
@@ -66,7 +66,7 @@ class RemoteChunkReplayPolicy:
     Subclasses override this to match the server's wire format.
     """
 
-    def __init__(self, config: PolicyCfg, adapter: EmbodimentAdapter, open_loop_horizon: int) -> None:
+    def __init__(self, config: RemoteChunkReplayPolicyCfg, adapter: EmbodimentAdapter, open_loop_horizon: int) -> None:
         super().__init__(config)  # PolicyBase.__init__ via the concrete class's MRO.
         assert self.server_response_actions_key is not None, (
             f"{type(self).__name__} must set server_response_actions_key to the key under which"
@@ -74,8 +74,8 @@ class RemoteChunkReplayPolicy:
         )
         self._adapter = adapter
         self._open_loop_horizon = open_loop_horizon
-        self._batch_chunk_fetches: bool = getattr(config, "batch_chunk_fetches", True)
-        self._max_batch_size: int | None = getattr(config, "max_batch_size", None)
+        self._batch_chunk_fetches = config.batch_chunk_fetches
+        self._max_batch_size = config.max_batch_size
         assert (
             self._max_batch_size is None or self._max_batch_size >= 1
         ), f"max_batch_size must be at least 1 or None, got {self._max_batch_size}"
@@ -131,13 +131,9 @@ class RemoteChunkReplayPolicy:
             self._next_chunk_steps[env_id] = 0
             self.idle_steps[env_id] += 1
 
-        requesting_env_ids = [
-            env_id
-            for env_id in range(num_envs)
-            if env_id not in idle_ids
-            and (self._cached_action_chunks[env_id] is None or self._next_chunk_steps[env_id] >= self._open_loop_horizon)
-        ]
-        if requesting_env_ids:
+        # A reconnect during a fetch drops every env's cached chunk, including envs that were not
+        # requesting, so fetch until no env is left without one.
+        while requesting_env_ids := self._env_ids_needing_chunk(idle_ids):
             for env_id, chunk in zip(requesting_env_ids, self._fetch_action_chunks(observation, requesting_env_ids)):
                 self._cached_action_chunks[env_id] = chunk
                 self._next_chunk_steps[env_id] = 0
@@ -211,6 +207,16 @@ class RemoteChunkReplayPolicy:
             f"{type(self).__name__} num_envs changed from {len(self._cached_action_chunks)}"
             f" to {num_envs} mid-rollout; recreate the policy for the new num_envs."
         )
+
+    def _env_ids_needing_chunk(self, idle_ids: set[int]) -> list[int]:
+        """Return the envs outside ``idle_ids`` that have no cached chunk or have replayed all of it."""
+        env_ids = []
+        for env_id, chunk in enumerate(self._cached_action_chunks):
+            if env_id in idle_ids:
+                continue
+            if chunk is None or self._next_chunk_steps[env_id] >= self._open_loop_horizon:
+                env_ids.append(env_id)
+        return env_ids
 
     def _fetch_action_chunks(self, observation: dict[str, Any], env_ids: list[int]) -> list[np.ndarray]:
         """Fetch the given envs' chunks, in env order.
