@@ -8,8 +8,7 @@
 #   ./run_openpi_server.sh -v pi0                       # run the pi0 variant
 #   ./run_openpi_server.sh -m 0.75                      # reserve 75% of the GPU memory (default 0.5)
 #   ./run_openpi_server.sh -m 12GB                      # reserve 12 GiB of the GPU memory
-#   ./run_openpi_server.sh -b 64                        # allow up to 64 observations per batched request
-#   ./run_openpi_server.sh -s 8,16                      # pad every batch to 8 or 16 observations (2 compiled shapes)
+#   ./run_openpi_server.sh -b 8,16                      # pad every batch to 8 or 16 observations (2 compiled shapes)
 #   ./run_openpi_server.sh -u                           # upstream serve_policy.py, no batched requests
 #   ./run_openpi_server.sh -h                           # help
 #
@@ -27,9 +26,8 @@ VARIANT="pi05"
 PORT="8000"
 FORCE_REBUILD=false
 GPU_MEMORY="0.5"
-MAX_BATCH_SIZE=""
-UPSTREAM_SERVER=false
 BATCH_SIZES=""
+UPSTREAM_SERVER=false
 SERVER_DIR="$(cd "${SCRIPT_DIR}/../server" && pwd)"
 
 print_help() {
@@ -46,25 +44,22 @@ Options:
   -m <memory>     GPU memory JAX reserves for the model: a fraction of the GPU such as 0.75, or a size
                   such as 12GB or 6000MB (read as GiB and MiB). Defaults to 0.5. The rest stays free for
                   a simulation on the same GPU.
-  -b <size>       Largest batch of observations per request (default: serve_batched_policy.py's
-                  --max-batch-size default). Arena clients send the
-                  chunk requests of all environments in one batched request; bigger batches need
-                  more GPU memory on the server. Batches are padded to the next power of two.
-  -s <sizes>      Comma-separated batch shapes to pad every batch to instead, e.g. 8,16; the largest
-                  is the batch limit. Each shape compiles once on first use.
+  -b <sizes>      Comma-separated batch shapes to pad every batched request to, e.g. 8,16 (default:
+                  serve_batched_policy.py's --batch-sizes default, a single shape of 8). The largest is
+                  the batch limit; bigger requests are split. Each shape compiles once on first use,
+                  which takes minutes, and bigger shapes need more GPU memory on the server.
   -u              Serve with openpi's upstream serve_policy.py (one observation per request).
   -h              Show this help and exit.
 EOF
 }
 
-while getopts ":rp:v:m:b:s:uh" opt; do
+while getopts ":rp:v:m:b:uh" opt; do
     case "$opt" in
         r) FORCE_REBUILD=true ;;
         p) PORT="$OPTARG" ;;
         v) VARIANT="$OPTARG" ;;
         m) GPU_MEMORY="$OPTARG" ;;
-        b) MAX_BATCH_SIZE="$OPTARG" ;;
-        s) BATCH_SIZES="$OPTARG" ;;
+        b) BATCH_SIZES="$OPTARG" ;;
         u) UPSTREAM_SERVER=true ;;
         h) print_help; exit 0 ;;
         \?) echo "unknown option: -$OPTARG" >&2; print_help; exit 1 ;;
@@ -117,15 +112,10 @@ if [ "$UPSTREAM_SERVER" = true ]; then
     echo "Running ${IMAGE_NAME}:${IMAGE_TAG} (variant: ${VARIANT}, port: ${PORT}, upstream server, GPU memory: ${GPU_MEMORY} -> fraction ${MEM_FRACTION})"
 else
     SERVE_COMMAND=(uv run python arena_server/serve_batched_policy.py)
-    if [ -n "$MAX_BATCH_SIZE" ]; then
-        SERVE_COMMAND+=(--max-batch-size="${MAX_BATCH_SIZE}")
-    fi
     if [ -n "$BATCH_SIZES" ]; then
         SERVE_COMMAND+=(--batch-sizes ${BATCH_SIZES//,/ })
-        echo "Running ${IMAGE_NAME}:${IMAGE_TAG} (variant: ${VARIANT}, port: ${PORT}, batch sizes: ${BATCH_SIZES}, GPU memory: ${GPU_MEMORY} -> fraction ${MEM_FRACTION})"
-    else
-        echo "Running ${IMAGE_NAME}:${IMAGE_TAG} (variant: ${VARIANT}, port: ${PORT}, max batch size: ${MAX_BATCH_SIZE:-server default}, GPU memory: ${GPU_MEMORY} -> fraction ${MEM_FRACTION})"
     fi
+    echo "Running ${IMAGE_NAME}:${IMAGE_TAG} (variant: ${VARIANT}, port: ${PORT}, batch sizes: ${BATCH_SIZES:-server default}, GPU memory: ${GPU_MEMORY} -> fraction ${MEM_FRACTION})"
 fi
 
 mkdir -p "$OPENPI_CACHE_DIR"
