@@ -8,7 +8,7 @@
 #   ./run_openpi_server.sh -v pi0                       # run the pi0 variant
 #   ./run_openpi_server.sh -m 0.75                      # reserve 75% of the GPU memory (default 0.5)
 #   ./run_openpi_server.sh -m 12GB                      # reserve 12 GiB of the GPU memory
-#   ./run_openpi_server.sh -b 8,16                      # pad every batch to 8 or 16 observations (2 compiled shapes)
+#   ./run_openpi_server.sh -b 2,8,20                    # run the model at batch shapes 2, 8 and 20 (3 compiled shapes)
 #   ./run_openpi_server.sh -u                           # upstream serve_policy.py, no batched requests
 #   ./run_openpi_server.sh -h                           # help
 #
@@ -44,10 +44,10 @@ Options:
   -m <memory>     GPU memory JAX reserves for the model: a fraction of the GPU such as 0.75, or a size
                   such as 12GB or 6000MB (read as GiB and MiB). Defaults to 0.5. The rest stays free for
                   a simulation on the same GPU.
-  -b <sizes>      Comma-separated batch shapes to pad every batched request to, e.g. 8,16 (default:
-                  serve_batched_policy.py's --batch-sizes default, a single shape of 8). The largest is
-                  the batch limit; bigger requests are split. Each shape compiles once on first use,
-                  which takes minutes, and bigger shapes need more GPU memory on the server.
+  -b <sizes>      Comma-separated batch shapes the model runs at, e.g. 2,8,20 (default: serve_batched_policy.py's
+                  --batch-sizes default, a single shape of 8). A batched request is split into groups of the
+                  largest shape and the rest padded to the smallest shape that holds it. The server compiles
+                  every shape before it listens, minutes per shape, and bigger shapes need more GPU memory.
   -u              Serve with openpi's upstream serve_policy.py (one observation per request).
   -h              Show this help and exit.
 EOF
