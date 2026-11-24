@@ -145,6 +145,7 @@ def build_and_run(
                 rebuild_video_cfg,
                 output_dir=output_dir,
                 rebuild_index=rebuild_index,
+                num_episodes=num_episodes,
             )
             # Read before the rollout, whose resets can refill the placement pool and replace its diagnostics.
             placement_diagnostics = get_placement_diagnostics(env)
@@ -214,6 +215,7 @@ def _build_environment_from_cfg(
     video_cfg: VideoRecordingCfg,
     output_dir: str | Path,
     rebuild_index: int = 0,
+    num_episodes: int | None = None,
 ) -> gym.Env:
     """Compile and instantiate a run's environment.
 
@@ -222,12 +224,14 @@ def _build_environment_from_cfg(
         video_cfg: Video recording options; viewport recording adds a visualizer to the environment.
         output_dir: Directory the run's recorded dataset is exported to.
         rebuild_index: Index of the rebuild this environment serves.
+        num_episodes: Episodes this rebuild plays, which sizes the placement pool; None when unknown.
     """
     # Copy runtime-derived recorder output options into the builder cfg so
     # ArenaEnvBuilder.build_env_cfg sees them without mutating the caller's run config.
     run_cfg = deepcopy(cfg)
     run_cfg.environment_builder.recorder_dataset_export_dir_path = str(output_dir)
     run_cfg.environment_builder.recorder_dataset_filename = f"dataset_{cfg.name}_rebuild{rebuild_index}"
+    run_cfg.environment_builder.num_episodes = num_episodes
     arena_builder = build_arena_builder_from_run_cfg(run_cfg, rebuild_index=rebuild_index)
     env_cfg, env_kwargs = arena_builder.build_env_cfg()
     if video_cfg.record_viewport_video:
