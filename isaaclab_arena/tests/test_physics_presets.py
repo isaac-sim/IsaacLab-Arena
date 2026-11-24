@@ -295,6 +295,69 @@ def _test_env_cfg_override_nested_hydra_target_in_payload(simulation_app) -> boo
     return True
 
 
+def _test_env_cfg_override_adds_video_recorders(simulation_app) -> bool:
+    from isaaclab.envs.utils.video_recorder_cfg import VideoRecorderCfg
+
+    from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
+    from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
+
+    cfg = IsaacLabArenaManagerBasedRLEnvCfg()
+    recorders = [{"_target_": "isaaclab.envs.utils.video_recorder_cfg.VideoRecorderCfg", "source": "viz:newton"}]
+    apply_env_cfg_override(cfg, {"video_recorders": recorders})
+    assert len(cfg.video_recorders) == 1
+    assert isinstance(cfg.video_recorders[0], VideoRecorderCfg)
+    assert cfg.video_recorders[0].source == "viz:newton"
+    apply_env_cfg_override(cfg, {"video_recorders": recorders * 2})
+    assert len(cfg.video_recorders) == 2
+    # Replacements are committed only after the rest of the override validates.
+    with pytest.raises(ValueError, match="unknown_field"):
+        apply_env_cfg_override(cfg, {"video_recorders": recorders, "sim": {"unknown_field": 1}})
+    assert len(cfg.video_recorders) == 2
+    return True
+
+
+def test_env_cfg_override_adds_video_recorders():
+    assert run_function_with_persistent_simulation_app(_test_env_cfg_override_adds_video_recorders, headless=HEADLESS)
+
+
+def _test_env_cfg_override_camera_renderer(simulation_app) -> bool:
+    from isaaclab_newton.renderers import NewtonWarpRendererCfg
+    from isaaclab_visualizers.newton import NewtonGLBackendCfg
+
+    from isaaclab_arena.embodiments.droid.droid import DroidAbsoluteJointPositionEmbodiment
+    from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
+
+    cfg = _build_env_cfg(
+        presets="newton",
+        embodiment=DroidAbsoluteJointPositionEmbodiment(enable_cameras=True),
+        builder_env_cfg_override={
+            "sim": {
+                "visualizer_cfgs": {
+                    "_target_": "isaaclab.visualizers.VisualizerCfg",
+                    "backend": {"_target_": "isaaclab_visualizers.newton.NewtonGLBackendCfg"},
+                    "headless": True,
+                },
+            },
+            "scene": {
+                "external_camera": {
+                    "renderer_cfg": {"_target_": "isaaclab_newton.renderers.NewtonWarpRendererCfg"},
+                },
+            },
+        },
+    )
+    camera = cfg.scene.external_camera
+    assert isinstance(camera.renderer_cfg, NewtonWarpRendererCfg)
+    assert isinstance(cfg.sim.visualizer_cfgs.backend, NewtonGLBackendCfg)
+    assert (camera.width, camera.height) == (1280, 720)
+    with pytest.raises(AssertionError, match="incompatible"):
+        apply_env_cfg_override(cfg, {"scene": {"external_camera": {"_target_": "isaaclab.sim.MassCfg"}}})
+    return True
+
+
+def test_env_cfg_override_camera_renderer():
+    assert run_function_with_persistent_simulation_app(_test_env_cfg_override_camera_renderer, headless=HEADLESS)
+
+
 def _test_builder_applies_nested_env_cfg_override(simulation_app) -> bool:
     from isaaclab_newton.physics import MJWarpSolverCfg, NewtonCfg
 
