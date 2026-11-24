@@ -209,7 +209,7 @@ def test_clutter_validators_receive_complete_original_layouts_and_environment_id
         check = "original_layout"
 
         def _validate_batch(self, batch, collision_objects, rejections):
-            inspected[self.check] = {candidate.env_id for candidate in batch.candidates}
+            inspected.setdefault(self.check, set()).update(candidate.env_id for candidate in batch.candidates)
             for candidate in batch.candidates:
                 assert set(candidate.positions) == set(candidate.bboxes) == set(objects)
                 assert not tray.is_anchor
