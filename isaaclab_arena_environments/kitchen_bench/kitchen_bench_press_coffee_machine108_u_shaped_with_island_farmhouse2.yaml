@@ -18,7 +18,7 @@ background:
     collision_mode: mesh
 objects:
 - id: appliance
-  registry_name: lightwheel_coffee_machine108
+  registry_name: coffee_machine
 - id: distractor_1
   registry_name: plate_small_vomp_robolab
 - id: distractor_2

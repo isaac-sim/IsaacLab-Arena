@@ -170,27 +170,14 @@ class Microwave(LibraryObject, Openable):
 
 @register_asset
 class CoffeeMachine(LibraryObject, Pressable):
-    """
-    Encapsulates the pick-up object config for a pick-and-place environment.
-    """
+    """A Lightwheel coffee machine pressed at the right round button above its dispenser."""
 
     registry_name = "coffee_machine"
-    tags = ["object", "pressable"]
+    tags = ["object", "pressable", "kitchen"]
     usd_source = LightwheelObjectUsdSource(registry_type="fixtures", file_name="CoffeeMachine108", file_type="USD")
     object_type = ObjectType.ARTICULATION
-
-    # Openable affordance parameters
-    pressable_joint_name = "CoffeeMachine108_Button002_joint"
-    pressedness_threshold = 0.5
-
-    def __init__(self, name: str | None = None, prim_path: str | None = None, initial_pose: Pose | None = None):
-        super().__init__(
-            name=name,
-            prim_path=prim_path,
-            initial_pose=initial_pose,
-            pressable_joint_name=self.pressable_joint_name,
-            pressedness_threshold=self.pressedness_threshold,
-        )
+    pressable_joint_name = "CoffeeMachine108_Button001_joint"
+    spawn_cfg_addon = {"fix_root_link": True}
 
 
 @register_asset
@@ -2387,19 +2374,6 @@ class PalatialToaster(LibraryObject, Turnable):
     num_levels = 5
     spawn_cfg_addon = {"variants": SIMREADY_CENTRAL_PHYSICS_VARIANTS, "fix_root_link": True}
     asset_cfg_addon = {"actuators": get_passive_joint_actuators(turnable_joint_name)}
-
-
-@register_asset
-class LightwheelCoffeeMachine108(LibraryObject, Pressable):
-    """A Lightwheel coffee machine pressed at the right round button above its dispenser."""
-
-    # Same USD as coffee_machine, which presses the other button and leaves its base free.
-    registry_name = "lightwheel_coffee_machine108"
-    tags = ["object", "pressable", "kitchen"]
-    usd_source = LightwheelObjectUsdSource(registry_type="fixtures", file_name="CoffeeMachine108", file_type="USD")
-    object_type = ObjectType.ARTICULATION
-    pressable_joint_name = "CoffeeMachine108_Button001_joint"
-    spawn_cfg_addon = {"fix_root_link": True}
 
 
 @register_asset
