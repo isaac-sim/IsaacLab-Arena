@@ -1,0 +1,111 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+embodiment:
+  id: droid
+  registry_name: droid_abs_joint_pos
+  params:
+    stand_height_m: 0.85
+    stand_footprint_xy_m:
+    - 0.3
+    - 0.3
+    placement_bbox_stand_only: true
+    collision_mode: mesh
+background:
+  id: kitchen
+  registry_name: lightwheel_kitchen_l_shaped_scandinavian
+  params:
+    collision_mode: mesh
+objects:
+- id: bowl
+  registry_name: serving_bowl_vomp_robolab
+object_references:
+- id: floor
+  parent_id: kitchen
+  prim_path: floor_room/geometry
+  object_type: base
+- id: counter
+  parent_id: kitchen
+  prim_path: counter_main_main_group/top_geometry_left
+  object_type: base
+  params:
+    collision_mode: mesh
+- id: toaster_oven
+  parent_id: kitchen
+  prim_path: toaster_oven_main_group
+  object_type: articulation
+  params:
+    openable_joint_name: door_joint
+    initial_joint_positions:
+      door_joint: 1.49319577
+    collision_mode: mesh
+- id: rack
+  parent_id: toaster_oven
+  prim_path: ToasterOven008_rack0
+  object_type: base
+  params:
+    collision_mode: mesh
+relations:
+- kind: is_anchor
+  subject: floor
+- kind: is_anchor
+  subject: counter
+- kind: is_anchor
+  subject: toaster_oven
+- kind: is_anchor
+  subject: rack
+- kind: 'on'
+  subject: bowl
+  reference: counter
+- kind: position_limits_box
+  subject: bowl
+  params:
+    x_limits:
+    - 2.31
+    - 2.35
+    y_limits:
+    - -0.5
+    - -0.46
+- kind: 'on'
+  subject: droid
+  reference: floor
+- kind: position_limits_box
+  subject: droid
+  params:
+    x_limits:
+    - 2.05
+    - 2.09
+    y_limits:
+    - -1.04
+    - -1.0
+- kind: rotate_around_solution
+  subject: droid
+  params:
+    yaw_rad: 1.57079632679
+task:
+  composition: atomic
+  description: Lift the serving bowl from the counter and place it on the rack inside
+    the open countertop oven.
+  subtasks:
+  - kind: PickAndPlaceTask
+    params:
+      pick_up_object: bowl
+      destination_location: rack
+      destination_object: rack
+      background_scene: kitchen
+      placement_consecutive_steps: 15
+env_name: kitchen_bench_lightwheel_bowl_counter_to_toaster_oven_l_shaped_scandinavian
+env_cfg_override:
+  scene:
+    lightwheel_kitchen_l_shaped_scandinavian:
+      spawn:
+        joint_drive_props:
+          /toaster_oven_main_group/.*/knob_.*_joint:
+          - _target_: isaaclab.sim.UsdPhysicsDriveCfg
+            damping: 2.0
+            drive_type: force
+            max_force: 10.0
+            stiffness: 0.0
+  episode_length_s: 90

@@ -1,0 +1,10 @@
+{"action": "mark", "index": 0, "boundary": "start", "title": "Move the mug into the lowest cupboard compartment"}
+{"action": "move", "name": "cup", "reference": "cup", "offset": [0, -0.25, 0.08], "seconds": 2, "max_force": 15, "max_torque": 2}
+{"action": "move", "name": "cup", "goal": [5.4, -0.58, 1.49], "seconds": 3, "max_force": 15, "max_torque": 2}
+{"action": "move", "name": "cup", "goal": [5.635, -0.25, 1.47], "seconds": 3, "max_force": 15, "max_torque": 2}
+{"action": "release", "name": "cup"}
+{"action": "wait", "seconds": 3}
+{"action": "check", "index": 0}
+{"action": "check", "index": 1}
+{"action": "wait_final"}
+{"action": "finish"}

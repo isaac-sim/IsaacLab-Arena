@@ -1,0 +1,11 @@
+{"action": "mark", "index": 0, "boundary": "start", "title": "Place can on second shelf from bottom"}
+{"action": "move", "name": "can", "goal": [2.34, -0.58, 1.83], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "move", "name": "can", "goal": [2.34, -0.23, 1.83], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "move", "name": "can", "goal": [2.34, -0.23, 1.77], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "release", "name": "can"}
+{"action": "wait", "seconds": 4}
+{"action": "check", "index": 0}
+{"action": "check", "index": 1}
+{"action": "check", "index": 2}
+{"action": "wait_final"}
+{"action": "finish"}

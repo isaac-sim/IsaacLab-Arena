@@ -1,0 +1,182 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
+env_name: kitchen_bench_lightwheel_pan_stove_to_shelf_one_wall_with_island_farmhouse1
+embodiment:
+  id: droid
+  registry_name: droid_abs_joint_pos
+  params:
+    stand_height_m: 1.0
+    stand_footprint_xy_m:
+    - 0.3
+    - 0.3
+    initial_joint_pose:
+    - 0.9
+    - -0.62831853072
+    - 0
+    - -2.51327412287
+    - 0
+    - 1.88495559215
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    placement_bbox_stand_only: true
+    collision_mode: mesh
+background:
+  id: kitchen
+  registry_name: lightwheel_kitchen_one_wall_with_island_farmhouse1
+  params:
+    collision_mode: mesh
+objects:
+- id: pan
+  registry_name: frying_pan_silver
+  params:
+    mass_kg: 0.7
+    scale:
+    - 1.0
+    - 1.0
+    - 1.0
+object_references:
+- id: floor
+  parent_id: kitchen
+  prim_path: floor_room/geometry
+  object_type: base
+- id: counter
+  parent_id: kitchen
+  prim_path: counter_main_main_group/top_geometry_left
+  object_type: base
+- id: stovetop
+  parent_id: kitchen
+  prim_path: stovetop_main_group
+  object_type: articulation
+- id: stove
+  parent_id: stovetop
+  prim_path: Stovetop004
+  object_type: base
+- id: shelf
+  parent_id: kitchen
+  prim_path: shelves_main_group/corpus/board_0
+  object_type: base
+relations:
+- kind: is_anchor
+  subject: shelf
+- kind: is_anchor
+  subject: floor
+- kind: is_anchor
+  subject: counter
+- kind: is_anchor
+  subject: stove
+- kind: 'on'
+  subject: pan
+  reference: stove
+  params:
+    overlap: true
+    clearance_m: 0.05
+- kind: position_limits_box
+  subject: pan
+  params:
+    x_limits:
+    - 2.96
+    - 3.02
+    y_limits:
+    - -0.44
+    - -0.4
+- kind: 'on'
+  subject: droid
+  reference: floor
+- kind: align_with
+  subject: droid
+  reference: stove
+  params:
+    axis: x
+    offset_m: 0.48
+    tolerance_m: 0.03
+- kind: align_with
+  subject: droid
+  reference: counter
+  params:
+    axis: y
+    offset_m: -0.72
+    tolerance_m: 0.03
+- kind: rotate_around_solution
+  subject: droid
+  params:
+    yaw_rad: 1.57079632679
+task:
+  composition: parallel
+  description: Put the frying pan on the lower shelf.
+  subtasks:
+  - kind: PickAndPlaceTask
+    params:
+      pick_up_object: pan
+      destination_location: shelf
+      destination_object: shelf
+      background_scene: kitchen
+      placement_consecutive_steps: 15
+  - kind: PlaceUprightTask
+    params:
+      placeable_object: pan
+      orientation_threshold: 0.25
+env_cfg_override:
+  task_progress:
+    desired_subtask_success_state:
+    - true
+    - true
+  scene:
+    env_spacing: 30.0
+    robot:
+      actuators:
+        gripper:
+          damping: 2.0
+    external_camera:
+      offset:
+        pos:
+        - -0.4050000000000002
+        - 0.6809999999999999
+        - 0.94
+        rot:
+        - -0.25341007910335395
+        - 0.45721453755634767
+        - 0.7456234550017354
+        - -0.41326004138706895
+        convention: opengl
+      spawn:
+        focal_length: 2.3
+    external_camera_2:
+      offset:
+        pos:
+        - -0.15499999999999983
+        - -0.8689999999999998
+        - 0.94
+        rot:
+        - 0.4526419185133734
+        - -0.21058533220030626
+        - -0.3654941107195802
+        - 0.7856100600781041
+        convention: opengl
+      spawn:
+        focal_length: 2.3
+    lightwheel_kitchen_one_wall_with_island_farmhouse1:
+      spawn:
+        joint_drive_props:
+          /stovetop_main_group/.*/knob_.*_joint:
+          - _target_: isaaclab.sim.UsdPhysicsDriveCfg
+            drive_type: force
+            stiffness: 0.0
+            damping: 2.0
+            max_force: 10.0
+  terminations:
+    object_dropped_subtask_0:
+      params:
+        minimum_height: 0.3
+  episode_length_s: 100
+  sim:
+    render_interval: 8
+  num_rerenders_on_reset: 2

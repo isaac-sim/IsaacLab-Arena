@@ -1,0 +1,12 @@
+{"action": "mark", "index": 0, "boundary": "start", "title": "Soup can from counter into open fridge"}
+{"action": "move", "name": "can", "goal": [3.8, -0.65, 1.3], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "move", "name": "can", "goal": [3.8, -1.3, 1.3], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "move", "name": "can", "goal": [4.5, -1.3, 1.3], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "move", "name": "can", "goal": [4.48, -0.8, 1.2], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "move", "name": "can", "goal": [4.48, -0.53, 1.13], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "release", "name": "can"}
+{"action": "wait", "seconds": 6}
+{"action": "check", "index": 0}
+{"action": "check", "index": 1}
+{"action": "wait_final"}
+{"action": "finish"}
