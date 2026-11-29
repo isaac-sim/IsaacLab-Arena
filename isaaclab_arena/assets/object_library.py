@@ -782,6 +782,18 @@ class Sponge(LibraryObject):
 
 
 @register_asset
+class FryingPan(LibraryObject, Placeable):
+    """Silver frying pan with a handle extending from the bowl toward negative local Y."""
+
+    registry_name = "frying_pan"
+    tags = ["object", "graspable"]
+    usd_source = LightwheelObjectUsdSource(registry_type="objects", file_name="Pan002", file_type="USD")
+    spawn_cfg_addon = {
+        "mass_props": sim_utils.MassPropertiesCfg(mass=0.7),
+    }
+
+
+@register_asset
 class Jug(LibraryObject):
     """
     Jug
