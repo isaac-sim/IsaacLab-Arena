@@ -15,9 +15,6 @@ from types import SimpleNamespace
 
 import pytest
 from hydra.errors import ConfigCompositionException
-from isaaclab_arena_cosmos.policy.cosmos_remote_config import CosmosPolicyVariant, CosmosRemotePolicyCfg
-from isaaclab_arena_gr00t.policy.gr00t_remote_closedloop_policy import Gr00tRemoteClosedloopPolicyCfg
-from isaaclab_arena_openpi.policy.pi0_remote_config import Pi0RemotePolicyCfg
 
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
@@ -27,8 +24,12 @@ from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
 from isaaclab_arena.utils.git_stamp import GitStamp
 from isaaclab_arena_cosmos.policy import cosmos_remote_policy  # noqa: F401
+from isaaclab_arena_cosmos.policy.cosmos_remote_config import CosmosPolicyVariant, CosmosRemotePolicyCfg
 from isaaclab_arena_environments.pick_and_place_maple_table_environment import PickAndPlaceMapleTableEnvironmentCfg
+from isaaclab_arena_flux.policy.flux_remote_config import FluxRemotePolicyCfg
+from isaaclab_arena_gr00t.policy.gr00t_remote_closedloop_policy import Gr00tRemoteClosedloopPolicyCfg
 from isaaclab_arena_openpi.policy import pi0_remote_policy  # noqa: F401
+from isaaclab_arena_openpi.policy.pi0_remote_config import Pi0RemotePolicyCfg
 from osmo.scripts.build_experiment_output import ARENA_EXPERIMENT_DEFINITION_FILENAME, load_experiment_runner_result
 from osmo.submit_arena_experiment import (
     ArenaExperimentSubmissionCfg,
@@ -51,6 +52,7 @@ from osmo.tasks.experiment_runner_task import (
     ExperimentRunnerTask,
     ExperimentRunnerTaskCfg,
 )
+from osmo.tasks.flux_server_task import FluxServerTask, FluxServerTaskCfg
 from osmo.tasks.gr00t_server_task import Gr00tServerTask, Gr00tServerTaskCfg
 from osmo.tasks.pi0_server_task import Pi0ServerTask, Pi0ServerTaskCfg
 from osmo.workflows.arena_experiment_workflow import EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS, ArenaExperimentWorkflow
@@ -1281,3 +1283,27 @@ def test_dreamzero_timeout_on_runner_submit_hints_to_cancel_server_workflow(monk
         workflow.submit_workflow(timeout_s=1.0)
 
     assert "osmo workflow cancel arena-kpi-run-7" in capsys.readouterr().out
+
+
+def test_flux_run_co_schedules_flux_server():
+    """A FLUX Run gets a dedicated FLUX server task serving the baked package on the policy-server port."""
+    experiment_cfg = ArenaExperimentCfg(
+        runs={
+            "flux": ArenaRunCfg(
+                name="flux",
+                environment=PickAndPlaceMapleTableEnvironmentCfg(),
+                policy=FluxRemotePolicyCfg(),
+            )
+        },
+        name=EXPERIMENT_NAME,
+    )
+    workflow = ArenaExperimentWorkflow(workflow_cfg=WorkflowCfg(workflow_name="flux"), experiment_cfg=experiment_cfg)
+
+    groups = _workflow_groups(workflow.generate_workflow())
+    server_task = groups[0]["tasks"][1]
+    assert server_task["image"] == FluxServerTaskCfg().image
+    server_command = _task_file(server_task, "/tmp/entry.sh")["contents"]
+    assert "flux-action serve-robolab" in server_command
+    assert f"--port {POLICY_SERVER_PORT}" in server_command
+    flux_policy = _embedded_experiment(groups[0]["tasks"][0])["runs"]["flux"]["policy"]
+    assert flux_policy["remote_host"] == FluxServerTask.host_token("policy-server-0")
