@@ -1,0 +1,131 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+embodiment:
+  id: droid
+  registry_name: droid_abs_joint_pos
+  params:
+    stand_height_m: 0.65
+    placement_bbox_stand_only: true
+    collision_mode: mesh
+    stand_footprint_xy_m:
+    - 0.3
+    - 0.3
+    initial_joint_pose:
+    - -0.6
+    - -0.62831853072
+    - 0
+    - -2.51327412287
+    - 0
+    - 1.88495559215
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+background:
+  id: kitchen
+  registry_name: lightwheel_kitchen_g_shaped_rustic
+  params:
+    collision_mode: mesh
+objects:
+- id: masher
+  registry_name: potato_masher_hot3d_robolab
+object_references:
+- id: floor
+  parent_id: kitchen
+  prim_path: floor_room/geometry
+  object_type: base
+- id: counter
+  parent_id: kitchen
+  prim_path: counter_main_main_group/top_geometry
+  object_type: base
+  params:
+    collision_mode: mesh
+- id: drawer
+  parent_id: kitchen
+  prim_path: stack_3_main_group_3
+  object_type: articulation
+  params:
+    initial_joint_positions:
+      drawer_door_joint: 0.5
+    collision_mode: mesh
+- id: drawer_interior
+  parent_id: drawer
+  prim_path: drawer_door
+  object_type: base
+  params:
+    collision_mode: mesh
+- id: drawer_bottom
+  parent_id: drawer
+  prim_path: drawer_door/CabinetDoorPanel007/bottom_inner
+  object_type: base
+  params:
+    collision_mode: mesh
+relations:
+- kind: is_anchor
+  subject: drawer_bottom
+- kind: is_anchor
+  subject: floor
+- kind: is_anchor
+  subject: counter
+- kind: is_anchor
+  subject: drawer
+- kind: is_anchor
+  subject: drawer_interior
+- kind: 'on'
+  subject: droid
+  reference: floor
+- kind: rotate_around_solution
+  subject: droid
+  params:
+    yaw_rad: 1.57079632679
+- kind: 'on'
+  subject: masher
+  reference: drawer_bottom
+- kind: position_limits_box
+  subject: masher
+  params:
+    x_limits:
+    - 3.05
+    - 3.1
+    y_limits:
+    - -0.86
+    - -0.82
+- kind: rotate_around_solution
+  subject: masher
+  params:
+    pitch_rad: 1.57079632679
+- kind: position_limits_box
+  subject: droid
+  params:
+    x_limits:
+    - 2.98
+    - 3.02
+    y_limits:
+    - -1.34
+    - -1.3
+task:
+  composition: atomic
+  description: Take the potato masher out of the open lower drawer and place it on
+    the counter above.
+  subtasks:
+  - kind: PickAndPlaceTask
+    params:
+      pick_up_object: masher
+      destination_location: counter
+      destination_object: counter
+      background_scene: kitchen
+      placement_consecutive_steps: 15
+env_cfg_override:
+  scene:
+    env_spacing: 30.0
+  terminations:
+    object_dropped:
+      params:
+        minimum_height: 0.3
+env_name: kitchen_bench_vertical_transfer_masher_lower_drawer_to_counter_g_shaped_rustic

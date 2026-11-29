@@ -1,0 +1,142 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+env_name: kitchen_bench_collision_dense_can_counter_to_fridge_one_wall_coastal
+embodiment:
+  id: droid
+  registry_name: droid_abs_joint_pos
+  params:
+    stand_height_m: 0.8
+    placement_bbox_stand_only: true
+    collision_mode: mesh
+    stand_footprint_xy_m:
+    - 0.3
+    - 0.3
+    initial_joint_pose:
+    - 0.0
+    - -0.62831853072
+    - 0
+    - -2.51327412287
+    - 0
+    - 1.88495559215
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+background:
+  id: kitchen
+  registry_name: lightwheel_kitchen_one_wall_coastal
+  params:
+    collision_mode: mesh
+objects:
+- id: can
+  registry_name: tomato_soup_can_ycb_robolab
+object_references:
+- id: floor
+  parent_id: kitchen
+  prim_path: floor_room/geometry
+  object_type: base
+- id: counter
+  parent_id: kitchen
+  prim_path: counter_right_main_group/top_geometry
+  object_type: base
+- id: fridge
+  parent_id: kitchen
+  prim_path: fridge_main_group
+  object_type: articulation
+  params:
+    openable_joint_name: fridge_door_joint
+    initial_joint_positions:
+      fridge_door_joint: 1.5707963267948966
+    collision_mode: mesh
+    repair_collision_mesh_non_watertight: false
+- id: fridge_shelf
+  parent_id: fridge
+  prim_path: Refrigerator032/Collisions/Refrigerator032_C001
+  object_type: base
+- id: fridge_interior
+  parent_id: fridge
+  prim_path: Refrigerator032
+  object_type: base
+  params:
+    collision_mode: mesh
+    repair_collision_mesh_non_watertight: false
+relations:
+- kind: is_anchor
+  subject: floor
+- kind: is_anchor
+  subject: counter
+- kind: is_anchor
+  subject: fridge_shelf
+- kind: 'on'
+  subject: can
+  reference: counter
+  params:
+    edge_margin_m: 0.02
+    clearance_m: 0.01
+- kind: position_limits_box
+  subject: can
+  params:
+    x_limits:
+    - 4.1
+    - 4.14
+    y_limits:
+    - -0.56
+    - -0.54
+- kind: 'on'
+  subject: droid
+  reference: floor
+- kind: align_with
+  subject: droid
+  reference: counter
+  params:
+    axis: x
+    offset_m: 0.48
+    tolerance_m: 0.03
+- kind: align_with
+  subject: droid
+  reference: counter
+  params:
+    axis: y
+    offset_m: -1.05
+    tolerance_m: 0.03
+- kind: rotate_around_solution
+  subject: droid
+  params:
+    yaw_rad: 1.57079632679
+task:
+  composition: parallel
+  description: Put the soup can on the bottom shelf inside the open fridge.
+  subtasks:
+  - kind: PickAndPlaceTask
+    params:
+      pick_up_object: can
+      destination_location: fridge_interior
+      destination_object: fridge_interior
+      background_scene: kitchen
+      placement_consecutive_steps: 15
+  - kind: ObjectInTask
+    params:
+      object: can
+      target: fridge_interior
+      consecutive_success_steps: 15
+env_cfg_override:
+  task_progress:
+    desired_subtask_success_state:
+    - true
+    - true
+  scene:
+    env_spacing: 30.0
+  terminations:
+    object_dropped_subtask_0:
+      params:
+        minimum_height: 0.3
+  episode_length_s: 70
+placer_params:
+  reachability_config:
+    grasp_z_offset_m: 0.06
