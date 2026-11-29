@@ -136,6 +136,46 @@ runs:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_turn_toaster_oven_timer_knob_l_shaped_scandinavian.yaml
     environment_builder:
       placement_seed: 2200000
+  kitchen_bench_press_blender_one_wall_coastal:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_blender_one_wall_coastal.yaml
+    environment_builder:
+      placement_seed: 5900000
+  kitchen_bench_press_coffee_machine108_u_shaped_with_island_farmhouse2:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_coffee_machine108_u_shaped_with_island_farmhouse2.yaml
+    environment_builder:
+      placement_seed: 6000000
+  kitchen_bench_press_electric_kettle_one_wall_with_island_farmhouse1:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_electric_kettle_one_wall_with_island_farmhouse1.yaml
+    environment_builder:
+      placement_seed: 6100000
+  kitchen_bench_press_espresso_machine_u_shaped_modern1:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_espresso_machine_u_shaped_modern1.yaml
+    environment_builder:
+      placement_seed: 6200000
+  kitchen_bench_press_microwave_g_shaped_large_scandinavian:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_microwave_g_shaped_large_scandinavian.yaml
+    environment_builder:
+      placement_seed: 6300000
+  kitchen_bench_press_stand_mixer_g_shaped_farmhouse2:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_stand_mixer_g_shaped_farmhouse2.yaml
+    environment_builder:
+      placement_seed: 6400000
+  kitchen_bench_press_toaster053_g_shaped_rustic:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_toaster053_g_shaped_rustic.yaml
+    environment_builder:
+      placement_seed: 6500000
+  kitchen_bench_press_toaster_oven_galley_industrial:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_toaster_oven_galley_industrial.yaml
+    environment_builder:
+      placement_seed: 6600000
   kitchen_bench_replicator_g_shape_banana_and_orange_in_bowl:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_replicator_g_shape_banana_and_orange_in_bowl.yaml
