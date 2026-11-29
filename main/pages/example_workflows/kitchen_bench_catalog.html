@@ -576,13 +576,15 @@
                   
   <section id="kitchen-benchmark-catalog">
 <h1>Kitchen Benchmark Catalog<a class="headerlink" href="#kitchen-benchmark-catalog" title="Link to this heading">#</a></h1>
-<p>The kitchen benchmark contains 59 DROID tasks defined as environment graph
+<p>The kitchen benchmark contains 67 DROID tasks defined as environment graph
 YAML specs under <code class="docutils literal notranslate"><span class="pre">isaaclab_arena_environments/kitchen_bench/</span></code>. Pass a spec
 to <code class="docutils literal notranslate"><span class="pre">policy_runner.py</span></code> with <code class="docutils literal notranslate"><span class="pre">--env_spec</span></code> to run that environment.
 π0.5 (<code class="docutils literal notranslate"><span class="pre">pi05_droid_jointpos</span></code>, DROID adapter) was evaluated on 100 episodes per
 environment: the original 42 environments on October 28, 2026, the eight
 additional appliance environments on October 29–30, 2026, and the nine
-<code class="docutils literal notranslate"><span class="pre">kitchen_bench_spatial_*</span></code> placement environments on November 22, 2026.</p>
+<code class="docutils literal notranslate"><span class="pre">kitchen_bench_spatial_*</span></code> placement environments on November 22, 2026. The
+eight <code class="docutils literal notranslate"><span class="pre">kitchen_bench_press_*</span></code> button environments were evaluated on 10 episodes
+per environment on November 27, 2026.</p>
 <div class="pst-scrollable-table-container"><table class="table" id="id1">
 <caption><span class="caption-text">Task categories</span><a class="headerlink" href="#id1" title="Link to this table">#</a></caption>
 <colgroup>
@@ -602,8 +604,8 @@ additional appliance environments on October 29–30, 2026, and the nine
 <td><p>48.4%</p></td>
 </tr>
 <tr class="row-odd"><td><p>Press button</p></td>
-<td><p>2</p></td>
-<td><p>10.0%</p></td>
+<td><p>10</p></td>
+<td><p>33.0%</p></td>
 </tr>
 <tr class="row-even"><td><p>Turn knob</p></td>
 <td><p>11</p></td>
@@ -630,7 +632,7 @@ additional appliance environments on October 29–30, 2026, and the nine
 <td><p>42.0%</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Total</strong></p></td>
-<td><p><strong>59</strong></p></td>
+<td><p><strong>67</strong></p></td>
 <td><p><strong>38.8%</strong></p></td>
 </tr>
 </tbody>
@@ -729,6 +731,70 @@ the maintained DROID external camera. Rows are grouped by task category.</p>
 <td><p>12%</p></td>
 <td><a class="reference internal image-reference" href="../../_images/kitchen_bench_lightwheel_press_right_toaster_cancel_button_g_shaped_large_scandinavian.gif"><img alt="Pi policy pressing the right toaster cancel button in the G-shaped Scandinavian kitchen" src="../../_images/kitchen_bench_lightwheel_press_right_toaster_cancel_button_g_shaped_large_scandinavian.gif" style="width: 100%;" />
 </a>
+</td>
+</tr>
+<tr class="row-odd"><td><p>Press button</p></td>
+<td><p><a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_blender_one_wall_coastal.yaml">kitchen_bench_press_blender_one_wall_coastal.yaml</a></p></td>
+<td><p>10%</p></td>
+<td><a class="reference internal image-reference" href="../../_images/kitchen_bench_press_blender_one_wall_coastal_pi05.gif"><img alt="Pi0.5 policy: Press the power button to the right of the blender's speed dial." src="../../_images/kitchen_bench_press_blender_one_wall_coastal_pi05.gif" style="width: 100%;" />
+</a>
+<p>Pi0.5, 4x speed.</p>
+</td>
+</tr>
+<tr class="row-even"><td><p>Press button</p></td>
+<td><p><a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_toaster_oven_galley_industrial.yaml">kitchen_bench_press_toaster_oven_galley_industrial.yaml</a></p></td>
+<td><p>60%</p></td>
+<td><a class="reference internal image-reference" href="../../_images/kitchen_bench_press_toaster_oven_galley_industrial_pi05.gif"><img alt="Pi0.5 policy: Press the button below the timer knob on the right of the toaster oven's front panel." src="../../_images/kitchen_bench_press_toaster_oven_galley_industrial_pi05.gif" style="width: 100%;" />
+</a>
+<p>Pi0.5, 2x speed.</p>
+</td>
+</tr>
+<tr class="row-odd"><td><p>Press button</p></td>
+<td><p><a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_espresso_machine_u_shaped_modern1.yaml">kitchen_bench_press_espresso_machine_u_shaped_modern1.yaml</a></p></td>
+<td><p>10%</p></td>
+<td><a class="reference internal image-reference" href="../../_images/kitchen_bench_press_espresso_machine_u_shaped_modern1_pi05.gif"><img alt="Pi0.5 policy: Press the leftmost power button above the pressure gauge on the espresso machine." src="../../_images/kitchen_bench_press_espresso_machine_u_shaped_modern1_pi05.gif" style="width: 100%;" />
+</a>
+<p>Pi0.5, 2x speed.</p>
+</td>
+</tr>
+<tr class="row-even"><td><p>Press button</p></td>
+<td><p><a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_microwave_g_shaped_large_scandinavian.yaml">kitchen_bench_press_microwave_g_shaped_large_scandinavian.yaml</a></p></td>
+<td><p>80%</p></td>
+<td><a class="reference internal image-reference" href="../../_images/kitchen_bench_press_microwave_g_shaped_large_scandinavian_pi05.gif"><img alt="Pi0.5 policy: Press the large rectangular door-release button at the bottom right of the microwave." src="../../_images/kitchen_bench_press_microwave_g_shaped_large_scandinavian_pi05.gif" style="width: 100%;" />
+</a>
+<p>Pi0.5, 2x speed.</p>
+</td>
+</tr>
+<tr class="row-odd"><td><p>Press button</p></td>
+<td><p><a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_stand_mixer_g_shaped_farmhouse2.yaml">kitchen_bench_press_stand_mixer_g_shaped_farmhouse2.yaml</a></p></td>
+<td><p>10%</p></td>
+<td><a class="reference internal image-reference" href="../../_images/kitchen_bench_press_stand_mixer_g_shaped_farmhouse2_pi05.gif"><img alt="Pi0.5 policy: Press the head-lock button on the left side of the stand mixer." src="../../_images/kitchen_bench_press_stand_mixer_g_shaped_farmhouse2_pi05.gif" style="width: 100%;" />
+</a>
+<p>Pi0.5, 2x speed.</p>
+</td>
+</tr>
+<tr class="row-even"><td><p>Press button</p></td>
+<td><p><a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_toaster053_g_shaped_rustic.yaml">kitchen_bench_press_toaster053_g_shaped_rustic.yaml</a></p></td>
+<td><p>60%</p></td>
+<td><a class="reference internal image-reference" href="../../_images/kitchen_bench_press_toaster053_g_shaped_rustic_pi05.gif"><img alt="Pi0.5 policy: Press the small cancel button beside the browning dial on the toaster." src="../../_images/kitchen_bench_press_toaster053_g_shaped_rustic_pi05.gif" style="width: 100%;" />
+</a>
+<p>Pi0.5, 2x speed.</p>
+</td>
+</tr>
+<tr class="row-odd"><td><p>Press button</p></td>
+<td><p><a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_electric_kettle_one_wall_with_island_farmhouse1.yaml">kitchen_bench_press_electric_kettle_one_wall_with_island_farmhouse1.yaml</a></p></td>
+<td><p>20%</p></td>
+<td><a class="reference internal image-reference" href="../../_images/kitchen_bench_press_electric_kettle_one_wall_with_island_farmhouse1_pi05.gif"><img alt="Pi0.5 policy: Press the lid-release button on top of the kettle handle." src="../../_images/kitchen_bench_press_electric_kettle_one_wall_with_island_farmhouse1_pi05.gif" style="width: 100%;" />
+</a>
+<p>Pi0.5, 2x speed.</p>
+</td>
+</tr>
+<tr class="row-even"><td><p>Press button</p></td>
+<td><p><a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_environments/kitchen_bench/kitchen_bench_press_coffee_machine108_u_shaped_with_island_farmhouse2.yaml">kitchen_bench_press_coffee_machine108_u_shaped_with_island_farmhouse2.yaml</a></p></td>
+<td><p>60%</p></td>
+<td><a class="reference internal image-reference" href="../../_images/kitchen_bench_press_coffee_machine108_u_shaped_with_island_farmhouse2_pi05.gif"><img alt="Pi0.5 policy: Press the right round button above the coffee dispenser." src="../../_images/kitchen_bench_press_coffee_machine108_u_shaped_with_island_farmhouse2_pi05.gif" style="width: 100%;" />
+</a>
+<p>Pi0.5, 2x speed.</p>
 </td>
 </tr>
 <tr class="row-odd"><td><p>Turn knob</p></td>
