@@ -1,0 +1,96 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+env_name: kitchen_bench_replicator_l_shape_serving_bowl_sink_to_counter
+embodiment:
+  id: droid
+  registry_name: droid_abs_joint_pos
+  params:
+    stand_height_m: 0.8
+    placement_bbox_stand_only: true
+    collision_mode: mesh
+    stand_footprint_xy_m:
+    - 0.3
+    - 0.3
+background:
+  id: kitchen
+  registry_name: replicator_kitchen_l_shape
+  params:
+    light_intensity_scale: 0.02
+    collision_mode: mesh
+objects:
+- id: bowl
+  registry_name: serving_bowl_vomp_robolab
+object_references:
+- id: floor
+  parent_id: kitchen
+  prim_path: KitchenRoom/Floor
+  object_type: base
+- id: sink
+  parent_id: kitchen
+  prim_path: Sink/BasinBottom
+  object_type: base
+- id: sink_counter
+  parent_id: kitchen
+  prim_path: CapSurface_02
+  object_type: base
+relations:
+- kind: is_anchor
+  subject: floor
+- kind: is_anchor
+  subject: sink
+- kind: is_anchor
+  subject: sink_counter
+- kind: 'on'
+  subject: droid
+  reference: floor
+- kind: next_to
+  subject: droid
+  reference: sink
+  params:
+    side: positive_x
+    distance_m: 0.15
+    tolerance_m: 0.15
+- kind: rotate_around_solution
+  subject: droid
+  params:
+    yaw_rad: 3.14
+- kind: 'on'
+  subject: bowl
+  reference: sink
+- kind: position_limits_box
+  subject: bowl
+  params:
+    x_limits:
+    - -2.08
+    - -2.02
+    y_limits:
+    - 0.3
+    - 0.36
+task:
+  composition: atomic
+  description: Lift the serving bowl out of the sink and place it on the counter beside
+    the sink.
+  subtasks:
+  - kind: PickAndPlaceTask
+    params:
+      pick_up_object: bowl
+      destination_location: sink_counter
+      destination_object: sink_counter
+      background_scene: kitchen
+      placement_consecutive_steps: 15
+env_cfg_override:
+  viewer:
+    eye:
+    - -0.5
+    - -0.7
+    - 1.8
+    lookat:
+    - -2.0
+    - 0.3
+    - 0.85
+  scene:
+    env_spacing: 30.0
+  episode_length_s: 70

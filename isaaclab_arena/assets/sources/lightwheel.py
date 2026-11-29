@@ -247,7 +247,7 @@ def _looks_like_timeout(exc: BaseException) -> bool:
     current: BaseException | None = exc
     while current is not None:
         text = f"{type(current).__name__}: {current}".lower()
-        if "timeout" in text or "timed out" in text:
+        if "timeout" in text or "timed out" in text or "gateway time-out" in text:
             return True
         current = current.__cause__ or current.__context__
     return False

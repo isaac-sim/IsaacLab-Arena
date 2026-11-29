@@ -782,6 +782,35 @@ class Sponge(LibraryObject):
 
 
 @register_asset
+class FryingPan(LibraryObject, Placeable):
+    """Frying pan with a handle extending from the bowl toward negative local Y."""
+
+    registry_name = "frying_pan"
+    tags = ["object", "graspable"]
+    usd_source = LightwheelObjectUsdSource(registry_type="objects", file_name="Pan017", file_type="USD")
+
+    def __init__(self, *args, mass_kg: float | None = None, **kwargs):
+        """Create a pan with an optional override for its authored mass.
+
+        Args:
+            mass_kg: Positive mass in kilograms; None preserves the USD mass.
+        """
+        if mass_kg is not None:
+            assert mass_kg > 0.0, "Pan mass must be positive."
+            self.spawn_cfg_addon = copy.deepcopy(self.spawn_cfg_addon)
+            self.spawn_cfg_addon["mass_props"] = sim_utils.MassPropertiesCfg(mass=mass_kg)
+        super().__init__(*args, **kwargs)
+
+
+@register_asset
+class SilverFryingPan(FryingPan):
+    """Silver frying pan with a handle extending toward negative local Y."""
+
+    registry_name = "frying_pan_silver"
+    usd_source = LightwheelObjectUsdSource(registry_type="objects", file_name="Pan002", file_type="USD")
+
+
+@register_asset
 class Jug(LibraryObject):
     """
     Jug
@@ -1109,7 +1138,7 @@ class AlphabetSoupCanHopeRobolab(LibraryObject):
 
 
 @register_asset
-class BbqSauceBottleHopeRobolab(LibraryObject):
+class BbqSauceBottleHopeRobolab(LibraryObject, Placeable):
     registry_name = "bbq_sauce_bottle_hope_robolab"
     tags = ["object", "graspable", "food", "robolab"]
     usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/objects/hope/bbq_sauce_bottle.usd"
@@ -1207,7 +1236,7 @@ class MayonnaiseBottleHopeRobolab(LibraryObject):
 
 
 @register_asset
-class MilkCartonHopeRobolab(LibraryObject):
+class MilkCartonHopeRobolab(LibraryObject, Placeable):
     registry_name = "milk_carton_hope_robolab"
     tags = ["object", "graspable", "food", "robolab"]
     usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/objects/hope/milk_carton.usd"
@@ -1710,7 +1739,7 @@ class MugYcbRobolab(LibraryObject):
 
 
 @register_asset
-class MustardYcbRobolab(LibraryObject):
+class MustardYcbRobolab(LibraryObject, Placeable):
     registry_name = "mustard_ycb_robolab"
     tags = ["object", "graspable", "robolab"]
     usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/objects/ycb/mustard.usd"
@@ -1759,7 +1788,7 @@ class SugarBoxYcbRobolab(LibraryObject):
 
 
 @register_asset
-class TomatoSoupCanYcbRobolab(LibraryObject):
+class TomatoSoupCanYcbRobolab(LibraryObject, Placeable):
     registry_name = "tomato_soup_can_ycb_robolab"
     tags = ["object", "graspable", "robolab"]
     usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/objects/ycb/tomato_soup_can.usd"

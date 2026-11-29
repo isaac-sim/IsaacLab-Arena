@@ -35,6 +35,12 @@ artifacts under ``--output``:
 
 Pass ``--no_record --visualizer none`` for a headless run without viewport artifacts.
 
+Add ``--record_camera_video`` to record the embodiment's RGB cameras at their configured
+resolution. This enables cameras automatically and also works with
+``--no_record --visualizer none``. Camera clips are saved under ``camera_video/``, named
+after each scene sensor, at approximately 15 FPS. Each clip covers five seconds; the
+final partial clip is flushed when the environment closes.
+
 Open a cabinet
 --------------
 

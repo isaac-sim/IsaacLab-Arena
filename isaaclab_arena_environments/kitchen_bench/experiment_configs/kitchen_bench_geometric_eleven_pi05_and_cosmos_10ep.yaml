@@ -1,0 +1,397 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+
+# Eleven geometric kitchen tasks: six upward transfers and five enclosed destinations.
+# Reuses the Pi/Cosmos setup: 20 environments, seed 42, 10 episodes per policy/task.
+name: kitchen_bench_geometric_eleven_pi05_and_cosmos_10ep
+shared:
+  environment:
+    enable_cameras: true
+  environment_builder:
+    num_envs: 20
+    seed: 42
+    record_trajectories: false
+    device: cpu
+    camera_resolution_mode: embodiment_default
+    presets: physx
+  rollout_limit:
+    num_episodes: 10
+runs:
+  orange_counter_shelf_pi05:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_orange_counter_to_shelf_u_shaped_with_island_farmhouse2.yaml
+    policy: &id001
+      type: isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy
+      policy_variant: pi05
+      policy_device: cuda:0
+      remote_host: 127.0.0.1
+      remote_port: 8000
+      openpi_embodiment_adapter: droid
+    environment_builder:
+      env_cfg_override:
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
+  orange_counter_shelf_cosmos:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_orange_counter_to_shelf_u_shaped_with_island_farmhouse2.yaml
+    policy: &id002
+      type: isaaclab_arena_cosmos.policy.cosmos_remote_policy.CosmosRemotePolicy
+      cosmos_embodiment_adapter: droid
+      policy_device: cuda:0
+      remote_host: 127.0.0.1
+      remote_port: 8000
+    environment_builder:
+      env_cfg_override:
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
+  cup_shelf_cupboard_pi05:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_cup_shelf_in_cupboard_u_shaped_with_island_farmhouse2.yaml
+    policy: *id001
+    environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
+        scene:
+          external_camera_2:
+            offset:
+              pos:
+              - -0.3
+              - -0.45
+              - 0.75
+              rot:
+              - 0.48544671626814606
+              - -0.2881772384514907
+              - -0.4213404963900171
+              - 0.7097658423767382
+              convention: opengl
+        episode_length_s: 100
+  cup_shelf_cupboard_cosmos:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_cup_shelf_in_cupboard_u_shaped_with_island_farmhouse2.yaml
+    policy: *id002
+    environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
+        scene:
+          external_camera_2:
+            offset:
+              pos:
+              - -0.3
+              - -0.45
+              - 0.75
+              rot:
+              - 0.48544671626814606
+              - -0.2881772384514907
+              - -0.4213404963900171
+              - 0.7097658423767382
+              convention: opengl
+        episode_length_s: 100
+  serving_bowl_sink_counter_pi05:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_replicator_l_shape_serving_bowl_sink_to_counter.yaml
+    policy: *id001
+    environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
+  serving_bowl_sink_counter_cosmos:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_replicator_l_shape_serving_bowl_sink_to_counter.yaml
+    policy: *id002
+    environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
+  pan_stove_shelf_pi05:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_pan_stove_to_shelf_one_wall_with_island_farmhouse1.yaml
+    policy: *id001
+    environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
+        num_rerenders_on_reset: 2
+        scene:
+          external_camera:
+            offset:
+              pos:
+              - -0.4050000000000002
+              - 0.6809999999999999
+              - 0.94
+              rot:
+              - -0.25341007910335395
+              - 0.45721453755634767
+              - 0.7456234550017354
+              - -0.41326004138706895
+              convention: opengl
+            spawn:
+              focal_length: 2.3
+          external_camera_2:
+            offset:
+              pos:
+              - -0.15499999999999983
+              - -0.8689999999999998
+              - 0.94
+              rot:
+              - 0.4526419185133734
+              - -0.21058533220030626
+              - -0.3654941107195802
+              - 0.7856100600781041
+              convention: opengl
+            spawn:
+              focal_length: 2.3
+      language_instruction: Put the frying pan on the lower shelf.
+  pan_stove_shelf_cosmos:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_pan_stove_to_shelf_one_wall_with_island_farmhouse1.yaml
+    policy: *id002
+    environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
+        num_rerenders_on_reset: 2
+        scene:
+          external_camera:
+            offset:
+              pos:
+              - -0.4050000000000002
+              - 0.6809999999999999
+              - 0.94
+              rot:
+              - -0.25341007910335395
+              - 0.45721453755634767
+              - 0.7456234550017354
+              - -0.41326004138706895
+              convention: opengl
+            spawn:
+              focal_length: 2.3
+          external_camera_2:
+            offset:
+              pos:
+              - -0.15499999999999983
+              - -0.8689999999999998
+              - 0.94
+              rot:
+              - 0.4526419185133734
+              - -0.21058533220030626
+              - -0.3654941107195802
+              - 0.7856100600781041
+              convention: opengl
+            spawn:
+              focal_length: 2.3
+      language_instruction: Put the frying pan on the lower shelf.
+  soup_can_counter_upper_cabinet_pi05:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_soup_can_counter_to_upper_cabinet_l_shaped_scandinavian.yaml
+    policy: *id001
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
+        scene:
+          external_camera_2:
+            offset:
+              pos:
+              - -0.45
+              - 0.0
+              - 0.75
+              rot:
+              - -0.32654925188885053
+              - 0.32654925188885053
+              - 0.6271886367679441
+              - -0.6271886367679441
+              convention: opengl
+            spawn:
+              focal_length: 2.5
+  soup_can_counter_upper_cabinet_cosmos:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_soup_can_counter_to_upper_cabinet_l_shaped_scandinavian.yaml
+    policy: *id002
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
+        scene:
+          external_camera_2:
+            offset:
+              pos:
+              - -0.45
+              - 0.0
+              - 0.75
+              rot:
+              - -0.32654925188885053
+              - 0.32654925188885053
+              - 0.6271886367679441
+              - -0.6271886367679441
+              convention: opengl
+            spawn:
+              focal_length: 2.5
+  ladle_drawer_counter_pi05:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_ladle_drawer_to_counter_galley_industrial.yaml
+    policy: *id001
+  ladle_drawer_counter_cosmos:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_ladle_drawer_to_counter_galley_industrial.yaml
+    policy: *id002
+  can_counter_fridge_pi05:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_can_counter_to_fridge_one_wall_coastal.yaml
+    policy: *id001
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
+        sim:
+          render_interval: 8
+  can_counter_fridge_cosmos:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_can_counter_to_fridge_one_wall_coastal.yaml
+    policy: *id002
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
+        sim:
+          render_interval: 8
+  masher_drawer_counter_pi05:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_masher_lower_drawer_to_counter_g_shaped_rustic.yaml
+    policy: *id001
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
+        scene:
+          external_camera:
+            offset:
+              pos:
+              - 0.05
+              - -0.57
+              - 0.66
+              rot:
+              - 0.399
+              - -0.195
+              - -0.393
+              - 0.805
+              convention: opengl
+            spawn:
+              focal_length: 2.1
+          external_camera_2:
+            offset:
+              pos:
+              - -0.4
+              - -0.8
+              - 0.7
+              rot:
+              - 0.3650541882314062
+              - -0.25298272334984584
+              - -0.5103312854335892
+              - 0.7364082837997581
+              convention: opengl
+            spawn:
+              focal_length: 2.5
+  masher_drawer_counter_cosmos:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_masher_lower_drawer_to_counter_g_shaped_rustic.yaml
+    policy: *id002
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
+        scene:
+          external_camera:
+            offset:
+              pos:
+              - 0.05
+              - -0.57
+              - 0.66
+              rot:
+              - 0.399
+              - -0.195
+              - -0.393
+              - 0.805
+              convention: opengl
+            spawn:
+              focal_length: 2.1
+          external_camera_2:
+            offset:
+              pos:
+              - -0.4
+              - -0.8
+              - 0.7
+              rot:
+              - 0.3650541882314062
+              - -0.25298272334984584
+              - -0.5103312854335892
+              - 0.7364082837997581
+              convention: opengl
+            spawn:
+              focal_length: 2.5
+  mug_sink_counter_pi05:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_mug_sink_to_counter_one_wall_farmhouse1.yaml
+    policy: *id001
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
+  mug_sink_counter_cosmos:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_mug_sink_to_counter_one_wall_farmhouse1.yaml
+    policy: *id002
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
+  mug_counter_microwave_pi05:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_mug_counter_to_microwave_l_shaped_scandinavian.yaml
+    policy: *id001
+  mug_counter_microwave_cosmos:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_mug_counter_to_microwave_l_shaped_scandinavian.yaml
+    policy: *id002
+  bowl_counter_toaster_oven_pi05:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_bowl_counter_to_toaster_oven_l_shaped_scandinavian.yaml
+    policy: *id001
+  bowl_counter_toaster_oven_cosmos:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_bowl_counter_to_toaster_oven_l_shaped_scandinavian.yaml
+    policy: *id002

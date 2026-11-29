@@ -10,6 +10,43 @@ import pytest
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 
 
+def _test_background_light_scale(_):
+    import tempfile
+    from pathlib import Path
+
+    from isaaclab.sim import use_stage
+    from pxr import Usd, UsdGeom, UsdLux
+
+    from isaaclab_arena.assets.background import Background
+
+    with tempfile.TemporaryDirectory() as directory:
+        path = str(Path(directory) / "lights.usda")
+        source = Usd.Stage.CreateNew(path)
+        root = UsdGeom.Xform.Define(source, "/Background").GetPrim()
+        source.SetDefaultPrim(root)
+        UsdLux.DomeLight.Define(source, "/Background/dome").CreateIntensityAttr(60000.0)
+        UsdLux.RectLight.Define(source, "/Background/lamp").CreateIntensityAttr(1000.0)
+        source.GetRootLayer().Save()
+        dim = Background("dim", -1.0, usd_path=path, light_intensity_scale=0.08)
+        original = Background("original", -1.0, usd_path=path)
+        cfg = dim.object_cfg.spawn.copy()
+        stage = Usd.Stage.CreateInMemory()
+        with use_stage(stage):
+            cfg.func("/dim", cfg)
+            original.object_cfg.spawn.func("/original", original.object_cfg.spawn)
+        for name, intensity in (("dome", 60000.0), ("lamp", 1000.0)):
+            assert UsdLux.LightAPI(stage.GetPrimAtPath(f"/dim/{name}")).GetIntensityAttr().Get() == pytest.approx(
+                intensity * 0.08
+            )
+            assert UsdLux.LightAPI(stage.GetPrimAtPath(f"/original/{name}")).GetIntensityAttr().Get() == intensity
+            assert UsdLux.LightAPI(source.GetPrimAtPath(f"/Background/{name}")).GetIntensityAttr().Get() == intensity
+    return True
+
+
+def test_background_light_scale():
+    assert run_function_with_persistent_simulation_app(_test_background_light_scale)
+
+
 def _create_background_usds(
     background_path: str,
     online_asset_path: str,
@@ -83,6 +120,7 @@ def _test_background_physics_discovery_and_reset(
     import torch
 
     import pytest
+    from isaaclab.managers import SceneEntityCfg
     from pxr import UsdPhysics
 
     from isaaclab_arena.assets.background import Background
@@ -266,6 +304,25 @@ def _test_background_physics_discovery_and_reset(
                 atol=1.0e-5,
             )
             assert torch.count_nonzero(referenced_articulation_asset.data.joint_vel.torch[1]) == 0
+
+            # Passive reset leaves commands alone; opting in restores only selected environments.
+            commands = referenced_articulation_asset.actuators.target_command
+            commands.set_position_index(value=moved_referenced_joint_position)
+            commands.set_velocity_index(value=torch.ones_like(moved_referenced_joint_position))
+            selected_env_ids = torch.tensor([1], device=base_env.device)
+            asset_cfg = SceneEntityCfg("referenced_articulation")
+            reset_articulation_joints(base_env, selected_env_ids, asset_cfg)
+            assert torch.allclose(commands.position.torch, moved_referenced_joint_position)
+            assert torch.all(commands.velocity.torch == 1)
+            reset_articulation_joints(base_env, selected_env_ids, asset_cfg, reset_joint_targets=True)
+            assert torch.allclose(commands.position.torch[0], moved_referenced_joint_position[0])
+            assert torch.all(commands.velocity.torch[0] == 1)
+            assert torch.allclose(
+                commands.position.torch[1], referenced_articulation_asset.data.default_joint_pos.torch[1]
+            )
+            assert torch.allclose(
+                commands.velocity.torch[1], referenced_articulation_asset.data.default_joint_vel.torch[1]
+            )
         finally:
             env.close()
     return True

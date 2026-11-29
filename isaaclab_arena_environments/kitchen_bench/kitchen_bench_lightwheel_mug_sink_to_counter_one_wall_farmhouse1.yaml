@@ -1,0 +1,147 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+env_name: kitchen_bench_lightwheel_mug_sink_to_counter_one_wall_farmhouse1
+embodiment:
+  id: droid
+  registry_name: droid_abs_joint_pos
+  params:
+    stand_height_m: 0.8
+    placement_bbox_stand_only: true
+    collision_mode: mesh
+    stand_footprint_xy_m:
+    - 0.3
+    - 0.3
+    initial_joint_pose:
+    - 0.3
+    - -0.62831853072
+    - 0
+    - -2.51327412287
+    - 0
+    - 1.88495559215
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+background:
+  id: kitchen
+  registry_name: lightwheel_kitchen_one_wall_farmhouse1
+  params:
+    collision_mode: mesh
+objects:
+- id: mug
+  registry_name: mug_ycb_robolab
+  params:
+    scale:
+    - 0.8
+    - 0.8
+    - 1.0
+object_references:
+- id: floor
+  parent_id: kitchen
+  prim_path: floor_room/geometry
+  object_type: base
+- id: counter
+  parent_id: kitchen
+  prim_path: counter_main_main_group/top_geometry_right
+  object_type: base
+  params:
+    collision_mode: mesh
+- id: sink
+  parent_id: kitchen
+  prim_path: sink_main_group
+  object_type: articulation
+  params:
+    collision_mode: mesh
+    repair_collision_mesh_non_watertight: false
+- id: basin
+  parent_id: sink
+  prim_path: Sink002
+  object_type: base
+  params:
+    collision_mode: mesh
+    repair_collision_mesh_non_watertight: false
+- id: basin_bottom
+  parent_id: sink
+  prim_path: Sink002/Collisions/Sink002_C007
+  object_type: base
+  params:
+    collision_mode: mesh
+relations:
+- kind: is_anchor
+  subject: basin_bottom
+- kind: is_anchor
+  subject: floor
+- kind: is_anchor
+  subject: counter
+- kind: is_anchor
+  subject: sink
+- kind: is_anchor
+  subject: basin
+- kind: 'on'
+  subject: droid
+  reference: floor
+- kind: align_with
+  subject: droid
+  reference: basin
+  params:
+    axis: x
+    offset_m: 0.2
+    tolerance_m: 0.03
+- kind: align_with
+  subject: droid
+  reference: counter
+  params:
+    axis: y
+    offset_m: -0.7
+    tolerance_m: 0.03
+- kind: rotate_around_solution
+  subject: droid
+  params:
+    yaw_rad: 1.57079632679
+- kind: 'on'
+  subject: mug
+  reference: basin_bottom
+  params:
+    clearance_m: 0.06
+- kind: position_limits_box
+  subject: mug
+  params:
+    x_limits:
+    - 1.22
+    - 1.28
+    y_limits:
+    - -0.4
+    - -0.36
+- kind: face_to
+  subject: mug
+  reference: droid
+task:
+  composition: atomic
+  description: Lift the red mug out of the sink basin and place it on the counter
+    to the right.
+  subtasks:
+  - kind: PickAndPlaceTask
+    params:
+      pick_up_object: mug
+      destination_location: counter
+      destination_object: counter
+      background_scene: kitchen
+      placement_consecutive_steps: 15
+env_cfg_override:
+  scene:
+    env_spacing: 30.0
+    robot:
+      actuators:
+        gripper:
+          damping: 2.0
+  terminations:
+    object_dropped:
+      params:
+        minimum_height: 0.3
+  episode_length_s: 70.0

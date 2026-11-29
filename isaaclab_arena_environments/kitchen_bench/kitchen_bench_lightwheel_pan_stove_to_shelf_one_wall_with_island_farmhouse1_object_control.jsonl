@@ -1,0 +1,11 @@
+{"action": "mark", "index": 0, "boundary": "start", "title": "pan stove to shelf one wall with island farmhouse1"}
+{"action": "move", "name": "pan", "goal": [2.99, -0.42, 1.17], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "move", "name": "pan", "goal": [3.38, -0.55, 1.52], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "move", "name": "pan", "goal": [3.55, -0.24, 1.52], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "move", "name": "pan", "goal": [3.55, -0.24, 1.46], "orientation": [0, 0, 0, 1], "seconds": 3, "max_force": 30, "max_torque": 3}
+{"action": "release", "name": "pan"}
+{"action": "wait", "seconds": 4}
+{"action": "check", "index": 0}
+{"action": "check", "index": 1}
+{"action": "wait_final"}
+{"action": "finish"}

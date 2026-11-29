@@ -465,7 +465,8 @@ def object_on_destination(
         env: The live Arena manager-based environment.
         object_cfg: The object being placed.
         destination_cfg: The rooted object or scene entry receiving the object.
-        contact_sensor_cfg: The object's contact sensor filtered to the destination. None for a deformable object.
+        contact_sensor_cfg: The object's contact sensor filtered to the destination's supporting bodies.
+            Forces from those bodies are summed. None for a deformable object.
         force_threshold: Minimum upward support force in newtons.
         velocity_threshold: Maximum object linear speed in meters per second.
         support_cone_half_angle_rad: Maximum angle in radians from world ``+Z`` for the support force.
@@ -504,12 +505,17 @@ def object_on_destination(
         force_matrix_w = contact_sensor.data.force_matrix_w
         assert force_matrix_w is not None, f"Contact sensor '{contact_sensor_cfg.name}' has no filtered force matrix."
         force_matrix_w = force_matrix_w.torch
-        assert force_matrix_w.shape == (env.num_envs, 1, 1, 3), (
-            f"Contact sensor '{contact_sensor_cfg.name}' must provide one sensed body and one filtered body; "
+        assert (
+            force_matrix_w.ndim == 4
+            and force_matrix_w.shape[:2] == (env.num_envs, 1)
+            and force_matrix_w.shape[2] >= 1
+            and force_matrix_w.shape[3] == 3
+        ), (
+            f"Contact sensor '{contact_sensor_cfg.name}' must provide one sensed body and at least one filtered body; "
             f"got force shape {tuple(force_matrix_w.shape)}."
         )
-        # The two zeros select the sensor's single sensed body and single filtered destination body.
-        support_force_on_object_w = force_matrix_w[:, 0, 0, :]
+        # A destination can have several supporting bodies, such as a basin floor and a raised drain.
+        support_force_on_object_w = force_matrix_w[:, 0, :, :].sum(dim=1)
         destination_provides_upward_support = contact_force_is_upward_support(
             contact_force_w=support_force_on_object_w,
             force_threshold=force_threshold,

@@ -33,7 +33,8 @@ def test_acquire_lightwheel_asset_fetches_object():
     assert object_loader.client.base_timeout == old_timeout
 
 
-def test_acquire_lightwheel_asset_retries_timeout_failure():
+@pytest.mark.parametrize("error", [TimeoutError("read timed out"), RuntimeError("504 Gateway Time-out")])
+def test_acquire_lightwheel_asset_retries_timeout_failure(error):
     class Client:
         base_timeout = 10
 
@@ -47,7 +48,7 @@ def test_acquire_lightwheel_asset_retries_timeout_failure():
             self.calls += 1
             self.timeouts_seen.append(self.client.base_timeout)
             if self.calls == 1:
-                raise TimeoutError("read timed out")
+                raise error
             return kwargs["asset_name"]
 
     loader = Loader()

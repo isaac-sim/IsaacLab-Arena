@@ -118,6 +118,8 @@ def build_arena_experiment_submission_cfg(
         composed = compose(config_name=SUBMISSION_CONFIG_NAME, overrides=submission_overrides)
     submission_cfg = OmegaConf.to_object(composed)
     assert isinstance(submission_cfg, ArenaExperimentSubmissionCfg)
+    for run_cfg in submission_cfg.experiment_cfg.runs.values():
+        run_cfg.environment_builder.device = submission_cfg.experiment_runner.device
     return submission_cfg
 
 

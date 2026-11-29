@@ -1,0 +1,9 @@
+{"action": "wait", "seconds": 2}
+{"action": "move", "name": "ladle", "reference": "ladle", "offset": [0, 0, 0.27], "seconds": 3, "max_force": 20, "max_torque": 2}
+{"action": "move", "name": "ladle", "goal": [0.48, -4.0, 1.07], "orientation": [0, 0, 0.0, 1.0], "seconds": 3, "max_force": 20, "max_torque": 2}
+{"action": "move", "name": "ladle", "goal": [0.48, -4.0, 0.97], "orientation": [0, 0, 0.0, 1.0], "seconds": 2, "max_force": 20, "max_torque": 2}
+{"action": "release", "name": "ladle"}
+{"action": "wait", "seconds": 3}
+{"action": "check", "index": 0}
+{"action": "wait_final"}
+{"action": "finish"}

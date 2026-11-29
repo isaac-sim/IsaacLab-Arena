@@ -15,6 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 from hydra.errors import ConfigCompositionException
+from isaaclab_arena_cosmos.policy.cosmos_remote_config import CosmosPolicyVariant, CosmosRemotePolicyCfg
+from isaaclab_arena_gr00t.policy.gr00t_remote_closedloop_policy import Gr00tRemoteClosedloopPolicyCfg
+from isaaclab_arena_openpi.policy.pi0_remote_config import Pi0RemotePolicyCfg
 
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
@@ -24,11 +27,8 @@ from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
 from isaaclab_arena.utils.git_stamp import GitStamp
 from isaaclab_arena_cosmos.policy import cosmos_remote_policy  # noqa: F401
-from isaaclab_arena_cosmos.policy.cosmos_remote_config import CosmosPolicyVariant, CosmosRemotePolicyCfg
 from isaaclab_arena_environments.pick_and_place_maple_table_environment import PickAndPlaceMapleTableEnvironmentCfg
-from isaaclab_arena_gr00t.policy.gr00t_remote_closedloop_policy import Gr00tRemoteClosedloopPolicyCfg
 from isaaclab_arena_openpi.policy import pi0_remote_policy  # noqa: F401
-from isaaclab_arena_openpi.policy.pi0_remote_config import Pi0RemotePolicyCfg
 from osmo.scripts.build_experiment_output import ARENA_EXPERIMENT_DEFINITION_FILENAME, load_experiment_runner_result
 from osmo.submit_arena_experiment import (
     ArenaExperimentSubmissionCfg,
@@ -698,6 +698,21 @@ def test_result_wrapper_preserves_experiment_video_options():
     assert "--record_viewport_video" in experiment_runner_command
     assert experiment_runner_command.startswith("# Record the application result without failing the OSMO task")
     assert experiment_runner_command.endswith("exit 0\n")
+
+
+def test_cpu_submission_preserves_the_simulation_device_in_the_runner():
+    """Use CPU physics in both the embedded Experiment and the runner process."""
+    submission_cfg = _compose_submission(["experiment_runner.device=cpu"])
+    assert all(run.environment_builder.device == "cpu" for run in submission_cfg.experiment_cfg.runs.values())
+    task = ExperimentRunnerTask(
+        task_cfg=submission_cfg.experiment_runner,
+        experiment_cfg=submission_cfg.experiment_cfg,
+        lead=True,
+        task_name="experiment-runner",
+    ).create_task_dict()
+    assert "--device cpu" in _task_file(task, "/tmp/entry.sh")["contents"]
+    embedded = _embedded_experiment(task)
+    assert all(run["environment_builder"]["device"] == "cpu" for run in embedded["runs"].values())
 
 
 def test_experiment_runner_task_does_not_pass_a_kpi_exporters_option():

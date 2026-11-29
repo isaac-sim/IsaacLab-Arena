@@ -1,0 +1,163 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+embodiment:
+  id: droid
+  registry_name: droid_abs_joint_pos
+  params:
+    stand_height_m: 1.1
+    stand_footprint_xy_m:
+    - 0.3
+    - 0.3
+    initial_joint_pose:
+    - -0.6
+    - -0.62831853072
+    - 0.0
+    - -2.51327412287
+    - 0.0
+    - 1.88495559215
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    placement_bbox_stand_only: true
+    collision_mode: mesh
+background:
+  id: kitchen
+  registry_name: lightwheel_kitchen_l_shaped_scandinavian
+  params:
+    collision_mode: mesh
+objects:
+- id: mug
+  registry_name: mug_ycb_robolab
+  params:
+    scale:
+    - 0.8
+    - 0.8
+    - 1
+object_references:
+- id: floor
+  parent_id: kitchen
+  prim_path: floor_room/geometry
+  object_type: base
+- id: counter
+  parent_id: kitchen
+  prim_path: counter_2_right_group/top_geometry
+  object_type: base
+  params:
+    collision_mode: mesh
+- id: microwave
+  parent_id: kitchen
+  prim_path: microwave_right_group
+  object_type: articulation
+  params:
+    initial_joint_positions:
+      microjoint: -1.57079632679
+      Disc001_joint: 0.0
+    openable_joint_name: microjoint
+    collision_mode: mesh
+- id: cavity_floor
+  parent_id: microwave
+  prim_path: Microwave039/Collisions/Microwave039_C007
+  object_type: base
+  params:
+    collision_mode: mesh
+- id: microwave_body
+  parent_id: microwave
+  prim_path: Microwave039
+  object_type: base
+  params:
+    collision_mode: mesh
+relations:
+- kind: is_anchor
+  subject: floor
+- kind: is_anchor
+  subject: counter
+- kind: is_anchor
+  subject: microwave
+- kind: is_anchor
+  subject: cavity_floor
+- kind: is_anchor
+  subject: microwave_body
+- kind: 'on'
+  subject: droid
+  reference: floor
+- kind: rotate_around_solution
+  subject: droid
+  params:
+    yaw_rad: 0.0
+- kind: 'on'
+  subject: mug
+  reference: counter
+- kind: position_limits_box
+  subject: mug
+  params:
+    x_limits:
+    - 4.65
+    - 4.7
+    y_limits:
+    - -2.15
+    - -2.1
+- kind: position_limits_box
+  subject: droid
+  params:
+    x_limits:
+    - 4.05
+    - 4.09
+    y_limits:
+    - -1.92
+    - -1.88
+- kind: face_to
+  subject: mug
+  reference: droid
+task:
+  composition: parallel
+  description: Lift the red mug from the counter and place it inside the open microwave.
+  subtasks:
+  - kind: PickAndPlaceTask
+    params:
+      pick_up_object: mug
+      destination_location: microwave_body
+      destination_object: microwave_body
+      background_scene: kitchen
+      placement_consecutive_steps: 15
+  - kind: ObjectInTask
+    params:
+      object: mug
+      target: microwave_body
+      linear_velocity_threshold: 0.003
+      angular_velocity_threshold: 0.05
+      consecutive_success_steps: 15
+      contact_force_threshold: 0.1
+      minimum_contained_fraction: 1.0
+env_name: kitchen_bench_lightwheel_mug_counter_to_microwave_l_shaped_scandinavian
+env_cfg_override:
+  scene:
+    microwave:
+      actuators:
+        disc_drag:
+          _target_: isaaclab.actuators.ImplicitActuatorCfg
+          joint_names_expr:
+          - Disc001_joint
+          stiffness: 1000.0
+          damping: 100.0
+          joint_effort_limit: 100.0
+    contact_sensor_mug:
+      filter_prim_paths_expr: &id001
+      - '{ENV_REGEX_NS}/lightwheel_kitchen_l_shaped_scandinavian/microwave_right_group/Microwave039'
+      - '{ENV_REGEX_NS}/lightwheel_kitchen_l_shaped_scandinavian/microwave_right_group/Microwave039_Disc001'
+    contact_sensor_mug_in_microwave_body:
+      filter_prim_paths_expr: *id001
+  events:
+    microwave_joints:
+      params:
+        reset_joint_targets: true
+  task_progress:
+    desired_subtask_success_state:
+    - true
+    - true

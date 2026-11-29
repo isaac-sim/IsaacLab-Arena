@@ -249,6 +249,10 @@ To shorten only the banana in bowl ``pi0.5`` Run to four episodes:
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      experiment_cfg.runs.banana_in_bowl_pi0.rollout_limit.num_episodes=4
 
+Set ``experiment_runner.device=cpu`` to run simulation with CPU physics. The default is
+``cuda:0``. This process-wide setting overrides every Run's ``environment_builder.device``
+and is passed to the runner's ``--device`` argument. Policy servers retain their own GPU settings.
+
 Of particular note is the ability to override the way the experiment is executed.
 Overrides prefixed with ``osmo.`` set the workflow's scheduling and per-Run resources. The most
 common ones are:

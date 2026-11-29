@@ -17,7 +17,7 @@ from __future__ import annotations
 import torch
 
 from isaaclab.scene import InteractiveScene
-from isaaclab.utils.math import quat_apply, subtract_frame_transforms
+from isaaclab.utils.math import combine_frame_transforms, quat_apply, subtract_frame_transforms
 
 import isaaclab_arena.environments.arena_world_scene_access as scene_access
 from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg
@@ -40,7 +40,7 @@ class ArenaWorld:
     def get_pose_w(self, scene_key: str) -> torch.Tensor:
         """Return the world-frame pose of a rigid-object root link, articulation root link, or scene extra.
 
-        A scene extra configured by ArticulationBodyReferenceCfg returns its articulation body's link pose.
+        A scene extra configured by ArticulationBodyReferenceCfg follows its body, including its fixed frame offset.
         The tensor has shape (num_envs, 7), with each pose ordered as
         (x, y, z, qx, qy, qz, qw).
         """
@@ -61,6 +61,11 @@ class ArenaWorld:
             scene_extra_cfg = getattr(scene.cfg, scene_key)
             if isinstance(scene_extra_cfg, ArticulationBodyReferenceCfg):
                 T_W_F = self.get_body_pose_w(scene_extra_cfg.articulation_name, scene_extra_cfg.body_name)
+                if scene_extra_cfg.T_B_F is not None:
+                    T_W_B = T_W_F
+                    T_B_F = scene_extra_cfg.T_B_F.to_tensor(T_W_B.device).expand(scene.num_envs, -1)
+                    t_W_F, q_W_F = combine_frame_transforms(T_W_B[:, :3], T_W_B[:, 3:], T_B_F[:, :3], T_B_F[:, 3:])
+                    T_W_F = torch.cat((t_W_F, q_W_F), dim=-1)
             else:
                 pose_reader = self._get_scene_extra_pose_reader(scene, scene_key)
                 T_W_F = pose_reader.get_pose_w()
