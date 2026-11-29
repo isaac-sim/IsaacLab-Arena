@@ -16,8 +16,8 @@ container, on another GPU, or on another machine.
    │ env.step ◄─ action ◄─ chunk replay ◄──┼─────────── │  {"actions": (H, D)} │
    └───────────────────────────────────────┘  response  └──────────────────────┘
 
-Arena includes clients for Cosmos (``CosmosRemotePolicy``), π0 and π0.5 from OpenPI
-(``Pi0RemotePolicy``), GR00T (``Gr00tRemoteClosedloopPolicy``), and DreamZero
+Arena includes clients for Cosmos (``CosmosRemotePolicy``), FLUX 3 Action
+(``FluxRemotePolicy``), π0 and π0.5 from OpenPI (``Pi0RemotePolicy``), GR00T (``Gr00tRemoteClosedloopPolicy``), and DreamZero
 (``DreamZeroRemotePolicy``). The :doc:`OpenPI <../../quickstart/running_a_real_policy/openpi>`
 and :doc:`GR00T <../../quickstart/running_a_real_policy/gr00t>` quickstarts start a server and
 run its client end to end.
@@ -26,7 +26,7 @@ run its client end to end.
 How the client works
 --------------------
 
-The Cosmos and OpenPI clients share one implementation,
+The Cosmos, FLUX Action and OpenPI clients share one implementation,
 `remote_policy_base.py <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena/policy/remote_policy_base.py>`__,
 which separates *what* is sent from *how* it is sent.
 
@@ -71,6 +71,14 @@ The Cosmos client's ``policy_variant`` selects which released Cosmos3 DROID chec
 or ``cosmos3_nano`` (`Cosmos3-Nano-Policy-DROID <https://huggingface.co/nvidia/Cosmos3-Nano-Policy-DROID>`_).
 The variant also sets the client's default ``open_loop_horizon`` (16 for Edge, 32 for Nano) and the
 server's prompt format (structured JSON for Edge, plain text for Nano), following each model card.
+
+The FLUX client is served by
+`FLUX 3 Action DROID <https://huggingface.co/black-forest-labs/flux-3-action-droid>`_ through
+``flux-action serve-robolab``, which accepts the same request as the Cosmos DROID adapter sends.
+``isaaclab_arena_policies/isaaclab_arena_flux/docker/run_flux_server.sh`` builds and runs a server
+image with the FP8r package and its encoders baked in; it fits a 32 GB GPU next to Isaac Sim. Building
+the image needs an ``HF_TOKEN`` whose account has accepted the licences of ``flux-3-action-droid``
+and ``flux-3-action-base``.
 
 GR00T and DreamZero servers use their own protocols, so Arena keeps their native clients. Both
 still implement ``PolicyBase``, and the runners treat them like any other policy. GR00T also

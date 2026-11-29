@@ -1,0 +1,123 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# The 18 robolab tasks not in robolab_20_tasks_flux.yaml (the tasks of robolab_18_tasks_pi0_and_cosmos.yaml),
+# each run with the FLUX 3 Action DROID policy (18 runs, 20 parallel environments each).
+# Values under shared are used by every Run below.
+# A Run only needs to list what is different; its values override the shared ones.
+# To change a shared value for every Run on the command line:
+# - with experiment_runner.py, use shared.<path>=<value>
+# - with osmo/submit_arena_experiment.py, use experiment_cfg.shared.<path>=<value>
+shared:
+  environment:
+    enable_cameras: true
+  environment_builder:
+    num_envs: 20
+  rollout_limit:
+    num_episodes: 100
+  variations:
+    droid_abs_joint_pos:
+      camera_extrinsics_wrist_camera:
+        enabled: false
+        sampler_cfg:
+          low: [-0.05, -0.05, -0.05]
+          high: [0.05, 0.05, 0.05]
+
+runs:
+
+  apple_and_yogurt_in_bowl_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/apple_and_yogurt_in_bowl.yaml
+    policy: &flux_policy
+      type: isaaclab_arena_flux.policy.flux_remote_policy.FluxRemotePolicy
+      flux_embodiment_adapter: droid
+      policy_device: cuda:0
+      remote_host: 127.0.0.1
+      remote_port: 8000
+
+  bagels_on_plate_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/bagels_on_plate.yaml
+    policy: *flux_policy
+
+  banana_then_rubiks_cube_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/banana_then_rubiks_cube.yaml
+    policy: *flux_policy
+
+  bbq_sauce_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/bbq_sauce_in_bin.yaml
+    policy: *flux_policy
+
+  black_items_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/black_items_in_bin.yaml
+    policy: *flux_policy
+
+  clear_organic_objects_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/clear_organic_objects.yaml
+    policy: *flux_policy
+
+  clutter_plastic_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/clutter_plastic.yaml
+    policy: *flux_policy
+
+  clutter_pumpkin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/clutter_pumpkin.yaml
+    policy: *flux_policy
+
+  condiments_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/condiments_in_bin.yaml
+    policy: *flux_policy
+
+  electronics_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/electronics_in_bin.yaml
+    policy: *flux_policy
+
+  hammers_in_left_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/hammers_in_left_bin.yaml
+    policy: *flux_policy
+
+  mustard_in_right_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/mustard_in_right_bin.yaml
+    policy: *flux_policy
+
+  non_hammer_tools_in_right_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/non_hammer_tools_in_right_bin.yaml
+    policy: *flux_policy
+
+  rubiks_cube_and_banana_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/rubiks_cube_and_banana.yaml
+    policy: *flux_policy
+
+  rubiks_cube_then_banana_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/rubiks_cube_then_banana.yaml
+    policy: *flux_policy
+
+  small_pumpkin_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/small_pumpkin_in_bin.yaml
+    policy: *flux_policy
+
+  smaller_object_butter_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/smaller_object_butter_in_bin.yaml
+    policy: *flux_policy
+
+  throw_away_snacks_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/throw_away_snacks.yaml
+    policy: *flux_policy

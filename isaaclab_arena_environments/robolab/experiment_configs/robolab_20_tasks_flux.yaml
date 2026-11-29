@@ -1,0 +1,133 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# 20 single-subtask robolab tasks (the tasks of robolab_20_tasks_pi0_and_cosmos.yaml), each run with the
+# FLUX 3 Action DROID policy (20 runs, 20 parallel environments each).
+# Values under shared are used by every Run below.
+# A Run only needs to list what is different; its values override the shared ones.
+# To change a shared value for every Run on the command line:
+# - with experiment_runner.py, use shared.<path>=<value>
+# - with osmo/submit_arena_experiment.py, use experiment_cfg.shared.<path>=<value>
+shared:
+  environment:
+    enable_cameras: true
+  environment_builder:
+    num_envs: 20
+  rollout_limit:
+    num_episodes: 100
+  variations:
+    droid_abs_joint_pos:
+      camera_extrinsics_wrist_camera:
+        enabled: false
+        sampler_cfg:
+          low: [-0.05, -0.05, -0.05]
+          high: [0.05, 0.05, 0.05]
+
+runs:
+
+  banana_in_bowl_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/banana_in_bowl.yaml
+    policy: &flux_policy
+      type: isaaclab_arena_flux.policy.flux_remote_policy.FluxRemotePolicy
+      flux_embodiment_adapter: droid
+      policy_device: cuda:0
+      remote_host: 127.0.0.1
+      remote_port: 8000
+
+  banana_on_plate_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/banana_on_plate.yaml
+    policy: *flux_policy
+
+  big_pumpkin_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/big_pumpkin_in_bin.yaml
+    policy: *flux_policy
+
+  bowl_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/bowl_in_bin.yaml
+    policy: *flux_policy
+
+  butter_above_raisin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/butter_above_raisin.yaml
+    policy: *flux_policy
+
+  canned_food_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/canned_food_in_bin.yaml
+    policy: *flux_policy
+
+  clamp_in_right_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/clamp_in_right_bin.yaml
+    policy: *flux_policy
+
+  coffee_pot_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/coffee_pot_in_bin.yaml
+    policy: *flux_policy
+
+  food_packing_1_boxes_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/food_packing_1_boxes.yaml
+    policy: *flux_policy
+
+  food_packing_1_cans_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/food_packing_1_cans.yaml
+    policy: *flux_policy
+
+  larger_object_raisin_box_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/larger_object_raisin_box_in_bin.yaml
+    policy: *flux_policy
+
+  marker_in_mug_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/marker_in_mug.yaml
+    policy: *flux_policy
+
+  mouse_on_keyboard_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/mouse_on_keyboard.yaml
+    policy: *flux_policy
+
+  mustard_above_raisin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/mustard_above_raisin.yaml
+    policy: *flux_policy
+
+  mustard_in_left_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/mustard_in_left_bin.yaml
+    policy: *flux_policy
+
+  rubiks_cube_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/rubiks_cube.yaml
+    policy: *flux_policy
+
+  sauce_bottles_crate_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/sauce_bottles_crate.yaml
+    policy: *flux_policy
+
+  smartphone_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/smartphone_in_bin.yaml
+    policy: *flux_policy
+
+  throw_away_apple_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/throw_away_apple.yaml
+    policy: *flux_policy
+
+  toy_in_bin_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/toy_in_bin.yaml
+    policy: *flux_policy

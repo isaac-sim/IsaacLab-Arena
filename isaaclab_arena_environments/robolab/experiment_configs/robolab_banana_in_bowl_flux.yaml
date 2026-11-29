@@ -1,0 +1,30 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Runs the robolab banana-in-bowl task with the FLUX 3 Action DROID policy.
+# Start the server first: isaaclab_arena_policies/isaaclab_arena_flux/docker/run_flux_server.sh
+# Values under shared are used by every Run below.
+# To change a shared value for every Run on the command line:
+# - with experiment_runner.py, use shared.<path>=<value>
+# - with osmo/submit_arena_experiment.py, use experiment_cfg.shared.<path>=<value>
+shared:
+  environment:
+    enable_cameras: true
+  environment_builder:
+    num_envs: 10
+  rollout_limit:
+    num_episodes: 10
+
+runs:
+
+  banana_in_bowl_flux:
+    environment:
+      type: isaaclab_arena_environments/robolab/tasks/banana_in_bowl.yaml
+    policy:
+      type: isaaclab_arena_flux.policy.flux_remote_policy.FluxRemotePolicy
+      flux_embodiment_adapter: droid
+      policy_device: cuda:0
+      remote_host: 127.0.0.1
+      remote_port: 8000
