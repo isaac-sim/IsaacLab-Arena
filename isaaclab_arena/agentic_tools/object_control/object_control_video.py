@@ -32,6 +32,38 @@ def configure_video(env_cfg, output: Path) -> None:
     ]
 
 
+def configure_camera_videos(env_cfg, output: Path) -> None:
+    """Append RGB sensor recordings near 15 FPS without changing camera resolution."""
+    from dataclasses import fields
+
+    from isaaclab.envs.utils.video_recorder_cfg import VideoRecorderCfg
+    from isaaclab.sensors import CameraCfg
+
+    step_dt = env_cfg.sim.dt * env_cfg.decimation
+    frame_stride = max(1, round(1.0 / (15 * step_dt)))
+    frame_dt = step_dt * frame_stride
+    clip_steps = max(1, round(5.0 / frame_dt)) * frame_stride
+    camera_names = [
+        field.name
+        for field in fields(env_cfg.scene)
+        if isinstance(getattr(env_cfg.scene, field.name), CameraCfg)
+        and "rgb" in getattr(env_cfg.scene, field.name).data_types
+    ]
+    assert camera_names, "Camera recording requires RGB embodiment cameras"
+    for name in camera_names:
+        env_cfg.video_recorders.append(
+            VideoRecorderCfg(
+                source=f"sensor:{name}:rgb",
+                output_dir=str(output / "camera_video"),
+                output_filename_prefix=name,
+                fps=1.0 / frame_dt,
+                video_length=clip_steps,
+                video_interval=clip_steps,
+                frame_stride=frame_stride,
+            )
+        )
+
+
 def overlay_progress_banner(frame, progress: dict):
     """Draw recipe progress without changing pixels below the banner."""
     import numpy as np

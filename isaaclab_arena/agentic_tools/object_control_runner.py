@@ -79,7 +79,7 @@ def main() -> None:
     app_args, _ = parser.parse_known_args(original_cli_args)
     _assert_runner_args(app_args)
     # Load RTX/Replicator for Lab's Kit recorder without adding scene cameras.
-    if not app_args.no_record:
+    if not app_args.no_record or app_args.record_camera_video:
         app_args.enable_cameras = True
 
     startup_started = time.perf_counter()
@@ -91,6 +91,8 @@ def main() -> None:
                 args, hydra_overrides = parser.parse_known_args(original_cli_args)
                 assert_hydra_overrides(hydra_overrides, parser)
                 _assert_runner_args(args)
+                if args.record_camera_video:
+                    args.enable_cameras = True
                 recipe = load_object_control_recipe(args.commands, require_runtime_commands=not args.follow_commands)
                 builder = get_arena_builder_from_cli(args, hydra_overrides=hydra_overrides)
                 assert builder.resolved_physics_backend is PhysicsBackend.PHYSX, "object_control_runner requires PhysX"
@@ -125,6 +127,11 @@ def _add_runner_args(parser: argparse.ArgumentParser) -> None:
     group.add_argument("--output", type=Path, default=Path("artifacts/object_control"))
     group.add_argument("--follow_commands", action="store_true", help="Wait for commands appended to the JSONL file.")
     group.add_argument("--no_record", action="store_true", help="Do not capture viewport video or marker images.")
+    group.add_argument(
+        "--record_camera_video",
+        action="store_true",
+        help="Record RGB embodiment cameras at their configured resolution.",
+    )
     group.add_argument("--allow_incomplete", action="store_true", help="Write a report without requiring task success.")
 
 
@@ -176,6 +183,13 @@ def _run_recipe(builder, args: argparse.Namespace, recipe: ObjectControlRecipe) 
         from isaaclab_arena.agentic_tools.object_control.object_control_video import configure_video
 
         configure_video(env_cfg, args.output)
+    if args.record_camera_video:
+        from isaaclab_arena.agentic_tools.object_control.object_control_video import configure_camera_videos
+
+        configure_camera_videos(env_cfg, args.output)
+        # The sensor recorders sample RGB directly at 15 Hz. Force control does not consume
+        # camera observations, so avoid copying three native images on every 120 Hz step.
+        env_cfg.observations.camera_obs = None
     with Timer("scene_loading"):
         env = builder.make_registered(env_cfg, env_kwargs)
     try:

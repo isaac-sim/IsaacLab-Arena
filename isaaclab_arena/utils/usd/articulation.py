@@ -97,10 +97,15 @@ def adjust_prismatic_joint_positions_for_spawn_scale(
             continue
         stage = joint_prim.GetStage()
         body0_paths = UsdPhysics.Joint(joint_prim).GetBody0Rel().GetTargets()
-        body0_prim = stage.GetPrimAtPath(body0_paths[0]) if body0_paths else stage.GetDefaultPrim()
+        body0_path = body0_paths[0].pathString if body0_paths else None
+        body0_path, local_0 = _joint_frame_in_body(stage, body0_path, _joint_local_frame(joint_prim, index=0))
+        body0_prim = stage.GetPrimAtPath(body0_path) if body0_path else stage.GetDefaultPrim()
         body0_scale = get_prim_scale_in_spawned_asset(body0_prim, spawn_scale)
-        assert np.allclose(body0_scale, body0_scale[0]), f"Prismatic joint '{name}' requires a uniform scale."
-        usd_joint_pos[name] = position / body0_scale[0]
+        axis_J = np.array(_AXIS_VECTORS[UsdPhysics.PrismaticJoint(joint_prim).GetAxisAttr().Get() or "X"])
+        axis_B = axis_J @ local_0[:3, :3]
+        axis_scale = np.linalg.norm(axis_B * body0_scale)
+        assert axis_scale > 0.0, f"Prismatic joint '{name}' has a zero-length scaled axis."
+        usd_joint_pos[name] = position / axis_scale
     return usd_joint_pos
 
 
@@ -150,7 +155,11 @@ def compute_posed_prim_world_deltas(
         assert prim, f"Joint references a missing prim: {path}"
         rest_transforms[path] = np.array(xform_cache.GetLocalToWorldTransform(prim), dtype=np.float64)
     posed_transforms = _propagate_joint_motion(edges, rest_transforms)
-    return {path: np.linalg.inv(rest_transforms[path]) @ posed for path, posed in posed_transforms.items()}
+    deltas = {path: np.linalg.inv(rest_transforms[path]) @ posed for path, posed in posed_transforms.items()}
+    for edge in edges:
+        # Keep the target path available to callers that inspect a joint's authored relationship.
+        deltas[edge.child_target] = deltas[edge.child]
+    return deltas
 
 
 def resolve_prim_world_delta(prim_path: str, body_deltas: Mapping[str, np.ndarray]) -> np.ndarray | None:
@@ -172,6 +181,9 @@ class _JointEdge:
 
     child: str
     """Prim path of the joint's body1."""
+
+    child_target: str
+    """Authored body1 relationship target, which may be below the rigid body."""
 
     motion: np.ndarray
     """Row-vector 4x4 mapping the child joint frame into the parent joint frame."""
@@ -205,16 +217,41 @@ def _joint_edges(
             motion = _joint_motion(prim, joint_pos_by_path[joint_path])
         else:
             motion = np.eye(4)
+        child_target = child
+        parent, local_0 = _joint_frame_in_body(prim.GetStage(), parent, _joint_local_frame(prim, index=0))
+        child, local_1 = _joint_frame_in_body(prim.GetStage(), child, _joint_local_frame(prim, index=1))
         edges.append(
             _JointEdge(
                 parent=parent if parent is not None else "",
                 child=child,
+                child_target=child_target,
                 motion=motion,
-                local_0=_joint_local_frame(prim, index=0),
-                local_1=_joint_local_frame(prim, index=1),
+                local_0=local_0,
+                local_1=local_1,
             )
         )
     return edges
+
+
+def _joint_frame_in_body(
+    stage: Usd.Stage, target_path: str | None, local_frame: np.ndarray
+) -> tuple[str | None, np.ndarray]:
+    """Express a joint frame in its owning rigid body, accounting for a descendant target's scale."""
+    if target_path is None:
+        return target_path, local_frame
+    target = stage.GetPrimAtPath(target_path)
+    body = target
+    while body and not body.HasAPI(UsdPhysics.RigidBodyAPI):
+        body = body.GetParent()
+    if not body or body == target:
+        return target_path, local_frame
+    cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+    # Row-vector T_B_T maps from the target's frame T into the body's frame B.
+    T_B_T = np.array(cache.GetLocalToWorldTransform(target) * cache.GetLocalToWorldTransform(body).GetInverse())
+    rotation_B_T = np.array(Gf.Matrix4d().SetRotate(Gf.Transform(Gf.Matrix4d(T_B_T.tolist())).GetRotation()))
+    frame_B = local_frame @ rotation_B_T
+    frame_B[3, :3] = (local_frame[3] @ T_B_T)[:3]
+    return body.GetPath().pathString, frame_B
 
 
 def _propagate_joint_motion(
@@ -230,13 +267,24 @@ def _propagate_joint_motion(
     root_paths = [edge.parent for edge in edges if edge.parent not in child_paths]
     assert root_paths, "articulation has no root body: every body is a joint child, so it is fully cyclic"
 
+    # Physics poses are rigid. Keep each target's authored scale on its geometry, and scale joint
+    # offsets separately. A joint may target a scaled mesh beneath its owning rigid body.
+    rigid_transforms: dict[str, np.ndarray] = {"": np.eye(4)}
+    scale_transforms: dict[str, np.ndarray] = {"": np.eye(4)}
+    for path, rest in rest_transforms.items():
+        rotation = Gf.Transform(Gf.Matrix4d(rest.tolist())).GetRotation()
+        rigid = np.array(Gf.Matrix4d().SetRotate(rotation), dtype=np.float64)
+        rigid[3, :3] = rest[3, :3]
+        rigid_transforms[path] = rigid
+        scale_transforms[path] = rest @ np.linalg.inv(rigid)
+
     posed: dict[str, np.ndarray] = {}
     queue: list[tuple[str, np.ndarray]] = []
     for path in dict.fromkeys(root_paths):
         # A world-attached joint has no body0 prim, so its parent frame is the stage origin.
-        parent_world = rest_transforms[path] if path else np.eye(4)
+        parent_world = rigid_transforms[path]
         if path:
-            posed[path] = parent_world
+            posed[path] = rest_transforms[path]
         queue.append((path, parent_world))
 
     while queue:
@@ -247,8 +295,19 @@ def _propagate_joint_motion(
             # PhysX also poses a spanning tree and enforces the remaining joint as a constraint.
             if edge.child in posed:
                 continue
-            child_world = np.linalg.inv(edge.local_1) @ edge.motion @ edge.local_0 @ parent_world
-            posed[edge.child] = child_world
+            parent_scale = scale_transforms[parent_path]
+            child_scale = scale_transforms[edge.child]
+            local_0 = edge.local_0.copy()
+            local_1 = edge.local_1.copy()
+            local_0[3, :3] = local_0[3, :3] @ parent_scale[:3, :3]
+            local_1[3, :3] = local_1[3, :3] @ child_scale[:3, :3]
+            motion = edge.motion.copy()
+            distance = np.linalg.norm(motion[3, :3])
+            if distance > 0.0:
+                axis_B = (motion[3, :3] / distance) @ local_0[:3, :3]
+                motion[3, :3] *= np.linalg.norm(axis_B @ parent_scale[:3, :3])
+            child_world = np.linalg.inv(local_1) @ motion @ local_0 @ parent_world
+            posed[edge.child] = child_scale @ child_world
             queue.append((edge.child, child_world))
     return posed
 

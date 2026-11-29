@@ -304,7 +304,15 @@ def compute_world_aligned_bounding_box_relative_to_prim_origin(
     # Compute the world-space bounding box of the prim
     purpose = get_bounds_purpose(prim)
     bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), includedPurposes=[purpose])
-    bbox = bbox_cache.ComputeWorldBound(prim)
+    analytic_types = (UsdGeom.Cube, UsdGeom.Sphere, UsdGeom.Cylinder, UsdGeom.Capsule, UsdGeom.Cone)
+    if any(prim.IsA(geometry_type) for geometry_type in analytic_types):
+        # Some imported colliders carry a stale extent in addition to their analytic dimensions.
+        # PhysX uses the dimensions, so support bounds must use those same dimensions.
+        extent = UsdGeom.Boundable.ComputeExtentFromPlugins(UsdGeom.Boundable(prim), Usd.TimeCode.Default())
+        transform = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+        bbox = Gf.BBox3d(Gf.Range3d(Gf.Vec3d(*extent[0]), Gf.Vec3d(*extent[1])), transform)
+    else:
+        bbox = bbox_cache.ComputeWorldBound(prim)
     bbox_range = bbox.ComputeAlignedBox()
     assert not bbox_range.IsEmpty(), f"Prim '{prim_path}' has no {purpose}-purpose geometry."
 

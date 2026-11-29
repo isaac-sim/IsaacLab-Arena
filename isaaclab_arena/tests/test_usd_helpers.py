@@ -11,6 +11,35 @@ HEADLESS = True
 EPS = 1e-4
 
 
+def _test_analytic_support_bounds_ignore_stale_extent(simulation_app) -> bool:
+    """Support bounds match the collider's dimensions even if its imported extent is stale."""
+    import numpy as np
+
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+    from isaaclab_arena.utils.usd.helpers import compute_world_aligned_bounding_box_relative_to_prim_origin
+
+    stage = Usd.Stage.CreateInMemory()
+    cube = UsdGeom.Cube.Define(stage, "/shelf")
+    cube.GetSizeAttr().Set(2.0)
+    cube.GetExtentAttr().Set([Gf.Vec3f(-0.1), Gf.Vec3f(0.1)])
+    cube.AddTranslateOp().Set(Gf.Vec3d(0.2, 0.3, 1.1))
+    cube.AddScaleOp().Set(Gf.Vec3f(0.1, 0.2, 0.005))
+    UsdPhysics.CollisionAPI.Apply(cube.GetPrim())
+    bounds = compute_world_aligned_bounding_box_relative_to_prim_origin(stage, "/shelf")
+    np.testing.assert_allclose(bounds.min_point.numpy()[0], [-0.1, -0.2, -0.005], atol=1e-7)
+    np.testing.assert_allclose(bounds.max_point.numpy()[0], [0.1, 0.2, 0.005], atol=1e-7)
+    # Inspection must not repair or mutate the source asset.
+    assert cube.GetExtentAttr().Get()[1] == Gf.Vec3f(0.1)
+    return True
+
+
+def test_analytic_support_bounds_ignore_stale_extent():
+    assert run_function_with_persistent_simulation_app(
+        _test_analytic_support_bounds_ignore_stale_extent, headless=HEADLESS
+    )
+
+
 def _write_cube_asset_usd(
     path: pathlib.Path,
     cube_size: float,

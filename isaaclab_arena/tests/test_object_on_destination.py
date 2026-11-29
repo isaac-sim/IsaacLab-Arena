@@ -263,6 +263,22 @@ def _check_object_on_destination(
     assert arena_world.centroid_queries == ["object"] * 3
     assert arena_world.mean_linear_velocity_queries == ["object", "object", "object"]
 
+    # A bowl can rest entirely on a drain or share support between the drain and basin floor.
+    T_W_O[:, :3] = torch.tensor([0.0, 0.0, 0.2])
+    object_root_linear_velocity_w.zero_()
+    support_forces_W = torch.tensor([
+        [[0.0, 0.0, 0.0], [0.0, 0.0, 0.2]],
+        [[0.1, 0.0, 0.06], [-0.1, 0.0, 0.06]],
+        [[0.2, 0.0, 0.0], [-0.2, 0.0, 0.0]],
+        [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+    ])
+    sensor_data = env.scene["contact_sensor"].data
+    sensor_data.force_matrix_w = RuntimeBufferDouble(support_forces_W[:, None, :, :])
+    # Support from an unfiltered body, such as the robot, must not count.
+    sensor_data.net_forces_w = RuntimeBufferDouble(torch.tensor([[[0.0, 0.0, 10.0]]]).expand(4, 1, 3))
+    result = spatial.object_on_destination(env, **predicate_parameters)
+    torch.testing.assert_close(result, torch.tensor([True, True, False, False]))
+
 
 def _check_pick_and_place_deformable_skips_contact_sensor(pick_and_place_task_type, object_type) -> None:
     """Check that deformable pick-and-place omits contact sensors."""

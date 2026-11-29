@@ -204,6 +204,42 @@ def test_place_upright_mug_condition():
     assert result, f"Test {_test_place_upright_mug_condition.__name__} failed"
 
 
+def _test_kitchen_objects_upright_ignores_yaw(simulation_app):
+    import math
+    from types import SimpleNamespace
+
+    import warp as wp
+
+    from isaaclab_arena.assets.object_library import (
+        BbqSauceBottleHopeRobolab,
+        MilkCartonHopeRobolab,
+        MustardYcbRobolab,
+        TomatoSoupCanYcbRobolab,
+    )
+    from isaaclab_arena.tasks.place_upright_task import PlaceUprightTask
+
+    # An arbitrary label direction is valid; excessive tilt and inversion are not.
+    q_W_O = torch.tensor([
+        [0.0, 0.0, math.sin(1.0), math.cos(1.0)],
+        [math.sin(0.1), 0.0, 0.0, math.cos(0.1)],
+        [math.sin(0.2), 0.0, 0.0, math.cos(0.2)],
+        [1.0, 0.0, 0.0, 0.0],
+    ])
+    for asset_type in (BbqSauceBottleHopeRobolab, MilkCartonHopeRobolab, MustardYcbRobolab, TomatoSoupCanYcbRobolab):
+        asset = asset_type()
+        task = PlaceUprightTask(asset, orientation_threshold=0.25)
+        env = SimpleNamespace(
+            scene={asset.name: SimpleNamespace(data=SimpleNamespace(root_quat_w=wp.from_torch(q_W_O)))}
+        )
+        predicate = task.get_termination_cfg().success[0].predicate_sequence[0]
+        assert predicate(env).tolist() == [True, True, False, False]
+    return True
+
+
+def test_kitchen_objects_upright_ignores_yaw():
+    assert run_function_with_persistent_simulation_app(_test_kitchen_objects_upright_ignores_yaw, headless=True)
+
+
 if __name__ == "__main__":
     test_place_upright_mug_single()
     test_place_upright_mug_multi()

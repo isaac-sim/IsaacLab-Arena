@@ -41,6 +41,9 @@ class ExperimentRunnerTaskCfg(TaskCfg):
     image: str = DEFAULT_EXPERIMENT_RUNNER_IMAGE
     """Container image that runs the Arena Experiment."""
 
+    device: str = "cuda:0"
+    """Process-wide simulation device passed to the Experiment Runner."""
+
     record_camera_video: bool = True
     """Record one mp4 per (env, camera, episode) from each Run's camera observations."""
 
@@ -77,6 +80,8 @@ class ExperimentRunnerTask(BaseTask):
         assert isinstance(experiment_cfg, ArenaExperimentCfg)
         assert timeout_seconds is None or timeout_seconds > 0, "Experiment Runner timeout must be positive"
         self.experiment_cfg = deepcopy(experiment_cfg)
+        for run_cfg in self.experiment_cfg.runs.values():
+            run_cfg.environment_builder.device = task_cfg.device
         self.published_output_url = published_output_url
         self.timeout_seconds = timeout_seconds
 
@@ -119,6 +124,8 @@ class ExperimentRunnerTask(BaseTask):
             "--viz",
             "none",
             "--enable_cameras",
+            "--device",
+            self.task_cfg.device,
         ]
         if self.task_cfg.record_camera_video:
             experiment_runner_command_arguments.append("--record_camera_video")

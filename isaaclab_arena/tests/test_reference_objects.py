@@ -267,6 +267,102 @@ def _drawer_reference(
     )
 
 
+def _test_articulation_descendant_reference(simulation_app, tmp_path, joint_type, spawn_scale, expected_t, bounds):
+    from types import SimpleNamespace
+
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+    from isaaclab_arena.assets.object import Object
+    from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg, ObjectReference
+    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena.environments.arena_world import ArenaWorld
+
+    usd_path = tmp_path / "support.usda"
+    _write_scaled_drawer_articulation(usd_path, joint_type)
+    stage = Usd.Stage.Open(str(usd_path))
+    support = UsdGeom.Mesh.Define(stage, "/Asset/Cabinet/Drawer/Support")
+    support.CreatePointsAttr([
+        (-0.1, -0.05, -0.025),
+        (0.1, -0.05, -0.025),
+        (0.1, 0.05, -0.025),
+        (-0.1, 0.05, -0.025),
+        (-0.1, -0.05, 0.025),
+        (0.1, -0.05, 0.025),
+        (0.1, 0.05, 0.025),
+        (-0.1, 0.05, 0.025),
+    ])
+    support.CreateFaceVertexCountsAttr([4] * 6)
+    support.CreateFaceVertexIndicesAttr([0, 3, 2, 1, 4, 5, 6, 7, 0, 1, 5, 4, 1, 2, 6, 5, 2, 3, 7, 6, 3, 0, 4, 7])
+    support.AddTranslateOp().Set(Gf.Vec3d(0.2, 0.05, 0.1))
+    support.AddRotateZOp().Set(90)
+    support.CreateExtentAttr([Gf.Vec3f(-0.1, -0.05, -0.025), Gf.Vec3f(0.1, 0.05, 0.025)])
+    UsdPhysics.CollisionAPI.Apply(support.GetPrim())
+    stage.GetRootLayer().Save()
+    cabinet = Object(
+        name="cabinet",
+        usd_path=str(usd_path),
+        object_type=ObjectType.ARTICULATION,
+        scale=(spawn_scale, spawn_scale, spawn_scale),
+    )
+    cabinet.object_cfg.init_state.joint_pos = {"drawer_joint": 0.3 if joint_type == "prismatic" else np.pi / 2}
+    reference = ObjectReference(
+        name="support",
+        prim_path="{ENV_REGEX_NS}/cabinet/Cabinet/Drawer/Support",
+        parent_asset=cabinet,
+        object_type=ObjectType.BASE,
+    )
+    cfg = reference.object_cfg
+    assert isinstance(cfg, ArticulationBodyReferenceCfg)
+    assert cfg.body_name == "Drawer"
+    assert cfg.T_B_F.position_xyz == pytest.approx(np.array([0.4, 0.1, 0.2]) * spawn_scale)
+    assert cfg.T_B_F.rotation_xyzw == pytest.approx((0, 0, 2**-0.5, 2**-0.5))
+    assert reference.get_initial_pose().position_xyz == pytest.approx(expected_t)
+    bounds_W = reference.get_world_bounding_box()
+    torch.testing.assert_close(bounds_W.min_point, torch.tensor([bounds[0]]), atol=1e-6, rtol=0)
+    torch.testing.assert_close(bounds_W.max_point, torch.tensor([bounds[1]]), atol=1e-6, rtol=0)
+
+    T_W_B = torch.tensor([[1, 2, 3, 0, 0, 0, 1], [5, 6, 7, 0, 0, 2**-0.5, 2**-0.5]])
+    data = SimpleNamespace(body_names=["Drawer"], body_link_pose_w=SimpleNamespace(torch=T_W_B[:, None, :]))
+    scene = SimpleNamespace(
+        num_envs=2,
+        rigid_objects={},
+        articulations={"cabinet": SimpleNamespace(data=data)},
+        extras={"support": object()},
+        cfg=SimpleNamespace(support=cfg),
+    )
+    world = ArenaWorld(scene)
+    expected_t_W = T_W_B[:, :3] + spawn_scale * torch.tensor([[0.4, 0.1, 0.2], [-0.1, 0.4, 0.2]])
+    T_W_F = world.get_pose_w("support")
+    torch.testing.assert_close(T_W_F[:, :3], expected_t_W)
+    expected_q_W_F = torch.tensor([[0, 0, 2**-0.5, 2**-0.5], [0, 0, 1, 0]])
+    torch.testing.assert_close(torch.abs((T_W_F[:, 3:] * expected_q_W_F).sum(-1)), torch.ones(2))
+    data.body_link_pose_w.torch[:, :, 2] += 0.5
+    expected_t_W[:, 2] += 0.5
+    torch.testing.assert_close(world.get_pose_w("support")[:, :3], expected_t_W)
+    return True
+
+
+@pytest.mark.parametrize(
+    "joint_type,spawn_scale,expected_t,bounds",
+    [
+        ("prismatic", 1.0, (0.9, 0.1, 0.2), ((0.8, -0.1, 0.15), (1.0, 0.3, 0.25))),
+        ("prismatic", 0.5, (0.6, 0.05, 0.1), ((0.55, -0.05, 0.075), (0.65, 0.15, 0.125))),
+        ("revolute", 1.0, (0.1, 0.4, 0.2), ((-0.1, 0.3, 0.15), (0.3, 0.5, 0.25))),
+    ],
+)
+def test_articulation_descendant_reference(tmp_path, joint_type, spawn_scale, expected_t, bounds):
+    """A support inside a moving body keeps its scaled offset at reset and during live motion."""
+    assert run_function_with_persistent_simulation_app(
+        _test_articulation_descendant_reference,
+        headless=HEADLESS,
+        tmp_path=tmp_path,
+        joint_type=joint_type,
+        spawn_scale=spawn_scale,
+        expected_t=expected_t,
+        bounds=bounds,
+    )
+
+
 def _test_articulation_reference_graph_construction(
     simulation_app, tmp_path: pathlib.Path, reference_class_name: str, affordance_params: dict, joint_positions
 ) -> bool:
@@ -484,20 +580,22 @@ def _test_articulation_link_reference_keeps_its_authored_pose_with_every_joint_a
 ) -> bool:
     from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg
 
-    # The drawer joint targets a collider scaled relative to the drawer, which posing cannot move rigidly.
+    # A scaled collider target must preserve the body's rest pose and its joint travel.
     (tmp_path / "closed").mkdir()
     (tmp_path / "open").mkdir()
     closed_drawer = _drawer_reference(tmp_path / "closed", "prismatic", 0.0, collider_scale=0.5)
 
     assert isinstance(closed_drawer.object_cfg, ArticulationBodyReferenceCfg)
     assert closed_drawer.get_initial_pose().position_xyz == pytest.approx((0.2, 0.0, 0.0))
-    with pytest.raises(AssertionError, match="scaled relative to its body"):
-        _drawer_reference(tmp_path / "open", "prismatic", 0.3, collider_scale=0.5)
+    open_drawer = _drawer_reference(tmp_path / "open", "prismatic", 0.3, collider_scale=0.5)
+    assert isinstance(open_drawer.object_cfg, ArticulationBodyReferenceCfg)
+    assert open_drawer.get_initial_pose().position_xyz == pytest.approx((0.5, 0.0, 0.0))
+    assert open_drawer.get_initial_pose().rotation_xyzw == pytest.approx((0.0, 0.0, 0.0, 1.0))
     return True
 
 
 def test_articulation_link_reference_keeps_its_authored_pose_with_every_joint_at_zero(tmp_path: pathlib.Path):
-    """With every joint at zero a link reference keeps its authored pose, even where posing a joint would fail."""
+    """A scaled joint target preserves the authored rest pose and applies the requested travel."""
     assert run_function_with_persistent_simulation_app(
         _test_articulation_link_reference_keeps_its_authored_pose_with_every_joint_at_zero,
         headless=HEADLESS,

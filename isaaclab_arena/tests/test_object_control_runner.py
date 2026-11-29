@@ -257,7 +257,13 @@ def test_run_recipe_closes_environment_when_execution_fails(monkeypatch):
     with pytest.raises(RuntimeError, match="recipe failed"):
         object_control_runner._run_recipe(
             builder,
-            Namespace(no_record=True, follow_commands=False, output=output_dir, allow_incomplete=False),
+            Namespace(
+                no_record=True,
+                record_camera_video=False,
+                follow_commands=False,
+                output=output_dir,
+                allow_incomplete=False,
+            ),
             recipe,
         )
 
@@ -447,6 +453,28 @@ def test_lab_recording_preserves_simulation_time(tmp_path, physics_dt, decimatio
         assert reader.get_meta_data()["duration"] == pytest.approx(6.0, abs=0.01)
     assert video.frames == round(6 / video.frame_dt)
     assert (tmp_path / "video_progress.json").exists()
+
+
+def test_camera_recording_keeps_native_resolution_and_viewport(tmp_path):
+    from dataclasses import make_dataclass
+
+    from isaaclab.sensors import CameraCfg
+
+    from isaaclab_arena.agentic_tools.object_control.object_control_video import (
+        configure_camera_videos,
+        configure_video,
+    )
+
+    camera = CameraCfg(prim_path="/World/Camera", height=720, width=1280, data_types=["rgb"])
+    scene = make_dataclass("Scene", [("camera", CameraCfg)])(camera)
+    cfg = SimpleNamespace(sim=SimpleNamespace(dt=1 / 120), decimation=1, scene=scene)
+    configure_video(cfg, tmp_path)
+    configure_camera_videos(cfg, tmp_path)
+    assert camera.height == 720 and camera.width == 1280
+    assert [recorder.source for recorder in cfg.video_recorders] == ["visualizer:kit", "sensor:camera:rgb"]
+    recorder = cfg.video_recorders[1]
+    assert recorder.frame_stride * cfg.sim.dt == pytest.approx(1 / recorder.fps)
+    assert recorder.video_length * cfg.sim.dt == pytest.approx(5.0)
 
 
 def test_failed_recipe_flushes_lab_video_and_diagnostics(tmp_path):
