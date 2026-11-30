@@ -1,6 +1,6 @@
 **Controls**
 
-The movement and rotation keys use the robot base frame. Forward points away from the base,
+The movement and rotation keys use the robot base frame. Forward is the direction the robot faces,
 left is the robot's left as it faces forward, and up is vertical.
 
 .. list-table::
