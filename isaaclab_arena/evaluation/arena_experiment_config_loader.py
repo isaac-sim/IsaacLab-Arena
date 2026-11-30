@@ -11,6 +11,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from isaaclab_arena.hydra.typed_experiment_loader import build_typed_experiment
+from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 from isaaclab_arena.utils.class_path import import_class_from_path
 
 if TYPE_CHECKING:
@@ -35,8 +37,6 @@ def load_arena_experiment_from_config_file(
     Returns:
         The loaded, typed Experiment configuration with the process device applied.
     """
-    from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
-
     return build_arena_experiment_cfg(read_untyped_experiment(experiment_config_path, overrides), device=device)
 
 
@@ -50,8 +50,6 @@ def build_arena_experiment_cfg(untyped_experiment: dict[str, Any], *, device: st
     Returns:
         The typed Experiment configuration with the process device applied.
     """
-    from isaaclab_arena.hydra.typed_experiment_loader import build_typed_experiment
-
     experiment_cfg = build_typed_experiment(
         untyped_experiment,
         environment_cfg_types=_registered_environment_cfg_types(),
