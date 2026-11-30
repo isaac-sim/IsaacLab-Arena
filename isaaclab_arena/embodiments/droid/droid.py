@@ -65,15 +65,8 @@ _DROID_ROBOT_PRIM = RobotPrimSpec(
 )
 """DROID robot USD and prim layout for the on-stand compose.
 
-``franka_robotiq_2f_85_flattened_v2.usd`` differs from ``franka_robotiq_2f_85_flattened.usd`` only in how the
-Robotiq 2F-85 gripper authors collision. The original applies the collision schemas of its 11 collision groups to
-Xform prims; v2 moves those Physics and PhysX schemas and their attributes onto each group's child mesh. Collision
-geometry, joints, and appearance are unchanged. As a result:
-
-- Newton's USD importer, which builds no shape from an Xform collider, creates the gripper's shapes, so the Newton
-  Warp renderer draws the gripper under PhysX and the Newton spawn no longer needs to move the schemas.
-- PhysX applies the masses authored on the gripper meshes, about 0.85 kg for the gripper (the real 2F-85 is about
-  0.9 kg), instead of deriving them from the default density, about 0.43 kg.
+The Robotiq 2F-85 gripper in this USD authors its collision schemas on its meshes rather than on Xform groups, so
+Newton creates the gripper's shapes and PhysX applies the masses authored on the gripper meshes.
 """
 _DROID_STAND_PRIM = StandPrimSpec(
     stand_usd_path=f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/robots/franka_stand_grey.usda",
@@ -160,7 +153,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             _DROID_STAND_PRIM,
             stand_height_m=stand_height_m,
             stand_footprint_xy_m=self.stand_footprint_xy_m,
-            output_basename="droid_franka_robotiq_on_stand",
+            output_basename="droid_franka_robotiq_v2_on_stand",
         )
         self.action_config = None
         self.camera_config = DroidCameraCfg()
@@ -653,8 +646,6 @@ def spawn_newton_droid(
     from isaaclab_newton.sim.schemas import MujocoCollisionCfg, MujocoRigidBodyPropertiesCfg
     from pxr import Sdf, Usd, UsdGeom, UsdPhysics
 
-    from isaaclab_arena.utils.usd.helpers import move_collision_schemas_to_meshes
-
     prim = spawn_from_usd.__wrapped__(
         prim_path,
         spawner_cfg,
@@ -662,7 +653,6 @@ def spawn_newton_droid(
         orientation=orientation,
         **kwargs,
     )
-    move_collision_schemas_to_meshes(prim)
     schemas.modify_rigid_body_properties(
         prim_path,
         MujocoRigidBodyPropertiesCfg(gravcomp=1.0),

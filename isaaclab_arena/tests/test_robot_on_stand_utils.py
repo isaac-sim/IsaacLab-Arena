@@ -145,7 +145,7 @@ def _test_droid_on_stand_usd_compose(simulation_app) -> bool:
             _DROID_ROBOT_PRIM,
             _DROID_STAND_PRIM,
             stand_height_m=_DROID_STAND_PRIM.stand_default_height,
-            output_basename="droid_franka_robotiq_on_stand",
+            output_basename="droid_franka_robotiq_v2_on_stand",
             check_orient_180z=True,
         )
 
@@ -153,7 +153,7 @@ def _test_droid_on_stand_usd_compose(simulation_app) -> bool:
             _DROID_ROBOT_PRIM,
             _DROID_STAND_PRIM,
             stand_height_m=_CUSTOM_DROID_STAND_HEIGHT_M,
-            output_basename="droid_franka_robotiq_on_stand",
+            output_basename="droid_franka_robotiq_v2_on_stand",
         )
         assert custom_usd != default_usd
         assert (
@@ -169,7 +169,7 @@ def _test_droid_on_stand_usd_compose(simulation_app) -> bool:
             _DROID_STAND_PRIM,
             stand_height_m=_DROID_STAND_PRIM.stand_default_height,
             stand_footprint_xy_m=_CUSTOM_DROID_STAND_FOOTPRINT_XY_M,
-            output_basename="droid_franka_robotiq_on_stand",
+            output_basename="droid_franka_robotiq_v2_on_stand",
         )
         assert custom_footprint_usd != default_usd
         default_xy = _stand_world_xy_m(Usd.Stage.Open(default_usd), _DROID_ROBOT_PRIM.stand_prim_path)
@@ -188,7 +188,7 @@ def _test_droid_on_stand_usd_compose(simulation_app) -> bool:
             _DROID_STAND_PRIM,
             stand_height_m=_DROID_STAND_PRIM.stand_default_height,
             stand_footprint_xy_m=(_CUSTOM_DROID_STAND_FOOTPRINT_XY_M[0] + 1e-4, 0.65),
-            output_basename="droid_franka_robotiq_on_stand",
+            output_basename="droid_franka_robotiq_v2_on_stand",
         )
         assert nearby_footprint_usd != custom_footprint_usd
 
@@ -198,7 +198,7 @@ def _test_droid_on_stand_usd_compose(simulation_app) -> bool:
                 _DROID_ROBOT_PRIM,
                 _DROID_STAND_PRIM,
                 stand_height_m=_DROID_STAND_PRIM.stand_default_height,
-                output_basename="droid_franka_robotiq_on_stand",
+                output_basename="droid_franka_robotiq_v2_on_stand",
             )
             == default_usd
         )
