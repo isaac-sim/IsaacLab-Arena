@@ -790,9 +790,37 @@ surface mesh. A volume deformable also needs a tetrahedral simulation mesh, so I
 calls fTetWild during scene creation when it cannot find an existing <code class="docutils literal notranslate"><span class="pre">UsdGeom.TetMesh</span></code>.
 This on-the-fly conversion is nondeterministic between process launches and may produce
 different node counts or connectivity. Demonstration datasets include the initial nodal
-state, which can be restored only into the same topology. If deterministic topology is
-required, including for recording and replay, pre-generate a USD containing a
-<code class="docutils literal notranslate"><span class="pre">UsdGeom.TetMesh</span></code> and use that asset instead.</p>
+state, which can be restored only into the same topology. Seeding the environment does
+not make this conversion repeatable: the current <code class="docutils literal notranslate"><span class="pre">pytetwild</span></code> wrapper exposes no random
+seed parameter.</p>
+<p>Before recording demonstrations, bake the desired cube <strong>once</strong> into a USD containing a
+<code class="docutils literal notranslate"><span class="pre">UsdGeom.TetMesh</span></code>. Run the command for your backend from the repository root in your
+activated Arena runtime, before changing the object library:</p>
+<div class="sd-tab-set docutils">
+<input checked="checked" id="sd-tab-item-4" name="sd-tab-set-2" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-4">
+Newton</label><div class="sd-tab-content docutils">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/assets/preprocessing/export_deformable_mesh.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--asset<span class="w"> </span>deformable_cube_newton<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--output<span class="w"> </span>/absolute/path/to/deformable_cube_newton.usda
+</pre></div>
+</div>
+</div>
+<input id="sd-tab-item-5" name="sd-tab-set-2" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-5">
+PhysX</label><div class="sd-tab-content docutils">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/assets/preprocessing/export_deformable_mesh.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--asset<span class="w"> </span>deformable_cube_physx<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--output<span class="w"> </span>/absolute/path/to/deformable_cube_physx.usda
+</pre></div>
+</div>
+</div>
+</div>
+<p>Next, edit <code class="docutils literal notranslate"><span class="pre">isaaclab_arena/assets/deformable_object_library.py</span></code> to load the generated USD file.
+In <code class="docutils literal notranslate"><span class="pre">DeformableCubeNewton</span></code> and <code class="docutils literal notranslate"><span class="pre">DeformableCubePhysx</span></code>, change <code class="docutils literal notranslate"><span class="pre">spawner_cfg</span></code> to use
+<code class="docutils literal notranslate"><span class="pre">UsdFileCfg</span></code>, set <code class="docutils literal notranslate"><span class="pre">usd_path</span></code> to the generated file’s path, and remove <code class="docutils literal notranslate"><span class="pre">size</span></code> and
+<code class="docutils literal notranslate"><span class="pre">edge_refinement</span></code>, which <code class="docutils literal notranslate"><span class="pre">UsdFileCfg</span></code> does not accept. Record new demonstrations
+using this USD; matching node counts alone do not make earlier procedural recordings compatible.</p>
 </div>
 </section>
 <section id="evaluate-with-openpi">
@@ -803,8 +831,8 @@ required, including for recording and replay, pre-generate a USD containing a
 </div>
 <p>Then evaluate four parallel environments for 16 completed episodes:</p>
 <div class="sd-tab-set docutils">
-<input checked="checked" id="sd-tab-item-4" name="sd-tab-set-2" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-4">
+<input checked="checked" id="sd-tab-item-6" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-6">
 Newton</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy<span class="w"> </span><span class="se">\</span>
@@ -822,8 +850,8 @@ This small stochastic run validates the workflow.</p>
 </pre></div>
 </div>
 </div>
-<input id="sd-tab-item-5" name="sd-tab-set-2" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-5">
+<input id="sd-tab-item-7" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-7">
 PhysX</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy<span class="w"> </span><span class="se">\</span>
