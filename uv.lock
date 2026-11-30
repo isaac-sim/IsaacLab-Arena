@@ -1595,7 +1595,7 @@ wheels = [
 
 [[package]]
 name = "isaaccapture"
-version = "1.7.68a1"
+version = "1.7.118rc1"
 source = { registry = "https://pypi.nvidia.com/" }
 dependencies = [
     { name = "isaacteleop", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -1603,7 +1603,7 @@ dependencies = [
     { name = "pyyaml", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
 wheels = [
-    { url = "https://pypi.nvidia.com/isaaccapture/isaaccapture-1.7.68a1-cp312-cp312-manylinux_2_35_x86_64.whl", hash = "sha256:1c1cada052031941af0b23945c6cee566f6a925e43eefdd6c98b30343212222a" },
+    { url = "https://pypi.nvidia.com/isaaccapture/isaaccapture-1.7.118rc1-cp312-cp312-manylinux_2_35_x86_64.whl", hash = "sha256:973521e66f12a77ec68d2bfadff680a4694016e4dfdd9f1a5a82482a9608ca14" },
 ]
 
 [package.optional-dependencies]
@@ -1621,6 +1621,7 @@ retargeters = [
     { name = "pin", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "pyyaml", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "scipy", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "six", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "torch", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
 ui = [
@@ -1629,7 +1630,7 @@ ui = [
 
 [[package]]
 name = "isaaclab"
-version = "47.1.0"
+version = "47.2.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab" }
 
 [[package]]
@@ -1693,10 +1694,11 @@ isaaclab-from-source = [
     { name = "isaaclab-contrib", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-dev", extra = ["isaacsim", "mimic", "ov", "rerun", "rsl-rl", "teleop"], marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-experimental", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "isaaclab-isaacsim", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-mimic", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "isaaclab-neural", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-newton", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-ov", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
-    { name = "isaaclab-physx", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-ppisp", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-rl", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-tasks", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -1762,10 +1764,11 @@ isaaclab-from-source = [
     { name = "isaaclab-contrib", editable = "submodules/IsaacLab/source/isaaclab_contrib" },
     { name = "isaaclab-dev", extras = ["isaacsim", "ov", "mimic", "teleop", "rsl-rl", "rerun"], editable = "submodules/IsaacLab" },
     { name = "isaaclab-experimental", editable = "submodules/IsaacLab/source/isaaclab_experimental" },
+    { name = "isaaclab-isaacsim", editable = "submodules/IsaacLab/source/isaaclab_isaacsim" },
     { name = "isaaclab-mimic", editable = "submodules/IsaacLab/source/isaaclab_mimic" },
+    { name = "isaaclab-neural", editable = "submodules/IsaacLab/source/isaaclab_neural" },
     { name = "isaaclab-newton", editable = "submodules/IsaacLab/source/isaaclab_newton" },
     { name = "isaaclab-ov", editable = "submodules/IsaacLab/source/isaaclab_ov" },
-    { name = "isaaclab-physx", editable = "submodules/IsaacLab/source/isaaclab_physx" },
     { name = "isaaclab-ppisp", editable = "submodules/IsaacLab/source/isaaclab_ppisp" },
     { name = "isaaclab-rl", editable = "submodules/IsaacLab/source/isaaclab_rl" },
     { name = "isaaclab-tasks", editable = "submodules/IsaacLab/source/isaaclab_tasks" },
@@ -1785,16 +1788,16 @@ source = { editable = "submodules/IsaacLab/source/isaaclab_assets" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-contrib", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "isaaclab-isaacsim", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-newton", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
-    { name = "isaaclab-physx", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" },
     { name = "isaaclab-contrib", editable = "submodules/IsaacLab/source/isaaclab_contrib" },
+    { name = "isaaclab-isaacsim", editable = "submodules/IsaacLab/source/isaaclab_isaacsim" },
     { name = "isaaclab-newton", editable = "submodules/IsaacLab/source/isaaclab_newton" },
-    { name = "isaaclab-physx", editable = "submodules/IsaacLab/source/isaaclab_physx" },
 ]
 
 [[package]]
@@ -1830,9 +1833,10 @@ dependencies = [
     { name = "isaaclab-assets", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-contrib", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-experimental", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "isaaclab-isaacsim", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "isaaclab-neural", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-newton", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-ov", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
-    { name = "isaaclab-physx", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-ppisp", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-rl", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-tasks", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -1862,10 +1866,11 @@ dependencies = [
     { name = "requests", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "resolve-robotics-uri-py", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "rich", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
-    { name = "rsl-rl-lib", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "rsl-rl-lib-extras", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "scipy", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "starlette", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "tensorboard", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "tensordict", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "torch", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "torchvision", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "tqdm", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -1899,7 +1904,7 @@ rerun = [
     { name = "rerun-sdk", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
 rsl-rl = [
-    { name = "rsl-rl-lib", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "rsl-rl-lib-extras", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
 teleop = [
     { name = "dex-retargeting", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -1927,6 +1932,7 @@ requires-dist = [
     { name = "fast-simplification", specifier = ">=0.1.11" },
     { name = "filelock" },
     { name = "flaky", marker = "extra == 'test'" },
+    { name = "fovi", marker = "extra == 'fovi'", specifier = ">=2.7" },
     { name = "gitpython", specifier = ">=3.1.60" },
     { name = "gym", marker = "extra == 'rl-games'" },
     { name = "gymnasium", specifier = ">=1.2.0" },
@@ -1935,18 +1941,22 @@ requires-dist = [
     { name = "hydra-core", specifier = ">=1.4.0rc2" },
     { name = "imgui-bundle", specifier = ">=1.92.5" },
     { name = "ipywidgets", marker = "extra == 'mimic'", specifier = ">=8.1.5" },
-    { name = "isaaccapture", extras = ["retargeters", "ui", "cloudxr"], marker = "sys_platform == 'linux' and extra == 'teleop'", specifier = "==1.7.68a1" },
+    { name = "isaaccapture", extras = ["ovxr", "desktop-mirror"], marker = "platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'ovxr'" },
+    { name = "isaaccapture", extras = ["retargeters", "ui", "cloudxr"], marker = "sys_platform == 'linux' and extra == 'teleop'", specifier = "==1.7.118rc1" },
     { name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" },
     { name = "isaaclab-assets", editable = "submodules/IsaacLab/source/isaaclab_assets" },
     { name = "isaaclab-contrib", editable = "submodules/IsaacLab/source/isaaclab_contrib" },
+    { name = "isaaclab-dev", extras = ["ov", "teleop"], marker = "platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'ovxr'" },
     { name = "isaaclab-dev", extras = ["sb3", "skrl", "rl-games", "rsl-rl", "viser", "rerun", "ov"], marker = "extra == 'all'" },
     { name = "isaaclab-dev", extras = ["test"], marker = "extra == 'dev'" },
     { name = "isaaclab-experimental", editable = "submodules/IsaacLab/source/isaaclab_experimental" },
+    { name = "isaaclab-fovi", marker = "extra == 'fovi'", editable = "submodules/IsaacLab/source/isaaclab_fovi" },
+    { name = "isaaclab-isaacsim", editable = "submodules/IsaacLab/source/isaaclab_isaacsim" },
     { name = "isaaclab-mimic", marker = "extra == 'mimic'", editable = "submodules/IsaacLab/source/isaaclab_mimic" },
     { name = "isaaclab-mimic", marker = "extra == 'teleop'", editable = "submodules/IsaacLab/source/isaaclab_mimic" },
+    { name = "isaaclab-neural", editable = "submodules/IsaacLab/source/isaaclab_neural" },
     { name = "isaaclab-newton", editable = "submodules/IsaacLab/source/isaaclab_newton" },
     { name = "isaaclab-ov", editable = "submodules/IsaacLab/source/isaaclab_ov" },
-    { name = "isaaclab-physx", editable = "submodules/IsaacLab/source/isaaclab_physx" },
     { name = "isaaclab-ppisp", editable = "submodules/IsaacLab/source/isaaclab_ppisp" },
     { name = "isaaclab-rl", editable = "submodules/IsaacLab/source/isaaclab_rl" },
     { name = "isaaclab-tasks", editable = "submodules/IsaacLab/source/isaaclab_tasks" },
@@ -1960,26 +1970,27 @@ requires-dist = [
     { name = "jinja2" },
     { name = "junitparser", marker = "extra == 'test'" },
     { name = "lazy-loader", specifier = ">=0.4" },
-    { name = "leapp", marker = "extra == 'leapp'", specifier = "==0.7.2" },
+    { name = "leapp", marker = "extra == 'leapp'", specifier = "==0.8.1" },
     { name = "matplotlib", specifier = ">=3.10.3" },
     { name = "meshio", specifier = ">=5.3.5" },
     { name = "moviepy", marker = "extra == 'video'", specifier = ">=1.0.3,<2.0.0.dev0" },
     { name = "myst-parser", marker = "extra == 'dev'" },
     { name = "newton", extras = ["optix"], marker = "extra == 'optix'" },
     { name = "newton", extras = ["sim"], git = "https://github.com/newton-physics/newton.git?rev=d31603ff5e8389d1d6b2a5daef6ea2cb074c26ff" },
+    { name = "newton-neural", marker = "extra == 'newton-neural'", git = "https://github.com/newton-physics/newton-neural.git?rev=06da4d2a604f3dbb48127a9010c41511cdd37a32" },
     { name = "newton-usd-schemas", specifier = ">=0.5.0" },
     { name = "numba", specifier = ">=0.63.1" },
     { name = "numpy", specifier = ">=2" },
     { name = "numpydantic", marker = "extra == 'rlinf'", specifier = ">=1.7.0" },
     { name = "onnx", specifier = ">=1.18.0" },
     { name = "open3d", marker = "(python_full_version < '3.13' and platform_machine != 'aarch64') or (python_full_version < '3.13' and sys_platform != 'linux')", specifier = ">=0.19.0" },
-    { name = "ovphysx", marker = "extra == 'ov'", specifier = "==0.7.0.74035321", index = "https://pypi.org/simple" },
-    { name = "ovphysx", marker = "extra == 'ovphysx'", specifier = "==0.7.0.74035321", index = "https://pypi.org/simple" },
-    { name = "ovrtx", marker = "extra == 'ov'", specifier = "==0.6.0.1791947691", index = "https://pypi.org/simple" },
-    { name = "ovrtx", marker = "extra == 'ovrtx'", specifier = "==0.6.0.1791947691", index = "https://pypi.org/simple" },
-    { name = "ovstage", marker = "extra == 'ov'", specifier = "==0.3.0.1791986420", index = "https://pypi.org/simple" },
-    { name = "ovstage", marker = "extra == 'ovphysx'", specifier = "==0.3.0.1791986420", index = "https://pypi.org/simple" },
-    { name = "ovstage", marker = "extra == 'ovrtx'", specifier = "==0.3.0.1791986420", index = "https://pypi.org/simple" },
+    { name = "ovphysx", marker = "extra == 'ov'", specifier = "==0.8.0.43443703471", index = "https://pypi.org/simple" },
+    { name = "ovphysx", marker = "extra == 'ovphysx'", specifier = "==0.8.0.43443703471", index = "https://pypi.org/simple" },
+    { name = "ovrtx", marker = "extra == 'ov'", specifier = "==0.7.0.1794596436", index = "https://pypi.org/simple" },
+    { name = "ovrtx", marker = "extra == 'ovrtx'", specifier = "==0.7.0.1794596436", index = "https://pypi.org/simple" },
+    { name = "ovstage", marker = "extra == 'ov'", specifier = "==0.4.0.1794520352", index = "https://pypi.org/simple" },
+    { name = "ovstage", marker = "extra == 'ovphysx'", specifier = "==0.4.0.1794520352", index = "https://pypi.org/simple" },
+    { name = "ovstage", marker = "extra == 'ovrtx'", specifier = "==0.4.0.1794520352", index = "https://pypi.org/simple" },
     { name = "ovstorage", specifier = "==0.3.0", index = "https://pypi.org/simple" },
     { name = "packaging" },
     { name = "pandas", marker = "extra == 'rlinf'" },
@@ -2009,8 +2020,8 @@ requires-dist = [
     { name = "rich", marker = "extra == 'sb3'" },
     { name = "rl-games", marker = "extra == 'rl-games'", git = "https://github.com/isaac-sim/rl_games.git?rev=5cf4f9ff07e9a01bbefd167cf19b6804b294b51c" },
     { name = "robomimic", marker = "sys_platform == 'linux' and extra == 'mimic'", git = "https://github.com/ARISE-Initiative/robomimic.git?rev=v0.4.0" },
-    { name = "rsl-rl-lib", specifier = "==5.5.1" },
-    { name = "rsl-rl-lib", marker = "extra == 'rsl-rl'", specifier = "==5.5.1" },
+    { name = "rsl-rl-lib-extras", specifier = "==6.0.0.2" },
+    { name = "rsl-rl-lib-extras", marker = "extra == 'rsl-rl'", specifier = "==6.0.0.2" },
     { name = "scipy", specifier = ">=1.18.0" },
     { name = "skrl", extras = ["jax"], marker = "extra == 'skrl-jax'", specifier = ">=2.1.1" },
     { name = "skrl", extras = ["torch", "warp"], marker = "extra == 'skrl'", specifier = ">=2.1.1" },
@@ -2028,6 +2039,7 @@ requires-dist = [
     { name = "standard-distutils", marker = "extra == 'rl-games'" },
     { name = "starlette", specifier = ">=1.3.1" },
     { name = "tensorboard" },
+    { name = "tensordict", specifier = ">=0.10.0" },
     { name = "timm", marker = "extra == 'rlinf'", specifier = ">=1.0.14" },
     { name = "tinyobjloader", marker = "extra == 'importers'", specifier = "==2.0.0rc13" },
     { name = "torch", specifier = "==2.11.0", index = "https://download.pytorch.org/whl/cu130" },
@@ -2045,11 +2057,11 @@ requires-dist = [
     { name = "wandb", marker = "extra == 'wandb'", specifier = ">=0.13.11" },
     { name = "warp-lang", specifier = "==1.17.0" },
 ]
-provides-extras = ["tetrahedralization", "video", "optix", "importers", "test", "dev", "sb3", "skrl", "skrl-jax", "rl-games", "wandb", "rsl-rl", "torchrl", "viser", "rerun", "isaacsim", "ov", "ovphysx", "ovrtx", "mimic", "teleop", "rlinf", "leapp", "all"]
+provides-extras = ["tetrahedralization", "video", "optix", "newton-neural", "importers", "test", "dev", "sb3", "skrl", "skrl-jax", "rl-games", "wandb", "rsl-rl", "torchrl", "viser", "rerun", "isaacsim", "ov", "ovphysx", "ovrtx", "mimic", "teleop", "ovxr", "rlinf", "leapp", "fovi", "all"]
 
 [[package]]
 name = "isaaclab-experimental"
-version = "3.0.0"
+version = "3.1.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_experimental" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2061,6 +2073,17 @@ requires-dist = [
     { name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" },
     { name = "isaaclab-newton", editable = "submodules/IsaacLab/source/isaaclab_newton" },
 ]
+
+[[package]]
+name = "isaaclab-isaacsim"
+version = "13.2.0"
+source = { editable = "submodules/IsaacLab/source/isaaclab_isaacsim" }
+dependencies = [
+    { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" }]
 
 [[package]]
 name = "isaaclab-mimic"
@@ -2080,8 +2103,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "isaaclab-neural"
+version = "0.0.0"
+source = { editable = "submodules/IsaacLab/source/isaaclab_neural" }
+dependencies = [
+    { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "isaaclab-newton", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" },
+    { name = "isaaclab-newton", editable = "submodules/IsaacLab/source/isaaclab_newton" },
+]
+
+[[package]]
 name = "isaaclab-newton"
-version = "18.0.0"
+version = "18.1.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_newton" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2092,7 +2130,7 @@ requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isa
 
 [[package]]
 name = "isaaclab-ov"
-version = "9.2.0"
+version = "9.2.1"
 source = { editable = "submodules/IsaacLab/source/isaaclab_ov" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2102,19 +2140,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" },
-    { name = "ovstage", specifier = "==0.3.0.1791986420" },
+    { name = "ovstage", specifier = "==0.4.0.1794520352" },
 ]
-
-[[package]]
-name = "isaaclab-physx"
-version = "13.1.0"
-source = { editable = "submodules/IsaacLab/source/isaaclab_physx" }
-dependencies = [
-    { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" }]
 
 [[package]]
 name = "isaaclab-ppisp"
@@ -2129,7 +2156,7 @@ requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isa
 
 [[package]]
 name = "isaaclab-rl"
-version = "5.4.0"
+version = "5.4.1"
 source = { editable = "submodules/IsaacLab/source/isaaclab_rl" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2146,7 +2173,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-tasks"
-version = "30.5.0"
+version = "31.0.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_tasks" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2189,7 +2216,7 @@ requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isa
 
 [[package]]
 name = "isaaclab-visualizers"
-version = "4.1.4"
+version = "4.1.5"
 source = { editable = "submodules/IsaacLab/source/isaaclab_visualizers" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -3961,7 +3988,7 @@ wheels = [
 
 [[package]]
 name = "ovphysx"
-version = "0.7.0.74035321"
+version = "0.8.0.43443703471"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ovstage", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -3969,21 +3996,21 @@ dependencies = [
     { name = "warp-lang", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c9/41/b5baeec7acfcdfaa152ecbaf2be0ed848f926dcb79bb35f97e7ee99363e4/ovphysx-0.7.0.74035321-py3-none-manylinux_2_35_x86_64.whl", hash = "sha256:763e29e158c841822b041ca83d2747d949c7453eb261fc77ed9ac0e7a1eca64c", size = 135831310, upload-time = "2026-10-15T18:50:23.611Z" },
+    { url = "https://files.pythonhosted.org/packages/91/99/4949b3d7d5b8e620d385100d1608d9fd7b462ce1af805fdb6f5700c28adc/ovphysx-0.8.0.43443703471-py3-none-manylinux_2_35_x86_64.whl", hash = "sha256:0b3186bae349e003a5e4e70641c2b349935ceb1d67342e2fcfe19960bab43ddd", size = 161284488, upload-time = "2026-11-13T21:01:15.459Z" },
 ]
 
 [[package]]
 name = "ovrtx"
-version = "0.6.0.1791947691"
+version = "0.7.0.1794596436"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/bd/3a/e4f8c74f2f3b5c2de6682e0bd4eeaa460811df0f49f5426e6e530a9fe1c1/ovrtx-0.6.0.1791947691.tar.gz", hash = "sha256:2c2895d48aeab7b16c2795e3389114cd973a2990ac334b739ec7e824f754903e", size = 23088, upload-time = "2026-10-15T05:49:20.493Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d7/e1/5262eeddd6780b0b7fb1ad0715ac0e472a43f3b854eec26f3f00cc5ea7e2/ovrtx-0.7.0.1794596436.tar.gz", hash = "sha256:09e6eff07c7842e6cd36be768518906ad4285887c7b31e47466a8d1e7bcc81f1", size = 23229, upload-time = "2026-11-14T02:40:41.518Z" }
 
 [[package]]
 name = "ovstage"
-version = "0.3.0.1791986420"
+version = "0.4.0.1794520352"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c8/d1/bebef33ec7c2fd2f7e776109092517b9ab2a4374fccca29b6c3351be77aa/ovstage-0.3.0.1791986420-py3-none-manylinux_2_35_x86_64.whl", hash = "sha256:35aa0c10c47549c495e65896356ce3b910041d2eaa602888f092f7e300586cf8", size = 66832291, upload-time = "2026-10-15T03:53:46.247Z" },
+    { url = "https://files.pythonhosted.org/packages/19/26/add7902c6f0d78358a736d4cd993cb1cfb6e5e627d0b4c3c9d90b14e8192/ovstage-0.4.0.1794520352-py3-none-manylinux_2_35_x86_64.whl", hash = "sha256:7473a79763af4f8fe8dc70cbd4d99468d822a8f96a0c58891c25801390958f0a", size = 62435549, upload-time = "2026-11-13T07:22:03.287Z" },
 ]
 
 [[package]]
@@ -4878,8 +4905,8 @@ wheels = [
 ]
 
 [[package]]
-name = "rsl-rl-lib"
-version = "5.5.1"
+name = "rsl-rl-lib-extras"
+version = "6.0.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "gitpython", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -4890,9 +4917,9 @@ dependencies = [
     { name = "tensordict", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "torch", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/97/0e/142a31e8124255ec9276516c49c6fbe1497f2146ea384a92b81d23e3c525/rsl_rl_lib-5.5.1.tar.gz", hash = "sha256:50129065b35c69735ea197343321145a400af8c1b5fe9a28116fdaf1890fab43", size = 68077, upload-time = "2026-09-09T11:28:51.656Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4f/44/17605bc86fb3fe14de6731078113a38a38b15d4771885d958fe95a6ce565/rsl_rl_lib_extras-6.0.0.2.tar.gz", hash = "sha256:e05f3cda1598f3463a880780645e97a12aa02a74e8978d51b182b829395994b9", size = 116268, upload-time = "2026-11-25T09:30:06.68Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f7/d3/0d4d446c61cb61377802c9e4366cfab8a6c378b9dbcaaad376dcc152c03c/rsl_rl_lib-5.5.1-py3-none-any.whl", hash = "sha256:bdb6382e21c62ddc2b47a37f39318486d0dfde234c7d446bfd42be482ecbd6ea", size = 100035, upload-time = "2026-09-09T11:28:50.331Z" },
+    { url = "https://files.pythonhosted.org/packages/72/b8/5b3b471d4b079fb6f1b89103e949459c31e73517e9fe8d197536f537f576/rsl_rl_lib_extras-6.0.0.2-py3-none-any.whl", hash = "sha256:0a122e27c1198514d18b8030204cac09c0860ae2e6816920791d9090c272b540", size = 158685, upload-time = "2026-11-25T09:30:05.466Z" },
 ]
 
 [[package]]

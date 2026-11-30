@@ -169,7 +169,6 @@ class GearInsertionTask(TaskBase):
                     task_terms.moved,
                     inputs={"root_com_vel_w": gear.root_com_vel_w},
                     params={"speed": ObjectMovedRateMetric(self.held_asset).object_velocity_threshold},
-                    log=True,
                     record=True,
                 ),
             },
