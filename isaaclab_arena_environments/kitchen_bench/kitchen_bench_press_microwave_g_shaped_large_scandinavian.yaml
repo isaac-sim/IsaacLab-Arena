@@ -158,3 +158,4 @@ task:
   - kind: PressButtonTask
     params:
       pressable_object: appliance
+      episode_length_s: 30.0

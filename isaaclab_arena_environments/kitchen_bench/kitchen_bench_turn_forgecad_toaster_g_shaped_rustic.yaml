@@ -117,3 +117,4 @@ task:
       turnable_object: appliance
       target_level: 1
       reset_level: -1
+      episode_length_s: 30.0

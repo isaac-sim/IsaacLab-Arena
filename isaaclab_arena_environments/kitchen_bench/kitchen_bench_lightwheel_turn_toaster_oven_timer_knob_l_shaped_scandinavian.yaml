@@ -66,3 +66,4 @@ task:
     params:
       turnable_object: toaster_timer
       target_level: 2
+      episode_length_s: 30.0
