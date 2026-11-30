@@ -181,7 +181,9 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
    Next, edit ``isaaclab_arena/assets/deformable_object_library.py`` to load the generated USD file.
    In ``DeformableCubeNewton`` and ``DeformableCubePhysx``, change ``spawner_cfg`` to use
-   ``UsdFileCfg`` and set ``usd_path`` to the generated file's path.
+   ``UsdFileCfg``, set ``usd_path`` to the generated file's path, and remove ``size`` and
+   ``edge_refinement``, which ``UsdFileCfg`` does not accept. Record new demonstrations
+   using this USD; matching node counts alone do not make earlier procedural recordings compatible.
 
 Evaluate with OpenPI
 --------------------

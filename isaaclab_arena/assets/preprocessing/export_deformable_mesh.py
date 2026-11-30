@@ -8,7 +8,8 @@
 Accepts procedural or USD-backed Arena assets with one volume simulation mesh and
 one visual mesh. Surface deformables are unsupported.
 Input is an AssetRegistry name, not a USD path.
-The output contains geometry only; source materials and textures are not copied.
+The output contains mesh geometry and generic collider metadata; source materials
+and textures are not copied.
 """
 
 import argparse
@@ -17,7 +18,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
-from isaaclab.app import AppLauncher
+from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
 
 if TYPE_CHECKING:
     from pxr import Sdf
@@ -48,7 +49,7 @@ def export_deformable_mesh(asset_name: str, output: Path) -> None:
     import isaaclab.sim as sim_utils
     from isaaclab_newton.physics import NewtonCfg, VBDSolverCfg
     from isaaclab_physx.physics import PhysxCfg
-    from pxr import Gf, Usd, UsdGeom
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
 
     from isaaclab_arena.assets.deformable_object import DeformableObject
     from isaaclab_arena.assets.registries import AssetRegistry
@@ -82,6 +83,8 @@ def export_deformable_mesh(asset_name: str, output: Path) -> None:
         tet.CreateSurfaceFaceVertexIndicesAttr(source_tet.GetSurfaceFaceVertexIndicesAttr().Get())
         tet.CreateOrientationAttr(source_tet.GetOrientationAttr().Get())
         tet.CreatePurposeAttr(UsdGeom.Tokens.guide)
+        # Identify the collider before USD spawners apply backend collision properties.
+        UsdPhysics.CollisionAPI.Apply(tet.GetPrim())
         source_mesh = UsdGeom.Mesh(surfaces[0])
         mesh = UsdGeom.Mesh.Define(stage, "/Deformable/visual")
         mesh.CreateFaceVertexCountsAttr(source_mesh.GetFaceVertexCountsAttr().Get())
@@ -112,11 +115,8 @@ def main() -> None:
     )
     parser.add_argument("--output", type=Path, required=True, help="New .usd or .usda file to create.")
     args = parser.parse_args()
-    app_launcher = AppLauncher({"headless": True})
-    try:
+    with SimulationAppContext(argparse.Namespace(headless=True)):
         export_deformable_mesh(args.asset, args.output.resolve())
-    finally:
-        app_launcher.app.close()
 
 
 if __name__ == "__main__":
