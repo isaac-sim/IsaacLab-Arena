@@ -5,6 +5,7 @@
 
 """Test loading Arena Experiments at the evaluation boundary."""
 
+import importlib
 import re
 import sys
 import yaml
@@ -350,6 +351,66 @@ def test_environment_type_rejects_a_factory_whose_name_is_taken(tmp_path, monkey
         "uses the name 'kitchen_pick_and_place', which is taken by"
         r" isaaclab_arena_environments\.kitchen_pick_and_place_environment\.KitchenPickAndPlaceEnvironment",
     )
+
+
+def test_external_environment_serializes_to_its_class_path(tmp_path, monkeypatch):
+    """Save the factory's class path, which a new process can load before anything registers the factory's name."""
+    environment_class_path = _write_external_factory_module(
+        tmp_path, monkeypatch, "serialized_external_environment_module", "serialized_external_environment"
+    )
+    config_path = _write_experiment_selecting_environment_type(tmp_path, environment_class_path)
+    experiment_cfg = load_arena_experiment_from_config_file(config_path, device="cuda:0")
+
+    serialized_experiment = serialize_arena_experiment_to_yaml(experiment_cfg)
+
+    serialized_runs = yaml.safe_load(serialized_experiment)["runs"]
+    assert serialized_runs["built_in"]["environment"]["type"] == "pick_and_place_maple_table"
+    assert serialized_runs["selected"]["environment"]["type"] == environment_class_path
+    serialized_path = tmp_path / "serialized_experiment.yaml"
+    serialized_path.write_text(serialized_experiment, encoding="utf-8")
+    assert load_arena_experiment_from_config_file(serialized_path, device="cuda:0") == experiment_cfg
+
+
+def test_serializer_rejects_a_nested_environment_factory(tmp_path, monkeypatch):
+    """Stop instead of writing a class path that the loader cannot import."""
+    _write_external_module(
+        tmp_path,
+        monkeypatch,
+        "nested_environment_factory_module",
+        """
+        from dataclasses import dataclass
+
+        from isaaclab_arena.assets.register import register_environment
+        from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg, ArenaEnvironmentFactory
+
+
+        @dataclass
+        class NestedEnvironmentCfg(ArenaEnvironmentCfg):
+            pass
+
+
+        class EnvironmentGroup:
+
+            @register_environment
+            class NestedEnvironment(ArenaEnvironmentFactory[NestedEnvironmentCfg]):
+                name = "nested_environment_factory"
+
+                def build(self, cfg):
+                    raise NotImplementedError
+        """,
+    )
+    nested_module = importlib.import_module("nested_environment_factory_module")
+    run_cfg = ArenaRunCfg(name="nested", environment=nested_module.NestedEnvironmentCfg(), policy=ZeroActionPolicyCfg())
+    experiment_cfg = ArenaExperimentCfg(runs={run_cfg.name: run_cfg}, name="experiment")
+
+    with pytest.raises(
+        AssertionError,
+        match=(
+            r"nested_environment_factory_module\.EnvironmentGroup\.NestedEnvironment cannot be imported as"
+            r" 'nested_environment_factory_module\.NestedEnvironment'"
+        ),
+    ):
+        serialize_arena_experiment_to_yaml(experiment_cfg)
 
 
 def test_experiment_runner_loads_typed_experiment_after_simulation_starts(monkeypatch):
