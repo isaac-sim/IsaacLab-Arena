@@ -1,16 +1,19 @@
 **Controls**
 
+The movement and rotation keys use the robot base frame. Forward points away from the base,
+left is the robot's left as it faces forward, and up is vertical.
+
 .. list-table::
    :widths: 60 40
    :header-rows: 1
 
    * - Action
      - Input
-   * - Move along the X axis
+   * - Move forward (+X) / back (-X)
      - ``W`` / ``S``
-   * - Move along the Y axis
+   * - Move left (+Y) / right (-Y)
      - ``A`` / ``D``
-   * - Move along the Z axis
+   * - Move up (+Z) / down (-Z)
      - ``Q`` / ``E``
    * - Rotate about the X axis
      - ``Z`` / ``X``
@@ -22,3 +25,9 @@
      - ``K``
    * - Reset the current attempt
      - ``R``
+
+.. note::
+
+   Start in the default external view to get oriented with the controls. If a wrist camera is
+   available, use it for close-up alignment. The keys always move the robot relative to the robot
+   base, regardless of the camera view.

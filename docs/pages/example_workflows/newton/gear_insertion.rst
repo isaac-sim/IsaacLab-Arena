@@ -85,7 +85,7 @@ Run a zero-action policy to preview the scene:
 
    python isaaclab_arena/evaluation/policy_runner.py \
      --policy_type zero_action \
-     --num_steps 1000 \
+     --num_episodes 1 \
      --num_envs 1 \
      --device cuda:0 \
      --viz kit \
@@ -95,8 +95,7 @@ Run a zero-action policy to preview the scene:
 You should see the DROID robot, the gear, and the peg assembly on the table. The simulation
 steps with zero actions so you can inspect the scene. Newton is selected automatically.
 
-The preview exits after 1,000 steps. Increase ``--num_steps`` for a longer preview, or press
-``Ctrl+C`` in the terminal to stop it. Finish the preview before starting recording.
+The preview exits automatically after one episode. Press ``Ctrl+C`` in the terminal to stop it early.
 
 .. image:: ../../../images/gear_insertion_env.png
    :align: center
@@ -158,7 +157,9 @@ The script exits after saving ``--num_demos`` successful demonstrations. Increas
 ``--num_demos`` to record more demonstrations, or press ``Ctrl+C`` in the terminal to stop earlier.
 
 .. note::
-  It may take a few seconds for the environment to reset after a successful demonstration as it saves the episode to the HDF5 dataset.
+
+   Saving a long demonstration can take a few minutes. The Isaac Sim window may appear unresponsive
+   while writing the HDF5 file. Force-quitting at this point can lose the recording.
 
 The recording options used here are:
 
