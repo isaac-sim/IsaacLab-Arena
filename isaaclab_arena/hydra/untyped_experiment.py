@@ -262,15 +262,12 @@ def _merge_shared_into_run(
 
 
 def _shared_values_inherited_by_run(shared_values: dict[str, Any], run_values: dict[str, Any]) -> dict[str, Any]:
-    """Return the shared values that a Run inherits: all of them, except the sections the Run replaces.
-
-    A Run replaces the shared ``rollout_limit`` by declaring its own, because a limit is one choice among exclusive
-    fields. A Run replaces the shared ``environment`` or ``policy`` by selecting another ``type``, because the shared
-    fields belong to the shared type.
-    """
+    """Return the shared values that a Run inherits, without the sections the Run replaces."""
     replaced_section_names = set()
+    # A limit is one choice among exclusive fields, so a Run's own limit replaces the shared one.
     if "rollout_limit" in run_values:
         replaced_section_names.add("rollout_limit")
+    # The shared environment and policy fields belong to the shared type, so a Run of another type replaces them.
     for section_name in ("environment", "policy"):
         shared_type = _section_type(shared_values, section_name)
         run_type = _section_type(run_values, section_name)
