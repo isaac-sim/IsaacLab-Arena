@@ -20,7 +20,7 @@ https://github.com/isaac-sim/IsaacLab/pull/8780. Allow Newton Warp with PhysX:
 2. isaaclab_arena/tests/test_arena_env_builder_cfg.py: in _test_builder_applies_camera_renderer(), expect PhysX to
    accept Newton Warp instead of raising.
 3. docs/pages/concepts/environment/physics_backend_selection.rst: say that Newton Warp renders with either backend.
-4. Make this test assert that the camera follows the body, and delete this constant.
+4. Delete test_physx_mounted_newton_warp_camera_still_misses_motion, its inner function, and this constant.
 
 Then run test_camera_renderer.py, test_arena_env_builder_cfg.py and test_gear_insertion_environment.py, and render the
 DROID wrist camera with PhysX and Newton Warp while the arm moves.
@@ -105,6 +105,8 @@ def test_camera_rig_rejects_renderer_strings():
     assert run_function_with_persistent_simulation_app(_test_camera_rig_rejects_renderer_strings)
 
 
+# TODO(xyao, 2026-11-30): Delete this test (both functions) and PHYSX_NEWTON_WARP_ENABLE_STEPS once Arena pins an
+# Isaac Lab release with #8780 (release/3.1.0 has it; the current pin e3f7d9ff1f does not).
 def _test_physx_mounted_newton_warp_camera_still_misses_motion(simulation_app):
     """Guards the Newton-only assert for Newton Warp: fails once a Warp camera on a PhysX body follows the body.
 
