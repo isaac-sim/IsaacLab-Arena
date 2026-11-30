@@ -320,8 +320,8 @@ def test_shared_merge_error_names_the_experiment_file_and_the_run(tmp_path):
 
     with pytest.raises(
         ValueError,
-        match=rf"Could not read Arena Experiment '{re.escape(str(experiment_path))}': "
-        r"Could not merge shared values into Run 'first'",
+        match=rf"^Could not merge shared values into Run 'first' of Arena Experiment "
+        rf"'{re.escape(str(experiment_path))}': ",
     ):
         read_experiment_values(experiment_path)
 

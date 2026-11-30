@@ -726,7 +726,7 @@ def test_shared_values_must_be_a_mapping(tmp_path):
 def test_run_name_must_be_non_empty(tmp_path):
     config_path = _write_experiment(tmp_path, 'runs:\n  "": {}\n')
 
-    with pytest.raises(AssertionError, match="Run names must be non-empty strings"):
+    with pytest.raises(AssertionError, match="Run name '' must start with a letter or underscore"):
         _load_experiment(config_path)
 
 
