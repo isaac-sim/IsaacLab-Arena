@@ -16,6 +16,7 @@ from hydra import initialize
 from hydra.core.config_store import ConfigStore
 from hydra.core.global_hydra import GlobalHydra
 
+from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_run import RolloutLimitCfg
 from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEnvironmentCfg
@@ -43,13 +44,17 @@ def _policy_cfg_type_for_name_or_class_path(policy_name_or_class_path: str) -> t
     return {"replay": ReplayActionPolicyCfg, "zero_action": ZeroActionPolicyCfg}[policy_name_or_class_path]
 
 
+def _environment_cfg_type_for_name(environment_name: str) -> type[ArenaEnvironmentCfg]:
+    return {
+        "kitchen_pick_and_place": KitchenPickAndPlaceEnvironmentCfg,
+        "pick_and_place_maple_table": PickAndPlaceMapleTableEnvironmentCfg,
+    }[environment_name]
+
+
 def _load_experiment(config_path: str | Path | None, overrides: list[str] | None = None):
     return build_typed_experiment(
         read_untyped_experiment(config_path, overrides),
-        environment_cfg_types={
-            "kitchen_pick_and_place": KitchenPickAndPlaceEnvironmentCfg,
-            "pick_and_place_maple_table": PickAndPlaceMapleTableEnvironmentCfg,
-        },
+        environment_cfg_type_resolver=_environment_cfg_type_for_name,
         policy_cfg_type_resolver=_policy_cfg_type_for_name_or_class_path,
     )
 
@@ -667,8 +672,8 @@ runs:
     policy:
       type: zero_action
 """,
-            AssertionError,
-            "unknown environment type 'missing_environment'",
+            ValueError,
+            "Run 'invalid': could not resolve environment type 'missing_environment'",
         ),
         (
             """

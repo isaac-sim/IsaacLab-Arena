@@ -39,7 +39,7 @@ def _get_new_hydra_context_if_none_exists() -> AbstractContextManager[None]:
 def build_typed_experiment(
     untyped_experiment: dict[str, Any],
     *,
-    environment_cfg_types: dict[str, type[ArenaEnvironmentCfg]],
+    environment_cfg_type_resolver: Callable[[str], type[ArenaEnvironmentCfg]],
     policy_cfg_type_resolver: Callable[[str], type[PolicyCfg]],
 ) -> ArenaExperimentCfg:
     """Build an Arena Experiment Definition with typed named Runs from the untyped Experiment.
@@ -49,7 +49,8 @@ def build_typed_experiment(
 
     Args:
         untyped_experiment: The untyped Experiment from read_untyped_experiment, with ``shared`` merged into each Run.
-        environment_cfg_types: Environment selector names mapped to typed configuration classes.
+        environment_cfg_type_resolver: Function returning the ArenaEnvironmentCfg subclass for an environment.type
+            value that is not a graph-spec YAML path.
         policy_cfg_type_resolver: Function returning the PolicyCfg subclass for a policy.type value.
 
     Returns:
@@ -75,7 +76,7 @@ def build_typed_experiment(
                     index,
                     run_name,
                     run_values,
-                    environment_cfg_types,
+                    environment_cfg_type_resolver,
                     policy_cfg_type_resolver,
                 )
             except AssertionError as exc:
@@ -93,7 +94,7 @@ def _build_arena_run_cfg(
     index: int,
     run_name: str,
     run_values: dict[str, Any],
-    environment_cfg_types: dict[str, type[ArenaEnvironmentCfg]],
+    environment_cfg_type_resolver: Callable[[str], type[ArenaEnvironmentCfg]],
     policy_cfg_type_resolver: Callable[[str], type[PolicyCfg]],
 ) -> ArenaRunCfg:
     """Build one typed Arena Run from its values in the untyped Experiment.
@@ -104,7 +105,8 @@ def _build_arena_run_cfg(
         index: Position of the Run in declaration order.
         run_name: Name of the Run, its key under ``runs``.
         run_values: The Run's values in the untyped Experiment, with ``shared`` merged in.
-        environment_cfg_types: Environment selectors mapped to typed configuration classes.
+        environment_cfg_type_resolver: Function returning the ArenaEnvironmentCfg subclass for an environment.type
+            value that is not a graph-spec YAML path.
         policy_cfg_type_resolver: Function returning the PolicyCfg subclass for a policy.type value.
 
     Returns:
@@ -124,14 +126,14 @@ def _build_arena_run_cfg(
         config_store,
         hydra_environment_config_name,
         environment_values,
-        environment_cfg_types,
+        environment_cfg_type_resolver,
     )
     policy = _build_cfg_from_values(
         config_store,
         hydra_policy_config_name,
         "policy",
         policy_values,
-        policy_cfg_type_resolver(policy_values["type"]),
+        _resolve_cfg_type("policy", policy_values["type"], policy_cfg_type_resolver),
         PolicyCfg,
     )
 
@@ -150,12 +152,12 @@ def _build_environment_cfg(
     config_store: ConfigStore,
     hydra_environment_config_name: str,
     environment_values: dict[str, Any],
-    environment_cfg_types: dict[str, type[ArenaEnvironmentCfg]],
+    environment_cfg_type_resolver: Callable[[str], type[ArenaEnvironmentCfg]],
 ) -> ArenaEnvironmentCfg:
     """Build a Run's environment from a graph-spec YAML path or a typed selector.
 
     When environment.type names a graph-spec YAML file it is built on the temporary
-    argparse compatibility path; otherwise the type selects a registered typed config.
+    argparse compatibility path; otherwise environment_cfg_type_resolver returns the config class to build.
     """
     from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg
 
@@ -165,18 +167,32 @@ def _build_environment_cfg(
             field_name: value for field_name, value in environment_values.items() if field_name != "type"
         }
         return _build_graph_environment_cfg(environment_type, per_run_overrides)
-    available_types = ", ".join(sorted(environment_cfg_types)) or "(none)"
-    assert (
-        environment_type in environment_cfg_types
-    ), f"unknown environment type '{environment_type}'. Available types: {available_types}"
     return _build_cfg_from_values(
         config_store,
         hydra_environment_config_name,
         "environment",
         environment_values,
-        environment_cfg_types[environment_type],
+        _resolve_cfg_type("environment", environment_type, environment_cfg_type_resolver),
         ArenaEnvironmentCfg,
     )
+
+
+def _resolve_cfg_type(section_name: str, selector: str, cfg_type_resolver: Callable[[str], type[Any]]) -> type[Any]:
+    """Return the configuration class for a Run's ``environment.type`` or ``policy.type`` value.
+
+    A failure in cfg_type_resolver becomes a ValueError that names the section and the type.
+
+    Args:
+        section_name: ``environment`` or ``policy``.
+        selector: The section's ``type`` value.
+        cfg_type_resolver: Function returning the configuration class for selector.
+    """
+    try:
+        return cfg_type_resolver(selector)
+    except Exception as exc:
+        # A class path imports the user's module, which can raise any exception. Name the type so the error
+        # points at the Run value to fix. The chained exception keeps the traceback into the module.
+        raise ValueError(f"could not resolve {section_name} type '{selector}': {exc}") from exc
 
 
 # TODO(cvolk, 2026-07-07): [typed-config-migration] Delete this factory when graph-YAML

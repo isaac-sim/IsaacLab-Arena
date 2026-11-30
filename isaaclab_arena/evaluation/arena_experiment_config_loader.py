@@ -52,7 +52,7 @@ def build_arena_experiment_cfg(untyped_experiment: dict[str, Any], *, device: st
     """
     experiment_cfg = build_typed_experiment(
         untyped_experiment,
-        environment_cfg_types=_registered_environment_cfg_types(),
+        environment_cfg_type_resolver=_resolve_environment_cfg_type_from_name_or_class_path,
         policy_cfg_type_resolver=_resolve_policy_cfg_type_from_name_or_class_path,
     )
 
@@ -77,6 +77,31 @@ def _registered_environment_cfg_types() -> dict[str, type[ArenaEnvironmentCfg]]:
 
     ensure_environments_registered()
     return EnvironmentRegistry().get_environment_cfg_types()
+
+
+def _resolve_environment_cfg_type_from_name_or_class_path(
+    environment_name_or_class_path: str,
+) -> type[ArenaEnvironmentCfg]:
+    """Return the config type for a registered environment name or an environment factory's class path.
+
+    A registered name is looked up first. A ``module_path.ClassName`` path imports the factory and registers it with
+    its config under its name.
+
+    Args:
+        environment_name_or_class_path: Registered environment name, or a ``module_path.ClassName`` path.
+    """
+    from isaaclab_arena_environments.cli import import_external_environment_factory
+
+    environment_cfg_types = _registered_environment_cfg_types()
+    if environment_name_or_class_path in environment_cfg_types:
+        return environment_cfg_types[environment_name_or_class_path]
+    assert "." in environment_name_or_class_path, (
+        f"{environment_name_or_class_path!r} is neither a registered environment name nor the class path"
+        " module_path.ClassName of an environment factory. Registered names:"
+        f" {', '.join(sorted(environment_cfg_types))}"
+    )
+    environment_factory_type = import_external_environment_factory(environment_name_or_class_path)
+    return _registered_environment_cfg_types()[environment_factory_type.name]
 
 
 def resolve_policy_type_from_name_or_class_path(policy_name_or_class_path: str) -> type[PolicyBase]:

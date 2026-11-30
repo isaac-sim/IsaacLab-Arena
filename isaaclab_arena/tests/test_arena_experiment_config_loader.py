@@ -5,11 +5,14 @@
 
 """Test loading Arena Experiments at the evaluation boundary."""
 
+import re
+import sys
 import yaml
 from pathlib import Path
 
 import pytest
 
+from isaaclab_arena.assets.registries import EnvironmentRegistry
 from isaaclab_arena.evaluation import arena_experiment_config_loader, experiment_runner
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
@@ -18,6 +21,7 @@ from isaaclab_arena.evaluation.experiment_runner import _assert_camera_support_e
 from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEnvironmentCfg
 from isaaclab_arena.hydra.typed_experiment_serializer import serialize_arena_experiment_to_yaml
 from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
+from isaaclab_arena.tests.test_environment_cfgs import _write_external_factory_module, _write_external_module
 from isaaclab_arena.tests.utils.constants import TestConstants
 from isaaclab_arena_environments.pick_and_place_maple_table_environment import PickAndPlaceMapleTableEnvironmentCfg
 
@@ -237,6 +241,115 @@ def test_policy_config_type_resolves_from_dotted_class_path():
     )
 
     assert policy_cfg_type is ZeroActionPolicyCfg
+
+
+def _write_experiment_selecting_environment_type(tmp_path: Path, environment_type: str) -> Path:
+    """Write an Experiment whose Run 'selected' selects environment_type, after a Run with a built-in environment."""
+    config_path = tmp_path / "experiment.yaml"
+    config_path.write_text(
+        yaml.safe_dump({
+            "runs": {
+                "built_in": {
+                    "environment": {"type": "pick_and_place_maple_table"},
+                    "policy": {"type": "zero_action"},
+                },
+                "selected": {
+                    "environment": {"type": environment_type, "object": "mug"},
+                    "policy": {"type": "zero_action"},
+                },
+            }
+        }),
+        encoding="utf-8",
+    )
+    return config_path
+
+
+def _assert_selected_run_cannot_resolve_environment_type(
+    config_path: Path, environment_type: str, error_pattern: str
+) -> BaseException:
+    """Check that loading fails with an error naming Run 'selected', its environment type, and the cause.
+
+    Returns:
+        The raised error.
+    """
+    expected_message = (
+        f"Run 'selected': could not resolve environment type '{re.escape(environment_type)}': .*{error_pattern}"
+    )
+    with pytest.raises(ValueError, match=expected_message) as raised_error:
+        load_arena_experiment_from_config_file(config_path, device="cuda:0")
+    return raised_error.value
+
+
+@pytest.mark.parametrize("decorate", [True, False])
+def test_environment_type_selects_an_external_factory_by_class_path(tmp_path, monkeypatch, decorate):
+    """Import a factory that only the Experiment names, and build its config from the Run values."""
+    environment_name = f"experiment_{'decorated' if decorate else 'undecorated'}_environment"
+    module_name = f"{environment_name}_module"
+    environment_class_path = _write_external_factory_module(
+        tmp_path, monkeypatch, module_name, environment_name, decorate=decorate
+    )
+    config_path = _write_experiment_selecting_environment_type(tmp_path, environment_class_path)
+
+    experiment_cfg = load_arena_experiment_from_config_file(config_path, device="cuda:0")
+
+    external_module = sys.modules[module_name]
+    assert experiment_cfg.runs["selected"].environment == external_module.ExternalEnvironmentCfg(object="mug")
+    assert EnvironmentRegistry().get_component_by_name(environment_name) is external_module.ExternalEnvironment
+
+
+@pytest.mark.parametrize(
+    ("environment_type", "error_pattern"),
+    [
+        (
+            "missing_environment",
+            (
+                "is neither a registered environment name nor the class path module_path.ClassName of an environment"
+                " factory. Registered names: .*pick_and_place_maple_table"
+            ),
+        ),
+        ("missing_package.environments.MissingEnvironment", "No module named 'missing_package'"),
+        (
+            "isaaclab_arena.utils.class_path.MissingEnvironment",
+            r"isaaclab_arena\.utils\.class_path has no MissingEnvironment",
+        ),
+    ],
+)
+def test_unknown_environment_type_names_the_run(tmp_path, environment_type, error_pattern):
+    config_path = _write_experiment_selecting_environment_type(tmp_path, environment_type)
+
+    _assert_selected_run_cannot_resolve_environment_type(config_path, environment_type, error_pattern)
+
+
+def test_environment_type_names_the_run_when_its_module_fails_to_import(tmp_path, monkeypatch):
+    """Name the Run when the factory's module raises while it is imported, and keep that error as the cause."""
+    _write_external_module(tmp_path, monkeypatch, "environment_module_failing_at_import", "undefined_helper()\n")
+    environment_type = "environment_module_failing_at_import.ExternalEnvironment"
+    config_path = _write_experiment_selecting_environment_type(tmp_path, environment_type)
+
+    raised_error = _assert_selected_run_cannot_resolve_environment_type(
+        config_path, environment_type, "name 'undefined_helper' is not defined"
+    )
+
+    chained_error_types = []
+    chained_error = raised_error.__cause__
+    while chained_error is not None:
+        chained_error_types.append(type(chained_error))
+        chained_error = chained_error.__cause__
+    assert NameError in chained_error_types
+
+
+def test_environment_type_rejects_a_factory_whose_name_is_taken(tmp_path, monkeypatch):
+    environment_class_path = _write_external_factory_module(
+        tmp_path, monkeypatch, "experiment_taken_name_environment_module", "kitchen_pick_and_place"
+    )
+    config_path = _write_experiment_selecting_environment_type(tmp_path, environment_class_path)
+
+    _assert_selected_run_cannot_resolve_environment_type(
+        config_path,
+        environment_class_path,
+        "uses the name 'kitchen_pick_and_place', which is taken by"
+        r" isaaclab_arena_environments\.kitchen_pick_and_place_environment\.KitchenPickAndPlaceEnvironment",
+    )
 
 
 def test_experiment_runner_loads_typed_experiment_after_simulation_starts(monkeypatch):
