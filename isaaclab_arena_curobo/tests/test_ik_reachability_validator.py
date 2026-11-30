@@ -107,6 +107,8 @@ def _patch_curobo(monkeypatch, feasible_fn):
         return IKFeasibility(feasible, torch.zeros(num), torch.zeros(num), torch.zeros(num, DOF))
 
     monkeypatch.setattr(mod, "CuroboIKSolver", _make_solver)
+    # A fresh cache per test, so a fake solver built in one test is not shared with the next.
+    monkeypatch.setattr(mod, "_SHARED_SOLVERS", {})
     monkeypatch.setattr(mod, "solve_ik_feasibility", _fake_ik)
     monkeypatch.setattr(mod, "get_embodiment_curobo_cfg", lambda embodiment: None)
     # The sphere helpers are cuRobo kinematics calls; they are covered in test_ik_solver_utils.py.
@@ -219,6 +221,18 @@ def _make_reachability_validator(embodiment, visualizer=None, require_collision_
     if require_collision_free is not None:
         params.reachability_config.require_collision_free = require_collision_free
     return ReachabilityValidator(params, visualizer)
+
+
+@pytest.mark.curobo_deps
+def test_validators_with_the_same_settings_share_one_solver(monkeypatch):
+    """Every validator holds the solver's GPU memory for as long as it lives, so equal settings share one solver."""
+    _patch_curobo(monkeypatch, feasible_fn=lambda n: [True] * n)
+    embodiment = _fake_embodiment()
+
+    first = _make_reachability_validator(embodiment)
+    second = _make_reachability_validator(embodiment)
+
+    assert first._solver is second._solver
 
 
 @pytest.mark.curobo_deps

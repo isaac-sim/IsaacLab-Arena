@@ -85,6 +85,41 @@ def get_object_world_pose_from_layout(
     )
 
 
+_SHARED_SOLVERS: dict[tuple, CuroboIKSolver] = {}
+"""IK solvers shared by all validators, keyed by cuRobo config, convergence thresholds and batch size."""
+
+
+def _get_shared_solver(
+    curobo_cfg, position_threshold: float, rotation_threshold: float, max_batch_size: int
+) -> CuroboIKSolver:
+    """Return the IK solver for these settings, building it on first use.
+
+    A solver that has solved a full batch holds about 2 GiB of GPU memory, and a validator stays alive as long as
+    the environment config that references it, so a solver per validator exhausts the GPU after a few dozen
+    environments in one process. Every solve loads its own collision worlds, so validators can share one solver.
+
+    Args:
+        curobo_cfg: The embodiment's registered cuRobo config. Registered configs are singletons, so it is keyed by identity.
+        position_threshold: cuRobo internal IK position convergence threshold (m).
+        rotation_threshold: cuRobo internal IK rotation convergence threshold (rad).
+        max_batch_size: Maximum number of grasps one solve can hold.
+
+    Returns:
+        The solver shared by every validator with these settings.
+    """
+    key = (id(curobo_cfg), position_threshold, rotation_threshold, max_batch_size)
+    solver = _SHARED_SOLVERS.get(key)
+    if solver is None:
+        solver = CuroboIKSolver(
+            curobo_cfg,
+            position_threshold=position_threshold,
+            rotation_threshold=rotation_threshold,
+            max_batch_size=max_batch_size,
+        )
+        _SHARED_SOLVERS[key] = solver
+    return solver
+
+
 @register_validator
 class ReachabilityValidator(PrePhysicsPlacementValidator):
     """Build-time placement gate: the robot can reach a top-down grasp at the target objects (cuRobo IK).
@@ -101,7 +136,7 @@ class ReachabilityValidator(PrePhysicsPlacementValidator):
         self._ik_pos_threshold = config.ik_position_threshold_m
         self._ik_rot_threshold = config.ik_rotation_threshold_rad
         self._require_collision_free = config.require_collision_free
-        self._solver = CuroboIKSolver(
+        self._solver = _get_shared_solver(
             get_embodiment_curobo_cfg(config.embodiment),
             position_threshold=self._ik_pos_threshold,
             rotation_threshold=self._ik_rot_threshold,
