@@ -455,7 +455,7 @@ def test_mixed_cosmos_variants_derive_per_run_server_checkpoints():
     assert edge_server_task["image"] == nano_server_task["image"] == CosmosServerTaskCfg().image
     edge_server_command = _task_file(edge_server_task, "/tmp/entry.sh")["contents"]
     nano_server_command = _task_file(nano_server_task, "/tmp/entry.sh")["contents"]
-    assert "--checkpoint_path /workspace/baked_checkpoint " in edge_server_command
+    assert "--checkpoint_path /workspace/baked_checkpoint_edge " in edge_server_command
     assert "--checkpoint_path /workspace/baked_checkpoint_nano " in nano_server_command
     assert "--format-prompt-as-json True" in edge_server_command
     assert "--format-prompt-as-json" not in nano_server_command

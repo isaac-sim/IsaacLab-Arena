@@ -10,7 +10,7 @@
 #   ./run_cosmos_server.sh                  # build if missing, then serve the DROID policy
 #   ./run_cosmos_server.sh -r               # force rebuild, then run
 #   ./run_cosmos_server.sh -p 9000          # serve on a different port
-#   ./run_cosmos_server.sh -v nano         # serve Cosmos3-Nano-Policy-DROID instead of Edge
+#   ./run_cosmos_server.sh -v nano          # serve Cosmos3-Nano-Policy-DROID instead of Edge
 #   ./run_cosmos_server.sh -h               # help
 #
 # The pinned commit lives in the COSMOS_COMMIT file next to this script. To bump
@@ -59,11 +59,11 @@ done
 
 # Keep in sync with COSMOS_CHECKPOINT_BY_POLICY_VARIANT and COSMOS_FORMAT_PROMPT_AS_JSON_BY_POLICY_VARIANT
 # in osmo/tasks/cosmos_server_task.py.
-# Checkpoint paths are where build_server_image.sh bakes them (CHECKPOINT_LOCAL_PATH, NANO_CHECKPOINT_LOCAL_PATH).
+# Checkpoint paths are where build_server_image.sh bakes them (EDGE_CHECKPOINT_LOCAL_PATH, NANO_CHECKPOINT_LOCAL_PATH).
 SERVER_ARGS=()
 case "$POLICY_VARIANT" in
     edge)
-        CHECKPOINT="/workspace/baked_checkpoint"
+        CHECKPOINT="/workspace/baked_checkpoint_edge"
         SERVER_ARGS+=(--format-prompt-as-json True)
         ;;
     nano)

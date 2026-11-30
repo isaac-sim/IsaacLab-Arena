@@ -19,10 +19,10 @@ from osmo.tasks.policy_server_task import PolicyServerTask
 from osmo.workflows.server_task_registry import register_server_task
 from osmo.workflows.workflow_constants import POLICY_SERVER_PORT
 
-# Checkpoint directory served for each client policy variant. Both checkpoints are baked into the server
-# image (see build_server_image.sh), so the server downloads nothing at startup.
+# Checkpoint directory served for each client policy variant. Checkpoints are baked into the server image
+# (see build_server_image.sh).
 COSMOS_CHECKPOINT_BY_POLICY_VARIANT = {
-    CosmosPolicyVariant.EDGE: "/workspace/baked_checkpoint",
+    CosmosPolicyVariant.EDGE: "/workspace/baked_checkpoint_edge",
     CosmosPolicyVariant.NANO: "/workspace/baked_checkpoint_nano",
 }
 assert set(COSMOS_CHECKPOINT_BY_POLICY_VARIANT) == set(CosmosPolicyVariant)

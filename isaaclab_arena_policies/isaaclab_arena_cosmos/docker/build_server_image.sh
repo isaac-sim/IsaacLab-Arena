@@ -22,8 +22,8 @@ NGC_PATH="${NGC_NAMESPACE}/${IMAGE_REF}"
 # Policy checkpoints baked into the image at build time, so the server needs no network access or
 # HF token at run time. Kept in sync with COSMOS_CHECKPOINT_BY_POLICY_VARIANT in
 # osmo/tasks/cosmos_server_task.py and with run_cosmos_server.sh.
-CHECKPOINT="nvidia/Cosmos3-Edge-Policy-DROID"
-CHECKPOINT_LOCAL_PATH="/workspace/baked_checkpoint"
+EDGE_CHECKPOINT="nvidia/Cosmos3-Edge-Policy-DROID"
+EDGE_CHECKPOINT_LOCAL_PATH="/workspace/baked_checkpoint_edge"
 NANO_CHECKPOINT="nvidia/Cosmos3-Nano-Policy-DROID"
 # Pinned so that rebuilding the image does not silently change the served Nano model.
 NANO_CHECKPOINT_REVISION="5e9dd43c3c99d813c512960594bfd7b40678b180"
@@ -59,7 +59,7 @@ done
 
 if [ -z "${HF_TOKEN:-}" ]; then
     echo "HF_TOKEN is not set. Export a token from https://huggingface.co/settings/tokens." >&2
-    echo "It is used once, at build time, to download the ${CHECKPOINT} and ${NANO_CHECKPOINT}" >&2
+    echo "It is used once, at build time, to download the ${EDGE_CHECKPOINT} and ${NANO_CHECKPOINT}" >&2
     echo "checkpoints that are baked into the image; the running server then needs no token." >&2
     exit 1
 fi
@@ -91,7 +91,7 @@ cat >> "$TMPDIR/Dockerfile" <<DOCKERFILE
 WORKDIR /workspace
 RUN --mount=type=secret,id=hf_token \\
     HF_TOKEN="\$(cat /run/secrets/hf_token)" HF_HUB_ENABLE_HF_TRANSFER=1 \\
-    uv run --frozen --with hf_transfer python -c "from huggingface_hub import snapshot_download; snapshot_download('${CHECKPOINT}', local_dir='${CHECKPOINT_LOCAL_PATH}')"
+    uv run --frozen --with hf_transfer python -c "from huggingface_hub import snapshot_download; snapshot_download('${EDGE_CHECKPOINT}', local_dir='${EDGE_CHECKPOINT_LOCAL_PATH}')"
 RUN --mount=type=secret,id=hf_token \\
     HF_TOKEN="\$(cat /run/secrets/hf_token)" HF_HUB_ENABLE_HF_TRANSFER=1 \\
     uv run --frozen --with hf_transfer python -c "from huggingface_hub import snapshot_download; snapshot_download('${NANO_CHECKPOINT}', revision='${NANO_CHECKPOINT_REVISION}', local_dir='${NANO_CHECKPOINT_LOCAL_PATH}')"
@@ -104,7 +104,7 @@ RUN --mount=type=secret,id=hf_token \\
     uv run --frozen python -c "from cosmos_framework.auxiliary.guardrail.common.core import GUARDRAIL1_CHECKPOINT; GUARDRAIL1_CHECKPOINT.download()"
 DOCKERFILE
 
-echo "Building ${IMAGE_REF} (baking ${CHECKPOINT} + ${NANO_CHECKPOINT} + guardrail into the image)"
+echo "Building ${IMAGE_REF} (baking ${EDGE_CHECKPOINT} + ${NANO_CHECKPOINT} + guardrail into the image)"
 DOCKER_BUILDKIT=1 docker build \
     --network=host \
     --secret id=hf_token,env=HF_TOKEN \
