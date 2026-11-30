@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from isaaclab_arena.evaluation.arena_experiment_config_loader import build_arena_experiment
+from isaaclab_arena.evaluation.arena_experiment_config_loader import build_arena_experiment_cfg
 from isaaclab_arena.evaluation.experiment_runner_cli import parse_experiment_runner_args, select_experiment_config_path
 from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
@@ -129,7 +129,7 @@ def main():
     # Print the variations catalogue for each run's environment and exit.
     if args_cli.list_variations:
         with SimulationAppContext(args_cli):
-            experiment_cfg = build_arena_experiment(untyped_experiment, device=args_cli.device)
+            experiment_cfg = build_arena_experiment_cfg(untyped_experiment, device=args_cli.device)
             _assert_camera_support_enabled(experiment_cfg, args_cli.enable_cameras)
             list_variations(experiment_cfg)
         return
@@ -149,7 +149,7 @@ def main():
         from isaaclab_arena.evaluation.variation_summary import build_categorical_variation_table
         from isaaclab_arena.visualization.report import build_report, serve_until_ctrl_c
 
-        experiment_cfg = build_arena_experiment(untyped_experiment, device=args_cli.device)
+        experiment_cfg = build_arena_experiment_cfg(untyped_experiment, device=args_cli.device)
         for run_name in experiment_cfg.runs:
             ArenaExperimentResult.assert_run_name_is_safe_path_component(run_name)
         _assert_camera_support_enabled(experiment_cfg, args_cli.enable_cameras)

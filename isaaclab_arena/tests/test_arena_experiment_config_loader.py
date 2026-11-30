@@ -279,7 +279,7 @@ def test_experiment_runner_loads_typed_experiment_after_simulation_starts(monkey
         return _experiment_cfg()
 
     monkeypatch.setattr(experiment_runner, "SimulationAppContext", _SimulationAppContext)
-    monkeypatch.setattr(experiment_runner, "build_arena_experiment", load_experiment_after_startup)
+    monkeypatch.setattr(experiment_runner, "build_arena_experiment_cfg", load_experiment_after_startup)
     monkeypatch.setattr(experiment_runner, "list_variations", lambda _experiment: None)
     monkeypatch.setattr(
         "sys.argv",
@@ -388,7 +388,7 @@ def test_experiment_enables_camera_support_from_its_values(
     monkeypatch.setattr(experiment_runner, "SimulationAppContext", _SimulationAppContext)
     monkeypatch.setattr(
         experiment_runner,
-        "build_arena_experiment",
+        "build_arena_experiment_cfg",
         lambda *_args, **_kwargs: _experiment_cfg(enable_cameras=expected_enable_cameras),
     )
     monkeypatch.setattr(experiment_runner, "list_variations", lambda _experiment: None)

@@ -37,11 +37,11 @@ def load_arena_experiment_from_config_file(
     """
     from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 
-    return build_arena_experiment(read_untyped_experiment(experiment_config_path, overrides), device=device)
+    return build_arena_experiment_cfg(read_untyped_experiment(experiment_config_path, overrides), device=device)
 
 
-def build_arena_experiment(untyped_experiment: dict[str, Any], *, device: str) -> ArenaExperimentCfg:
-    """Build the typed Experiment from its values with the registered types, and apply the process device.
+def build_arena_experiment_cfg(untyped_experiment: dict[str, Any], *, device: str) -> ArenaExperimentCfg:
+    """Build the typed Experiment configuration from the untyped Experiment, and apply the process device.
 
     Args:
         untyped_experiment: The untyped Experiment from read_untyped_experiment.
