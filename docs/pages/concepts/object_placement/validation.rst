@@ -110,7 +110,7 @@ Types of Validators
      - Build-time
      - Expensive
      - When available
-     - cuRobo IK can reach a top-down grasp at every
+     - cuRobo IK can reach a top-down or tilted grasp at every
        ``RequiresReachability`` object.
 
 Geometric and Relation Checks
@@ -162,6 +162,13 @@ It gates only objects marked ``RequiresReachability`` — a relation that tasks
 such as ``PickAndPlaceTask`` stamp automatically. With no such relation, the
 check passes trivially. Grasp offset and IK tolerances are configurable; see
 :doc:`../environment/environment_definition`.
+
+IK aims the grasp point between the open fingers (``t_E_G`` in the embodiment's
+cuRobo config) at each grasp, not the gripper's mounting link.
+
+Each target is tried with a top-down grasp, then with one tilted 30 degrees from
+vertical so the hand comes in from the robot's side. A target is reachable once
+one of them is.
 
 .. figure:: ../../../images/reachability_rerun_viz.gif
    :width: 100%

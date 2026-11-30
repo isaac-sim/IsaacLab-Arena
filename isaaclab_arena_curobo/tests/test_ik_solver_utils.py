@@ -286,3 +286,38 @@ def test_unknown_hand_link_is_reported_against_the_robot_config():
     host.hand_link_names = ["not_a_link"]
     with pytest.raises(AssertionError, match="not_a_link"):
         solve_ik_feasibility(host, _identity_grasps(), require_collision_free=True)
+
+
+def _selected_grasps(num_rows: int, value: float):
+    """``SelectedGrasps`` of ``num_rows`` rows whose every field, nested IK result included, holds ``value``."""
+    from isaaclab_arena_curobo.utils.ik_solver_utils import IKFeasibility, SelectedGrasps
+
+    return SelectedGrasps(
+        grasp_poses=torch.full((num_rows, 4, 4), value),
+        approach_tilts_rad=torch.full((num_rows,), value),
+        ik=IKFeasibility(
+            feasible=torch.full((num_rows,), bool(value)),
+            position_error=torch.full((num_rows,), value),
+            rotation_error=torch.full((num_rows,), value),
+            joint_positions=torch.full((num_rows, DOF), value),
+        ),
+    )
+
+
+def _rows_of_every_field(grasps) -> list[list[float]]:
+    """Per field, nested IK result included, the first value of each row."""
+    fields = [grasps.grasp_poses, grasps.approach_tilts_rad, *vars(grasps.ik).values()]
+    return [[float(row.flatten()[0]) for row in field] for field in fields]
+
+
+def test_row_indexing_reads_and_writes_every_field():
+    """Reading, overwriting, and joining rows touches every field, including the nested IK result's."""
+    from isaaclab_arena_curobo.utils.ik_solver_utils import SelectedGrasps
+
+    grasps = _selected_grasps(num_rows=3, value=0.0)
+    grasps[torch.tensor([0, 2])] = _selected_grasps(num_rows=2, value=1.0)
+
+    assert _rows_of_every_field(grasps) == [[1.0, 0.0, 1.0]] * 6
+    assert _rows_of_every_field(grasps[1:]) == [[0.0, 1.0]] * 6
+    joined = SelectedGrasps.cat([grasps[:1], _selected_grasps(num_rows=1, value=0.0)])
+    assert _rows_of_every_field(joined) == [[1.0, 0.0]] * 6

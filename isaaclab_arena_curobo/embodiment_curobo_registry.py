@@ -81,6 +81,9 @@ DROID_CUROBO_CFG = CuroboEmbodimentCfg(
         "right_outer_finger",
         "right_outer_knuckle",
     ],
+    # Robotiq base_link sits on the flange with +z along the fingers; 0.131 m is the open finger pads' midpoint, the
+    # point DroidEmbodiment's ee_frame calls "end_effector" (+x of the USD base_link).
+    t_E_G=(0.0, 0.0, 0.131),
 )
 
 register_curobo_cfg("droid", DROID_CUROBO_CFG)

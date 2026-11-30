@@ -39,8 +39,8 @@ class PlacementCheck(StrEnum):
     """Run-time check: final measured root speeds fall below the configured thresholds."""
 
     IK_REACHABLE = "ik_reachable"
-    """Build-time check: the robot can reach a top-down grasp at every movable object's
-    resting pose, per the cuRobo IK solver supplied by the cuRobo extension."""
+    """Build-time check: the robot can reach a top-down or tilted grasp at every reachability target's resting pose,
+    per the cuRobo IK solver supplied by the cuRobo extension."""
 
 
 @dataclass
