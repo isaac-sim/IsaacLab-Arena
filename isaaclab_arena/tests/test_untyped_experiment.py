@@ -241,17 +241,6 @@ def test_experiment_without_a_file_uses_a_timestamped_name():
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_experiment", experiment_name)
 
 
-@pytest.mark.parametrize(("name_override", "expected_name"), [("name=2026", "2026"), ("name=1.5", "1.5")])
-def test_numeric_experiment_name_becomes_a_string(name_override, expected_name):
-    assert read_untyped_experiment(None, [*RUN_A_TYPE_OVERRIDES, name_override])["name"] == expected_name
-
-
-@pytest.mark.parametrize("name_override", ["name=null", "name=true", "name=[a,b]"])
-def test_experiment_name_that_is_not_a_string_or_number_is_rejected(name_override):
-    with pytest.raises(AssertionError, match="Experiment 'name' must be a string"):
-        read_untyped_experiment(None, [*RUN_A_TYPE_OVERRIDES, name_override])
-
-
 def test_run_with_a_different_environment_type_does_not_inherit_shared_environment():
     runs = read_untyped_experiment(
         None,

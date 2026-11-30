@@ -76,7 +76,9 @@ def read_untyped_experiment(
     _assert_experiment_defines_runs(untyped_experiment, yaml_path)
     if has_experiment_file:
         _assert_overrides_add_no_runs(file_values, untyped_experiment)
-    untyped_experiment["name"] = _experiment_name(untyped_experiment, yaml_path)
+    # Without a declared name, the Experiment is named after its file, or after the current time without a file.
+    timestamped_name = datetime.datetime.now().strftime(DEFAULT_EXPERIMENT_NAME_FORMAT)
+    untyped_experiment.setdefault("name", Path(yaml_path).stem if has_experiment_file else timestamped_name)
     shared_values = untyped_experiment.pop("shared", {})
     untyped_experiment["runs"] = _merge_shared_into_runs(
         shared_values, untyped_experiment["runs"], experiment_source, has_experiment_file=has_experiment_file
@@ -200,20 +202,6 @@ def _assert_overrides_add_no_runs(file_values: dict[str, Any], untyped_experimen
         f"Runs not declared in the Experiment file: {', '.join(undeclared_run_names)}. "
         f"Overrides can only change the declared Runs: {', '.join(sorted(declared_run_names)) or '(none)'}"
     )
-
-
-def _experiment_name(untyped_experiment: dict[str, Any], yaml_path: str | Path | None) -> str:
-    """Return the declared Experiment name, else the file stem, else a name in ``DEFAULT_EXPERIMENT_NAME_FORMAT``."""
-    if "name" in untyped_experiment:
-        experiment_name = untyped_experiment["name"]
-        # YAML and Hydra read a name such as 2026 as a number. bool is an int subclass, but true is not a name.
-        if isinstance(experiment_name, (int, float)) and not isinstance(experiment_name, bool):
-            experiment_name = str(experiment_name)
-        assert isinstance(experiment_name, str), f"Experiment 'name' must be a string, got {experiment_name!r}"
-        return experiment_name
-    if yaml_path is not None:
-        return Path(yaml_path).stem
-    return datetime.datetime.now().strftime(DEFAULT_EXPERIMENT_NAME_FORMAT)
 
 
 def _merge_shared_into_runs(
