@@ -30,16 +30,6 @@ DEFAULT_EXPERIMENT_NAME_FORMAT = f"{RUN_DIR_TIMESTAMP_FORMAT}_experiment"
 """strftime format of the Experiment name when neither a file nor an override sets one, for example
 ``2026-11-27_14-42-54_experiment``. The timestamp keeps the KPI records of separate runs apart."""
 
-RUN_FIELDS_REPLACING_SHARED = frozenset({"rollout_limit"})
-"""Run fields that replace the shared value as a whole when a Run declares them, instead of merging into it.
-A rollout limit is one choice among exclusive fields, so merging two limits of different kinds would combine both."""
-
-RUN_SECTIONS_SELECTED_BY_TYPE = ("environment", "policy")
-"""Run sections whose ``type`` selects a typed config. A Run only inherits the shared section of the same type."""
-
-_EXPERIMENT_FIELDS = frozenset({"name", "kpi_exporters", "runs", "shared"})
-"""Top-level fields of an Experiment YAML file."""
-
 
 def read_experiment_values(
     yaml_path: str | Path | None,
@@ -161,7 +151,8 @@ def _delete_key(config: DictConfig, key_path: str) -> None:
 
 def _assert_top_level_fields(experiment_values: dict[str, Any]) -> None:
     """Check that the top-level fields are known, ``shared`` is a mapping and ``kpi_exporters`` is a list."""
-    unknown_fields = sorted(set(experiment_values) - _EXPERIMENT_FIELDS)
+    known_fields = {"name", "kpi_exporters", "runs", "shared"}
+    unknown_fields = sorted(set(experiment_values) - known_fields)
     assert not unknown_fields, f"Unknown Experiment fields: {', '.join(unknown_fields)}"
     assert isinstance(experiment_values.get("shared", {}), dict), "Experiment 'shared' must be a mapping"
     kpi_exporters = experiment_values.get("kpi_exporters", [])
@@ -269,12 +260,15 @@ def _merge_shared_into_run(
 def _shared_values_inherited_by_run(shared_values: dict[str, Any], run_values: dict[str, Any]) -> dict[str, Any]:
     """Return the shared values that a Run inherits.
 
-    A Run does not inherit a shared field in ``RUN_FIELDS_REPLACING_SHARED`` that the Run declares itself, nor a shared
-    ``environment`` or ``policy`` section whose ``type`` differs from the Run's, because the fields of that shared
-    section belong to another type.
+    A Run does not inherit the shared ``rollout_limit`` when it declares its own, nor a shared ``environment`` or
+    ``policy`` section whose ``type`` differs from the Run's, because the fields of that shared section belong to
+    another type.
     """
-    fields_not_inherited = set(RUN_FIELDS_REPLACING_SHARED & run_values.keys())
-    for section_name in RUN_SECTIONS_SELECTED_BY_TYPE:
+    fields_not_inherited = set()
+    # A rollout limit sets one of several exclusive fields, so a Run's own limit replaces the shared one.
+    if "rollout_limit" in run_values:
+        fields_not_inherited.add("rollout_limit")
+    for section_name in ("environment", "policy"):
         shared_section = shared_values.get(section_name)
         run_section = run_values.get(section_name)
         if not isinstance(shared_section, dict) or not isinstance(run_section, dict):
@@ -306,7 +300,7 @@ def _assert_run_selects_types(run_name: str, run_values: dict[str, Any], *, has_
 
     Without an Experiment file, the error for a missing type adds that the overrides start from an empty Experiment.
     """
-    for section_name in RUN_SECTIONS_SELECTED_BY_TYPE:
+    for section_name in ("environment", "policy"):
         section_values = run_values.get(section_name, {})
         assert isinstance(section_values, dict), f"Run '{run_name}': '{section_name}' must be a mapping"
         section_type = section_values.get("type")
