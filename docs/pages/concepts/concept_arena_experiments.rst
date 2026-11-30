@@ -195,8 +195,7 @@ This command runs one Run named ``quick``:
      runs.quick.rollout_limit.num_steps=50
 
 The Experiment is named ``<timestamp>_experiment``, for example
-``2026-11-27_14-42-54_experiment``, unless you pass ``name=<name>``. Without a file and without
-overrides, the runner runs the smoke test.
+``2026-11-27_14-42-54_experiment``, unless you pass ``name=<name>``.
 
 Override rules
 ~~~~~~~~~~~~~~

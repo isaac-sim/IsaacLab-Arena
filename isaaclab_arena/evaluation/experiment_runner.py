@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_arena.evaluation.arena_experiment_config_loader import build_arena_experiment_cfg
-from isaaclab_arena.evaluation.experiment_runner_cli import parse_experiment_runner_args, select_experiment_config_path
+from isaaclab_arena.evaluation.experiment_runner_cli import parse_experiment_runner_args
 from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
 from isaaclab_arena.video.video_recording import assert_viz_allows_viewport_recording, timestamped_run_dir
@@ -113,12 +113,11 @@ def main():
     args_cli, experiment_overrides = parse_experiment_runner_args()
     if args_cli.record_viewport_video:
         assert_viz_allows_viewport_recording(args_cli.visualizer)
-    experiment_config_path = select_experiment_config_path(args_cli.experiment_config, experiment_overrides)
 
     # Read the Experiment before SimulationApp starts: AppLauncher must know whether a Run needs cameras, and invalid
     # values fail before startup. The typed configs are built from the same values once the app runs. Viewport
     # recording needs the renderer that camera support loads.
-    untyped_experiment = read_untyped_experiment(experiment_config_path, experiment_overrides)
+    untyped_experiment = read_untyped_experiment(args_cli.experiment_config, experiment_overrides)
     if (
         args_cli.record_camera_video
         or args_cli.record_viewport_video

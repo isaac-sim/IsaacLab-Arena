@@ -28,8 +28,7 @@ Runs in a YAML Experiment.
 
 1. Confirm the repository root with `git rev-parse --show-toplevel`.
 2. Resolve an explicit Experiment path, unless the user wants a run without a file (see
-   [Build the local command](#build-the-local-command)). Never rely on the runner's default
-   configuration, which is only an installation smoke test.
+   [Build the local command](#build-the-local-command)).
 3. Inspect the Experiment's Runs, policies, rollout limits, rebuild counts, environment counts,
    cameras, variations, and referenced files. Summarize unexpectedly large work before starting it.
 4. Use `arena-runtime` to select the checkout's ready native uv or Docker route. If it finds no

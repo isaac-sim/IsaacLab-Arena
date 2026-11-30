@@ -101,12 +101,16 @@ source .venv/bin/activate
 export OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y
 
 # 4. Verify the installation with a short zero-action rollout
-python isaaclab_arena/evaluation/experiment_runner.py
+python isaaclab_arena/evaluation/experiment_runner.py \
+  runs.smoke_test.environment.type=cube_goal_pose \
+  runs.smoke_test.policy.type=zero_action \
+  runs.smoke_test.rollout_limit.num_steps=20
 
 # 4b. (Optional) Watch the rollout in the GUI visualizer
 python isaaclab_arena/evaluation/experiment_runner.py \
   --viz kit \
-  --experiment_config isaaclab_arena_environments/experiment_configs/smoke_test_experiment.yaml \
+  runs.smoke_test.environment.type=cube_goal_pose \
+  runs.smoke_test.policy.type=zero_action \
   runs.smoke_test.rollout_limit.num_steps=200
 ```
 
@@ -126,12 +130,16 @@ git submodule update --init --recursive
 ./docker/run_docker.sh
 
 # 3. Verify the installation with a short zero-action rollout
-python isaaclab_arena/evaluation/experiment_runner.py
+python isaaclab_arena/evaluation/experiment_runner.py \
+  runs.smoke_test.environment.type=cube_goal_pose \
+  runs.smoke_test.policy.type=zero_action \
+  runs.smoke_test.rollout_limit.num_steps=20
 
 # 3b. (Optional) Watch the rollout in the GUI visualizer
 python isaaclab_arena/evaluation/experiment_runner.py \
   --viz kit \
-  --experiment_config isaaclab_arena_environments/experiment_configs/smoke_test_experiment.yaml \
+  runs.smoke_test.environment.type=cube_goal_pose \
+  runs.smoke_test.policy.type=zero_action \
   runs.smoke_test.rollout_limit.num_steps=200
 ```
 

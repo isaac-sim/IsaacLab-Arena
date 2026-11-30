@@ -172,8 +172,8 @@ def test_command_line_without_runs_shows_a_run_override():
         read_untyped_experiment(None, ["name=my_eval"])
 
 
-def test_command_line_run_without_a_type_says_the_overrides_are_the_whole_experiment():
-    # Without a file, this override does not change the smoke test Experiment, it defines a new Run.
+def test_command_line_run_without_a_type_says_the_overrides_start_from_an_empty_experiment():
+    # Without a file, this override defines a new Run instead of changing a Run of a file.
     with pytest.raises(
         AssertionError,
         match=r"^Run 'smoke_test': missing 'environment\.type'\. "

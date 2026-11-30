@@ -186,6 +186,7 @@ def read_run_statuses(experiment_output_directory: Path) -> dict[str, str]:
 
 @pytest.mark.with_subprocess
 def test_experiment_runner_runs_an_experiment_given_only_on_the_command_line(tmp_path):
+    """Run a cube_goal_pose Run with the zero-action policy given only as overrides, as the installation check does."""
     experiment_output_directory = tmp_path / "command-line-experiment"
 
     run_experiment_runner(
@@ -479,24 +480,6 @@ runs:
                 assert demo["actions"].shape[0] == record["episode_length"] > 0
                 assert bool(demo.attrs["success"]) is record["success"]
             assert exported_identities == set(records_by_identity)
-
-
-@pytest.mark.with_subprocess
-def test_experiment_runner_runs_default_experiment(tmp_path, monkeypatch):
-    """Run experiment_runner.py without --experiment_config, as the installation check does."""
-    # The default Experiment path is relative to the repository root, where the documented command runs.
-    monkeypatch.chdir(TestConstants.repo_root)
-    experiment_output_directory = tmp_path / "output"
-
-    run_subprocess([
-        TestConstants.python_path,
-        f"{TestConstants.evaluation_dir}/experiment_runner.py",
-        "--experiment_output_directory",
-        str(experiment_output_directory),
-    ])
-
-    run_statuses = read_run_statuses(experiment_output_directory)
-    assert run_statuses == {"smoke_test": "completed"}
 
 
 @pytest.mark.with_subprocess
