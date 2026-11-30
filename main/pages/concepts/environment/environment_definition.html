@@ -840,6 +840,13 @@ with no code change. Below, <code class="docutils literal notranslate"><span cla
 </div>
 <p>Graph specs may also declare <code class="docutils literal notranslate"><span class="pre">default_physics_backend</span></code> and <code class="docutils literal notranslate"><span class="pre">env_cfg_override</span></code>;
 see <a class="reference internal" href="env_cfg_override.html"><span class="doc">Graph YAML env_cfg_override</span></a> and <a class="reference internal" href="physics_backend_selection.html"><span class="doc">Physics backend selection</span></a>.</p>
+<p><strong>Tags.</strong> <code class="docutils literal notranslate"><span class="pre">tags</span></code> is an optional list of labels, such as <code class="docutils literal notranslate"><span class="pre">pick_and_place</span></code>. Experiment
+results record them under each Run’s <code class="docutils literal notranslate"><span class="pre">environment</span></code>, so results can be grouped by them.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">tags</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pick_and_place</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">multi_level</span>
+</pre></div>
+</div>
 </section>
 <section id="same-key-different-behavior">
 <h3>Same key, different behavior<a class="headerlink" href="#same-key-different-behavior" title="Link to this heading">#</a></h3>

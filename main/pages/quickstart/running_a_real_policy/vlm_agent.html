@@ -592,10 +592,10 @@ or execution strategy.</p>
 </a>
 <figcaption>
 <p><span class="caption-text">Three trials with <code class="docutils literal notranslate"><span class="pre">openai/openai/gpt-6-astra</span></code> for each execution strategy (rows) and layout
-(columns, placement seeds 3, 2, and 19). Each layout is named by the cube and bowl distance from
-the robot base. Captions give the successes and the average VLM calls per episode; each video
-is one successful trial. The model is sampled, so trials of one layout can differ; see
-<a class="reference internal" href="#vlm-agent-strategies"><span class="std std-ref">Goal, chunk, and step policies</span></a>.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+(columns, placement seeds 3, 2, and 19). The chunk row uses <code class="docutils literal notranslate"><span class="pre">chunk_size:</span> <span class="pre">15</span></code>. Each layout is
+named by the cube and bowl distance from the robot base. Captions give the successes and the
+average VLM calls per episode; each video is one successful trial. The model is sampled, so
+trials of one layout can differ; see <a class="reference internal" href="#vlm-agent-strategies"><span class="std std-ref">Goal, chunk, and step policies</span></a>.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <section id="prerequisites">
@@ -900,7 +900,8 @@ runs.droid_pnp_vlm_goal.policy.model<span class="o">=</span>&lt;model&gt;
 <section id="goal-chunk-and-step-policies">
 <span id="vlm-agent-strategies"></span><h2>Goal, chunk, and step policies<a class="headerlink" href="#goal-chunk-and-step-policies" title="Link to this heading">#</a></h2>
 <p>The two registered policies differ in what one response controls. The last three columns come
-from the trials in the figure: three per layout, nine per policy.</p>
+from three trials per layout, as in the figure. One <code class="docutils literal notranslate"><span class="pre">chunk_size:</span> <span class="pre">3</span></code> trial was stopped before it
+ended, so that row counts eight.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
 <col style="width: 14.0%" />
@@ -930,15 +931,22 @@ that outcome.</p></td>
 <td><p>8–12 (mean 9)</p></td>
 <td><p>19k–30k (mean 23k)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">VLMChunkPolicy</span></code> with <code class="docutils literal notranslate"><span class="pre">chunk_size:</span> <span class="pre">15</span></code></p></td>
-<td><p>15 commands</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">VLMChunkPolicy</span></code> with <code class="docutils literal notranslate"><span class="pre">chunk_size:</span> <span class="pre">3</span></code></p></td>
+<td><p>3 commands</p></td>
 <td><p>One command per step. The policy requests the next chunk when the current one is used
 up.</p></td>
+<td><p>7 of 8</p></td>
+<td><p>13–263 (mean 82)</p></td>
+<td><p>34k–635k (mean 199k)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">VLMChunkPolicy</span></code> with <code class="docutils literal notranslate"><span class="pre">chunk_size:</span> <span class="pre">15</span></code></p></td>
+<td><p>15 commands</p></td>
+<td><p>As for <code class="docutils literal notranslate"><span class="pre">chunk_size:</span> <span class="pre">3</span></code>.</p></td>
 <td><p>6 of 9</p></td>
 <td><p>5–14 (mean 9.5)</p></td>
 <td><p>17k–47k (mean 32k)</p></td>
 </tr>
-<tr class="row-even"><td><p>Step (<code class="docutils literal notranslate"><span class="pre">VLMChunkPolicy</span></code> with <code class="docutils literal notranslate"><span class="pre">chunk_size:</span> <span class="pre">1</span></code>)</p></td>
+<tr class="row-odd"><td><p>Step (<code class="docutils literal notranslate"><span class="pre">VLMChunkPolicy</span></code> with <code class="docutils literal notranslate"><span class="pre">chunk_size:</span> <span class="pre">1</span></code>)</p></td>
 <td><p>One command</p></td>
 <td><p>One request per simulation step.</p></td>
 <td><p>7 of 9</p></td>
@@ -949,12 +957,14 @@ up.</p></td>
 </table>
 </div>
 <p>Every request sends about 2,000–2,200 prompt tokens, including three 384-pixel images. What the
-model returns differs by policy: about 300 tokens for a goal, 100 for a step command, and 1,400
-for a chunk of 15 commands. Most of these are model reasoning. A step episode costs the most
-because it makes the most requests.</p>
+model returns differs by policy: about 300 tokens for a goal, 100 for a step command, 400 for a
+chunk of 3 commands, and 1,400 for a chunk of 15. Most of these are model reasoning. A step
+episode makes the most requests, so it typically costs the most. Most <code class="docutils literal notranslate"><span class="pre">chunk_size:</span> <span class="pre">3</span></code> successes
+took 13–40 requests, but two took over 200, which raises that row’s mean.</p>
 <p>A failed episode costs far more than a successful one, because the policy keeps requesting until
-the episode ends, at 1,050 steps or earlier if the cube falls off the table. A failed chunk
-episode used about 240k tokens, and a failed step episode about 2.4M.</p>
+the episode ends, at 1,050 steps or earlier if the cube falls off the table. A failed episode used
+about 830k tokens with <code class="docutils literal notranslate"><span class="pre">chunk_size:</span> <span class="pre">3</span></code>, 240k with <code class="docutils literal notranslate"><span class="pre">chunk_size:</span> <span class="pre">15</span></code>, and 2.4M with the step
+policy.</p>
 <p>Step mode is also the most sensitive to a single bad response. A command executes on the very
 next step, so one stray “open” while the robot carries the cube drops it. Goal and long-chunk
 modes request far less often and give the model time to observe the result of each response.</p>

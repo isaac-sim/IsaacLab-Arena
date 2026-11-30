@@ -656,7 +656,7 @@ mkdir<span class="w"> </span>-p<span class="w"> </span><span class="s2">&quot;</
 <p>Run a zero-action policy to preview the scene:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--num_steps<span class="w"> </span><span class="m">1000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--num_episodes<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_envs<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cuda:0<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
@@ -666,8 +666,7 @@ mkdir<span class="w"> </span>-p<span class="w"> </span><span class="s2">&quot;</
 </div>
 <p>You should see the DROID robot, the gear, and the peg assembly on the table. The simulation
 steps with zero actions so you can inspect the scene. Newton is selected automatically.</p>
-<p>The preview exits after 1,000 steps. Increase <code class="docutils literal notranslate"><span class="pre">--num_steps</span></code> for a longer preview, or press
-<code class="docutils literal notranslate"><span class="pre">Ctrl+C</span></code> in the terminal to stop it. Finish the preview before starting recording.</p>
+<p>The preview exits automatically after one episode. Press <code class="docutils literal notranslate"><span class="pre">Ctrl+C</span></code> in the terminal to stop it early.</p>
 <a class="reference internal image-reference" href="../../../_images/gear_insertion_env.png"><img alt="../../../_images/gear_insertion_env.png" class="align-center" src="../../../_images/gear_insertion_env.png" style="height: 400px;" />
 </a>
 </section>
@@ -692,6 +691,8 @@ Keyboard</label><div class="sd-tab-content docutils">
 </pre></div>
 </div>
 <p><strong>Controls</strong></p>
+<p>The movement and rotation keys use the robot base frame. Forward is the direction the robot faces,
+left is the robot’s left as it faces forward, and up is vertical.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
 <col style="width: 60.0%" />
@@ -703,13 +704,13 @@ Keyboard</label><div class="sd-tab-content docutils">
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Move along the X axis</p></td>
+<tr class="row-even"><td><p>Move forward (+X) / back (-X)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">W</span></code> / <code class="docutils literal notranslate"><span class="pre">S</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Move along the Y axis</p></td>
+<tr class="row-odd"><td><p>Move left (+Y) / right (-Y)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">A</span></code> / <code class="docutils literal notranslate"><span class="pre">D</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Move along the Z axis</p></td>
+<tr class="row-even"><td><p>Move up (+Z) / down (-Z)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Q</span></code> / <code class="docutils literal notranslate"><span class="pre">E</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Rotate about the X axis</p></td>
@@ -729,6 +730,12 @@ Keyboard</label><div class="sd-tab-content docutils">
 </tr>
 </tbody>
 </table>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Start in the default external view to get oriented with the controls. If a wrist camera is
+available, use it for close-up alignment. The keys always move the robot relative to the robot
+base, regardless of the camera view.</p>
 </div>
 </div>
 <input id="sd-tab-item-1" name="sd-tab-set-0" type="radio">
@@ -785,7 +792,8 @@ discards that attempt.</p>
 <code class="docutils literal notranslate"><span class="pre">--num_demos</span></code> to record more demonstrations, or press <code class="docutils literal notranslate"><span class="pre">Ctrl+C</span></code> in the terminal to stop earlier.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>It may take a few seconds for the environment to reset after a successful demonstration as it saves the episode to the HDF5 dataset.</p>
+<p>Saving a long demonstration can take a few minutes. The Isaac Sim window may appear unresponsive
+while writing the HDF5 file. Force-quitting at this point can lose the recording.</p>
 </div>
 <p>The recording options used here are:</p>
 <ul class="simple">
@@ -808,6 +816,7 @@ The environment still resets after each successful demonstration or manual reset
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--enable_cameras<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_envs<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--validate_success_rate<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--dataset_file<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">DATASET_DIR</span><span class="si">}</span><span class="s2">/gear_insertion_teleop_demos.hdf5&quot;</span>
 </pre></div>
 </div>
@@ -824,6 +833,8 @@ calls. A demonstration may therefore fail during replay even though it succeeded
 during recording. Demonstrations with more aggressive actions and borderline grasps
 are more susceptible to this issue. All recorded demonstrations in the HDF5 remain
 valid with respect to the task’s success condition.</p>
+<p>The terminal prints <code class="docutils literal notranslate"><span class="pre">Successfully</span> <span class="pre">replayed:</span> <span class="pre">N/M</span></code> to show how many of the replayed
+demonstrations met the task’s success condition at the end of playback.</p>
 </div>
 </section>
 <section id="step-4-evaluate-a-vlm-agent-policy">
