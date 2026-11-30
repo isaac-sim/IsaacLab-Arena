@@ -276,7 +276,9 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         hold_actions = hold_action_from_action_manager(env) if inactive_env_ids else None
         if inactive_env_ids and hold_actions is None:
             # Without a hold action for this action space, idle envs repeat their last action as before.
-            hold_actions = self._last_actions
+        assert (
+            not inactive_env_ids or hold_actions is not None
+        ), "VLM adapters accept only action terms that have a hold action"
 
         # Build a request for every active environment whose current prediction is used up or finished.
         contents = {}
