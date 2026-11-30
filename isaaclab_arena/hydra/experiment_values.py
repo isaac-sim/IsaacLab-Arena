@@ -35,22 +35,37 @@ def read_experiment_values(
     yaml_path: str | Path | None,
     overrides: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Read the Experiment values from a YAML file and overrides, and merge the ``shared`` values into each Run.
+    """Read an Experiment from its YAML file and overrides, with the ``shared`` values merged into each Run.
 
-    With a file, overrides edit its values as written, like an edit of the file, but cannot add Runs. To switch the
-    ``type`` of an ``environment`` or ``policy`` section that writes fields of the old type, assign the whole
-    section, for example ``runs.<name>.policy={type:replay,replay_file_path:demo.hdf5}``. Without a file, the
-    overrides start from an empty Experiment. The result is validated, every Run selects an environment type and a
-    policy type, and it has a ``name``: the declared one, else the file stem, else the current time in
-    ``DEFAULT_EXPERIMENT_NAME_FORMAT``.
+    Overrides edit the file's values. Without a file, they start from an empty Experiment. For example, this
+    ``quick_eval.yaml`` with the override ``runs.quick.environment.object=mustard_bottle``::
+
+        shared:
+          environment: {type: kitchen_pick_and_place}
+          policy: {type: zero_action}
+        runs:
+          quick:
+            rollout_limit: {num_steps: 50}
+
+    gives::
+
+        {
+            "runs": {
+                "quick": {
+                    "environment": {"type": "kitchen_pick_and_place", "object": "mustard_bottle"},
+                    "policy": {"type": "zero_action"},
+                    "rollout_limit": {"num_steps": 50},
+                }
+            },
+            "name": "quick_eval",
+        }
 
     Args:
-        yaml_path: Path to the Arena Experiment YAML file, or None to start from an empty Experiment.
-        overrides: Override strings in Hydra syntax, rooted at the Experiment.
+        yaml_path: Path to the Experiment YAML file, or None to start from an empty Experiment.
+        overrides: Overrides in Hydra syntax, such as ``runs.quick.policy.type=zero_action``.
 
     Returns:
-        The Experiment values: ``name``, ``kpi_exporters`` when set, and ``runs`` with the ``shared`` values merged
-        into each Run. Interpolations stay unresolved.
+        The Experiment's ``runs``, its ``name`` and, when set, its ``kpi_exporters``. Interpolations stay unresolved.
     """
     has_experiment_file = yaml_path is not None
     experiment_source = str(yaml_path) if has_experiment_file else "command line"
