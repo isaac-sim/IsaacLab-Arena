@@ -9,13 +9,16 @@ changing Arena. Like a built-in environment, it has two classes:
 * A factory class that subclasses ``ArenaEnvironmentFactory[YourCfg]``, sets a unique ``name``,
   and builds the environment in ``build(cfg)``.
 
-This example, ``isaaclab_arena_examples/external_environments/basic.py``, places one object on a
+The example ``isaaclab_arena_examples/external_environments/franka_table.py`` places one object on a
 table. Copy it into your package, for example as
-``my_package/isaaclab_arena_environments/my_environment.py``:
+``my_package/isaaclab_arena_environments/franka_table.py``. Its config and factory:
 
-.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/basic.py
+.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table.py
    :language: python
-   :start-at: from __future__ import annotations
+   :start-at: @dataclass
+
+The factory also uses a task, an embodiment (``franka_ik_soft``) and episode recorder terms that the same
+file defines. :doc:`external_tasks_and_embodiments` explains them.
 
 To run it, pass the factory class to ``--external_environment_class_path``, followed by the
 environment name and its flags. For example, with a zero-action policy:
@@ -25,7 +28,7 @@ environment name and its flags. For example, with a zero-action policy:
    python isaaclab_arena/evaluation/policy_runner.py \
      --policy_type zero_action \
      --num_steps 50 \
-     --external_environment_class_path my_package.isaaclab_arena_environments.my_environment.ExternalFrankaTableEnvironment \
+     --external_environment_class_path my_package.isaaclab_arena_environments.franka_table.ExternalFrankaTableEnvironment \
      franka_table \
      --object tomato_soup_can
 
@@ -45,7 +48,7 @@ package is installed or on ``PYTHONPATH``.
           --viz kit \
           --policy_type zero_action \
           --num_steps 50 \
-          --external_environment_class_path isaaclab_arena_examples.external_environments.basic.ExternalFrankaTableEnvironment \
+          --external_environment_class_path isaaclab_arena_examples.external_environments.franka_table.ExternalFrankaTableEnvironment \
           franka_table \
           --object tomato_soup_can
 
@@ -55,10 +58,3 @@ package is installed or on ``PYTHONPATH``.
        :width: 50%
        :alt: External environment example
        :align: center
-
-Next Steps
-----------
-
-The example above uses a built-in task (``NoTask``) and a built-in embodiment
-(``franka_ik``).  To learn how to define your own custom tasks and embodiment
-variants, see :doc:`external_tasks_and_embodiments`.
