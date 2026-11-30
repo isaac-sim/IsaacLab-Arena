@@ -38,18 +38,18 @@ def _get_new_hydra_context_if_none_exists() -> AbstractContextManager[None]:
 
 
 def build_typed_experiment(
-    experiment_values: dict[str, Any],
+    untyped_experiment: dict[str, Any],
     *,
     environment_cfg_types: dict[str, type[ArenaEnvironmentCfg]],
     policy_cfg_type_resolver: Callable[[str], type[PolicyCfg]],
 ) -> ArenaExperimentCfg:
-    """Build an Arena Experiment Definition with typed named Runs from the Experiment's values.
+    """Build an Arena Experiment Definition with typed named Runs from the untyped Experiment.
 
     Each Run's environment.type and policy.type select its typed configs. environment.type may also name a
     graph-spec YAML path.
 
     Args:
-        experiment_values: The values returned by read_experiment_values, with ``shared`` merged into each Run.
+        untyped_experiment: The untyped Experiment from read_untyped_experiment, with ``shared`` merged into each Run.
         environment_cfg_types: Environment selector names mapped to typed configuration classes.
         policy_cfg_type_resolver: Function returning the PolicyCfg subclass for a policy.type value.
 
@@ -60,15 +60,15 @@ def build_typed_experiment(
 
     # An Experiment without kpi_exporters keeps the ArenaExperimentCfg default.
     kpi_exporters_kwargs = {}
-    if "kpi_exporters" in experiment_values:
-        kpi_exporters_kwargs["kpi_exporters"] = experiment_values["kpi_exporters"]
+    if "kpi_exporters" in untyped_experiment:
+        kpi_exporters_kwargs["kpi_exporters"] = untyped_experiment["kpi_exporters"]
     config_store = ConfigStore.instance()
     # Reuse these internal names so repeated loads replace their process-global ConfigStore entries.
     hydra_config_namespace = "isaaclab_arena_typed_experiment_loader"
 
     arena_runs_by_name = {}
     with _get_new_hydra_context_if_none_exists():
-        for index, (run_name, run_values) in enumerate(experiment_values["runs"].items()):
+        for index, (run_name, run_values) in enumerate(untyped_experiment["runs"].items()):
             try:
                 arena_runs_by_name[run_name] = _build_arena_run_cfg(
                     config_store,
@@ -83,9 +83,9 @@ def build_typed_experiment(
                 raise AssertionError(f"Run '{run_name}': {exc}") from exc
             except (HydraException, OmegaConfBaseException, TypeError, ValueError) as exc:
                 raise ValueError(
-                    f"Could not compose Arena Experiment '{experiment_values['name']}': Run '{run_name}': {exc}"
+                    f"Could not compose Arena Experiment '{untyped_experiment['name']}': Run '{run_name}': {exc}"
                 ) from exc
-    return ArenaExperimentCfg(runs=arena_runs_by_name, name=experiment_values["name"], **kpi_exporters_kwargs)
+    return ArenaExperimentCfg(runs=arena_runs_by_name, name=untyped_experiment["name"], **kpi_exporters_kwargs)
 
 
 def _build_arena_run_cfg(

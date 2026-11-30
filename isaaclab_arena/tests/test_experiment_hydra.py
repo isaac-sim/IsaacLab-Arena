@@ -19,9 +19,9 @@ from hydra.core.global_hydra import GlobalHydra
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_run import RolloutLimitCfg
 from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEnvironmentCfg
-from isaaclab_arena.hydra.experiment_values import read_experiment_values
 from isaaclab_arena.hydra.typed_experiment_loader import build_typed_experiment
 from isaaclab_arena.hydra.typed_experiment_serializer import serialize_arena_experiment_to_yaml
+from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 from isaaclab_arena.policy.policy_base import PolicyCfg
 from isaaclab_arena.policy.replay_action_policy import ReplayActionPolicyCfg
 from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
@@ -45,7 +45,7 @@ def _policy_cfg_type_for_name_or_class_path(policy_name_or_class_path: str) -> t
 
 def _load_experiment(config_path: str | Path | None, overrides: list[str] | None = None):
     return build_typed_experiment(
-        read_experiment_values(config_path, overrides),
+        read_untyped_experiment(config_path, overrides),
         environment_cfg_types={
             "kitchen_pick_and_place": KitchenPickAndPlaceEnvironmentCfg,
             "pick_and_place_maple_table": PickAndPlaceMapleTableEnvironmentCfg,

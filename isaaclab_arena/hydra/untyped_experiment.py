@@ -3,9 +3,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Read the values of an Arena Experiment from its YAML file and overrides, and merge shared values into each Run.
+"""Read an untyped Arena Experiment from its YAML file and overrides.
 
-The values are plain dicts and lists with interpolations unresolved. Reading them needs no Isaac Sim and no registries.
+An untyped Experiment is plain dicts, lists and strings, before its typed configs are built. Reading it needs no
+Isaac Sim and no registries.
 """
 
 from __future__ import annotations
@@ -31,11 +32,11 @@ DEFAULT_EXPERIMENT_NAME_FORMAT = f"{RUN_DIR_TIMESTAMP_FORMAT}_experiment"
 ``2026-11-27_14-42-54_experiment``. The timestamp keeps the KPI records of separate runs apart."""
 
 
-def read_experiment_values(
+def read_untyped_experiment(
     yaml_path: str | Path | None,
     overrides: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Read an Experiment from its YAML file and overrides, with the ``shared`` values merged into each Run.
+    """Read an untyped Experiment from its YAML file and overrides, with the ``shared`` values merged into each Run.
 
     Overrides edit the file's values. Without a file, they start from an empty Experiment. For example, this
     ``quick_eval.yaml`` with the override ``runs.quick.environment.object=mustard_bottle``::
@@ -70,17 +71,17 @@ def read_experiment_values(
     has_experiment_file = yaml_path is not None
     experiment_source = str(yaml_path) if has_experiment_file else "command line"
     file_values = _read_experiment_file(yaml_path) if has_experiment_file else {}
-    experiment_values = _apply_overrides(file_values, overrides or [], experiment_source)
-    _assert_top_level_fields(experiment_values)
-    _assert_experiment_defines_runs(experiment_values, yaml_path)
+    untyped_experiment = _apply_overrides(file_values, overrides or [], experiment_source)
+    _assert_top_level_fields(untyped_experiment)
+    _assert_experiment_defines_runs(untyped_experiment, yaml_path)
     if has_experiment_file:
-        _assert_overrides_add_no_runs(file_values, experiment_values)
-    experiment_values["name"] = _experiment_name(experiment_values, yaml_path)
-    shared_values = experiment_values.pop("shared", {})
-    experiment_values["runs"] = _merge_shared_into_runs(
-        shared_values, experiment_values["runs"], experiment_source, has_experiment_file=has_experiment_file
+        _assert_overrides_add_no_runs(file_values, untyped_experiment)
+    untyped_experiment["name"] = _experiment_name(untyped_experiment, yaml_path)
+    shared_values = untyped_experiment.pop("shared", {})
+    untyped_experiment["runs"] = _merge_shared_into_runs(
+        shared_values, untyped_experiment["runs"], experiment_source, has_experiment_file=has_experiment_file
     )
-    return experiment_values
+    return untyped_experiment
 
 
 def _read_experiment_file(yaml_path: str | Path) -> dict[str, Any]:
@@ -100,19 +101,19 @@ def _read_experiment_file(yaml_path: str | Path) -> dict[str, Any]:
 
 
 def _apply_overrides(file_values: dict[str, Any], overrides: list[str], experiment_source: str) -> dict[str, Any]:
-    """Return new Experiment values with the overrides applied to the file values, as if editing the YAML file.
+    """Return the file values with the overrides applied, as if editing the YAML file.
 
     ``path=value``, ``+path=value`` and ``++path=value`` all set the value at ``path`` and create missing keys.
     ``~path`` deletes the key. A mapping value replaces the old mapping. Later overrides win. Interpolations such as
     ``${environment_builder.num_envs}`` are kept as strings.
 
     Args:
-        file_values: Experiment values read from the YAML file, or empty without a file. They are not modified.
+        file_values: Values read from the Experiment YAML file, or empty without a file. They are not modified.
         overrides: Override strings in Hydra syntax.
         experiment_source: The Experiment file path, or "command line" without a file, as named in error messages.
 
     Returns:
-        New Experiment values with the overrides applied.
+        New values with the overrides applied.
     """
     try:
         config = OmegaConf.create(file_values)
@@ -164,22 +165,22 @@ def _delete_key(config: DictConfig, key_path: str) -> None:
     del parent[key]
 
 
-def _assert_top_level_fields(experiment_values: dict[str, Any]) -> None:
+def _assert_top_level_fields(untyped_experiment: dict[str, Any]) -> None:
     """Check that the top-level fields are known, ``shared`` is a mapping and ``kpi_exporters`` is a list."""
     known_fields = {"name", "kpi_exporters", "runs", "shared"}
-    unknown_fields = sorted(set(experiment_values) - known_fields)
+    unknown_fields = sorted(set(untyped_experiment) - known_fields)
     assert not unknown_fields, f"Unknown Experiment fields: {', '.join(unknown_fields)}"
-    assert isinstance(experiment_values.get("shared", {}), dict), "Experiment 'shared' must be a mapping"
-    kpi_exporters = experiment_values.get("kpi_exporters", [])
+    assert isinstance(untyped_experiment.get("shared", {}), dict), "Experiment 'shared' must be a mapping"
+    kpi_exporters = untyped_experiment.get("kpi_exporters", [])
     assert isinstance(kpi_exporters, list), f"Experiment 'kpi_exporters' must be a list of names, got {kpi_exporters!r}"
 
 
-def _assert_experiment_defines_runs(experiment_values: dict[str, Any], yaml_path: str | Path | None) -> None:
+def _assert_experiment_defines_runs(untyped_experiment: dict[str, Any], yaml_path: str | Path | None) -> None:
     """Check that ``runs`` is a mapping with at least one Run.
 
     Without an Experiment file, the error for no Runs shows an override that defines one.
     """
-    runs = experiment_values.get("runs")
+    runs = untyped_experiment.get("runs")
     if yaml_path is None:
         assert runs, (
             "Without an Experiment file, the overrides must define at least one Run, for example "
@@ -190,21 +191,21 @@ def _assert_experiment_defines_runs(experiment_values: dict[str, Any], yaml_path
     assert isinstance(runs, dict), "Experiment 'runs' must be a mapping from Run names to Run configurations"
 
 
-def _assert_overrides_add_no_runs(file_values: dict[str, Any], experiment_values: dict[str, Any]) -> None:
+def _assert_overrides_add_no_runs(file_values: dict[str, Any], untyped_experiment: dict[str, Any]) -> None:
     """Check that every Run left after the overrides is declared in the Experiment file."""
     file_runs = file_values.get("runs")
     declared_run_names = set(file_runs) if isinstance(file_runs, dict) else set()
-    undeclared_run_names = sorted(set(experiment_values["runs"]) - declared_run_names)
+    undeclared_run_names = sorted(set(untyped_experiment["runs"]) - declared_run_names)
     assert not undeclared_run_names, (
         f"Runs not declared in the Experiment file: {', '.join(undeclared_run_names)}. "
         f"Overrides can only change the declared Runs: {', '.join(sorted(declared_run_names)) or '(none)'}"
     )
 
 
-def _experiment_name(experiment_values: dict[str, Any], yaml_path: str | Path | None) -> str:
+def _experiment_name(untyped_experiment: dict[str, Any], yaml_path: str | Path | None) -> str:
     """Return the declared Experiment name, else the file stem, else a name in ``DEFAULT_EXPERIMENT_NAME_FORMAT``."""
-    if "name" in experiment_values:
-        experiment_name = experiment_values["name"]
+    if "name" in untyped_experiment:
+        experiment_name = untyped_experiment["name"]
         # YAML and Hydra read a name such as 2026 as a number. bool is an int subclass, but true is not a name.
         if isinstance(experiment_name, (int, float)) and not isinstance(experiment_name, bool):
             experiment_name = str(experiment_name)

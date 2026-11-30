@@ -35,16 +35,16 @@ def load_arena_experiment_from_config_file(
     Returns:
         The loaded, typed Experiment configuration with the process device applied.
     """
-    from isaaclab_arena.hydra.experiment_values import read_experiment_values
+    from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 
-    return build_arena_experiment(read_experiment_values(experiment_config_path, overrides), device=device)
+    return build_arena_experiment(read_untyped_experiment(experiment_config_path, overrides), device=device)
 
 
-def build_arena_experiment(experiment_values: dict[str, Any], *, device: str) -> ArenaExperimentCfg:
+def build_arena_experiment(untyped_experiment: dict[str, Any], *, device: str) -> ArenaExperimentCfg:
     """Build the typed Experiment from its values with the registered types, and apply the process device.
 
     Args:
-        experiment_values: The values returned by read_experiment_values.
+        untyped_experiment: The untyped Experiment from read_untyped_experiment.
         device: Process-wide simulation device applied to every Run.
 
     Returns:
@@ -53,7 +53,7 @@ def build_arena_experiment(experiment_values: dict[str, Any], *, device: str) ->
     from isaaclab_arena.hydra.typed_experiment_loader import build_typed_experiment
 
     experiment_cfg = build_typed_experiment(
-        experiment_values,
+        untyped_experiment,
         environment_cfg_types=_registered_environment_cfg_types(),
         policy_cfg_type_resolver=_resolve_policy_cfg_type_from_name_or_class_path,
     )

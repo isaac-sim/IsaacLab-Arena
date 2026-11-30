@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from isaaclab_arena.evaluation.arena_experiment_config_loader import build_arena_experiment
 from isaaclab_arena.evaluation.experiment_runner_cli import parse_experiment_runner_args, select_experiment_config_path
-from isaaclab_arena.hydra.experiment_values import read_experiment_values
+from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
 from isaaclab_arena.video.video_recording import assert_viz_allows_viewport_recording, timestamped_run_dir
 from isaaclab_arena_benchmarking.benchmarks.registry import export_kpis
@@ -33,10 +33,10 @@ def list_variations(experiment_cfg: ArenaExperimentCfg) -> None:
         print(arena_builder.get_variations_catalogue_as_string(), flush=True)
 
 
-def _experiment_requires_cameras(experiment_values: dict[str, Any]) -> bool:
-    """Return whether any Run of the Experiment's values enables ``environment.enable_cameras``."""
+def _experiment_requires_cameras(untyped_experiment: dict[str, Any]) -> bool:
+    """Return whether any Run of the untyped Experiment enables ``environment.enable_cameras``."""
     return any(
-        run_values["environment"].get("enable_cameras", False) for run_values in experiment_values["runs"].values()
+        run_values["environment"].get("enable_cameras", False) for run_values in untyped_experiment["runs"].values()
     )
 
 
@@ -118,18 +118,18 @@ def main():
     # Read the Experiment before SimulationApp starts: AppLauncher must know whether a Run needs cameras, and invalid
     # values fail before startup. The typed configs are built from the same values once the app runs. Viewport
     # recording needs the renderer that camera support loads.
-    experiment_values = read_experiment_values(experiment_config_path, experiment_overrides)
+    untyped_experiment = read_untyped_experiment(experiment_config_path, experiment_overrides)
     if (
         args_cli.record_camera_video
         or args_cli.record_viewport_video
-        or _experiment_requires_cameras(experiment_values)
+        or _experiment_requires_cameras(untyped_experiment)
     ):
         args_cli.enable_cameras = True
 
     # Print the variations catalogue for each run's environment and exit.
     if args_cli.list_variations:
         with SimulationAppContext(args_cli):
-            experiment_cfg = build_arena_experiment(experiment_values, device=args_cli.device)
+            experiment_cfg = build_arena_experiment(untyped_experiment, device=args_cli.device)
             _assert_camera_support_enabled(experiment_cfg, args_cli.enable_cameras)
             list_variations(experiment_cfg)
         return
@@ -149,7 +149,7 @@ def main():
         from isaaclab_arena.evaluation.variation_summary import build_categorical_variation_table
         from isaaclab_arena.visualization.report import build_report, serve_until_ctrl_c
 
-        experiment_cfg = build_arena_experiment(experiment_values, device=args_cli.device)
+        experiment_cfg = build_arena_experiment(untyped_experiment, device=args_cli.device)
         for run_name in experiment_cfg.runs:
             ArenaExperimentResult.assert_run_name_is_safe_path_component(run_name)
         _assert_camera_support_enabled(experiment_cfg, args_cli.enable_cameras)

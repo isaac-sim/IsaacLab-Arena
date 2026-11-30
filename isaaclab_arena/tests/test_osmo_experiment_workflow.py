@@ -193,7 +193,7 @@ def test_explicit_experiment_composes_typed_defaults():
 
 
 def test_experiment_cfg_override_changes_a_run_type():
-    """Apply an ``experiment_cfg.runs`` override to the Experiment values, so it can change a Run's policy type."""
+    """Apply an ``experiment_cfg.runs`` override to the untyped Experiment, so it can change a Run's policy type."""
     # The OpenPI policy keys do not exist on ZeroActionPolicyCfg, so the whole policy section is replaced.
     submission_cfg = _compose_submission([f"experiment_cfg.runs.{OPENPI_RUN_NAME}.policy={{type:zero_action}}"])
 
