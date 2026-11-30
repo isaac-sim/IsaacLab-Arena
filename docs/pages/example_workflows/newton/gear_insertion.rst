@@ -188,6 +188,7 @@ After recording finishes, replay the saved dataset:
      --viz kit \
      --enable_cameras \
      --num_envs 1 \
+     --validate_success_rate \
      --dataset_file "${DATASET_DIR}/gear_insertion_teleop_demos.hdf5"
 
 You should see the recorded motions replayed. The script replays all
@@ -207,6 +208,9 @@ With the Kit window focused, press ``B`` to pause the replayed actions and ``N``
    during recording. Demonstrations with more aggressive actions and borderline grasps
    are more susceptible to this issue. All recorded demonstrations in the HDF5 remain
    valid with respect to the task's success condition.
+
+   The terminal prints ``Successfully replayed: N/M`` to show how many of the replayed
+   demonstrations met the task's success condition at the end of playback.
 
 
 .. _gear-insertion-vlm-agent:
