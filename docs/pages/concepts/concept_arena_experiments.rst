@@ -208,14 +208,9 @@ Override rules
 * With a file, an override can set ``name``, ``kpi_exporters``, and any path below ``shared`` or
   below a Run the file declares. It cannot add a Run, and a misspelled Run name fails with the list
   of Runs in the file.
-* An override changes only the key it names, before ``shared`` is merged into each Run. So
-  ``runs.<name>.policy.type=<type>`` keeps the policy fields that Run writes, and the Run no longer
-  inherits ``shared.policy`` when the types differ (see :ref:`experiment-shared-values`). The same
-  holds for ``environment``. Likewise, ``runs.<name>.rollout_limit.num_steps=5`` replaces a limit
-  the Run inherits from ``shared`` but merges into a limit the Run writes.
-* A mapping value replaces the whole mapping. Use it to drop the fields written for an old type or
-  limit, for example ``'runs.x.policy={type:replay,replay_file_path:demo.hdf5}'`` or
-  ``'runs.x.rollout_limit={num_steps:5}'``. Quote it, because the shell expands braces.
+* A mapping value replaces the whole mapping. Use it to switch a Run to another type, for example
+  ``'runs.x.policy={type:replay,replay_file_path:demo.hdf5}'``. Quote it, because the shell expands
+  braces.
 
 For remote policies, configure the policy client inside its Run like any other policy. Start the
 policy server separately for local execution. OSMO can co-schedule a server for supported policy
@@ -226,21 +221,11 @@ example.
 For OSMO setup and submission options, see :doc:`Multi-node Evaluation
 <../example_workflows/multi_node_evaluation/multi_node_evaluation>`.
 
-.. _experiment-shared-values:
-
 Reuse values with ``shared``
 ----------------------------
 
 ``shared`` removes repetition. Arena applies these values to every Run, then places each Run's
 own values on top. A Run only needs to declare what is different.
-
-A Run whose ``environment.type`` differs from ``shared.environment.type`` does not inherit
-``shared.environment``, and the same holds for ``policy``. Fields that both types have, such as
-``embodiment`` or ``remote_host``, must then be set in the Run.
-
-A Run that declares ``rollout_limit`` replaces the shared one as a whole, so a Run can switch from
-a shared ``num_steps`` to ``num_episodes`` or ``num_episodes_per_rebuild`` without clearing the
-shared field.
 
 Values are applied in this order, from lowest to highest priority:
 
