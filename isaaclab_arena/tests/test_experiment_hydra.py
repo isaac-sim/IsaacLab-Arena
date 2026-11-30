@@ -858,7 +858,7 @@ def test_type_switch_of_a_run_with_fields_of_the_old_type_needs_a_mapping():
             None,
             [*QUICK_RUN_OVERRIDES, "runs.quick.environment.unknown_field=true"],
             ValueError,
-            rf"(?s)Could not compose Arena Experiment '{DEFAULT_EXPERIMENT_NAME_PATTERN}': "
+            rf"(?s)Could not build Arena Experiment '{DEFAULT_EXPERIMENT_NAME_PATTERN}': "
             r"Run 'quick': .*unknown_field",
             id="unknown_field_without_a_file",
         ),

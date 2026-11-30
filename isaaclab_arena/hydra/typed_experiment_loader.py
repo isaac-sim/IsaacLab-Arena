@@ -27,10 +27,9 @@ if TYPE_CHECKING:
 
 
 def _get_new_hydra_context_if_none_exists() -> AbstractContextManager[None]:
-    """Initialize Hydra only when composition has no caller-owned context.
+    """Initialize Hydra unless a caller already did.
 
-    Arena composes Experiments both standalone and from callers already using
-    Hydra. Existing caller state must remain intact.
+    Arena builds typed configs both on its own and from callers that already use Hydra, whose state must stay intact.
     """
     if GlobalHydra.instance().is_initialized():
         return nullcontext()
@@ -83,7 +82,7 @@ def build_typed_experiment(
                 raise AssertionError(f"Run '{run_name}': {exc}") from exc
             except (HydraException, OmegaConfBaseException, TypeError, ValueError) as exc:
                 raise ValueError(
-                    f"Could not compose Arena Experiment '{untyped_experiment['name']}': Run '{run_name}': {exc}"
+                    f"Could not build Arena Experiment '{untyped_experiment['name']}': Run '{run_name}': {exc}"
                 ) from exc
     return ArenaExperimentCfg(runs=arena_runs_by_name, name=untyped_experiment["name"], **kpi_exporters_kwargs)
 
@@ -109,7 +108,7 @@ def _build_arena_run_cfg(
         policy_cfg_type_resolver: Function returning the PolicyCfg subclass for a policy.type value.
 
     Returns:
-        The fully composed typed Run configuration.
+        The typed Run configuration.
     """
     from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
     from isaaclab_arena.policy.policy_base import PolicyCfg
@@ -127,7 +126,7 @@ def _build_arena_run_cfg(
         environment_values,
         environment_cfg_types,
     )
-    policy = _compose_typed_config(
+    policy = _build_cfg_from_values(
         config_store,
         hydra_policy_config_name,
         "policy",
@@ -170,7 +169,7 @@ def _build_environment_cfg(
     assert (
         environment_type in environment_cfg_types
     ), f"unknown environment type '{environment_type}'. Available types: {available_types}"
-    return _compose_typed_config(
+    return _build_cfg_from_values(
         config_store,
         hydra_environment_config_name,
         "environment",
@@ -202,7 +201,7 @@ def _build_graph_environment_cfg(
     )
 
 
-def _compose_typed_config(
+def _build_cfg_from_values(
     config_store: ConfigStore,
     hydra_config_name: str,
     section_name: str,
@@ -210,17 +209,18 @@ def _compose_typed_config(
     cfg_type: type[Any],
     expected_base_type: type[Any],
 ) -> Any:
-    """Compose one Run section into an instance of the typed configuration class its ``type`` selects.
+    """Return an instance of ``cfg_type`` built from a Run's ``environment`` or ``policy`` values.
 
-    Hydra validates every value of the section except ``type`` against ``cfg_type``.
+    ``type`` only selects ``cfg_type`` and is dropped. Hydra checks the other values against ``cfg_type``: an
+    unknown field or a value of the wrong type fails, and fields the values leave out keep their defaults.
 
     Args:
-        config_store: Hydra store used for the temporary typed schema.
-        hydra_config_name: Unique name for the temporary Hydra config.
-        section_name: Section being composed: environment or policy.
-        section_values: Field values of the section, including its ``type``.
-        cfg_type: Typed configuration class selected by the section's ``type``.
-        expected_base_type: Base class that the selected configuration must inherit.
+        config_store: Hydra store that holds ``cfg_type`` as a temporary schema.
+        hydra_config_name: Unique name of the temporary Hydra config.
+        section_name: ``environment`` or ``policy``, named in error messages.
+        section_values: The values, including ``type``.
+        cfg_type: Configuration class that ``type`` selects.
+        expected_base_type: Base class that ``cfg_type`` must inherit from.
 
     Returns:
         An instance of ``cfg_type``.
