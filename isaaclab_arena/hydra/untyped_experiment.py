@@ -262,26 +262,27 @@ def _merge_shared_into_run(
 
 
 def _shared_values_inherited_by_run(shared_values: dict[str, Any], run_values: dict[str, Any]) -> dict[str, Any]:
-    """Return the shared values that a Run inherits.
+    """Return the shared values that a Run inherits: all of them, except the sections the Run replaces.
 
-    A Run does not inherit the shared ``rollout_limit`` when it declares its own, nor a shared ``environment`` or
-    ``policy`` section whose ``type`` differs from the Run's, because the fields of that shared section belong to
-    another type.
+    A Run replaces the shared ``rollout_limit`` by declaring its own, because a limit is one choice among exclusive
+    fields. A Run replaces the shared ``environment`` or ``policy`` by selecting another ``type``, because the shared
+    fields belong to the shared type.
     """
-    fields_not_inherited = set()
-    # A rollout limit sets one of several exclusive fields, so a Run's own limit replaces the shared one.
+    replaced_section_names = set()
     if "rollout_limit" in run_values:
-        fields_not_inherited.add("rollout_limit")
+        replaced_section_names.add("rollout_limit")
     for section_name in ("environment", "policy"):
-        shared_section = shared_values.get(section_name)
-        run_section = run_values.get(section_name)
-        if not isinstance(shared_section, dict) or not isinstance(run_section, dict):
-            continue
-        shared_type = shared_section.get("type")
-        run_type = run_section.get("type")
+        shared_type = _section_type(shared_values, section_name)
+        run_type = _section_type(run_values, section_name)
         if shared_type is not None and run_type is not None and shared_type != run_type:
-            fields_not_inherited.add(section_name)
-    return {key: value for key, value in shared_values.items() if key not in fields_not_inherited}
+            replaced_section_names.add(section_name)
+    return {key: value for key, value in shared_values.items() if key not in replaced_section_names}
+
+
+def _section_type(values: dict[str, Any], section_name: str) -> Any:
+    """Return the ``type`` of the section ``section_name``, or None when the section is missing or not a mapping."""
+    section_values = values.get(section_name)
+    return section_values.get("type") if isinstance(section_values, dict) else None
 
 
 def _assert_run_sets_each_variation_path_once(run_name: str, run_values: dict[str, Any]) -> None:
