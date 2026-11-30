@@ -167,7 +167,7 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
          .. code-block:: bash
 
-            python isaaclab_arena/assets/preprocessing/bake_deformable_mesh.py \
+            python isaaclab_arena/assets/preprocessing/export_deformable_mesh.py \
               --asset deformable_cube_newton \
               --output /absolute/path/to/deformable_cube_newton.usda
 
@@ -175,7 +175,7 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
          .. code-block:: bash
 
-            python isaaclab_arena/assets/preprocessing/bake_deformable_mesh.py \
+            python isaaclab_arena/assets/preprocessing/export_deformable_mesh.py \
               --asset deformable_cube_physx \
               --output /absolute/path/to/deformable_cube_physx.usda
 

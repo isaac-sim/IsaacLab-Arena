@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Bake a registered volume deformable's geometry into a reusable TetMesh USD.
+"""Export a registered volume deformable's geometry into a reusable TetMesh USD.
 
 Accepts procedural or USD-backed Arena assets with one volume simulation mesh and
 one visual mesh. Surface deformables are unsupported.
@@ -38,7 +38,7 @@ def _export_layer_without_overwrite(layer: "Sdf.Layer", output: Path) -> None:
         os.link(temporary_output, output)
 
 
-def bake_deformable_mesh(asset_name: str, output: Path) -> None:
+def export_deformable_mesh(asset_name: str, output: Path) -> None:
     """Spawn an asset once and save its visual and simulation geometry without backend schemas.
 
     Args:
@@ -103,7 +103,7 @@ def bake_deformable_mesh(asset_name: str, output: Path) -> None:
 
 
 def main() -> None:
-    """Bake a volume asset with the current meshing settings in an initialized Kit runtime."""
+    """Export a volume asset with the current meshing settings in an initialized Kit runtime."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--asset",
@@ -114,7 +114,7 @@ def main() -> None:
     args = parser.parse_args()
     app_launcher = AppLauncher({"headless": True})
     try:
-        bake_deformable_mesh(args.asset, args.output.resolve())
+        export_deformable_mesh(args.asset, args.output.resolve())
     finally:
         app_launcher.app.close()
 
