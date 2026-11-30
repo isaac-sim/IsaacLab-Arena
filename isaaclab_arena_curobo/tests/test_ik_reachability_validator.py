@@ -70,7 +70,8 @@ def _patch_curobo(monkeypatch, feasible_fn):
 
     ``feasible_fn(num_grasps) -> list[bool]`` decides per-grasp feasibility for one batched solve. The fake
     solver records the worlds passed to ``load_collision_worlds``, and each solve records the world every grasp
-    ran against, so a test can assert which objects were obstacles to which grasp.
+    ran against, so a test can assert which objects were obstacles to which grasp. Every background mesh loaded,
+    and whether each solve's worlds held it, are recorded in order.
     """
     import isaaclab_arena_curobo.ik_reachability_validator as mod
 
@@ -78,12 +79,19 @@ def _patch_curobo(monkeypatch, feasible_fn):
         def __init__(self, *args, **kwargs):
             self.device = torch.device("cpu")
             self.world_cuboids_per_problem = None
+            self.include_background = None
 
-        def load_collision_worlds(self, cuboids_per_problem, base_pos_per_problem, base_quat_per_problem):
+        def load_collision_worlds(
+            self, cuboids_per_problem, base_pos_per_problem, base_quat_per_problem, include_background=True
+        ):
             self.world_cuboids_per_problem = cuboids_per_problem
+            self.include_background = include_background
             captured.setdefault("base_poses_per_world_update", []).extend(
                 (tuple(pos), tuple(quat)) for pos, quat in zip(base_pos_per_problem, base_quat_per_problem)
             )
+
+        def load_background_mesh(self, mesh_W):
+            captured.setdefault("background_meshes", []).append(mesh_W)
 
     captured = {}
 
@@ -100,6 +108,7 @@ def _patch_curobo(monkeypatch, feasible_fn):
         captured["total_grasps"] = captured.get("total_grasps", 0) + num
         captured.setdefault("grasps_per_solve", []).append(num)
         captured["ik_kwargs"] = kwargs
+        captured.setdefault("background_per_solve", []).append(solver.include_background)
         # The world each grasp was checked against, in grasp order.
         captured.setdefault("worlds_per_grasp", []).extend(
             [cuboid.name for cuboid in world] for world in solver.world_cuboids_per_problem
@@ -208,10 +217,12 @@ def _make_unstamped_desk_box_pool(num_envs: int = 1, min_layouts_per_env: int = 
     )
 
 
-def _make_reachability_validator(embodiment, visualizer=None, require_collision_free=None):
+def _make_reachability_validator(
+    embodiment, visualizer=None, require_collision_free=None, include_background_obstacles=None
+):
     """Construct the registered ReachabilityValidator with ``embodiment`` set on its params.
 
-    ``require_collision_free`` overrides that config default when given.
+    ``require_collision_free`` and ``include_background_obstacles`` override those config defaults when given.
     """
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena_curobo.ik_reachability_validator import ReachabilityValidator
@@ -220,6 +231,8 @@ def _make_reachability_validator(embodiment, visualizer=None, require_collision_
     params.reachability_config.embodiment = embodiment
     if require_collision_free is not None:
         params.reachability_config.require_collision_free = require_collision_free
+    if include_background_obstacles is not None:
+        params.reachability_config.include_background_obstacles = include_background_obstacles
     return ReachabilityValidator(params, visualizer)
 
 
@@ -275,9 +288,13 @@ def test_validator_draws_each_candidate_on_its_own_frame(monkeypatch):
 
 
 def test_reachability_layer_records_to_rrd(tmp_path):
-    """The layer's grasps and verdicts reach a recording without a viewer or cuRobo."""
+    """The layer's grasps, verdicts and background reach a recording without a viewer or cuRobo."""
+    import trimesh
+
+    import rerun as rr
+
     from isaaclab_arena.relations.validation.placement_visualizer import PlacementRerunVisualizer
-    from isaaclab_arena_curobo.reachability_visualizer import ReachabilityRerunLayer
+    from isaaclab_arena_curobo.reachability_visualizer import LOADED_BACKGROUND_ENTITY, ReachabilityRerunLayer
 
     rrd_path = tmp_path / "placement.rrd"
     visualizer = PlacementRerunVisualizer(app_id="arena_test", spawn=False, output_path=str(rrd_path))
@@ -294,10 +311,81 @@ def test_reachability_layer_records_to_rrd(tmp_path):
         rotation_error=torch.tensor([0.1]),
         robot_spheres=torch.tensor([[[0.1, 0.0, 0.2, 0.05], [0.2, 0.0, 0.3, 0.04]]]),
         muted_sphere_mask=torch.tensor([False, True]),
+        background_mesh_W=trimesh.creation.box(
+            extents=(0.1, 0.1, 0.1), transform=trimesh.transformations.translation_matrix((0.1, 0.0, 0.2))
+        ),
     )
     visualizer.close()
 
     assert rrd_path.is_file() and rrd_path.stat().st_size > 0
+    entity_paths = {str(chunk.entity_path) for chunk in rr.recording.load_recording(str(rrd_path)).chunks()}
+    assert {f"/{LOADED_BACKGROUND_ENTITY}/surface", f"/{LOADED_BACKGROUND_ENTITY}/hit"} <= entity_paths
+
+
+def test_mesh_crop_keeps_the_triangles_near_the_point():
+    """A crop keeps a box within the radius, drops one beyond it, and keeps a large floor passing through it."""
+    import trimesh
+
+    from isaaclab_arena_curobo.reachability_visualizer import crop_mesh_near_point
+
+    near_box = trimesh.creation.box(
+        extents=(0.2, 0.2, 0.2), transform=trimesh.transformations.translation_matrix((0.5, 0, 0))
+    )
+    far_box = trimesh.creation.box(
+        extents=(0.2, 0.2, 0.2), transform=trimesh.transformations.translation_matrix((3.0, 0, 0))
+    )
+    # Two triangles spanning 10 m; their vertices are all far from the point, but the floor runs under it.
+    floor = trimesh.Trimesh(
+        vertices=[(-5.0, -5.0, 0.0), (5.0, -5.0, 0.0), (5.0, 5.0, 0.0), (-5.0, 5.0, 0.0)], faces=[(0, 1, 2), (0, 2, 3)]
+    )
+    mesh_W = trimesh.util.concatenate([near_box, far_box, floor])
+
+    crop_W = crop_mesh_near_point(mesh_W, (0.0, 0.0, 0.5), radius_m=1.0)
+
+    assert len(crop_W.faces) == len(near_box.faces) + len(floor.faces)
+    assert crop_W.vertices[:, 0].max() == pytest.approx(5.0)
+    assert len(crop_mesh_near_point(mesh_W, (0.0, 0.0, 50.0), radius_m=1.0).faces) == 0
+
+
+def test_background_triangles_are_highlighted_by_their_gap_to_the_checked_spheres():
+    """In a turned robot base frame, each checked sphere finds its closest triangle within the margin, if any."""
+    import math
+    import trimesh
+
+    from isaaclab_arena_curobo.reachability_visualizer import _checked_spheres_in_world, _closest_triangle_gaps
+
+    # The base sits at x = 1 turned 90 degrees about z, so base-frame +x points along world +y.
+    t_W_B = (1.0, 0.0, 0.0)
+    q_W_B_xyzw = (0.0, 0.0, math.sin(math.pi / 4), math.cos(math.pi / 4))
+    # Checked spheres of radius 0.05 at world (1, 0.1, 0.2), (1, 0.05, 0.2) and (1, 0.1, 0.9); a muted sphere at
+    # world (1, 0.2, 0.3) and an unused one (negative radius).
+    robot_spheres = torch.tensor([[
+        [0.1, 0.0, 0.2, 0.05],
+        [0.05, 0.0, 0.2, 0.05],
+        [0.1, 0.0, 0.9, 0.05],
+        [0.2, 0.0, 0.3, 0.04],
+        [0.0, 0.0, 0.0, -1.0],
+    ]])
+    muted = torch.tensor([False, False, False, True, False])
+    spheres_W = _checked_spheres_in_world(robot_spheres, muted, t_W_B, q_W_B_xyzw)
+    assert spheres_W.shape == (3, 4)
+
+    # A 1 x 0.3 m wall in the plane y = 0.12, from z = 0 to z = 0.3, among far-away triangles the search skips.
+    wall = trimesh.Trimesh(
+        vertices=[(0.5, 0.12, 0.0), (1.5, 0.12, 0.0), (1.5, 0.12, 0.3), (0.5, 0.12, 0.3)], faces=[(0, 1, 2), (0, 2, 3)]
+    )
+    far_box = trimesh.creation.box(
+        extents=(0.2, 0.2, 0.2), transform=trimesh.transformations.translation_matrix((5, 5, 5))
+    )
+    mesh_W = trimesh.util.concatenate([wall, far_box])
+    triangle_ids, gaps = _closest_triangle_gaps(mesh_W, spheres_W, margin_m=0.05)
+
+    # Center 0.02 m from the wall, radius 0.05: penetrates by 0.03 m.
+    assert gaps[0] == pytest.approx(-0.03) and triangle_ids[0] in (0, 1)
+    # Center 0.07 m from the wall: 0.02 m short of touching it, within the margin.
+    assert gaps[1] == pytest.approx(0.02) and triangle_ids[1] in (0, 1)
+    # 0.6 m above the wall: beyond the margin, so no triangle.
+    assert triangle_ids[2] == -1 and gaps[2] == math.inf
 
 
 @pytest.mark.curobo_deps
@@ -398,6 +486,57 @@ def test_grasp_targets_do_not_obstruct_their_own_grasp(monkeypatch):
     validator.validate_batch(make_candidate_batch([layout.positions], [layout.orientations], [{}]), [])
 
     assert sorted(cuboid.name for cuboid in captured["solver"].world_cuboids_per_problem[0]) == ["box_b", "desk"]
+
+
+def _make_two_wall_background():
+    """Return a fixed background of two wall slabs around a base at the origin, 0.6 m and 3 m away."""
+    import trimesh
+
+    from isaaclab_arena.relations.geometry.background_collision_object import FixedCollisionObject
+
+    near_wall = trimesh.creation.box(extents=(0.1, 0.5, 0.5))
+    near_wall.apply_translation((0.6, 0.0, 0.25))
+    far_wall = trimesh.creation.box(extents=(0.1, 0.5, 0.5))
+    far_wall.apply_translation((3.0, 0.0, 0.25))
+    return FixedCollisionObject(trimesh.util.concatenate([near_wall, far_wall]))
+
+
+@pytest.mark.curobo_deps
+def test_background_is_joined_once_and_every_grasp_is_checked_against_it(monkeypatch):
+    """The fixed background mesh is loaded whole, joined only once, and every grasp's world holds it."""
+    captured = _patch_curobo(monkeypatch, feasible_fn=lambda n: [True] * n)
+    validator = _make_reachability_validator(_fake_embodiment())
+    background = _make_two_wall_background()
+
+    layouts = _make_desk_box_pool().layouts_per_env()[0]
+    batch = make_candidate_batch(
+        [layout.positions for layout in layouts], [layout.orientations for layout in layouts], [{}] * len(layouts)
+    )
+    validator.validate_batch(batch, [background])
+    validator.validate_batch(batch, [background])
+
+    # The whole mesh, far wall included, is handed to the shared solver on every batch, but joined only once.
+    first_mesh_W, second_mesh_W = captured["background_meshes"]
+    assert first_mesh_W is second_mesh_W
+    assert len(first_mesh_W.faces) == len(background.get_collision_mesh().faces)
+    assert captured["background_per_solve"] == [True, True]
+    assert all(world == ["desk"] for world in captured["worlds_per_grasp"])
+
+
+@pytest.mark.curobo_deps
+def test_validator_without_background_solves_without_it(monkeypatch):
+    """A scene without a fixed background, or a config that leaves it out, solves every grasp without one."""
+    captured = _patch_curobo(monkeypatch, feasible_fn=lambda n: [True] * n)
+    layout = _make_desk_box_pool().layouts_per_env()[0][0]
+    batch = make_candidate_batch([layout.positions], [layout.orientations], [{}])
+
+    _make_reachability_validator(_fake_embodiment()).validate_batch(batch, [])
+    _make_reachability_validator(_fake_embodiment(), include_background_obstacles=False).validate_batch(
+        batch, [_make_two_wall_background()]
+    )
+
+    assert "background_meshes" not in captured
+    assert captured["background_per_solve"] == [False, False]
 
 
 @pytest.mark.curobo_deps

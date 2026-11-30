@@ -15,9 +15,11 @@ candidate -- the robot base, the grasps, their IK errors; see ``isaaclab_arena_c
 from __future__ import annotations
 
 import torch
+import trimesh
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from isaaclab_arena.relations.geometry.background_collision_object import FixedCollisionObject
 from isaaclab_arena.relations.optimization.placement_candidate_batch import PlacementCandidateBatch
 from isaaclab_arena.relations.placement_diagnostics import Rejection
 from isaaclab_arena.relations.relations import RequiresReachability, get_anchor_objects
@@ -136,6 +138,9 @@ class ReachabilityValidator(PrePhysicsPlacementValidator):
         self._ik_pos_threshold = config.ik_position_threshold_m
         self._ik_rot_threshold = config.ik_rotation_threshold_rad
         self._require_collision_free = config.require_collision_free
+        self._include_background = config.include_background_obstacles
+        # Joined from the placer's fixed background meshes on the first batch; it does not change between layouts.
+        self._background_mesh_W: trimesh.Trimesh | None = None
         self._solver = _get_shared_solver(
             get_embodiment_curobo_cfg(config.embodiment),
             position_threshold=self._ik_pos_threshold,
@@ -173,6 +178,11 @@ class ReachabilityValidator(PrePhysicsPlacementValidator):
     def _validate_batch(
         self, batch: PlacementCandidateBatch, collision_objects: list[CollisionObject], rejections: list[Rejection]
     ) -> list[bool]:
+        if self._include_background and self._background_mesh_W is None:
+            self._background_mesh_W = _join_background_meshes(collision_objects)
+        if self._has_background_mesh():
+            # The solver is shared, so it may hold another validator's background; reloading the same mesh is a no-op.
+            self._solver.load_background_mesh(self._background_mesh_W)
         # Batching: instead of one cuRobo call per candidate layout, first collect the grasps of all candidate
         # layouts, then solve them together (each in its own collision world), and only afterwards split the
         # results back into one verdict per layout.
@@ -256,7 +266,8 @@ class ReachabilityValidator(PrePhysicsPlacementValidator):
     ) -> list[IKFeasibility | None]:
         """IK-solve every target grasp of every candidate layout, each against a world holding every object but that target.
 
-        The grasps are solved in chunks of ``IK_MAX_BATCH_SIZE``; each has its own collision world.
+        The grasps are solved in chunks of ``IK_MAX_BATCH_SIZE``; each has its own collision world, which also holds
+        the background when it is enabled.
 
         Args:
             candidate_grasps: Per candidate layout, its grasps, or None when it has nothing to grasp.
@@ -292,6 +303,7 @@ class ReachabilityValidator(PrePhysicsPlacementValidator):
                 problem_obstacles[chunk],
                 [pose.position_xyz for pose in base_poses],
                 [pose.rotation_xyzw for pose in base_poses],
+                include_background=self._has_background_mesh(),
             )
             results.append(
                 solve_ik_feasibility(
@@ -327,6 +339,10 @@ class ReachabilityValidator(PrePhysicsPlacementValidator):
             )
         return ik_per_layout
 
+    def _has_background_mesh(self) -> bool:
+        """Whether this validator has a non-empty background mesh to check grasps against."""
+        return self._background_mesh_W is not None and len(self._background_mesh_W.faces) > 0
+
     def _visualize_layout(
         self, layout_grasps: CandidateLayoutGrasps, ik: IKFeasibility, layout_index_within_batch: int
     ) -> None:
@@ -346,6 +362,7 @@ class ReachabilityValidator(PrePhysicsPlacementValidator):
             # The pose the arm ended up in is what explains a rejection, so it is drawn alongside it.
             robot_spheres=robot_collision_spheres(self._solver, ik.joint_positions),
             muted_sphere_mask=hand_sphere_mask(self._solver) if self._require_collision_free else None,
+            background_mesh_W=self._background_mesh_W,
         )
 
     @staticmethod
@@ -366,3 +383,16 @@ class ReachabilityValidator(PrePhysicsPlacementValidator):
     def _select_reachability_targets(self, objects: list[ObjectBase], anchors: set[ObjectBase]) -> list[ObjectBase]:
         """Movable objects the task marked as reachability targets (carry a RequiresReachability relation)."""
         return [obj for obj in objects if obj not in anchors and obj.has_relation(RequiresReachability)]
+
+
+def _join_background_meshes(collision_objects: list[CollisionObject]) -> trimesh.Trimesh:
+    """Return the placer's whole-scene background meshes (``FixedCollisionObject``) joined into one world-frame mesh.
+
+    Returns an empty mesh when the scene has none.
+    """
+    meshes_W = [obj.get_collision_mesh() for obj in collision_objects if isinstance(obj, FixedCollisionObject)]
+    if not meshes_W:
+        return trimesh.Trimesh()
+    mesh_W = trimesh.util.concatenate(meshes_W)
+    print(f"[ReachabilityValidator] Background mesh loaded with {len(mesh_W.faces)} triangle(s).")
+    return mesh_W

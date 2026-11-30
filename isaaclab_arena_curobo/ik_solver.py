@@ -8,11 +8,14 @@
 from __future__ import annotations
 
 import logging
+import numpy as np
 import torch
+from typing import TYPE_CHECKING
 
 import isaaclab.utils.math as math_utils
 from curobo.inverse_kinematics import InverseKinematics, InverseKinematicsCfg
 from curobo.logging import setup_logger
+from curobo.scene import Mesh
 from curobo.types import DeviceCfg, GoalToolPose
 from curobo.types import Pose as CuroboPose
 
@@ -21,6 +24,18 @@ from isaaclab_arena_curobo.curobo_embodiment_cfg import CuroboEmbodimentCfg
 from isaaclab_arena_curobo.embodiment_curobo_registry import get_embodiment_curobo_cfg
 from isaaclab_arena_curobo.utils.ik_solver_utils import AABBCollisionCuboid
 from isaaclab_arena_curobo.utils.robot_cfg_utils import load_patched_robot_yaml
+
+if TYPE_CHECKING:
+    import trimesh
+
+BACKGROUND_MESH_NAME = "background"
+"""Name of the mesh obstacle ``load_background_mesh`` loads."""
+
+CUBOID_OBSTACLE_SLOTS = 150
+"""Cuboid obstacle slots per collision world: one per layout object."""
+
+BACKGROUND_MESH_SLOTS = 1
+"""Mesh obstacle slots per collision world ``load_background_mesh`` needs: the background is loaded as one mesh."""
 
 
 class CuroboIKSolver:
@@ -45,6 +60,7 @@ class CuroboIKSolver:
     #     ik_solver: The IK solver for the solver.
     #     hand_link_names: The robot's hand links, muted during a collision-free solve.
     #     max_batch_size: Most problems one solve may hold.
+    #     background_mesh_W: The background mesh loaded by load_background_mesh, or None before one is loaded.
     __slots__ = (
         "logger",
         "device",
@@ -53,6 +69,7 @@ class CuroboIKSolver:
         "ik_solver",
         "hand_link_names",
         "max_batch_size",
+        "background_mesh_W",
     )
 
     def __init__(
@@ -79,8 +96,9 @@ class CuroboIKSolver:
             num_seeds: IK seeds optimized in parallel per pose.
             position_threshold: cuRobo internal IK position convergence threshold (m).
             rotation_threshold: cuRobo internal IK rotation convergence threshold (rad, geodesic angle).
-            collision_cache_size: Obstacle slots per type; defaults to ``{"cuboid": 150}``. A world with more
-                obstacles than its slots fails to load.
+            collision_cache_size: Obstacle slots per type and world; defaults to ``CUBOID_OBSTACLE_SLOTS`` cuboids and
+                ``BACKGROUND_MESH_SLOTS`` meshes. A world with more obstacles than its slots fails to load, and
+                ``load_background_mesh`` needs a ``"mesh"`` slot.
             max_batch_size: Most poses one ``solve_ik_feasibility`` call may pass; smaller batches are padded to it.
             use_cuda_graph: Replay captured CUDA graphs for the solve, which cuRobo v2 recommends for speed.
             debug: Enable cuRobo/planner debug logging.
@@ -97,6 +115,7 @@ class CuroboIKSolver:
         self.robot_cfg = load_patched_robot_yaml(curobo_cfg)["robot_cfg"]
         self.hand_link_names = list(curobo_cfg.hand_link_names)
         self.max_batch_size = max_batch_size
+        self.background_mesh_W = None
 
         ik_config = InverseKinematicsCfg.create(
             robot=self.robot_cfg,
@@ -104,7 +123,9 @@ class CuroboIKSolver:
             # Every problem of a batched solve has its own collision world, so each needs an (empty) world up
             # front to allocate its obstacle storage.
             scene_model=[{} for _ in range(max_batch_size)],
-            collision_cache=collision_cache_size or {"cuboid": 150},
+            # The mesh slot is there even when no background is loaded: a cuboid-only solver built before one with an
+            # empty mesh slot makes cuRobo's solve fail with a CUDA illegal instruction.
+            collision_cache=collision_cache_size or {"cuboid": CUBOID_OBSTACLE_SLOTS, "mesh": BACKGROUND_MESH_SLOTS},
             device_cfg=self.device_cfg,
             num_seeds=num_seeds,
             position_tolerance=position_threshold,
@@ -182,16 +203,19 @@ class CuroboIKSolver:
         cuboids_per_problem: list[list[AABBCollisionCuboid]],
         robot_base_pos_w_per_problem: list[tuple[float, float, float]],
         robot_base_quat_w_xyzw_per_problem: list[tuple[float, float, float, float]],
+        include_background: bool = True,
     ) -> None:
         """Load one collision world per pose of the next batched solve; the i-th pose is solved in the i-th world.
 
-        Each world is the cuboids expressed in that problem's robot base frame. The worlds are loaded by writing
-        the obstacle storage directly, so any set of obstacles fits as long as it stays within the collision cache.
+        Each world is the cuboids expressed in that problem's robot base frame, plus the background mesh placed for
+        that robot base when one is loaded and ``include_background`` is set. The worlds are loaded by writing the
+        obstacle storage directly, so any set of obstacles fits as long as it stays within the collision cache.
 
         Args:
             cuboids_per_problem: Obstacle cuboids of each problem's world, at most ``max_batch_size`` problems.
             robot_base_pos_w_per_problem: Robot base position of each problem.
             robot_base_quat_w_xyzw_per_problem: Robot base orientation of each problem.
+            include_background: Whether the worlds hold the background mesh ``load_background_mesh`` loaded.
         """
         num_problems = len(cuboids_per_problem)
         assert (
@@ -243,3 +267,73 @@ class CuroboIKSolver:
             names = [cuboid.name for cuboid in cuboids[next_cuboid : next_cuboid + num_cuboids]]
             cuboid_storage.names[env] = names + [None] * (cuboid_storage.max_n - num_cuboids)
             next_cuboid += num_cuboids
+        self._place_background_mesh(
+            robot_base_pos_w_per_problem, robot_base_quat_w_xyzw_per_problem, include_background
+        )
+
+    def load_background_mesh(self, mesh_W: trimesh.Trimesh) -> None:
+        """Load the background mesh into every collision world; ``load_collision_worlds`` places it per robot base.
+
+        Its collision structure (BVH) is built here, once, and shared by every world. Loading the mesh that is already
+        loaded does nothing, and an empty mesh clears it. Requires a ``"mesh"`` slot in ``collision_cache_size``,
+        which the default has.
+
+        Args:
+            mesh_W: Background mesh in world coordinates.
+        """
+        if mesh_W is self.background_mesh_W:
+            return
+        # cuRobo's mesh obstacle store; None when the solver was built without a mesh slot.
+        mesh_storage = self.ik_solver.scene_collision_checker.data.meshes
+        assert mesh_storage is not None, "Build the solver with a 'mesh' slot in collision_cache_size."
+        # Also free the previous mesh's BVH; cuRobo would otherwise reuse the cached mesh of the same name.
+        mesh_storage.clear(clear_warp_cache=True)
+        if len(mesh_W.faces) > 0:
+            # The mesh is loaded as is, and kitchen meshes are often not watertight. cuRobo tells inside from outside
+            # by casting rays, which can be wrong for a mesh with holes, so some collisions it reports may be false.
+            mesh = Mesh(
+                name=BACKGROUND_MESH_NAME,
+                # Identity pose (x, y, z, qw, qx, qy, qz) until load_collision_worlds places it.
+                pose=[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+                vertices=np.asarray(mesh_W.vertices, dtype=np.float32),
+                faces=np.asarray(mesh_W.faces, dtype=np.int32),
+            )
+            # Builds the BVH and writes the mesh into the first world's existing tensors in place, so captured CUDA
+            # graphs stay valid.
+            mesh_storage.load_batch([mesh], env_idx=0)
+            # Every other world refers to the same BVH. It stays off until load_collision_worlds places it.
+            mesh_storage.mesh_ids[:, 0] = mesh_storage.mesh_ids[0, 0]
+            mesh_storage.dims[:, 0] = mesh_storage.dims[0, 0]
+            mesh_storage.count[:] = 1
+            mesh_storage.enable[:, 0] = 0
+            for env in range(mesh_storage.num_envs):
+                mesh_storage.names[env] = [BACKGROUND_MESH_NAME] + [None] * (mesh_storage.max_n - 1)
+        self.background_mesh_W = mesh_W
+        # Finish the GPU writes before the next solve.
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+
+    def _place_background_mesh(
+        self,
+        robot_base_pos_w_per_problem: list[tuple[float, float, float]],
+        robot_base_quat_w_xyzw_per_problem: list[tuple[float, float, float, float]],
+        include_background: bool,
+    ) -> None:
+        """Turn the loaded background mesh on in each problem's world, placed for its robot base, or off in all."""
+        mesh_storage = self.ik_solver.scene_collision_checker.data.meshes
+        if mesh_storage is None:
+            return
+        num_problems = len(robot_base_pos_w_per_problem)
+        has_background = self.background_mesh_W is not None and len(self.background_mesh_W.faces) > 0
+        if not (include_background and has_background):
+            mesh_storage.enable[:num_problems, 0] = 0
+            return
+        # cuRobo checks collisions in the robot base frame R, so the world-fixed mesh sits at T_R_W. cuRobo stores
+        # each obstacle's inverse pose, which for the mesh is the robot base's world pose T_W_R, as
+        # [x, y, z, qw, qx, qy, qz].
+        t_W_R = self._to_curobo_device(torch.tensor(robot_base_pos_w_per_problem))
+        q_W_R_xyzw = self._to_curobo_device(torch.tensor(robot_base_quat_w_xyzw_per_problem))
+        mesh_storage.inv_pose[:num_problems, 0, :7] = torch.cat(
+            [t_W_R, math_utils.convert_quat(q_W_R_xyzw, to="wxyz")], dim=1
+        )
+        mesh_storage.enable[:num_problems, 0] = 1
