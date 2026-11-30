@@ -425,6 +425,112 @@ def _test_droid_deformable_environment(simulation_app, physics_backend: str) -> 
     return True
 
 
+def _test_exported_deformable_collision_properties(simulation_app, physics_backend: str, output) -> bool:
+    import numpy as np
+    from unittest.mock import patch
+
+    import isaaclab.sim as sim_utils
+    from isaaclab_newton.physics import NewtonCfg, VBDSolverCfg
+    from isaaclab_physx.physics import PhysxCfg
+    from pxr import PhysxSchema, Usd, UsdGeom, UsdPhysics
+
+    from isaaclab_arena.assets.preprocessing.export_deformable_mesh import export_deformable_mesh
+    from isaaclab_arena.assets.registries import AssetRegistry
+
+    asset_name = f"deformable_cube_{physics_backend}"
+    original = AssetRegistry().get_asset_by_name(asset_name)().spawner_cfg
+    export_deformable_mesh(asset_name, output)
+    saved_stage = Usd.Stage.Open(str(output))
+    saved_tet = UsdGeom.TetMesh(saved_stage.GetPrimAtPath("/Deformable/simulation"))
+    assert saved_tet.GetPrim().HasAPI(UsdPhysics.CollisionAPI)
+    assert not saved_tet.GetPrim().HasAPI(PhysxSchema.PhysxCollisionAPI)
+    assert not saved_tet.GetPrim().HasAPI("NewtonCollisionAPI")
+    expected_points_M = np.array(saved_tet.GetPointsAttr().Get())
+    expected_indices = np.array(saved_tet.GetTetVertexIndicesAttr().Get())
+
+    cfg = sim_utils.UsdFileCfg(
+        usd_path=str(output),
+        deformable_props=original.deformable_props,
+        collision_props=original.collision_props,
+        visual_material=original.visual_material,
+        physics_material=original.physics_material,
+    )
+    physics = NewtonCfg(solver_cfg=VBDSolverCfg()) if physics_backend == "newton" else PhysxCfg()
+    sim = sim_utils.SimulationContext(sim_utils.SimulationCfg(device="cpu", physics=physics))
+    try:
+        with patch("pytetwild.tetrahedralize", side_effect=AssertionError("Exported mesh was regenerated")):
+            root = cfg.func("/Reloaded", cfg)
+        tet = UsdGeom.TetMesh(root.GetStage().GetPrimAtPath("/Reloaded/simulation"))
+        assert tet.GetPrim().HasAPI(UsdPhysics.CollisionAPI)
+        assert not root.HasAPI(UsdPhysics.CollisionAPI)
+        np.testing.assert_array_equal(tet.GetPointsAttr().Get(), expected_points_M)
+        np.testing.assert_array_equal(tet.GetTetVertexIndicesAttr().Get(), expected_indices)
+        if physics_backend == "physx":
+            collision = PhysxSchema.PhysxCollisionAPI(tet.GetPrim())
+            assert collision
+            assert collision.GetRestOffsetAttr().Get() == pytest.approx(0.0)
+            assert collision.GetContactOffsetAttr().Get() == pytest.approx(0.0025)
+        else:
+            assert not tet.GetPrim().HasAPI(PhysxSchema.PhysxCollisionAPI)
+    finally:
+        sim.clear_instance()
+    return True
+
+
+@pytest.mark.parametrize(
+    "physics_backend",
+    ["physx", pytest.param("newton", marks=pytest.mark.with_newton)],
+)
+def test_exported_deformable_collision_properties(tmp_path, physics_backend):
+    assert run_function_with_persistent_simulation_app(
+        _test_exported_deformable_collision_properties,
+        physics_backend=physics_backend,
+        output=tmp_path / f"{physics_backend}.usda",
+    )
+
+
+@pytest.mark.with_subprocess
+@pytest.mark.parametrize(
+    "failure, expected_error",
+    [
+        ("existing_output", "Refusing to overwrite an existing topology"),
+        ("wrong_asset", "is not a deformable asset"),
+        ("export_failure", "FileExistsError"),
+    ],
+)
+def test_export_deformable_mesh_cli_errors(tmp_path, failure, expected_error):
+    import subprocess
+    from pathlib import Path
+
+    from isaaclab_arena.tests.utils.constants import TestConstants
+
+    output = tmp_path / "cube.usda"
+    asset_name = "deformable_cube_physx"
+    if failure == "existing_output":
+        output.write_text("existing bake")
+    elif failure == "wrong_asset":
+        asset_name = "banana_ycb_robolab"
+    else:
+        parent = tmp_path / "not_a_directory"
+        parent.write_text("existing file")
+        output = parent / "cube.usda"
+    script = Path(TestConstants.repo_root) / "isaaclab_arena/assets/preprocessing/export_deformable_mesh.py"
+    result = subprocess.run(
+        [TestConstants.python_path, str(script), "--asset", asset_name, "--output", str(output)],
+        capture_output=True,
+        text=True,
+        timeout=180,
+        start_new_session=True,
+    )
+    message = result.stdout + result.stderr
+    assert result.returncode == 1, message
+    assert "Traceback" in message and expected_error in message, message
+    if failure == "existing_output":
+        assert output.read_text() == "existing bake"
+    else:
+        assert not output.exists()
+
+
 def test_backend_specific_deformable_config():
     assert run_function_with_persistent_simulation_app(_test_backend_specific_deformable_config)
 
