@@ -79,7 +79,8 @@ or Cursor.
    Don't create a notebook directly in the ``isaaclab_arena/`` folder. The kernel imports from the
    notebook's folder first, so ``isaaclab_arena/hydra/`` hides the installed ``hydra`` package, and
    the example fails with ``ModuleNotFoundError: No module named 'hydra.core'``. Move the notebook to
-   the repository root and restart the kernel.
+   the repository root, shut down its kernel, and open the notebook again from the root so a new
+   kernel starts there. Restarting the kernel keeps the old working directory.
 
    If the notebook has to stay elsewhere, make its first cell switch to the repository root, and
    run that cell in a fresh kernel before any other cell:
