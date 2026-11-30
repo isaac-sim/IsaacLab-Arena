@@ -96,14 +96,14 @@ def _build_arena_run_cfg(
     environment_cfg_types: dict[str, type[ArenaEnvironmentCfg]],
     policy_cfg_type_resolver: Callable[[str], type[PolicyCfg]],
 ) -> ArenaRunCfg:
-    """Build one typed Arena Run from its unresolved values.
+    """Build one typed Arena Run from its values in the untyped Experiment.
 
     Args:
         config_store: Hydra store used for the temporary typed schemas.
         hydra_config_namespace: Unique prefix for this Experiment's temporary Hydra configs.
         index: Position of the Run in declaration order.
         run_name: Name of the Run, its key under ``runs``.
-        run_values: Values declared for the Run after applying shared defaults.
+        run_values: The Run's values in the untyped Experiment, with ``shared`` merged in.
         environment_cfg_types: Environment selectors mapped to typed configuration classes.
         policy_cfg_type_resolver: Function returning the PolicyCfg subclass for a policy.type value.
 
