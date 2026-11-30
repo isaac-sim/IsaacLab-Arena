@@ -6,7 +6,7 @@ allowed-tools: Read Grep Glob Skill Bash(git rev-parse --show-toplevel) Bash(id 
 
 # Run Experiment
 
-Execute an existing Experiment Definition, or an Experiment given by overrides alone, locally and
+Execute an existing Experiment Definition, or an Experiment given on the command line, locally and
 finish with evidence from its canonical artifacts. Keep runtime readiness, regression testing, direct Policy Runner workflows, and managed
 submission outside this skill.
 
@@ -102,7 +102,7 @@ runs.parallel_envs.environment_builder.num_envs=8
 ```
 
 For a quick run of a registered environment and policy that no Experiment file declares, omit
-`--experiment_config`. The overrides are then the whole Experiment:
+`--experiment_config`. The overrides then start from an empty Experiment:
 
 ```bash
 <arena-python> isaaclab_arena/evaluation/experiment_runner.py \

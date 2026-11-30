@@ -182,8 +182,9 @@ individual Run still takes priority over the shared override.
 Run an Experiment without a file
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Without ``--experiment_config``, the Experiment Runner takes the overrides as the whole Experiment.
-OSMO submission always needs a file. This command runs one Run named ``quick``:
+Overrides change the Experiment the same way editing its YAML file would. Without
+``--experiment_config``, they start from an empty Experiment. OSMO submission always needs a file.
+This command runs one Run named ``quick``:
 
 .. code-block:: bash
 

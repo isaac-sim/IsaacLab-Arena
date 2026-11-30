@@ -46,12 +46,12 @@ def read_experiment_values(
     With a file, overrides edit its values as written, like an edit of the file, but cannot add Runs. To switch the
     ``type`` of an ``environment`` or ``policy`` section that writes fields of the old type, assign the whole
     section, for example ``runs.<name>.policy={type:replay,replay_file_path:demo.hdf5}``. Without a file, the
-    overrides are the whole Experiment. The result is validated, every Run selects an environment type and a policy
-    type, and it has a ``name``: the declared one, else the file stem, else the current time in
+    overrides start from an empty Experiment. The result is validated, every Run selects an environment type and a
+    policy type, and it has a ``name``: the declared one, else the file stem, else the current time in
     ``DEFAULT_EXPERIMENT_NAME_FORMAT``.
 
     Args:
-        yaml_path: Path to the Arena Experiment YAML file, or None to build the Experiment from overrides alone.
+        yaml_path: Path to the Arena Experiment YAML file, or None to start from an empty Experiment.
         overrides: Override strings in Hydra syntax, rooted at the Experiment.
 
     Returns:
@@ -192,7 +192,7 @@ def _merge_shared_into_runs(
 def _assert_run_selects_types(run_name: str, run_values: dict[str, Any], *, has_experiment_file: bool) -> None:
     """Check that a Run's merged values select an environment type and a policy type.
 
-    Without an Experiment file, the error for a missing type adds that the overrides are the whole Experiment.
+    Without an Experiment file, the error for a missing type adds that the overrides start from an empty Experiment.
     """
     for section_name in RUN_SECTIONS_SELECTED_BY_TYPE:
         section_values = run_values.get(section_name, {})
@@ -204,8 +204,8 @@ def _assert_run_selects_types(run_name: str, run_values: dict[str, Any], *, has_
         )
         if not has_experiment_file:
             missing_type_message += (
-                ". Without an Experiment file, the overrides are the whole Experiment. To change a Run of an"
-                " Experiment file, pass the file."
+                ". Without an Experiment file, the overrides start from an empty Experiment. To change a Run of"
+                " an Experiment file, pass the file."
             )
         assert section_type, missing_type_message
         assert isinstance(

@@ -178,7 +178,7 @@ def test_command_line_run_without_a_type_says_the_overrides_are_the_whole_experi
         AssertionError,
         match=r"^Run 'smoke_test': missing 'environment\.type'\. "
         r"Set it, for example with runs\.smoke_test\.environment\.type=<type>\. "
-        r"Without an Experiment file, the overrides are the whole Experiment\. "
+        r"Without an Experiment file, the overrides start from an empty Experiment\. "
         r"To change a Run of an Experiment file, pass the file\.$",
     ):
         read_experiment_values(None, ["runs.smoke_test.rollout_limit.num_steps=200"])

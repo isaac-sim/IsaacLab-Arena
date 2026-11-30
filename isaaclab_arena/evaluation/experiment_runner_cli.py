@@ -22,7 +22,7 @@ def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
         help=(
             "Path to a typed YAML Experiment. Use shared.<path>=<value> to change a default for every Run, or "
             "runs.<name>.<path>=<value> to set a value in one Run; overrides cannot add a Run to the file. "
-            "Without this option, the overrides are the whole Experiment. "
+            "Without this option, the overrides start from an empty Experiment. "
             "Without this option and without overrides, the smoke test Experiment runs."
         ),
     )
@@ -88,7 +88,7 @@ def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def select_experiment_config_path(experiment_config: str | None, experiment_overrides: list[str]) -> Path | None:
-    """Return the Experiment file to load, or None when the command-line overrides are the whole Experiment.
+    """Return the Experiment file to load, or None when the command-line overrides start from an empty Experiment.
 
     Args:
         experiment_config: Value of ``--experiment_config``, or None when it was not given.
