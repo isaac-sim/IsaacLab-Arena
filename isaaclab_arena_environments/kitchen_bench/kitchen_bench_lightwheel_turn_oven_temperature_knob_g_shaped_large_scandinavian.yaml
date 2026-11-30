@@ -60,3 +60,4 @@ task:
       turnable_object: oven_temperature_knob
       target_level: 3
       reset_level: -1
+      episode_length_s: 30.0

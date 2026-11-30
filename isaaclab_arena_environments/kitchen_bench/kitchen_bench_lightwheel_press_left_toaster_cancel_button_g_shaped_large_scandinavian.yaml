@@ -55,3 +55,4 @@ task:
   - kind: PressButtonTask
     params:
       pressable_object: toaster
+      episode_length_s: 30.0

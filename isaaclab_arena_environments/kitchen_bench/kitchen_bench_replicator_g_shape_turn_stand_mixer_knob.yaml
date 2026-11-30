@@ -76,3 +76,4 @@ task:
     params:
       turnable_object: stand_mixer
       target_level: 0
+      episode_length_s: 30.0
