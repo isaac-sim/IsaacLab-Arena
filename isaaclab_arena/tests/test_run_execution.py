@@ -595,6 +595,37 @@ def test_execute_experiment_writes_the_graph_environment_definition_of_each_run(
     assert not (tmp_path / "python" / ARENA_SINGLE_RUN_ENVIRONMENT_DEFINITION_FILENAME).exists()
 
 
+def test_execute_experiment_writes_the_graph_environment_definition_loaded_before_the_run(monkeypatch, tmp_path):
+    """Deleting a Run's graph YAML during its rollout neither stops the Experiment nor loses the definition."""
+    graph_yaml_path = tmp_path / "env_graph.yaml"
+    graph_yaml_path.write_text(
+        (Path(__file__).parent / "test_data" / "pick_and_place_maple_table_env_graph.yaml").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+
+    def build_and_run(run_cfg, output_dir, video_cfg):
+        graph_yaml_path.unlink(missing_ok=True)
+        return ArenaRunResult(
+            run_name=run_cfg.name,
+            status=RunStatus.COMPLETED,
+            start_timestamp_ns=time.time_ns(),
+            end_timestamp_ns=time.time_ns(),
+        )
+
+    monkeypatch.setattr(run_execution, "build_and_run", build_and_run)
+
+    results = run_execution.execute_experiment(
+        _experiment(
+            _run(name="graph", environment=LegacyGraphEnvironmentCfg(env_spec_path=str(graph_yaml_path))),
+            _run(name="python"),
+        ),
+        output_dir=tmp_path / "output",
+    )
+
+    assert [result.status for result in results] == [RunStatus.COMPLETED, RunStatus.COMPLETED]
+    assert (tmp_path / "output" / "graph" / ARENA_SINGLE_RUN_ENVIRONMENT_DEFINITION_FILENAME).is_file()
+
+
 def test_execute_experiment_writes_the_placement_diagnostics_that_built_the_rebuilds_of_each_run(monkeypatch, tmp_path):
     """Each Run writes the diagnostics of the fills that built its rebuilds, although its rollouts can refill the
     pool. A Run whose rollout fails writes the fills it built, and a Run whose fill fails writes that fill too."""
