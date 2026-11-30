@@ -58,6 +58,12 @@ class ContinuousSampler(SamplerBase):
         self._notify(result, env_ids)
         return result
 
+    def check_numeric_sample_shape(self, shape_per_sample: tuple[int, ...], cfg_path: str) -> None:
+        assert tuple(self.shape_per_sample) == tuple(shape_per_sample), (
+            f"'{cfg_path}' draws samples of shape {tuple(self.shape_per_sample)}; it needs samples of shape"
+            f" {tuple(shape_per_sample)}."
+        )
+
     @abstractmethod
     def _sample(self, num_samples: int) -> torch.Tensor:
         """Draw ``num_samples`` values from ``self._generator`` as a ``(num_samples, *shape_per_sample)`` tensor."""

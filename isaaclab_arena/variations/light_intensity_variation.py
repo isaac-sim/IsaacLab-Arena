@@ -37,6 +37,8 @@ class LightIntensityVariation(BuildTimeVariationBase):
 
     cfg: LightIntensityVariationCfg
 
+    numeric_sample_shape = (1,)
+
     def __init__(
         self,
         light: LightBase,
@@ -48,5 +50,5 @@ class LightIntensityVariation(BuildTimeVariationBase):
 
     def _realize_at_build_time(self) -> None:
         assert self.sampler is not None, "LightIntensityVariation: sampler not set."
-        intensity = float(sample_float_rows(self.sampler, 1, (1,))[0, 0])
+        intensity = float(sample_float_rows(self.sampler, 1, self.numeric_sample_shape)[0, 0])
         self._light.set_intensity(intensity)

@@ -69,6 +69,8 @@ class CameraIntrinsicsVariation(RunTimeVariationBase):
 
     cfg: CameraIntrinsicsVariationCfg
 
+    numeric_sample_shape = (1,)
+
     def __init__(
         self,
         camera_name: str,

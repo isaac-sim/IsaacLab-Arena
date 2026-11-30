@@ -58,6 +58,8 @@ class ObjectMassVariation(RunTimeVariationBase):
 
     cfg: ObjectMassVariationCfg
 
+    numeric_sample_shape = (1,)
+
     def __init__(
         self,
         asset_name: str,

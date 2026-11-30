@@ -77,7 +77,8 @@ Read only the references relevant to the requested behavior:
   relevant implementation in `isaaclab_arena/variations/`.
   To draw a numeric variation from a fixed set, set `<object>.<variation>.sampler_cfg.distribution=choice`
   and `sampler_cfg.values=[[0.17],[0.24]]`, with one list per value. `sampler_cfg.random_choice=false`
-  gives parallel env `i` the value `values[i % n]` on every reset; otherwise `sampler_cfg.probabilities`
+  takes the values in turn: parallel env `i` gets `values[i % n]` on every reset, and rebuild `k` of a
+  build-time variation gets `values[k % n]`. Otherwise `sampler_cfg.probabilities`
   can weight the random draws. Always set `distribution` together with the choice fields; without it,
   `values` is rejected as an unknown field.
 - **Companion Experiments:** follow the [Experiment concepts](../../../docs/pages/concepts/concept_arena_experiments.rst)

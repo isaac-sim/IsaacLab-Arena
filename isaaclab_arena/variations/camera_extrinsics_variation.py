@@ -72,6 +72,8 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
 
     cfg: CameraExtrinsicsVariationCfg
 
+    numeric_sample_shape = (3,)
+
     def __init__(
         self,
         camera_name: str,

@@ -82,6 +82,8 @@ class LightDirectionVariation(BuildTimeVariationBase):
 
     cfg: LightDirectionVariationCfg
 
+    numeric_sample_shape = (2,)
+
     def __init__(
         self,
         light: DirectionalLight,
@@ -114,5 +116,5 @@ class LightDirectionVariation(BuildTimeVariationBase):
 
     def _realize_at_build_time(self) -> None:
         assert self.sampler is not None, "LightDirectionVariation: sampler not set."
-        azimuth, elevation = sample_float_rows(self.sampler, 1, (2,))[0].tolist()
+        azimuth, elevation = sample_float_rows(self.sampler, 1, self.numeric_sample_shape)[0].tolist()
         self._light.set_orientation(quat_xyzw_from_azimuth_elevation(azimuth, elevation))

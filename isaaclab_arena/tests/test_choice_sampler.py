@@ -13,16 +13,29 @@ import torch
 
 import pytest
 
+from isaaclab_arena.variations.bernoulli_sampler import BernoulliSamplerCfg
 from isaaclab_arena.variations.choice_sampler import ChoiceSampler, ChoiceSamplerCfg
+from isaaclab_arena.variations.hdr_image_variation import HDRImageVariationCfg
+from isaaclab_arena.variations.light_intensity_variation import LightIntensityVariation, LightIntensityVariationCfg
 from isaaclab_arena.variations.object_mass_variation import (
     ApplyObjectMassFromSampler,
     ObjectMassVariation,
     ObjectMassVariationCfg,
 )
-from isaaclab_arena.variations.sampler_base import sample_float_rows
+from isaaclab_arena.variations.sampler_base import SamplerBaseCfg, sample_float_rows
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 
 MASS_VALUES = [[0.17], [0.24]]
+
+
+class _RecordingLight:
+    """Stand-in light that records the intensities a variation sets."""
+
+    def __init__(self):
+        self.intensities: list[float] = []
+
+    def set_intensity(self, intensity: float) -> None:
+        self.intensities.append(intensity)
 
 
 def _seeded_sampler(cfg: ChoiceSamplerCfg, seed: int = 7) -> ChoiceSampler:
@@ -135,6 +148,71 @@ def test_choice_sampler_per_env_mode_gives_env_i_entry_i_modulo_the_values():
     assert partial_reset == [[0.24], [0.24]]
     assert without_env_ids == [[0.17], [0.24], [0.5], [0.17]]
     assert torch.equal(generator.get_state(), generator_state), "The per-env mode must not draw random numbers."
+
+
+def test_choice_sampler_in_list_order_starts_a_draw_without_env_ids_at_the_rebuild_index():
+    sampler = ChoiceSamplerCfg(values=["a", "b", "c"], random_choice=False).build()
+
+    draws_by_rebuild = []
+    for rebuild_index in range(4):
+        sampler.set_rebuild_index(rebuild_index)
+        draws_by_rebuild.append(sampler.sample(1)[0])
+
+    assert draws_by_rebuild == ["a", "b", "c", "a"]
+    assert sampler.sample(2) == ["a", "b"], "Rebuild 3 starts over at the first entry."
+    assert sampler.sample(2, env_ids=torch.tensor([0, 2])) == ["a", "c"], "Env ids do not depend on the rebuild."
+
+
+def test_build_time_variation_in_list_order_takes_the_next_value_in_each_rebuild():
+    light = _RecordingLight()
+    sampler_cfg = ChoiceSamplerCfg(values=[[100.0], [500.0], [2000.0]], random_choice=False)
+    variation = LightIntensityVariation(light, LightIntensityVariationCfg(enabled=True, sampler_cfg=sampler_cfg))
+
+    for rebuild_index in range(4):
+        # An Experiment Run adds the rebuild index to the seed.
+        variation.configure_at_build_time(
+            seed=rebuild_index, variation_key="light.intensity", rebuild_index=rebuild_index
+        )
+
+    assert light.intensities == pytest.approx([100.0, 500.0, 2000.0, 100.0])
+
+
+def test_hdr_image_sampler_has_no_values_and_takes_names_in_list_order():
+    sampler_cfg = HDRImageVariationCfg().sampler_cfg
+    assert not hasattr(sampler_cfg, "values"), "HDR names are set with hdr_names, not with sampler values."
+    sampler_cfg.random_choice = False
+    sampler = sampler_cfg.build()
+    hdr_names = ["home_office_robolab", "billiard_hall_robolab"]
+
+    picked_names = []
+    for rebuild_index in range(3):
+        sampler.set_rebuild_index(rebuild_index)
+        picked_names.append(sampler.sample(1, choices=hdr_names)[0])
+
+    assert picked_names == ["home_office_robolab", "billiard_hall_robolab", "home_office_robolab"]
+
+
+@pytest.mark.parametrize(
+    ("sampler_cfg", "message"),
+    [
+        (ChoiceSamplerCfg(values=[[0.17], [0.24, 0.3]]), r"has the value \[0.24, 0.3\]"),
+        (ChoiceSamplerCfg(values=[["heavy"]]), r"has the value \['heavy'\]"),
+        (ChoiceSamplerCfg(), "has no values"),
+        (UniformSamplerCfg(low=[0.1, 0.1], high=[1.0, 1.0]), r"draws samples of shape \(2,\)"),
+        (BernoulliSamplerCfg(), "does not draw numbers"),
+    ],
+)
+def test_numeric_variation_checks_every_sampler_value_before_the_env_is_built(
+    sampler_cfg: SamplerBaseCfg, message: str
+):
+    # Random draws could reach the wrong value only late in a run, so the check covers every value up front.
+    variation = ObjectMassVariation(
+        asset_name="apple", cfg=ObjectMassVariationCfg(enabled=True, sampler_cfg=sampler_cfg)
+    )
+
+    with pytest.raises(AssertionError, match=message) as error:
+        variation.configure_at_build_time(seed=0, variation_key="apple.mass")
+    assert "'apple.mass.sampler_cfg" in str(error.value)
 
 
 @pytest.mark.parametrize("random_choice", [True, False])

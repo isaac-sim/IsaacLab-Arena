@@ -26,17 +26,17 @@ class ChoiceSamplerCfg(SamplerBaseCfg):
     """Selects this sampler in a variation override: ``<variation>.sampler_cfg.distribution=choice``."""
 
     values: list[Any] = field(default_factory=list)
-    """Entries to draw from, for example ``[[0.17], [0.24]]`` for two object masses. Leave empty for a variation that
-    passes its own entries to each draw, such as the HDR names of ``HDRImageVariation``."""
+    """Entries to draw from, for example ``[[0.17], [0.24]]`` for two object masses. Leave empty to pass the entries to
+    each draw as ``choices`` instead."""
 
     probabilities: list[float] | None = None
     """Probability of drawing each entry: non-negative, summing to 1. ``None`` draws every entry with equal
     probability. Only valid when ``random_choice`` is true."""
 
     random_choice: bool = True
-    """True draws an entry at random on every draw, seeded by the variation's generator. False draws no random numbers:
-    env ``i`` gets entry ``i % len(entries)`` on every draw. A draw without env ids counts them from 0, so a build-time
-    variation always gets the first entry."""
+    """True draws an entry at random on every draw, seeded by the variation's generator. False draws no random numbers
+    and takes every entry in turn: env ``i`` gets entry ``i % len(entries)`` on every draw, and a draw without env ids,
+    such as a build-time draw, gets entry ``k % len(entries)`` in rebuild ``k`` of an Experiment Run."""
 
     def build(self) -> ChoiceSampler:
         return ChoiceSampler(values=self.values, probabilities=self.probabilities, random_choice=self.random_choice)
@@ -51,7 +51,8 @@ class ChoiceSampler(SamplerBase, Generic[T]):
         values: Entries to draw from. Empty when each draw passes its own ``choices``.
         probabilities: Probability of each entry, or ``None`` for equal probabilities. Only valid with
             ``random_choice``.
-        random_choice: Whether to draw entries at random, or give env ``i`` the entry ``i % len(entries)``.
+        random_choice: Whether to draw entries at random, or take them in turn: entry ``i % len(entries)`` for env
+            ``i``, or entry ``k % len(entries)`` for a draw without env ids in rebuild ``k``.
     """
 
     def __init__(
@@ -126,6 +127,22 @@ class ChoiceSampler(SamplerBase, Generic[T]):
         self._notify(result, env_ids)
         return result
 
+    def check_numeric_sample_shape(self, shape_per_sample: tuple[int, ...], cfg_path: str) -> None:
+        num_numbers = math.prod(shape_per_sample)
+        assert self.values, (
+            f"'{cfg_path}' has no values to draw from. Set '{cfg_path}.values' to one list of {num_numbers} numbers per"
+            " value, for example [[0.17],[0.24]] for one number per value."
+        )
+        for value in self.values:
+            try:
+                value_shape = tuple(torch.as_tensor(value, dtype=torch.float32).shape)
+            except (TypeError, ValueError):
+                value_shape = None
+            assert value_shape == tuple(shape_per_sample), (
+                f"'{cfg_path}.values' has the value {value}; each value must be a list of {num_numbers} numbers, for"
+                " example [[0.17],[0.24]] for one number per value."
+            )
+
     def _draw_random_indices(self, num_samples: int, num_entries: int) -> torch.Tensor:
         """Draw ``num_samples`` independent indices into ``num_entries`` entries, weighted by ``self.probabilities``.
 
@@ -145,9 +162,13 @@ class ChoiceSampler(SamplerBase, Generic[T]):
     def _env_ids_to_entry_indices(
         self, num_samples: int, num_entries: int, env_ids: torch.Tensor | None
     ) -> torch.Tensor:
-        """Return the entry index for each env, ``env_id % num_entries``; ``None`` env ids count from 0."""
+        """Return the entry index for each env, ``env_id % num_entries``.
+
+        Without env ids, the indices count up from the rebuild index, so each rebuild of an Experiment Run starts at
+        the next entry.
+        """
         if env_ids is None:
-            env_ids = torch.arange(num_samples)
+            return (self._rebuild_index + torch.arange(num_samples)) % num_entries
         env_ids_cpu = torch.as_tensor(env_ids, dtype=torch.int64, device="cpu").reshape(-1)
         assert (
             len(env_ids_cpu) == num_samples

@@ -40,6 +40,8 @@ class LightColorTemperatureVariation(BuildTimeVariationBase):
 
     cfg: LightColorTemperatureVariationCfg
 
+    numeric_sample_shape = (1,)
+
     def __init__(
         self,
         light: LightBase,
@@ -51,5 +53,5 @@ class LightColorTemperatureVariation(BuildTimeVariationBase):
 
     def _realize_at_build_time(self) -> None:
         assert self.sampler is not None, "LightColorTemperatureVariation: sampler not set."
-        color_temperature = float(sample_float_rows(self.sampler, 1, (1,))[0, 0])
+        color_temperature = float(sample_float_rows(self.sampler, 1, self.numeric_sample_shape)[0, 0])
         self._light.set_color_temperature(color_temperature)

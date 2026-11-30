@@ -73,12 +73,10 @@ class RigidAssetSelectionVariation(BuildTimeVariationBase):
         super().__init__(cfg=cfg if cfg is not None else RigidAssetSelectionVariationCfg(), name=name)
         self._rigid_object = rigid_object
         self._variation_key: str | None = None
-        self._rebuild_index: int = 0
 
     def configure_at_build_time(self, seed: int, variation_key: str, rebuild_index: int = 0) -> None:
-        # VariationBase does not keep these: the checks name the key, and in-order selection needs the index.
+        # VariationBase does not keep the key, which the checks name.
         self._variation_key = variation_key
-        self._rebuild_index = rebuild_index
         super().configure_at_build_time(seed, variation_key, rebuild_index)
 
     def _realize_at_build_time(self) -> None:
