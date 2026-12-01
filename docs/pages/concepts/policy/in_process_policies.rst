@@ -5,8 +5,12 @@ An in-process policy computes its actions inside the simulation process. It need
 and no network connection, so it is the fastest way to check that an environment loads, to
 replay recorded data, or to run a small trained network.
 
-Arena includes three in-process policies. ``zero_action`` returns zero actions and needs no
-model weights, so the robot stays still while the environment loads and renders. ``replay``
+Arena includes three in-process policies. ``zero_action`` returns an all-zero action and needs no
+model weights. What a zero action does depends on the embodiment's action space. With relative
+actions, such as ``droid_rel_joint_pos``, it commands no motion, so the robot stays still while
+the environment loads and renders. With absolute joint positions, such as
+``droid_abs_joint_pos``, it is a target of 0 rad for every arm joint, so the arm moves from its
+start pose to the joint-zero pose and can knock objects over. ``replay``
 plays back one episode from an HDF5 recording. It reports the episode length, so the rollout
 ends when the recording does. ``rsl_rl`` runs a trained RSL-RL checkpoint and loads the
 ``params/agent.yaml`` saved with it.
