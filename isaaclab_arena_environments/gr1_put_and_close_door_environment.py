@@ -129,6 +129,7 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
             convention="opengl",
         )
         kitchen_background = self.asset_registry.get_asset_by_name(cfg.kitchen_background)()
+        kitchen_background.object_min_z = 0.5
         kitchen_prim_path = f"{{ENV_REGEX_NS}}/{kitchen_background.name}"
 
         kitchen_counter_top = ObjectReference(
