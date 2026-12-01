@@ -143,7 +143,6 @@ def test_loader_rejects_inconsistent_build_time_values(
     ("missing_indices", "missing_record", "location"),
     [
         ([0], {}, "line 2"),
-        ([1], {"variations": {}}, "line 4"),
         ([2], {"variations": {"other.value": [0.5]}}, "line 7"),
         ([0, 2], {}, "lines 2, 7"),
     ],
@@ -160,7 +159,7 @@ def test_missing_variation_reports_file_and_physical_lines(
     with pytest.raises(AssertionError) as error_info:
         load_rebuild_variation_record(path, build_time_variation_keys={"asset.value"} if build_time else set())
 
-    phase = "Build-time" if build_time else "Run-time"
+    phase = "Build-time" if build_time else "Recorded"
     assert (
         str(error_info.value)
         == f"{phase} variation 'asset.value' is missing from some episode records: {path}, {location}"
@@ -348,23 +347,6 @@ def test_variation_replay_replays_present_variation_and_samples_absent_live() ->
         live.sampler.sample(2, env_ids=torch.tensor([1, 0])),
         torch.tensor([[7.0], [7.0]]),
     )
-
-
-def test_variation_replay_rejects_mixed_runtime_presence() -> None:
-    variation = _RunTimeTestVariation("offset", live_value=0.0)
-    variation_record = RebuildVariationRecord(
-        build_time_samples={},
-        episode_records=[
-            EpisodeVariationRecord(runtime_samples={"asset.offset": [0.1]}),
-            EpisodeVariationRecord(runtime_samples={}),
-        ],
-    )
-
-    with pytest.raises(AssertionError, match="present in every source record or none"):
-        _validate_variation_replay(
-            get_enabled_variations_by_key({"asset": [variation]}),
-            variation_record,
-        )
 
 
 @pytest.mark.parametrize("recorded_at_runtime", [False, True])

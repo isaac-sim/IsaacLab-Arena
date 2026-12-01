@@ -34,7 +34,8 @@ def test_offline_and_episode_records_share_layout_order(tmp_path):
     write_placement_samples(path, samples)
     records = [json.loads(line) for line in path.read_text().splitlines()]
     records[1].update(env_id=7, success=True)
-    records[1]["variations"] = {"light.brightness": 2}
+    for record in records:
+        record["variations"] = {"light.brightness": 2}
     path.write_text("\n".join(json.dumps(record) for record in records))
     assert placement_samples_to_pose_columns(_load_placement_samples(path)) == poses
 

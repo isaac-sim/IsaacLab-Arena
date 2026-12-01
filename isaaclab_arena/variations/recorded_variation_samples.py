@@ -98,7 +98,7 @@ def load_rebuild_variation_record(
         placement_presence
     ), "Recorded placement must be present in every episode record or none"
     for key, count in sorted(sample_counts.items()):
-        phase = "Build-time" if key in build_time_variation_keys else "Run-time"
+        phase = "Build-time" if key in build_time_variation_keys else "Recorded"
         assert count == len(samples_per_record), (
             f"{phase} variation {key!r} is missing from some episode records: "
             f"{_missing_variation_locations(path, key, samples_per_record)}"
@@ -126,7 +126,7 @@ def _missing_variation_locations(path: Path, key: str, samples_per_record: list[
     with path.open(encoding="utf-8") as stream:
         record_line_numbers = (number for number, line in enumerate(stream, start=1) if line.strip())
         missing_line_numbers = []
-        for line_number, samples in zip(record_line_numbers, samples_per_record):
+        for line_number, samples in zip(record_line_numbers, samples_per_record, strict=True):
             if key not in samples:
                 missing_line_numbers.append(str(line_number))
     label = "line" if len(missing_line_numbers) == 1 else "lines"
