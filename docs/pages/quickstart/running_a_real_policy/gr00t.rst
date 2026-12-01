@@ -162,7 +162,7 @@ When all Runs finish, Arena prints a summary table followed by a metrics report:
 
 These results show that zero-shot deployment of robotic foundation models remains
 challenging. Recent
-`[robolab] <https://github.com/NVlabs/RoboLab>`_
+`[robolab] <https://research.nvidia.com/labs/srl/projects/robolab/leaderboard.html>`_
 results compare GR00T with other vision-language-action models.
 
 
