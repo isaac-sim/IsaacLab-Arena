@@ -67,9 +67,8 @@ def compose_on_stand_usd(
 ) -> str:
     """Build a robot+stand USD with stand under the robot base link.
 
-    Composes once per unique arguments per process and writes the result to
-    ``~/.cache/isaaclab_arena/usd/robot_on_stand/``. The file references the source robot and stand USDs and is never
-    rewritten, so another process composing the same robot reuses it and does not disturb a run that has it open.
+    Writes the result to ``~/.cache/isaaclab_arena/usd/robot_on_stand/`` and never rewrites an existing file, so a run
+    that has it open is not disturbed.
 
     Args:
         robot: Robot USD path and prim layout under the composed default prim.
