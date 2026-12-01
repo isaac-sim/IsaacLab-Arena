@@ -121,7 +121,6 @@ def main():
             video_base_dir=output_dir,
         )
         env_cfg, env_kwargs = arena_builder.build_env_cfg()
-        # The simulation creates its visualizers with the environment, so add the one to record from first.
         add_viewport_visualizer(env_cfg, video_cfg)
         env = arena_builder.make_registered(env_cfg, env_kwargs)
 
