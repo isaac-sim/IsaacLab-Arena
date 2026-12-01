@@ -50,11 +50,6 @@ counts in the same order in ``rollout_limit.num_episodes_per_rebuild``; for exam
 ``sampler_cfg.choices: [cracker_box, sugar_box]`` with ``num_rebuilds: 2`` and
 ``num_episodes_per_rebuild: [20, 5]`` runs 20 episodes with the cracker box and 5 with the sugar box.
 
-Both asset selection and HDR selection configure their allowed values through ``sampler_cfg.choices``.
-The sampler checks recorded values against this pool. The variation checks that the names are
-registered and, for asset selection, identify rigid objects. An empty HDR pool means all registered
-HDRs; asset selection requires a non-empty pool when enabled.
-
 A :doc:`RigidObjectSet <../scene/concept_rigid_object_set>` fits neither row: it assigns one member
 to each parallel environment when the environment is built and keeps it for every episode of that
 build. It is part of the environment definition rather than a variation, so it has no
@@ -176,9 +171,11 @@ variations are sampled once and applied to asset configs before the environment 
      - Description
    * - ``RigidAssetSelectionVariation``
      - build-time
-     - Picks the registered asset a rigid object spawns from a list of names. Rebuild k spawns the
-       k-th name, or a random one with ``sampler_cfg.random_choice: true``. Episode rows record the
-       name. See the ``swap_objects`` Run of the :ref:`first Arena Experiment <first-arena-experiment>`.
+     - Picks the asset a rigid object spawns from a non-empty ``sampler_cfg.choices`` list.
+       The variation checks that names identify registered rigid objects; the sampler checks
+       recorded values against the choices. Rebuild k spawns the k-th name, or a random one with
+       ``sampler_cfg.random_choice: true``. Episode rows record the name. See the ``swap_objects``
+       Run of the :ref:`first Arena Experiment <first-arena-experiment>`.
    * - ``CameraExtrinsicsVariation``
      - run-time
      - Adds a small sampled offset to a camera's nominal local position on every reset.
@@ -190,7 +187,9 @@ variations are sampled once and applied to asset configs before the environment 
      - Perturbs a pinhole camera's focal lengths and principal point on every reset.
    * - ``HDRImageVariation``
      - build-time
-     - Samples a single HDR and attaches it to a dome light.
+     - Samples an HDR from ``sampler_cfg.choices`` and attaches it to a dome light. Empty choices
+       use all registered HDRs. The variation checks HDR registration; the sampler checks recorded
+       values against the choices.
    * - ``LightColorTemperatureVariation``
      - build-time
      - Samples a white-point color temperature (Kelvin) and applies it to a light.

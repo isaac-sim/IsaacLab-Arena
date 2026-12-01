@@ -34,7 +34,7 @@ from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError
 from isaaclab_arena.relations.runtime.placement_events import get_placement_diagnostics
 from isaaclab_arena.utils.compute_resource.resource_usage_tracker import ResourceUsageTrackerDaemon
 from isaaclab_arena.utils.timer import print_timer_stats, reset_timer_stats
-from isaaclab_arena.variations.variations_hydra import apply_overrides, overrides_from_dict
+from isaaclab_arena.variations.variations_hydra import overrides_from_dict
 from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport_visualizer, wrap_env_for_video
 
 if TYPE_CHECKING:
@@ -325,9 +325,7 @@ def _validate_replay_files(cfg: ArenaRunCfg) -> None:
     from isaaclab_arena.variations.recorded_variation_replay import load_validated_variation_record
 
     builder = build_arena_builder_from_run_cfg(_cfg_for_rebuild(cfg, 0))
-    variations = builder.get_all_variations()
-    if cfg.variations:
-        apply_overrides(variations, overrides_from_dict(cfg.variations))
+    variations = builder.get_variations_with_overrides()
     for rebuild_index, replay_path in enumerate(replay_paths):
         try:
             load_validated_variation_record(replay_path, variations)

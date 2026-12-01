@@ -6,13 +6,13 @@
 from __future__ import annotations
 
 import torch
-from collections.abc import Sequence
 from dataclasses import field
-from typing import Any, Generic, TypeVar
+from typing import Any, TypeVar
 
 from isaaclab.utils.configclass import configclass
 
-from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
+from isaaclab_arena.variations.categorical_sampler import CategoricalSampler
+from isaaclab_arena.variations.sampler_base import SamplerBaseCfg
 
 T = TypeVar("T")
 
@@ -28,34 +28,8 @@ class ChoiceSamplerCfg(SamplerBaseCfg):
         return ChoiceSampler(self.choices)
 
 
-class ChoiceSampler(SamplerBase, Generic[T]):
+class ChoiceSampler(CategoricalSampler[T]):
     """Uniform sampler returning items drawn from its configured ``choices`` sequence."""
-
-    def __init__(self, choices: Sequence[T]):
-        super().__init__()
-        self.set_choices(choices)
-
-    @property
-    def choices(self) -> tuple[T, ...]:
-        """Allowed values in order, including repetitions."""
-        return self._choices
-
-    def set_choices(self, choices: Sequence[T]) -> None:
-        """Replace the allowed values without drawing samples or changing sampler bindings.
-
-        Args:
-            choices: Pool to copy. Empty pools are allowed until sampling or validation.
-        """
-        self._choices = tuple(choices)
-
-    def validate_samples(self, samples: Sequence[T]) -> None:
-        """Check that every sample belongs to the configured choices.
-
-        Args:
-            samples: Values to check.
-        """
-        assert len(self.choices) >= 1, "ChoiceSampler requires a non-empty 'choices' sequence."
-        assert all(value in self.choices for value in samples), "Choice samples must belong to 'choices'."
 
     def sample(self, num_samples: int, env_ids: torch.Tensor | None = None) -> list[T]:
         """Draw ``num_samples`` items from ``choices``.

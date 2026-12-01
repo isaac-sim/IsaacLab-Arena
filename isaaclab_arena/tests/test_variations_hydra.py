@@ -57,7 +57,17 @@ def _test_hydra_override_applies_build_time_variation(simulation_app):
         ],
     )
 
-    # Build the environment cfg.
+    # The same override preparation used by replay preflight must not sample or mutate the asset.
+    original_radius = sphere.object_cfg.spawn.radius
+    variations = builder.get_variations_with_overrides()
+    variation = sphere.get_variation("test_build_time")
+    assert variation in variations[TEST_ASSET_NAME]
+    assert variation.enabled
+    assert variation.cfg.sampler_cfg.low == [TEST_OVERRIDE_RADIUS]
+    assert variation.cfg.sampler_cfg.high == [TEST_OVERRIDE_RADIUS]
+    assert sphere.object_cfg.spawn.radius == original_radius
+
+    # Building after preflight applies the same overrides and realizes the variation.
     builder.build_env_cfg()
 
     # Check the effect of the override.

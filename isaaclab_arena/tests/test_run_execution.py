@@ -37,6 +37,7 @@ from isaaclab_arena.relations.placement_diagnostics import (
 from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError
 from isaaclab_arena.relations.runtime.placement_events import PLACEMENT_RESET_EVENT_NAME
 from isaaclab_arena.utils.timer import Timer
+from isaaclab_arena.variations import variations_hydra
 from isaaclab_arena.video.video_recording import VideoRecordingCfg
 
 
@@ -103,6 +104,7 @@ class _ArenaEnvBuilder:
         self.env_cfg = SimpleNamespace(recorders=recorders, sim=SimpleNamespace(visualizer_cfgs=[]))
         self.env_kwargs = {"env_kwarg": 1}
         self.made_with = None
+        self.hydra_overrides = []
 
     def build_env_cfg(self):
         return self.env_cfg, self.env_kwargs
@@ -114,10 +116,21 @@ class _ArenaEnvBuilder:
     def get_all_variations(self):
         return {}
 
+    def get_variations_with_overrides(self):
+        variations = self.get_all_variations()
+        if self.hydra_overrides:
+            variations_hydra.apply_overrides(variations, self.hydra_overrides)
+        return variations
+
 
 def _builder(monkeypatch, recorders):
     builder = _ArenaEnvBuilder(recorders)
-    monkeypatch.setattr(run_execution, "build_arena_builder_from_run_cfg", lambda cfg, rebuild_index=0: builder)
+
+    def build_builder(cfg, rebuild_index=0):
+        builder.hydra_overrides = variations_hydra.overrides_from_dict(cfg.variations)
+        return builder
+
+    monkeypatch.setattr(run_execution, "build_arena_builder_from_run_cfg", build_builder)
     return builder
 
 
@@ -353,8 +366,8 @@ def test_build_and_run_validates_later_replay_choices_before_first_build(
         # The Run overrides these defaults: validation must use its narrower choices.
         RigidAssetSelectionVariationCfg(sampler_cfg=AssetSelectionSamplerCfg(choices=[*choices, invalid_choice])),
     )
-    builder = SimpleNamespace(get_all_variations=lambda: {"pick_up_object": [variation]})
-    monkeypatch.setattr(run_execution, "build_arena_builder_from_run_cfg", lambda *args, **kwargs: builder)
+    builder = _builder(monkeypatch, recorders=None)
+    monkeypatch.setattr(builder, "get_all_variations", lambda: {"pick_up_object": [variation]})
     replay_paths = [tmp_path / "rebuild0.jsonl", tmp_path / "rebuild1.jsonl"]
     for path, choice in zip(replay_paths, [choices[0], invalid_choice]):
         path.write_text(json.dumps({"variations": {"pick_up_object.asset_selection": choice}}) + "\n")

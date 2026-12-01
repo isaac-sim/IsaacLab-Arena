@@ -6,13 +6,13 @@
 from __future__ import annotations
 
 import torch
-from collections.abc import Sequence
 from dataclasses import field
-from typing import Any, Generic, TypeVar
+from typing import Any, TypeVar
 
 from isaaclab.utils.configclass import configclass
 
-from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
+from isaaclab_arena.variations.categorical_sampler import CategoricalSampler
+from isaaclab_arena.variations.sampler_base import SamplerBaseCfg
 
 T = TypeVar("T")
 
@@ -28,40 +28,11 @@ class SequentialSamplerCfg(SamplerBaseCfg):
         return SequentialSampler(self.choices)
 
 
-class SequentialSampler(SamplerBase, Generic[T]):
+class SequentialSampler(CategoricalSampler[T]):
     """Sampler returning consecutive items of its configured ``choices`` sequence, starting over after the last.
 
     It draws no random numbers, so the generator does not change its items.
     """
-
-    def __init__(self, choices: Sequence[T]):
-        super().__init__()
-        self.set_choices(choices)
-
-    @property
-    def choices(self) -> tuple[T, ...]:
-        """Allowed values in order, including repetitions."""
-        return self._choices
-
-    def set_choices(self, choices: Sequence[T]) -> None:
-        """Replace the allowed values without drawing samples or changing sampler bindings.
-
-        Args:
-            choices: Pool to copy. Empty pools are allowed until sampling or validation.
-        """
-        self._choices = tuple(choices)
-
-    def validate_samples(self, samples: Sequence[T]) -> None:
-        """Check that every sample belongs to the configured choices.
-
-        Args:
-            samples: Values to check.
-        """
-        assert len(self.choices) >= 1, "SequentialSampler requires a non-empty 'choices' sequence."
-        values_outside_choices = [value for value in samples if value not in self.choices]
-        assert (
-            not values_outside_choices
-        ), f"Sequential samples {values_outside_choices} must belong to 'choices': {list(self.choices)}."
 
     def sample(
         self,

@@ -524,12 +524,9 @@ and shared rollout limits described below when migrating.
   ``record_trajectories`` and ``recorded_variation_samples_path`` (#1254, #1394, #1511).
 - **Asset selection:** a rigid object's asset can vary per rebuild through the ``asset_selection``
   variation (#1458).
-- **Variation choices:** replace ``<object>.asset_selection.registry_names`` with
-  ``<object>.asset_selection.sampler_cfg.choices``, and ``<light>.hdr_image.hdr_names`` with
-  ``<light>.hdr_image.sampler_cfg.choices`` in YAML and CLI overrides. The old fields are removed.
-  In Python, pass ``AssetSelectionSamplerCfg(choices=[...])`` or ``ChoiceSamplerCfg(choices=[...])``
-  as the variation's ``sampler_cfg``. Empty HDR choices still mean all registered HDRs; enabled asset
-  selection requires non-empty choices. Registry checks remain in the variations.
+- **Variation choices:** move ``registry_names`` (asset selection) and ``hdr_names`` (HDR selection)
+  into ``sampler_cfg.choices`` in YAML, CLI overrides, and Python configs. See
+  :doc:`../concepts/variations/variations`.
 - **Seeding:** variations are now seeded from the Run's ``environment_builder.seed`` (default ``42``)
   and the variation key; each rebuild adds its index to the seed. The Experiment Runner does not read
   ``--seed``. The same seed gives the same variation values, but they differ from the values v0.3
