@@ -22,6 +22,7 @@ from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppCont
 from isaaclab_arena.utils.multiprocess import get_local_rank, get_world_size
 from isaaclab_arena.video.video_recording import (
     VideoRecordingCfg,
+    assert_viz_allows_viewport_recording,
     make_registered_env_with_viewport_visualizer,
     timestamped_run_dir,
     wrap_env_for_video,
@@ -68,6 +69,9 @@ def main():
     if is_distributed(args_cli):
         args_cli.device = f"cuda:{local_rank}"
         print(f"[Rank {local_rank}/{world_size}] One Isaac Lab instance per process on cuda:{local_rank}")
+
+    if "--record_viewport_video" in unknown:
+        assert_viz_allows_viewport_recording(args_cli.visualizer)
 
     # --record_camera_video requires cameras to be enabled at sim startup, before SimulationAppContext.
     # --record_viewport_video needs the renderer that enabling cameras loads; the full parse below resets

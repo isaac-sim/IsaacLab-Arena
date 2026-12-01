@@ -3,10 +3,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import os
-import subprocess
+import numpy as np
 from pathlib import Path
 
+import imageio.v2 as imageio
 import pytest
 
 from isaaclab_arena.tests.utils.constants import TestConstants
@@ -125,10 +125,6 @@ def _viewport_video_policy_runner_args(output_base_dir: Path, extra_args: list[s
 @pytest.mark.with_subprocess
 def test_record_viewport_video_writes_a_rendered_mp4(tmp_path):
     """Without --viz or --enable_cameras, record the viewport from a headless Kit visualizer."""
-    import numpy as np
-
-    import imageio.v2 as imageio
-
     run_subprocess(_viewport_video_policy_runner_args(tmp_path))
 
     video_paths = list(tmp_path.rglob("*.mp4"))
@@ -140,22 +136,32 @@ def test_record_viewport_video_writes_a_rendered_mp4(tmp_path):
     assert frame_means[-1] > 10
 
 
-@pytest.mark.with_subprocess
-def test_record_viewport_video_rejects_viz_none(tmp_path):
-    """--viz none disables every visualizer, so viewport recording fails instead of writing no video."""
-    result = subprocess.run(
-        _viewport_video_policy_runner_args(tmp_path, ["--viz", "none"]),
-        env={**os.environ, "ISAACLAB_ARENA_FORCE_EXIT_ON_COMPLETE": "1"},
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=600,
-        start_new_session=True,
+def test_record_viewport_video_rejects_viz_none_before_simulation_starts(monkeypatch):
+    """--viz none disables every visualizer, so viewport recording fails before Isaac Sim starts."""
+    from isaaclab_arena.evaluation import policy_runner
+
+    class SimulationStarted(Exception):
+        pass
+
+    def fail_when_simulation_starts(_args_cli):
+        raise SimulationStarted
+
+    monkeypatch.setattr(policy_runner, "SimulationAppContext", fail_when_simulation_starts)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "policy_runner.py",
+            "--viz",
+            "none",
+            "--record_viewport_video",
+            "--policy_type",
+            "zero_action",
+            "cube_goal_pose",
+        ],
     )
 
-    assert result.returncode != 0
-    assert "--viz none disables all visualizers" in result.stdout + result.stderr
-    assert not list(tmp_path.rglob("*.mp4"))
+    with pytest.raises(AssertionError, match="--viz none disables all visualizers"):
+        policy_runner.main()
 
 
 def test_distributed_evaluation_warns_about_deprecation(monkeypatch):

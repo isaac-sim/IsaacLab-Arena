@@ -35,6 +35,21 @@ class VideoRecordingCfg:
         return self.record_viewport_video or self.record_camera_video
 
 
+_VIZ_NONE_MESSAGE = (
+    "--record_viewport_video records from a visualizer, but --viz none disables all visualizers. Omit --viz"
+    " to record from a headless Kit visualizer, or pass --viz kit."
+)
+
+
+def assert_viz_allows_viewport_recording(visualizers: list[str] | None) -> None:
+    """Fail before Isaac Sim starts when ``--viz none`` leaves viewport recording no visualizer to record from.
+
+    Args:
+        visualizers: The parsed ``--viz`` value: ``[]`` for ``--viz none``, or ``None`` when ``--viz`` is omitted.
+    """
+    assert visualizers != [], _VIZ_NONE_MESSAGE
+
+
 def make_registered_env_with_viewport_visualizer(arena_builder, env_cfg, env_kwargs, video_cfg: VideoRecordingCfg):
     """Make the environment from ``env_cfg``, first adding a visualizer to record the viewport from if needed.
 
@@ -70,10 +85,7 @@ def _add_viewport_visualizer(env_cfg) -> None:
     # These steps follow Isaac Lab's --video setup (_resolve_video_source in isaaclab_rl).
     # 1. --viz none disables every visualizer, so there is nothing to record from.
     settings = get_settings_manager()
-    assert not settings.get("/isaaclab/visualizer/disable_all"), (
-        "--record_viewport_video records from a visualizer, but --viz none disables all visualizers. Omit --viz"
-        " to record from a headless Kit visualizer, or pass --viz kit."
-    )
+    assert not settings.get("/isaaclab/visualizer/disable_all"), _VIZ_NONE_MESSAGE
     # 2. --viz names the visualizers to create; the recorder uses the first one that can capture frames.
     if settings.get("/isaaclab/visualizer/explicit"):
         return
@@ -111,13 +123,15 @@ def _add_viewport_video_recorder(env, video_cfg: VideoRecordingCfg, video_length
         " Omit --viz to record from a headless Kit visualizer, or pass --viz kit."
     )
     # 2. Record one clip as long as the rollout. Isaac Lab's --video declares its recorders on the environment
-    #    config instead, but the rollout length is known only after the environment and policy exist.
+    #    config instead, but the rollout length is known only after the environment and policy exist. Validate
+    #    the config here, as the environment does for a recorder declared on its config.
     recorder_cfg = VideoRecorderCfg(
         source="visualizer",
         output_dir=video_cfg.video_base_dir,
         output_filename_prefix=video_cfg.viewport_name_prefix,
         video_length=video_length,
     )
+    recorder_cfg.validate_config()
     # 3. The environment steps every recorder in video_recorders and writes the clip when it closes.
     unwrapped_env.video_recorders.append(VideoRecorder(recorder_cfg, unwrapped_env))
 
@@ -166,8 +180,8 @@ def wrap_env_for_video(
 
     os.makedirs(video_cfg.video_base_dir, exist_ok=True)
 
-    # Wrap the env in a step timer before adding the camera recording to get a without-recording
-    # step measurement.
+    # Time env.step() before the camera recorder wraps it, so sim_step leaves out writing camera videos.
+    # Isaac Lab's viewport recorder runs inside env.step(), so sim_step includes viewport frame capture.
     from isaaclab_arena.utils.env_step_timer import EnvStepTimerWrapper
 
     env = EnvStepTimerWrapper(env, timer_name="sim_step")

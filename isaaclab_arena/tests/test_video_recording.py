@@ -9,6 +9,7 @@ import gymnasium as gym
 import numpy as np
 from types import SimpleNamespace
 
+import imageio.v2 as imageio
 import pytest
 
 from isaaclab_arena.video.video_recording import (
@@ -118,7 +119,5 @@ def test_viewport_recording_writes_one_clip_of_the_rollout_length(tmp_path):
             recorder.step()
 
     assert [path.name for path in tmp_path.iterdir()] == ["viewport-rebuild1_0000.mp4"]
-    import imageio.v2 as imageio
-
     with imageio.get_reader(str(tmp_path / "viewport-rebuild1_0000.mp4")) as reader:
         assert reader.count_frames() == 3
