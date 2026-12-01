@@ -282,6 +282,25 @@ with no code change. Below, ``--object`` replaces that node's ``registry_name``:
 Graph specs may also declare ``default_physics_backend`` and ``env_cfg_override``;
 see :doc:`env_cfg_override` and :doc:`physics_backend_selection`.
 
+.. _env-graph-python-modules:
+
+**Assets from your own package.** A spec can name only registered assets, tasks, and relations.
+``python_modules`` lists the modules to import before the spec is validated, so the
+``@register_asset`` decorators in them run first:
+
+.. code-block:: yaml
+
+   python_modules:
+   - my_project.robots
+   - my_project.objects
+   embodiment:
+     id: robot
+     registry_name: contact_franka
+
+The spec may be loaded before Isaac Sim starts, so each module must import without a running
+simulation app, as Arena's own asset modules do. The environment generation agent never writes
+``python_modules``.
+
 **Tags.** ``tags`` is an optional list of labels, such as ``spatial_reasoning``, for
 properties the task does not already describe. Experiment results record them under each
 Run's ``environment``, so results can be grouped by them.

@@ -5,6 +5,7 @@
 
 """Unit tests for :class:`~isaaclab_arena.environment_spec.arena_env_graph_spec.ArenaEnvGraphSpec`."""
 
+import os
 import subprocess
 import yaml
 from pathlib import Path
@@ -610,13 +611,23 @@ print("USD_PATH=" + spec.objects[0].resolve_usd_path())
 """
 
 
-def _load_spec_in_a_fresh_process(path: Path) -> subprocess.CompletedProcess:
-    """Load a written spec in a new process, where nothing has been registered by a search."""
+def _load_spec_in_a_fresh_process(path: Path, extra_python_path: Path | None = None) -> subprocess.CompletedProcess:
+    """Load a written spec in a new process, where nothing has been registered by a search.
+
+    Args:
+        path: Graph spec YAML to load.
+        extra_python_path: Directory prepended to ``PYTHONPATH`` in the new process, or None.
+    """
+    env = None
+    if extra_python_path is not None:
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(extra_python_path), env.get("PYTHONPATH")]))
     return subprocess.run(
         [TestConstants.python_path, "-c", _REPLAY_SCRIPT, str(path)],
         capture_output=True,
         text=True,
         timeout=600,
+        env=env,
     )
 
 
@@ -657,6 +668,70 @@ def test_a_spec_naming_a_searched_simready_asset_by_its_search_name_is_rejected(
 
     assert result.returncode != 0
     assert "Unknown asset registry_name 'simready_replay_teapot'" in result.stderr
+
+
+_EXTERNAL_ASSETS_MODULE = """
+from isaaclab_arena.assets.object_library import LibraryObject
+from isaaclab_arena.assets.object_type import ObjectType
+from isaaclab_arena.assets.register import register_asset
+from isaaclab_arena.embodiments.franka.franka import FrankaIKEmbodiment
+
+
+@register_asset
+class ExternalTestFranka(FrankaIKEmbodiment):
+    registry_name = "external_test_franka"
+
+
+@register_asset
+class ExternalTestCube(LibraryObject):
+    registry_name = "external_test_cube"
+    tags = ["object", "graspable"]
+    usd_path = "external_test_cube.usd"
+    object_type = ObjectType.RIGID
+"""
+
+
+def _write_spec_naming_external_assets(tmp_path: Path, python_modules: list[str] | None) -> Path:
+    """Write a module registering a robot and an object, and a spec naming both, as an external package would."""
+    (tmp_path / "external_test_assets.py").write_text(_EXTERNAL_ASSETS_MODULE, encoding="utf-8")
+    data = _minimal_env_graph_data()
+    data["embodiment"]["registry_name"] = "external_test_franka"
+    data["objects"][0]["registry_name"] = "external_test_cube"
+    if python_modules is not None:
+        data["python_modules"] = python_modules
+    path = tmp_path / "external_assets_env_graph.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return path
+
+
+def test_a_spec_loads_assets_registered_by_its_python_modules(tmp_path):
+    path = _write_spec_naming_external_assets(tmp_path, python_modules=["external_test_assets"])
+
+    result = _load_spec_in_a_fresh_process(path, extra_python_path=tmp_path)
+
+    assert result.returncode == 0, f"loading the spec failed:\n{result.stderr}"
+    assert "USD_PATH=external_test_cube.usd" in result.stdout
+
+
+def test_a_spec_naming_unimported_external_assets_points_to_python_modules(tmp_path):
+    path = _write_spec_naming_external_assets(tmp_path, python_modules=None)
+
+    result = _load_spec_in_a_fresh_process(path, extra_python_path=tmp_path)
+
+    assert result.returncode != 0
+    assert "Unknown asset registry_name 'external_test_franka'" in result.stderr
+    assert "list that module under python_modules" in result.stderr
+
+
+def test_graph_spec_rejects_python_modules_that_is_not_a_list():
+    data = _minimal_env_graph_data()
+    data["python_modules"] = "my_project.robots"
+    with pytest.raises(ValidationError, match="python_modules must be a list of module names"):
+        ArenaEnvGraphSpec.from_dict(data)
+
+
+def test_graph_spec_schema_hides_python_modules():
+    assert "python_modules" not in ArenaEnvGraphSpec.model_json_schema()["properties"]
 
 
 def test_graph_spec_leaves_shipped_envs_out_of_the_debug_view():

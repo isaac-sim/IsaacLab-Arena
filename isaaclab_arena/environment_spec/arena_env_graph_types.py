@@ -48,7 +48,10 @@ def _assert_registered_asset_name(registry_name: str, object_type: ObjectType | 
         registry_name: Registered asset name to check.
         object_type: Object type the asset must declare. ``None`` accepts any asset.
     """
-    assert AssetRegistry().is_registered(registry_name), f"Unknown asset registry_name '{registry_name}'"
+    assert AssetRegistry().is_registered(registry_name), (
+        f"Unknown asset registry_name '{registry_name}'. If a module in your own package registers it,"
+        " list that module under python_modules."
+    )
     if object_type is not None:
         declared_type = getattr(AssetRegistry().get_asset_by_name(registry_name), "object_type", None)
         assert (

@@ -144,11 +144,13 @@ friction to ``1.2`` for this environment:
 
    .. tab-item:: env.yaml
 
-      Import ``my_project.robots`` in your runner before loading the environment graph so its
-      registration runs. Add this embodiment block to your environment YAML:
+      List ``my_project.robots`` under ``python_modules`` so its registration runs before the
+      graph is validated, and add this embodiment block to your environment YAML:
 
       .. code-block:: yaml
 
+         python_modules:
+         - my_project.robots
          embodiment:
            id: robot
            registry_name: contact_franka

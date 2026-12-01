@@ -74,6 +74,9 @@ class SpecInference:
                     retry_label="generate_spec",
                 )
             )
+            # Validating python_modules imports them, so a generated spec must never set it.
+            if isinstance(data, dict):
+                data.pop("python_modules", None)
             try:
                 spec = ArenaEnvGraphSpec.model_validate(data)
                 validation_traces = collect_catalogue_validation_trace(

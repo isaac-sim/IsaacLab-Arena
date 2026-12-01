@@ -302,8 +302,8 @@ limits.
    * - Failure
      - Action
    * - Unknown registry entry or unavailable asset
-     - Import the external package's registration modules before loading its
-       environment. Check the registry name, asset path and asset access from
+     - List the external package's registration modules under ``python_modules``
+       in its environment YAML. Check the registry name, asset path and asset access from
        the runtime that runs the recorder.
    * - Support can move during settling
      - Use static or kinematic collision geometry. ``IsAnchor`` fixes a support

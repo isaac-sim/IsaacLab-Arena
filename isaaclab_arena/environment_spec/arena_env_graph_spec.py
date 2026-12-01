@@ -5,11 +5,13 @@
 
 from __future__ import annotations
 
+import importlib
 import yaml
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from isaaclab_arena.environment_spec.arena_env_graph_types import (
     AssetSpec,
@@ -36,6 +38,14 @@ class ArenaEnvGraphSpec(BaseModel):
     tags: list[str] = Field(
         default_factory=list,
         description="Labels associated with this environment.",
+    )
+    # Hidden from the JSON schema so that generated specs cannot import code.
+    python_modules: SkipJsonSchema[list[str] | None] = Field(
+        default=None,
+        description=(
+            "Python modules to import before the spec is validated, so that assets, tasks, and relations they"
+            " register can be named in this spec."
+        ),
     )
     embodiment: AssetSpec | None = Field(
         default=None, description="The robot that performs the tasks; omit for no robot."
@@ -76,7 +86,7 @@ class ArenaEnvGraphSpec(BaseModel):
         default=None, description="Optional authoring-time CLI flags that swap an asset's registry_name; usually empty."
     )
 
-    @field_validator("object_sets", "object_references", "cli_override_specs", mode="before")
+    @field_validator("python_modules", "object_sets", "object_references", "cli_override_specs", mode="before")
     @classmethod
     def _none_if_empty_list(cls, value: Any) -> Any:
         if value == []:
@@ -92,6 +102,20 @@ class ArenaEnvGraphSpec(BaseModel):
         from isaaclab_arena.environment_spec.placer_params_cfg_override import build_placer_params_from_override
 
         build_placer_params_from_override(value)
+        return value
+
+    @model_validator(mode="before")
+    @classmethod
+    def _import_python_modules(cls, value: Any) -> Any:
+        """Import the modules listed in ``python_modules`` so their registrations exist before names are checked."""
+        if not isinstance(value, dict):
+            return value
+        module_names = value.get("python_modules") or []
+        assert isinstance(module_names, list) and all(
+            isinstance(module_name, str) for module_name in module_names
+        ), f"python_modules must be a list of module names, got {module_names!r}"
+        for module_name in module_names:
+            importlib.import_module(module_name)
         return value
 
     # TODO(qianl, 2026-09-22): [env-spec-refactor] Set extra="forbid" on ArenaEnvGraphSpec model and remove this.
