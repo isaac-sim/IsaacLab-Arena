@@ -159,7 +159,7 @@ The script exits after saving ``--num_demos`` successful demonstrations. Increas
 .. note::
 
    The Isaac Sim window may pause while writing the HDF5 file. Wait for the terminal to confirm
-   that the demonstration was saved before closing the window. Force quitting while the HDF5 file 
+   that the demonstration was saved before closing the window. Force quitting while the HDF5 file
    is being written can lose the recording.
 
 The recording options used here are:
