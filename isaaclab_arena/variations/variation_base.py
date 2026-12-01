@@ -99,6 +99,18 @@ class VariationBase(ABC):
         self._replay_sampler = replay_sampler
         self._sampler.set_replay_sampler(replay_sampler)
 
+    def validate_replay_samples(self, samples: list[Any]) -> None:
+        """Check recorded values without drawing live samples or changing the bound asset.
+
+        Variations whose samplers need additional arguments override this method to supply them.
+
+        Args:
+            samples: Recorded values for this variation, one per draw.
+        """
+        sampler = self.cfg.sampler_cfg.build()
+        sampler.set_replay_sampler(lambda _count, _env_ids: samples)
+        sampler.sample(len(samples))
+
     def _prepare_at_build_time(self) -> None:
         """Configure prerequisites required before environment construction. Default: no-op.
 

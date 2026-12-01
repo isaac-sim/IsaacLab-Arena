@@ -9,14 +9,16 @@ import json
 import torch
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
-from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler
+from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
 from isaaclab_arena.variations.choice_sampler import ChoiceSampler
 from isaaclab_arena.variations.recorded_variation_replay import (
     _bind_variation_replay_samplers,
     _validate_variation_replay,
+    load_validated_variation_record,
 )
 from isaaclab_arena.variations.recorded_variation_samples import (
     EpisodeVariationRecord,
@@ -347,6 +349,61 @@ def test_variation_replay_replays_present_variation_and_samples_absent_live() ->
         live.sampler.sample(2, env_ids=torch.tensor([1, 0])),
         torch.tensor([[7.0], [7.0]]),
     )
+
+
+@pytest.mark.parametrize(
+    ("sampler_cfg", "values", "error_type", "message"),
+    [
+        (BernoulliSamplerCfg(), [True, 0], AssertionError, "must be booleans"),
+        (UniformSamplerCfg(low=[0.0], high=[1.0]), [[0.1], [0.2, 0.3]], ValueError, ""),
+        (UniformSamplerCfg(low=[0.0], high=[1.0]), [[0.1, 0.2], [0.3, 0.4]], RuntimeError, "shape"),
+    ],
+)
+def test_replay_validation_checks_all_runtime_values(tmp_path, sampler_cfg, values, error_type, message):
+    variation = _RunTimeTestVariation("value", live_value=0.0)
+    variation.apply_cfg(VariationBaseCfg(enabled=True, sampler_cfg=sampler_cfg))
+    path = _write_jsonl(tmp_path, [{"variations": {"asset.value": value}} for value in values])
+
+    with pytest.raises(error_type, match=message or None):
+        load_validated_variation_record(path, {"asset": [variation]})
+
+
+def test_replay_validation_does_not_modify_live_sampler():
+    variation = _RunTimeTestVariation("value", live_value=0.0)
+    variation.configure_at_build_time(seed=5, variation_key="asset.value")
+    variation.set_replay_sampler(lambda _count, _env_ids: [[0.75]])
+    listener = Mock()
+    variation.add_sample_listener(listener)
+    generator_state = variation._generator.get_state()
+    global_state = torch.random.get_rng_state()
+    original_sampler = variation.sampler
+
+    variation.validate_replay_samples([[0.1], [0.2]])
+
+    assert variation.sampler is original_sampler
+    listener.assert_not_called()
+    assert torch.equal(variation._generator.get_state(), generator_state)
+    assert torch.equal(torch.random.get_rng_state(), global_state)
+    torch.testing.assert_close(variation.sampler.sample(1), torch.tensor([[0.75]]))
+
+
+@pytest.mark.parametrize("hdr_names", [[], ["studio"]])
+def test_replay_validation_checks_hdr_choices_without_loading_assets(monkeypatch, tmp_path, hdr_names):
+    from isaaclab_arena.assets import registries
+    from isaaclab_arena.variations.hdr_image_variation import HDRImageVariation, HDRImageVariationCfg
+
+    monkeypatch.setattr(registries, "ensure_assets_registered", lambda: None)
+    monkeypatch.setattr(registries.HDRImageRegistry(), "_components", {"studio": Mock()})
+    light = Mock()
+    variation = HDRImageVariation(light, HDRImageVariationCfg(enabled=True, hdr_names=hdr_names))
+    path = _write_jsonl(tmp_path, [{"variations": {"light.hdr_image": "studio"}}])
+    assert load_validated_variation_record(path, {"light": [variation]}).build_time_samples == {
+        "light.hdr_image": "studio"
+    }
+    path = _write_jsonl(tmp_path, [{"variations": {"light.hdr_image": "outside_choices"}}])
+    with pytest.raises(AssertionError, match="must belong to 'choices'"):
+        load_validated_variation_record(path, {"light": [variation]})
+    light.add_hdr.assert_not_called()
 
 
 @pytest.mark.parametrize("recorded_at_runtime", [False, True])

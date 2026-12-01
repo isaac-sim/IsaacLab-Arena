@@ -10,6 +10,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -110,10 +111,13 @@ class _ArenaEnvBuilder:
         self.made_with = SimpleNamespace(env_cfg=env_cfg, env_kwargs=env_kwargs)
         return _environment()
 
+    def get_all_variations(self):
+        return {}
+
 
 def _builder(monkeypatch, recorders):
     builder = _ArenaEnvBuilder(recorders)
-    monkeypatch.setattr(run_execution, "build_arena_builder_from_run_cfg", lambda cfg, rebuild_index: builder)
+    monkeypatch.setattr(run_execution, "build_arena_builder_from_run_cfg", lambda cfg, rebuild_index=0: builder)
     return builder
 
 
@@ -237,6 +241,7 @@ def test_build_and_run_resolves_variation_replay_budget(
     num_rebuilds,
     expected_rollout_limits,
 ):
+    _builder(monkeypatch, recorders=None)
     variation_samples_path = tmp_path / "variation_samples.jsonl"
     variation_samples_path.write_text("\n".join(['{"variations": {}}'] * 3) + "\n")
     run = _run(
@@ -280,6 +285,7 @@ def test_build_and_run_assigns_one_replay_file_per_rebuild(
     configured_episodes,
     expected_rollout_limits,
 ):
+    _builder(monkeypatch, recorders=None)
     replay_paths = [tmp_path / "rebuild0.jsonl", tmp_path / "rebuild1.jsonl"]
     replay_paths[0].write_text('{"variations": {}}\n')
     replay_paths[1].write_text("\n".join(['{"variations": {}}'] * 3) + "\n")
@@ -327,6 +333,104 @@ def test_recorded_variation_replay_rejects_finite_action_policy():
 
     with pytest.raises(AssertionError, match="finite-action policy"):
         run_execution._resolve_rollout_limit(run, _FinitePolicy(), num_episodes=1)
+
+
+@pytest.mark.parametrize("random_choice", [False, True])
+@pytest.mark.parametrize("episode_budget", ["recorded", "total"])
+def test_build_and_run_validates_later_replay_choices_before_first_build(
+    monkeypatch, tmp_path, random_choice, episode_budget
+):
+    from isaaclab_arena.variations.rigid_asset_selection_variation import (
+        RigidAssetSelectionVariation,
+        RigidAssetSelectionVariationCfg,
+    )
+
+    choices = ["mustard_bottle_hot3d_robolab", "orange_01_fruits_veggies_robolab", "rubiks_cube_hot3d_robolab"]
+    invalid_choice = "banana_ycb_robolab"
+    variation = RigidAssetSelectionVariation(
+        SimpleNamespace(),
+        # The Run overrides these defaults: validation must use its narrower choices.
+        RigidAssetSelectionVariationCfg(registry_names=[*choices, invalid_choice]),
+    )
+    builder = SimpleNamespace(get_all_variations=lambda: {"pick_up_object": [variation]})
+    monkeypatch.setattr(run_execution, "build_arena_builder_from_run_cfg", lambda *args, **kwargs: builder)
+    replay_paths = [tmp_path / "rebuild0.jsonl", tmp_path / "rebuild1.jsonl"]
+    for path, choice in zip(replay_paths, [choices[0], invalid_choice]):
+        path.write_text(json.dumps({"variations": {"pick_up_object.asset_selection": choice}}) + "\n")
+    budgets = {
+        "recorded": RolloutLimitCfg(),
+        "total": RolloutLimitCfg(num_episodes=2),
+    }
+    run = _run(
+        recorded_variation_samples_paths=[str(path) for path in replay_paths],
+        rollout_limit=budgets[episode_budget],
+        variations={
+            "pick_up_object": {
+                "asset_selection": {
+                    "enabled": True,
+                    "registry_names": choices,
+                    "sampler_cfg": {"random_choice": random_choice},
+                }
+            }
+        },
+    )
+    build_environment = Mock(return_value=_environment())
+    build_policy = Mock(return_value=_Policy())
+    rollout = Mock()
+    monkeypatch.setattr(run_execution, "_build_environment_from_cfg", build_environment)
+    monkeypatch.setattr(run_execution, "_build_policy_from_cfg", build_policy)
+    monkeypatch.setattr(run_execution, "rollout_policy", rollout)
+    monkeypatch.setattr(run_execution, "wrap_env_for_video", lambda env, *args: env)
+    monkeypatch.setattr(run_execution, "close_run_resources", lambda *args: None)
+    output_dir = tmp_path / "output"
+
+    original_run = deepcopy(run)
+    with pytest.raises(AssertionError, match="must belong to 'choices'") as error_info:
+        run_execution.build_and_run(run, output_dir=output_dir)
+
+    build_environment.assert_not_called()
+    build_policy.assert_not_called()
+    rollout.assert_not_called()
+    assert not output_dir.exists()
+    assert str(replay_paths[1]) in error_info.value.__notes__[0]
+    assert "rebuild 1" in error_info.value.__notes__[0]
+    assert run == original_run
+
+    # Correcting the input permits a retry into the same output directory.
+    replay_paths[1].write_text(json.dumps({"variations": {"pick_up_object.asset_selection": choices[1]}}) + "\n")
+    result = run_execution.build_and_run(run, output_dir=output_dir)
+    assert result.status == RunStatus.COMPLETED
+    assert build_environment.call_count == rollout.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("contents", "error_type", "message"),
+    [
+        ('{"variations": {"unknown.value": 1}}\n', AssertionError, "no enabled variation"),
+        ('{"variations": null}\n', AssertionError, "variations must be a mapping"),
+        ("", AssertionError, "No episode records"),
+        ("not JSON\n", AssertionError, "line 1"),
+        (None, FileNotFoundError, "rebuild1.jsonl"),
+    ],
+)
+def test_build_and_run_rejects_invalid_later_replay_file_with_explicit_budget(
+    monkeypatch, tmp_path, contents, error_type, message
+):
+    _builder(monkeypatch, recorders=None)
+    replay_paths = [tmp_path / "rebuild0.jsonl", tmp_path / "rebuild1.jsonl"]
+    replay_paths[0].write_text('{"variations": {}}\n')
+    if contents is not None:
+        replay_paths[1].write_text(contents)
+    run = _run(recorded_variation_samples_paths=[str(path) for path in replay_paths])
+    build_environment = Mock()
+    monkeypatch.setattr(run_execution, "_build_environment_from_cfg", build_environment)
+    output_dir = tmp_path / "output"
+
+    with pytest.raises(error_type, match=message):
+        run_execution.build_and_run(run, output_dir=output_dir)
+
+    build_environment.assert_not_called()
+    assert not output_dir.exists()
 
 
 def test_cfg_for_rebuild_offsets_seed_per_rebuild():

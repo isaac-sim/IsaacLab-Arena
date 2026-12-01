@@ -34,7 +34,7 @@ from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError
 from isaaclab_arena.relations.runtime.placement_events import get_placement_diagnostics
 from isaaclab_arena.utils.compute_resource.resource_usage_tracker import ResourceUsageTrackerDaemon
 from isaaclab_arena.utils.timer import print_timer_stats, reset_timer_stats
-from isaaclab_arena.variations.variations_hydra import overrides_from_dict
+from isaaclab_arena.variations.variations_hydra import apply_overrides, overrides_from_dict
 from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport_visualizer, wrap_env_for_video
 
 if TYPE_CHECKING:
@@ -126,6 +126,7 @@ def build_and_run(
     placement_diagnostics_per_rebuild: list[PlacementDiagnostics] = []
     output_dir = str(output_dir)
     video_cfg = video_cfg or VideoRecordingCfg(video_base_dir=output_dir)
+    _validate_replay_files(cfg)
     episodes_per_rebuild = _episodes_per_rebuild(cfg)
 
     for rebuild_index, num_episodes in enumerate(episodes_per_rebuild):
@@ -309,6 +310,30 @@ def _resolve_rollout_limit(
         num_steps = policy.length()
         assert num_steps is not None and num_steps > 0, f"Policy for run '{cfg.name}' has no usable length"
     return num_steps, num_episodes
+
+
+def _validate_replay_files(cfg: ArenaRunCfg) -> None:
+    """Check every replay file against the Run's variations before building any simulation environments."""
+    replay_paths = cfg.recorded_variation_samples_paths
+    if replay_paths is None:
+        replay_path = cfg.environment_builder.recorded_variation_samples_path
+        if replay_path is None:
+            return
+        replay_paths = [replay_path]
+
+    # Variation classes import Isaac Lab modules, so defer this until SimulationApp is running.
+    from isaaclab_arena.variations.recorded_variation_replay import load_validated_variation_record
+
+    builder = build_arena_builder_from_run_cfg(_cfg_for_rebuild(cfg, 0))
+    variations = builder.get_all_variations()
+    if cfg.variations:
+        apply_overrides(variations, overrides_from_dict(cfg.variations))
+    for rebuild_index, replay_path in enumerate(replay_paths):
+        try:
+            load_validated_variation_record(replay_path, variations)
+        except Exception as error:
+            error.add_note(f"Run '{cfg.name}', replay file for rebuild {rebuild_index}: {replay_path}")
+            raise
 
 
 def _episodes_per_rebuild(cfg: ArenaRunCfg) -> list[int | None]:

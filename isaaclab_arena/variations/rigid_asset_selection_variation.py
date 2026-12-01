@@ -81,6 +81,15 @@ class RigidAssetSelectionVariation(BuildTimeVariationBase):
         self._rebuild_index = rebuild_index
         super().configure_at_build_time(seed, variation_key, rebuild_index)
 
+    def validate_replay_samples(self, samples: list[str]) -> None:
+        """Check recorded asset names against the configured choices without building any assets."""
+        sampler = self.cfg.sampler_cfg.build()
+        sampler.set_replay_sampler(lambda _count, _env_ids: samples)
+        if isinstance(sampler, SequentialSampler):
+            sampler.sample(len(samples), self.cfg.registry_names, start_index=0)
+        else:
+            sampler.sample(len(samples), self.cfg.registry_names)
+
     def _realize_at_build_time(self) -> None:
         registry_names = list(self.cfg.registry_names)
         assert registry_names, (

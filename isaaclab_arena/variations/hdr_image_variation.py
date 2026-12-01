@@ -57,8 +57,14 @@ class HDRImageVariation(BuildTimeVariationBase):
         super().__init__(cfg=cfg if cfg is not None else HDRImageVariationCfg(), name=name)
         self._light = light
 
-    def _realize_at_build_time(self) -> None:
-        from isaaclab_arena.assets.hdr_image import HDRImage  # noqa: PLC0415
+    def validate_replay_samples(self, samples: list[str]) -> None:
+        """Check recorded HDR names against the configured choices without loading an HDR."""
+        sampler = self.cfg.sampler_cfg.build()
+        sampler.set_replay_sampler(lambda _count, _env_ids: samples)
+        sampler.sample(len(samples), choices=self._get_hdr_names())
+
+    def _get_hdr_names(self) -> list[str]:
+        """Return the configured HDR choices, checking they are registered."""
         from isaaclab_arena.assets.registries import HDRImageRegistry  # noqa: PLC0415
 
         registry = HDRImageRegistry()
@@ -68,13 +74,18 @@ class HDRImageVariation(BuildTimeVariationBase):
                     f"HDRImageVariation: HDR name '{name}' is not registered. "
                     f"Registered HDRs: {sorted(registry.get_all_keys())}."
                 )
-            hdr_names = self.cfg.hdr_names
-        else:
-            hdr_names = registry.get_all_keys()
-            assert hdr_names, "HDRImageVariation: no HDRs are registered; cannot sample."
+            return self.cfg.hdr_names
+        hdr_names = registry.get_all_keys()
+        assert hdr_names, "HDRImageVariation: no HDRs are registered; cannot sample."
+        return hdr_names
 
+    def _realize_at_build_time(self) -> None:
+        from isaaclab_arena.assets.hdr_image import HDRImage  # noqa: PLC0415
+        from isaaclab_arena.assets.registries import HDRImageRegistry  # noqa: PLC0415
+
+        hdr_names = self._get_hdr_names()
         assert self.sampler is not None, "HDRImageVariation: sampler not set."
         # Pass HDR names as the choice sampler's choices.
         hdr_name = self.sampler.sample(num_samples=1, choices=hdr_names)[0]
-        hdr_cls: type[HDRImage] = registry.get_hdr_by_name(hdr_name)
+        hdr_cls: type[HDRImage] = HDRImageRegistry().get_hdr_by_name(hdr_name)
         self._light.add_hdr(hdr_cls())
