@@ -35,12 +35,30 @@ class VideoRecordingCfg:
         return self.record_viewport_video or self.record_camera_video
 
 
-def add_viewport_visualizer(env_cfg, video_cfg: VideoRecordingCfg) -> None:
+def make_registered_env_for_video(arena_builder, env_cfg, env_kwargs, video_cfg: VideoRecordingCfg):
+    """Make the environment from ``env_cfg``, with a visualizer to record the viewport from when one is needed.
+
+    The simulation creates its visualizers with the environment, so the visualizer is added to ``env_cfg``
+    before the environment is made. Fails under ``--viz none`` when ``video_cfg`` records the viewport.
+
+    Args:
+        arena_builder: Builder that registers and makes the environment.
+        env_cfg: Environment config from ``arena_builder.build_env_cfg()``.
+        env_kwargs: Environment keyword arguments from ``arena_builder.build_env_cfg()``.
+        video_cfg: The video recording configuration struct.
+
+    Returns:
+        The environment.
+    """
+    _add_viewport_visualizer(env_cfg, video_cfg)
+    return arena_builder.make_registered(env_cfg, env_kwargs)
+
+
+def _add_viewport_visualizer(env_cfg, video_cfg: VideoRecordingCfg) -> None:
     """Add a headless Kit visualizer to ``env_cfg`` to record the viewport from, when one is needed.
 
     Does nothing unless ``video_cfg`` records the viewport, and nothing when ``--viz`` names the visualizers
-    or ``env_cfg`` already configures one. Call it before the environment is made, because the simulation
-    creates its visualizers then. Fails under ``--viz none``, which disables every visualizer.
+    or ``env_cfg`` already configures one. Fails under ``--viz none``, which disables every visualizer.
 
     Args:
         env_cfg: Environment config whose ``sim.visualizer_cfgs`` may be extended in place.
@@ -135,7 +153,7 @@ def wrap_env_for_video(
     """Attach the recorders enabled in ``video_cfg`` to ``env`` and return the env to step.
 
     Returns ``env`` unchanged when no recorder is requested. The viewport recorder needs a visualizer
-    that can capture frames (see ``add_viewport_visualizer``). ``num_steps`` and ``num_episodes``
+    that can capture frames (see ``make_registered_env_for_video``). ``num_steps`` and ``num_episodes``
     are mutually exclusive and size the viewport video.
 
     Args:
