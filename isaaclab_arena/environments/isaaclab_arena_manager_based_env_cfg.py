@@ -187,6 +187,8 @@ class IsaacLabArenaManagerBasedRLEnvCfg(ManagerBasedRLEnvCfg):
     )
     decimation: int = 8
     wait_for_textures: bool = False
+    num_rerenders_on_reset: int = 1
+    """Render reset states before camera observations are consumed on either physics backend."""
 
 
 def apply_arena_global_settings() -> None:
