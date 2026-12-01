@@ -70,6 +70,11 @@ Use a zero-action policy to inspect either backend:
 The preview exits after 1,000 steps. Increase ``--num_steps`` for a longer preview, or press
 ``Ctrl+C`` in the terminal to stop it.
 
+.. note::
+   The default embodiment, ``droid_abs_joint_pos``, takes absolute joint positions. A zero action
+   is therefore a target of 0 rad for every arm joint, so during the preview the arm moves from its
+   start pose to the joint-zero pose.
+
 You should see the DROID robot with a deformable cube and a round plate on the maple table.
 The placement relations are the same for both physics backends, with the initial poses sampled
 as shown below.
