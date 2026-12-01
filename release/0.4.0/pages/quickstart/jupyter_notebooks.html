@@ -650,12 +650,28 @@ or Cursor.</p>
 <p><strong>Jupyter web UI</strong></p>
 <ol class="arabic simple">
 <li><p>Open one of the printed URLs in a browser on the host.</p></li>
-<li><p>In the top-level folder of the file browser (the repository root, <code class="docutils literal notranslate"><span class="pre">/workspaces/isaaclab_arena</span></code> in
-Docker), select <strong>File &gt; New &gt; Notebook</strong> and choose the <strong>Python 3 (ipykernel)</strong> kernel.</p></li>
+<li><p>Stay in the top-level folder of the file browser. This is the repository root: your
+<code class="docutils literal notranslate"><span class="pre">IsaacLab-Arena/</span></code> clone in the native <code class="docutils literal notranslate"><span class="pre">uv</span></code> runtime, or <code class="docutils literal notranslate"><span class="pre">/workspaces/isaaclab_arena</span></code> in Docker.
+Select <strong>File &gt; New &gt; Notebook</strong> there and choose the <strong>Python 3 (ipykernel)</strong> kernel.</p></li>
 <li><p>Copy each <code class="docutils literal notranslate"><span class="pre">#</span> <span class="pre">%%</span></code> block of <code class="docutils literal notranslate"><span class="pre">isaaclab_arena/examples/example_env_notebook.py</span></code> into its own cell,
 in order.</p></li>
 <li><p>Run the cells one at a time. The first cell launches the simulation app; run it only once per kernel.</p></li>
 </ol>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Don’t create a notebook directly in the <code class="docutils literal notranslate"><span class="pre">isaaclab_arena/</span></code> folder. The kernel imports from the
+notebook’s folder first, so <code class="docutils literal notranslate"><span class="pre">isaaclab_arena/hydra/</span></code> hides the installed <code class="docutils literal notranslate"><span class="pre">hydra</span></code> package, and
+the example fails with <code class="docutils literal notranslate"><span class="pre">ModuleNotFoundError:</span> <span class="pre">No</span> <span class="pre">module</span> <span class="pre">named</span> <span class="pre">'hydra.core'</span></code>. Move the notebook to
+the repository root, shut down its kernel, and open the notebook again from the root so a new
+kernel starts there. Restarting the kernel keeps the old working directory.</p>
+<p>If the notebook has to stay elsewhere, make its first cell switch to the repository root, and
+run that cell in a fresh kernel before any other cell:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+
+<span class="n">os</span><span class="o">.</span><span class="n">chdir</span><span class="p">(</span><span class="s2">&quot;/path/to/IsaacLab-Arena&quot;</span><span class="p">)</span>  <span class="c1"># /workspaces/isaaclab_arena in Docker</span>
+</pre></div>
+</div>
+</div>
 <p><strong>VS Code-based editors</strong></p>
 <ol class="arabic simple">
 <li><p>Open the repository in the editor. With Docker, attach the editor to the container instead: install
