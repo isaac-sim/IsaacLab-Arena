@@ -179,5 +179,8 @@ class DeformableTeddyBearNewton(LibraryDeformableObject):
         usd_path=f"{ISAACLAB_NUCLEUS_DIR}/Objects/Teddy_Bear/teddy_bear.usd",
         scale=(0.01, 0.01, 0.01),
         deformable_props=NewtonDeformableBodyPropertiesCfg(),
+        # TODO(qianl, 2026-11-30): Remove material overrides once Lab preserves
+        # Newton's visual-mesh topology and UVs instead of replacing them with the tet surface.
+        visual_material=sim_utils.PreviewSurfaceCfg(),
         physics_material=NewtonDeformableBodyMaterialCfg(),
     )
