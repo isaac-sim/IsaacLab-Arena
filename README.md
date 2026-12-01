@@ -126,11 +126,7 @@ cd IsaacLab-Arena
 git submodule update --init --recursive
 
 # 2. Launch the Docker container
-#    Base container (recommended for development):
 ./docker/run_docker.sh
-
-#    Or with GR00T dependencies (for policy training/evaluation):
-./docker/run_docker.sh -g
 
 # 3. Verify the installation with a short zero-action rollout
 python isaaclab_arena/evaluation/experiment_runner.py
