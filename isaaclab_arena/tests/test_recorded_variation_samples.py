@@ -14,7 +14,7 @@ from unittest.mock import Mock
 import pytest
 
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
-from isaaclab_arena.variations.choice_sampler import ChoiceSampler
+from isaaclab_arena.variations.choice_sampler import ChoiceSampler, ChoiceSamplerCfg
 from isaaclab_arena.variations.recorded_variation_replay import (
     _bind_variation_replay_samplers,
     _validate_variation_replay,
@@ -406,7 +406,9 @@ def test_replay_validation_checks_hdr_choices_without_loading_assets(monkeypatch
     monkeypatch.setattr(registries, "ensure_assets_registered", lambda: None)
     monkeypatch.setattr(registries.HDRImageRegistry(), "_components", {"studio": Mock()})
     light = Mock()
-    variation = HDRImageVariation(light, HDRImageVariationCfg(enabled=True, hdr_names=hdr_names))
+    variation = HDRImageVariation(
+        light, HDRImageVariationCfg(enabled=True, sampler_cfg=ChoiceSamplerCfg(choices=hdr_names))
+    )
     path = _write_jsonl(tmp_path, [{"variations": {"light.hdr_image": "studio"}}])
     assert load_validated_variation_record(path, {"light": [variation]}).build_time_samples == {
         "light.hdr_image": "studio"
@@ -414,6 +416,36 @@ def test_replay_validation_checks_hdr_choices_without_loading_assets(monkeypatch
     path = _write_jsonl(tmp_path, [{"variations": {"light.hdr_image": "outside_choices"}}])
     with pytest.raises(AssertionError, match="must belong to 'choices'"):
         load_validated_variation_record(path, {"light": [variation]})
+    light.add_hdr.assert_not_called()
+    assert variation.sampler.choices == ("studio",)
+    # Expanding the default pool does not overwrite the declarative configuration.
+    assert variation.cfg.sampler_cfg.choices == hdr_names
+
+
+def test_hdr_choices_override_is_lazy_and_keeps_registry_validation(monkeypatch):
+    from isaaclab_arena.assets import registries
+    from isaaclab_arena.variations.hdr_image_variation import HDRImageVariation
+    from isaaclab_arena.variations.variations_hydra import apply_overrides
+
+    ensure_registered = Mock()
+    monkeypatch.setattr(registries, "ensure_assets_registered", ensure_registered)
+    light = Mock()
+    variation = HDRImageVariation(light)
+    assert not variation.enabled
+    assert variation.sampler.choices == ()
+    apply_overrides(
+        {"light": [variation]},
+        ["light.hdr_image.enabled=true", "light.hdr_image.sampler_cfg.choices=[studio,missing]"],
+    )
+    ensure_registered.assert_not_called()
+    monkeypatch.setattr(registries.HDRImageRegistry(), "_components", {"studio": Mock()})
+
+    # Generic sampler membership accepts the value, but the variation rejects the unregistered pool entry.
+    variation.sampler.validate_samples(["studio"])
+    with pytest.raises(AssertionError, match="HDR name 'missing' is not registered"):
+        variation.validate_replay_samples(["studio"])
+    apply_overrides({"light": [variation]}, ["light.hdr_image.sampler_cfg.choices=[studio]"])
+    variation.validate_replay_samples(["studio"])
     light.add_hdr.assert_not_called()
 
 

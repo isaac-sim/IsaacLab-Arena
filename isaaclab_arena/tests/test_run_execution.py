@@ -341,6 +341,7 @@ def test_build_and_run_validates_later_replay_choices_before_first_build(
     monkeypatch, tmp_path, random_choice, episode_budget
 ):
     from isaaclab_arena.variations.rigid_asset_selection_variation import (
+        AssetSelectionSamplerCfg,
         RigidAssetSelectionVariation,
         RigidAssetSelectionVariationCfg,
     )
@@ -350,7 +351,7 @@ def test_build_and_run_validates_later_replay_choices_before_first_build(
     variation = RigidAssetSelectionVariation(
         SimpleNamespace(),
         # The Run overrides these defaults: validation must use its narrower choices.
-        RigidAssetSelectionVariationCfg(registry_names=[*choices, invalid_choice]),
+        RigidAssetSelectionVariationCfg(sampler_cfg=AssetSelectionSamplerCfg(choices=[*choices, invalid_choice])),
     )
     builder = SimpleNamespace(get_all_variations=lambda: {"pick_up_object": [variation]})
     monkeypatch.setattr(run_execution, "build_arena_builder_from_run_cfg", lambda *args, **kwargs: builder)
@@ -368,8 +369,7 @@ def test_build_and_run_validates_later_replay_choices_before_first_build(
             "pick_up_object": {
                 "asset_selection": {
                     "enabled": True,
-                    "registry_names": choices,
-                    "sampler_cfg": {"random_choice": random_choice},
+                    "sampler_cfg": {"choices": choices, "random_choice": random_choice},
                 }
             }
         },

@@ -27,11 +27,8 @@ if TYPE_CHECKING:
 class HDRImageVariationCfg(VariationBaseCfg):
     """Configuration for :class:`HDRImageVariation`."""
 
-    hdr_names: list[str] = field(default_factory=list)
-    """Registered HDR names to sample from; empty means sample over every registered HDR."""
-
     sampler_cfg: ChoiceSamplerCfg = field(default_factory=ChoiceSamplerCfg)
-    """Uniform distribution over the resolved HDR pool."""
+    """Uniform sampler over registered HDR names; empty choices use every registered HDR."""
 
 
 class HDRImageVariation(BuildTimeVariationBase):
@@ -56,10 +53,6 @@ class HDRImageVariation(BuildTimeVariationBase):
     ):
         super().__init__(cfg=cfg if cfg is not None else HDRImageVariationCfg(), name=name)
         self._light = light
-
-    def apply_cfg(self, cfg: HDRImageVariationCfg) -> None:
-        super().apply_cfg(cfg)
-        self.sampler.set_choices(cfg.hdr_names)
 
     def validate_replay_samples(self, samples: list[Any]) -> None:
         self._set_registered_hdr_choices()

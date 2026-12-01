@@ -17,7 +17,7 @@ import pytest
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
-from isaaclab_arena.variations.choice_sampler import ChoiceSampler
+from isaaclab_arena.variations.choice_sampler import ChoiceSampler, ChoiceSamplerCfg
 from isaaclab_arena.variations.sequential_sampler import SequentialSampler
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, VariationBaseCfg
@@ -255,7 +255,7 @@ def _test_hdr_variation_recorder_captures_chosen_hdr_name(simulation_app):
     dome_light = AssetRegistry().get_asset_by_name("light")()
     assert isinstance(dome_light, DomeLight)
     variation = dome_light.get_variation("hdr_image")
-    variation.apply_cfg(HDRImageVariationCfg(enabled=True, hdr_names=pool))
+    variation.apply_cfg(HDRImageVariationCfg(enabled=True, sampler_cfg=ChoiceSamplerCfg(choices=pool)))
     scene = Scene(assets=[dome_light])
 
     # Attach the recorder after the cfg is finalized but before the build, mirroring
