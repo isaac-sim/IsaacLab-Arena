@@ -722,6 +722,7 @@ Docker Container</label><div class="sd-tab-content docutils">
             <span class="n">convention</span><span class="o">=</span><span class="s2">&quot;opengl&quot;</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">kitchen_background</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">kitchen_background</span><span class="p">)()</span>
+        <span class="n">kitchen_background</span><span class="o">.</span><span class="n">object_min_z</span> <span class="o">=</span> <span class="mf">0.5</span>
         <span class="n">kitchen_prim_path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="se">{{</span><span class="s2">ENV_REGEX_NS</span><span class="se">}}</span><span class="s2">/</span><span class="si">{</span><span class="n">kitchen_background</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span>
 
         <span class="n">kitchen_counter_top</span> <span class="o">=</span> <span class="n">ObjectReference</span><span class="p">(</span>
@@ -836,6 +837,7 @@ Docker Container</label><div class="sd-tab-content docutils">
     <span class="n">convention</span><span class="o">=</span><span class="s2">&quot;opengl&quot;</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">kitchen_background</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">kitchen_background</span><span class="p">)()</span>
+<span class="n">kitchen_background</span><span class="o">.</span><span class="n">object_min_z</span> <span class="o">=</span> <span class="mf">0.5</span>
 <span class="n">kitchen_prim_path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="se">{{</span><span class="s2">ENV_REGEX_NS</span><span class="se">}}</span><span class="s2">/</span><span class="si">{</span><span class="n">kitchen_background</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span>
 
 <span class="n">kitchen_counter_top</span> <span class="o">=</span> <span class="n">ObjectReference</span><span class="p">(</span>
