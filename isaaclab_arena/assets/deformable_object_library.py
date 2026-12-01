@@ -181,6 +181,6 @@ class DeformableTeddyBearNewton(LibraryDeformableObject):
         deformable_props=NewtonDeformableBodyPropertiesCfg(),
         # TODO(qianl, 2026-11-30): Remove material overrides once Lab preserves
         # Newton's visual-mesh topology and UVs instead of replacing them with the tet surface.
-        visual_material=sim_utils.PreviewSurfaceCfg(),
+        visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.45, 0.30, 0.15)),
         physics_material=NewtonDeformableBodyMaterialCfg(),
     )
