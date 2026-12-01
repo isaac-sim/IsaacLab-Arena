@@ -30,7 +30,10 @@ def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
         "--record_viewport_video",
         action="store_true",
         default=False,
-        help="Record viewport videos for each Run.",
+        help=(
+            "Record a viewport mp4 for each rebuild of each Run from a visualizer. Without --viz, a headless Kit"
+            " visualizer is added; --viz none is not supported."
+        ),
     )
     parser.add_argument(
         "--record_camera_video",

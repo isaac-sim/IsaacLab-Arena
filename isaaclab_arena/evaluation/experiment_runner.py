@@ -108,7 +108,12 @@ def main():
     experiment_config_path = validate_experiment_config_path(args_cli.experiment_config)
 
     # AppLauncher must enable camera support before SimulationApp starts. Check if this is required.
-    if args_cli.record_camera_video or typed_experiment_requires_cameras(experiment_config_path, experiment_overrides):
+    # Viewport recording needs the renderer that camera support loads.
+    if (
+        args_cli.record_camera_video
+        or args_cli.record_viewport_video
+        or typed_experiment_requires_cameras(experiment_config_path, experiment_overrides)
+    ):
         args_cli.enable_cameras = True
 
     # Print the variations catalogue for each run's environment and exit.
