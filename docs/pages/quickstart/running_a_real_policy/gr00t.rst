@@ -134,7 +134,7 @@ When all Runs finish, Arena prints each Run's status, recorded episodes, and suc
 
 These results show that zero-shot deployment of robotic foundation models remains
 challenging. Recent
-`[robolab] <https://github.com/NVlabs/RoboLab>`_
+`[robolab] <https://research.nvidia.com/labs/srl/projects/robolab/leaderboard.html>`_
 results compare GR00T with other vision-language-action models.
 
 
