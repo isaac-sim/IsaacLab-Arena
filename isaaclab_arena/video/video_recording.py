@@ -35,53 +35,36 @@ class VideoRecordingCfg:
         return self.record_viewport_video or self.record_camera_video
 
 
-_VIZ_NONE_MESSAGE = (
-    "--record_viewport_video records from a visualizer, but --viz none disables all visualizers. Omit --viz"
-    " to record from a headless Kit visualizer, or pass --viz kit."
-)
-
-
 def assert_viz_allows_viewport_recording(visualizers: list[str] | None) -> None:
     """Fail before Isaac Sim starts when ``--viz none`` leaves viewport recording no visualizer to record from.
 
     Args:
         visualizers: The parsed ``--viz`` value: ``[]`` for ``--viz none``, or ``None`` when ``--viz`` is omitted.
     """
-    assert visualizers != [], _VIZ_NONE_MESSAGE
+    assert visualizers != [], (
+        "--record_viewport_video records from a visualizer, but --viz none disables all visualizers. Omit --viz"
+        " to record from a headless Kit visualizer, or pass --viz kit."
+    )
 
 
 def add_viewport_visualizer(env_cfg) -> None:
     """Add a headless Kit visualizer to ``env_cfg`` to record the viewport from, unless one is selected already.
 
     Call it only to record the viewport, before the environment is made: the simulation creates its
-    visualizers with the environment. Camera recording needs no visualizer. Does nothing when ``--viz`` names
-    the visualizers or ``env_cfg`` already configures one. Fails under ``--viz none``, which disables every
-    visualizer.
+    visualizers with the environment. Camera recording needs no visualizer. Does nothing when ``--viz`` picks
+    the visualizers or ``env_cfg`` already declares one, as Isaac Lab's ``--video`` does.
 
     Args:
-        env_cfg: Environment config whose ``sim.visualizer_cfgs`` may be extended in place.
+        env_cfg: Environment config whose ``sim.visualizer_cfgs`` may be set in place.
     """
     from isaaclab.app.settings_manager import get_settings_manager
-
-    # These steps follow Isaac Lab's --video setup (_resolve_video_source in isaaclab_rl).
-    # 1. --viz none disables every visualizer, so there is nothing to record from.
-    settings = get_settings_manager()
-    assert not settings.get("/isaaclab/visualizer/disable_all"), _VIZ_NONE_MESSAGE
-    # 2. --viz names the visualizers to create; the recorder uses the first one that can capture frames.
-    if settings.get("/isaaclab/visualizer/explicit"):
-        return
-    # 3. A visualizer that the environment config already declares is used as it is.
-    visualizer_cfgs = env_cfg.sim.visualizer_cfgs
-    if visualizer_cfgs is None:
-        visualizer_cfgs = []
-    elif not isinstance(visualizer_cfgs, list):
-        visualizer_cfgs = [visualizer_cfgs]
-    if any(getattr(cfg, "visualizer_type", None) is not None for cfg in visualizer_cfgs):
-        return
-    # 4. Otherwise add a headless Kit visualizer, which renders frames without opening a window.
     from isaaclab_visualizers.kit import KitVisualizerCfg
 
-    env_cfg.sim.visualizer_cfgs = [*visualizer_cfgs, KitVisualizerCfg(headless=True)]
+    # With --viz, the simulation keeps a configured visualizer of a requested type, so a headless Kit config
+    # would turn the window of --viz kit headless.
+    if get_settings_manager().get("/isaaclab/visualizer/explicit") or env_cfg.sim.visualizer_cfgs:
+        return
+    env_cfg.sim.visualizer_cfgs = [KitVisualizerCfg(headless=True)]
 
 
 def _add_viewport_video_recorder(env, video_cfg: VideoRecordingCfg, video_length: int) -> None:
@@ -167,7 +150,7 @@ def wrap_env_for_video(
 
     env = EnvStepTimerWrapper(env, timer_name="sim_step")
 
-    # Record the viewport from a visualizer. Isaac Lab no longer renders render_mode="rgb_array" frames.
+    # Record the viewport from a visualizer.
     if video_cfg.record_viewport_video:
         video_length = _resolve_video_length(env, num_steps, num_episodes)
         _add_viewport_video_recorder(env, video_cfg, video_length)

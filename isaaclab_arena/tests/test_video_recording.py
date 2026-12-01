@@ -48,27 +48,21 @@ def test_add_viewport_visualizer_adds_a_headless_kit_visualizer_without_viz(monk
 
 
 @pytest.mark.parametrize(
-    ("explicit", "visualizer_cfgs"),
+    ("explicit", "disable_all", "visualizer_cfgs"),
     [
-        (True, None),
-        (False, [SimpleNamespace(visualizer_type="newton_gl")]),
+        (True, False, []),
+        (True, True, []),
+        (False, False, [SimpleNamespace(visualizer_type="newton_gl")]),
     ],
-    ids=["viz_passed", "visualizer_configured"],
+    ids=["viz_passed", "viz_none", "visualizer_configured"],
 )
-def test_add_viewport_visualizer_keeps_the_selected_visualizers(monkeypatch, explicit, visualizer_cfgs):
-    _use_visualizer_settings(monkeypatch, explicit=explicit)
+def test_add_viewport_visualizer_keeps_the_selected_visualizers(monkeypatch, explicit, disable_all, visualizer_cfgs):
+    _use_visualizer_settings(monkeypatch, explicit=explicit, disable_all=disable_all)
     env_cfg = _env_cfg(visualizer_cfgs)
 
     add_viewport_visualizer(env_cfg)
 
     assert env_cfg.sim.visualizer_cfgs is visualizer_cfgs
-
-
-def test_add_viewport_visualizer_rejects_viz_none(monkeypatch):
-    _use_visualizer_settings(monkeypatch, explicit=True, disable_all=True)
-
-    with pytest.raises(AssertionError, match="--viz none disables all visualizers"):
-        add_viewport_visualizer(_env_cfg())
 
 
 def test_viewport_recording_requires_a_visualizer_that_captures_frames(tmp_path):
