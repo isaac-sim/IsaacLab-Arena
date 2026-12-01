@@ -12,7 +12,7 @@ environment name::
     python isaaclab_arena/evaluation/policy_runner.py \\
         --policy_type zero_action --num_steps 50 \\
         --external_environment_class_path \\
-        isaaclab_arena_examples.external_environments.franka_table.ExternalFrankaTableEnvironment \\
+        isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment \\
         franka_table --object cracker_box
 """
 

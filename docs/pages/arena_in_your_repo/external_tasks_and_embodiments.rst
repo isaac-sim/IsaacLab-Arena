@@ -3,7 +3,7 @@ Your Own Tasks and Embodiments
 
 The environment on the :doc:`previous page <external_environments>` uses its own task, embodiment and
 episode recorder terms. This page explains them. All three are defined in the same file,
-``isaaclab_arena_examples/external_environments/franka_table.py``.
+``isaaclab_arena_examples/external_environments/franka_table_environment.py``.
 
 Defining a Custom Task
 ----------------------
@@ -13,7 +13,7 @@ every episode that runs a fixed number of steps as a success, so it only shows h
 ``get_termination_cfg()`` sets its success check and its time limit. The factory passes the task to
 ``IsaacLabArenaEnvironment``, as :ref:`putting_it_all_together` shows.
 
-.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table.py
+.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table_environment.py
    :language: python
    :pyobject: SuccessAfterNStepsTask
 
@@ -24,7 +24,7 @@ To define an embodiment, subclass ``EmbodimentBase`` and implement its required 
 keeps it simple: it subclasses ``FrankaIKEmbodiment`` and halves the joint PD gains, which makes the
 arm more compliant:
 
-.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table.py
+.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table_environment.py
    :language: python
    :pyobject: SoftFrankaIKEmbodiment
 
@@ -45,7 +45,7 @@ to ``IsaacLabArenaEnvironment`` as ``episode_recorder_terms``, as :ref:`putting_
 * ``object_peak_speed`` uses Arena's ``ObjectPeakSpeed``, an ``EpisodeRecorderTerm`` class for a value
   that builds up during the episode.
 
-.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table.py
+.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table_environment.py
    :language: python
    :pyobject: record_object_final_height
 
@@ -60,7 +60,7 @@ Putting It All Together
 The factory's ``build(cfg)`` gets the embodiment by its name, ``"franka_ik_soft"``, and ends by passing
 the task and the two episode recorder terms to ``IsaacLabArenaEnvironment``:
 
-.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table.py
+.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table_environment.py
    :language: python
    :start-at: task = SuccessAfterNStepsTask(
    :dedent: 8

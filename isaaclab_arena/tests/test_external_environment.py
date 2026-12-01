@@ -15,7 +15,9 @@ from isaaclab_arena.tests.utils.subprocess import run_subprocess
 HEADLESS = True
 NUM_STEPS = 2
 
-EXTERNAL_ENV_IMPORT_PATH = "isaaclab_arena_examples.external_environments.franka_table.ExternalFrankaTableEnvironment"
+EXTERNAL_ENV_IMPORT_PATH = (
+    "isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment"
+)
 
 
 def _test_external_environment_registration_callback(_) -> bool:

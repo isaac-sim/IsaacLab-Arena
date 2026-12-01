@@ -9,11 +9,11 @@ changing Arena. Like a built-in environment, it has two classes:
 * A factory class that subclasses ``ArenaEnvironmentFactory[YourCfg]``, sets a unique ``name``,
   and builds the environment in ``build(cfg)``.
 
-The example ``isaaclab_arena_examples/external_environments/franka_table.py`` places one object on a
+The example ``isaaclab_arena_examples/external_environments/franka_table_environment.py`` places one object on a
 table. Copy it into your package, for example as
-``my_package/isaaclab_arena_environments/franka_table.py``. Here are its config and factory:
+``my_package/isaaclab_arena_environments/franka_table_environment.py``. Here are its config and factory:
 
-.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table.py
+.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table_environment.py
    :language: python
    :start-at: @dataclass
 
@@ -32,13 +32,13 @@ with a zero-action policy:
    python isaaclab_arena/evaluation/policy_runner.py \
      --policy_type zero_action \
      --num_steps 50 \
-     --external_environment_class_path my_package.isaaclab_arena_environments.franka_table.ExternalFrankaTableEnvironment \
+     --external_environment_class_path my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment \
      franka_table \
      --object tomato_soup_can
 
 The class path is the module path and the class name, joined by a dot as in a Python import. For the
-class ``ExternalFrankaTableEnvironment`` in ``my_package/isaaclab_arena_environments/franka_table.py``, it
-is ``my_package.isaaclab_arena_environments.franka_table.ExternalFrankaTableEnvironment``. Python must be
+class ``ExternalFrankaTableEnvironment`` in ``my_package/isaaclab_arena_environments/franka_table_environment.py``, it
+is ``my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment``. Python must be
 able to import the module, for example because your package is installed or on ``PYTHONPATH``.
 
 .. note::
@@ -52,7 +52,7 @@ able to import the module, for example because your package is installed or on `
           --viz kit \
           --policy_type zero_action \
           --num_steps 50 \
-          --external_environment_class_path isaaclab_arena_examples.external_environments.franka_table.ExternalFrankaTableEnvironment \
+          --external_environment_class_path isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment \
           franka_table \
           --object tomato_soup_can
 
