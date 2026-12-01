@@ -35,11 +35,12 @@ class VideoRecordingCfg:
         return self.record_viewport_video or self.record_camera_video
 
 
-def make_registered_env_for_video(arena_builder, env_cfg, env_kwargs, video_cfg: VideoRecordingCfg):
-    """Make the environment from ``env_cfg``, with a visualizer to record the viewport from when one is needed.
+def make_registered_env_with_viewport_visualizer(arena_builder, env_cfg, env_kwargs, video_cfg: VideoRecordingCfg):
+    """Make the environment from ``env_cfg``, first adding a visualizer to record the viewport from if needed.
 
-    The simulation creates its visualizers with the environment, so the visualizer is added to ``env_cfg``
-    before the environment is made. Fails under ``--viz none`` when ``video_cfg`` records the viewport.
+    Without viewport recording this is ``arena_builder.make_registered(env_cfg, env_kwargs)``. Camera recording
+    reads the cameras' observations and needs no visualizer. The simulation creates its visualizers with the
+    environment, so the visualizer goes into ``env_cfg`` before the environment is made.
 
     Args:
         arena_builder: Builder that registers and makes the environment.
@@ -50,22 +51,20 @@ def make_registered_env_for_video(arena_builder, env_cfg, env_kwargs, video_cfg:
     Returns:
         The environment.
     """
-    _add_viewport_visualizer(env_cfg, video_cfg)
+    if video_cfg.record_viewport_video:
+        _add_viewport_visualizer(env_cfg)
     return arena_builder.make_registered(env_cfg, env_kwargs)
 
 
-def _add_viewport_visualizer(env_cfg, video_cfg: VideoRecordingCfg) -> None:
-    """Add a headless Kit visualizer to ``env_cfg`` to record the viewport from, when one is needed.
+def _add_viewport_visualizer(env_cfg) -> None:
+    """Add a headless Kit visualizer to ``env_cfg`` to record the viewport from, unless one is selected already.
 
-    Does nothing unless ``video_cfg`` records the viewport, and nothing when ``--viz`` names the visualizers
-    or ``env_cfg`` already configures one. Fails under ``--viz none``, which disables every visualizer.
+    Does nothing when ``--viz`` names the visualizers or ``env_cfg`` already configures one. Fails under
+    ``--viz none``, which disables every visualizer.
 
     Args:
         env_cfg: Environment config whose ``sim.visualizer_cfgs`` may be extended in place.
-        video_cfg: The video recording configuration struct.
     """
-    if not video_cfg.record_viewport_video:
-        return
     from isaaclab.app.settings_manager import get_settings_manager
 
     # These steps follow Isaac Lab's --video setup (_resolve_video_source in isaaclab_rl).
@@ -153,7 +152,7 @@ def wrap_env_for_video(
     """Attach the recorders enabled in ``video_cfg`` to ``env`` and return the env to step.
 
     Returns ``env`` unchanged when no recorder is requested. The viewport recorder needs a visualizer
-    that can capture frames (see ``make_registered_env_for_video``). ``num_steps`` and ``num_episodes``
+    that can capture frames (see ``make_registered_env_with_viewport_visualizer``). ``num_steps`` and ``num_episodes``
     are mutually exclusive and size the viewport video.
 
     Args:

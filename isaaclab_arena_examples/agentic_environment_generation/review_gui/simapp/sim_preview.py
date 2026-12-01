@@ -98,7 +98,7 @@ def run_sim_preview(
     from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicy, ZeroActionPolicyCfg
     from isaaclab_arena.video.video_recording import (
         VideoRecordingCfg,
-        make_registered_env_for_video,
+        make_registered_env_with_viewport_visualizer,
         wrap_env_for_video,
     )
 
@@ -144,7 +144,7 @@ def run_sim_preview(
 
         _preview_log(started_at, "spawning sim scene (gym.make)…")
         t_spawn = time.monotonic()
-        env = make_registered_env_for_video(builder, env_cfg, env_kwargs, video_cfg)
+        env = make_registered_env_with_viewport_visualizer(builder, env_cfg, env_kwargs, video_cfg)
         _preview_log(started_at, f"sim scene ready ({time.monotonic() - t_spawn:.1f}s)")
 
         env = wrap_env_for_video(env, video_cfg, num_steps=num_steps, num_episodes=None)
