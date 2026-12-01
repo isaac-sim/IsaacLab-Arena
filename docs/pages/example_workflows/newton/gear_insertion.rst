@@ -119,7 +119,7 @@ Choose the tab for your input device.
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
            --viz kit \
-           --enable_cameras \
+           --disable_external_cameras \
            --teleop_device keyboard \
            --num_demos 1 \
            --num_success_steps 1 \
@@ -137,7 +137,7 @@ Choose the tab for your input device.
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
            --viz kit \
-           --enable_cameras \
+           --disable_external_cameras \
            --teleop_device spacemouse \
            --num_demos 1 \
            --num_success_steps 1 \
@@ -158,11 +158,14 @@ The script exits after saving ``--num_demos`` successful demonstrations. Increas
 
 .. note::
 
-   Saving a long demonstration can take a few minutes. The Isaac Sim window may appear unresponsive
-   while writing the HDF5 file. Force-quitting at this point can lose the recording.
+   The Isaac Sim window may pause while writing the HDF5 file. Wait for the terminal to confirm
+   that the demonstration was saved before closing the window. Force quitting while the HDF5 file 
+   is being written can lose the recording.
 
 The recording options used here are:
 
+* ``--disable_external_cameras`` turns off the DROID camera sensors to reduce memory consumption and save
+  time when writing the HDF5 file.
 * ``--num_demos 1``: collect one successful demonstration.
 * ``--num_success_steps 1``: save as soon as the environment reports success. The task's own
   checks still require the gear to remain seated and settled before reporting success.
