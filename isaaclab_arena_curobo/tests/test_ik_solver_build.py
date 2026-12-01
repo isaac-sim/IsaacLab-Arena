@@ -139,7 +139,8 @@ def test_load_collision_worlds_expresses_obstacles_in_each_robot_base_frame(droi
 
 def test_background_mesh_blocks_a_pose_only_in_the_worlds_whose_base_pose_places_it_there(droid_batch_solver):
     """A world-frame mesh box blocks the pose whose robot base puts it around the end effector, not the pose whose
-    base stands 3 m away, and blocks neither when left out or after an empty mesh clears it."""
+    base stands 3 m away. It blocks neither when left out or after an empty mesh clears it, and a replacing mesh
+    blocks only where it is."""
     import trimesh
 
     from isaaclab_arena_curobo.utils.ik_solver_utils import solve_ik_feasibility
@@ -164,6 +165,11 @@ def test_background_mesh_blocks_a_pose_only_in_the_worlds_whose_base_pose_places
         droid_batch_solver.load_collision_worlds([[], []], base_positions_w, [q_W_B_xyzw] * 2, include_background=False)
         result = solve_ik_feasibility(droid_batch_solver, grasp_poses, require_collision_free=True)
         assert result.feasible.tolist() == [True, True]
+        # A different mesh, around the second base's end effector, replaces the first one.
+        droid_batch_solver.load_background_mesh(block_W.copy().apply_translation((3.0, 0.0, 0.0)))
+        droid_batch_solver.load_collision_worlds([[], []], base_positions_w, [q_W_B_xyzw] * 2)
+        result = solve_ik_feasibility(droid_batch_solver, grasp_poses, require_collision_free=True)
+        assert result.feasible.tolist() == [True, False]
     finally:
         droid_batch_solver.load_background_mesh(trimesh.Trimesh())
     droid_batch_solver.load_collision_worlds([[], []], base_positions_w, [q_W_B_xyzw] * 2)

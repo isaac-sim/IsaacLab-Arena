@@ -503,9 +503,10 @@ def _make_two_wall_background():
 
 @pytest.mark.curobo_deps
 def test_background_is_joined_once_and_every_grasp_is_checked_against_it(monkeypatch):
-    """The fixed background mesh is loaded whole, joined only once, and every grasp's world holds it."""
+    """The fixed background mesh is loaded whole, joined only once, and every grasp's world holds it; a batch that
+    passes a different background fails."""
     captured = _patch_curobo(monkeypatch, feasible_fn=lambda n: [True] * n)
-    validator = _make_reachability_validator(_fake_embodiment())
+    validator = _make_reachability_validator(_fake_embodiment(), include_background_obstacles=True)
     background = _make_two_wall_background()
 
     layouts = _make_desk_box_pool().layouts_per_env()[0]
@@ -521,19 +522,19 @@ def test_background_is_joined_once_and_every_grasp_is_checked_against_it(monkeyp
     assert len(first_mesh_W.faces) == len(background.get_collision_mesh().faces)
     assert captured["background_per_solve"] == [True, True]
     assert all(world == ["desk"] for world in captured["worlds_per_grasp"])
+    with pytest.raises(AssertionError, match="background changed"):
+        validator.validate_batch(batch, [_make_two_wall_background()])
 
 
 @pytest.mark.curobo_deps
 def test_validator_without_background_solves_without_it(monkeypatch):
-    """A scene without a fixed background, or a config that leaves it out, solves every grasp without one."""
+    """A scene without a fixed background, or the default config, which leaves it out, solves every grasp without one."""
     captured = _patch_curobo(monkeypatch, feasible_fn=lambda n: [True] * n)
     layout = _make_desk_box_pool().layouts_per_env()[0][0]
     batch = make_candidate_batch([layout.positions], [layout.orientations], [{}])
 
-    _make_reachability_validator(_fake_embodiment()).validate_batch(batch, [])
-    _make_reachability_validator(_fake_embodiment(), include_background_obstacles=False).validate_batch(
-        batch, [_make_two_wall_background()]
-    )
+    _make_reachability_validator(_fake_embodiment(), include_background_obstacles=True).validate_batch(batch, [])
+    _make_reachability_validator(_fake_embodiment()).validate_batch(batch, [_make_two_wall_background()])
 
     assert "background_meshes" not in captured
     assert captured["background_per_solve"] == [False, False]

@@ -31,12 +31,6 @@ if TYPE_CHECKING:
 BACKGROUND_MESH_NAME = "background"
 """Name of the mesh obstacle ``load_background_mesh`` loads."""
 
-CUBOID_OBSTACLE_SLOTS = 150
-"""Cuboid obstacle slots per collision world: one per layout object."""
-
-BACKGROUND_MESH_SLOTS = 1
-"""Mesh obstacle slots per collision world ``load_background_mesh`` needs: the background is loaded as one mesh."""
-
 
 class CuroboIKSolver:
     """Sim-free cuRobo IK-reachability oracle with no Isaac Sim / Isaac Lab env.
@@ -96,9 +90,8 @@ class CuroboIKSolver:
             num_seeds: IK seeds optimized in parallel per pose.
             position_threshold: cuRobo internal IK position convergence threshold (m).
             rotation_threshold: cuRobo internal IK rotation convergence threshold (rad, geodesic angle).
-            collision_cache_size: Obstacle slots per type and world; defaults to ``CUBOID_OBSTACLE_SLOTS`` cuboids and
-                ``BACKGROUND_MESH_SLOTS`` meshes. A world with more obstacles than its slots fails to load, and
-                ``load_background_mesh`` needs a ``"mesh"`` slot.
+            collision_cache_size: Obstacle slots per type and world; defaults to ``{"cuboid": 150, "mesh": 1}``. A world
+                with more obstacles than its slots fails to load, and ``load_background_mesh`` needs a ``"mesh"`` slot.
             max_batch_size: Most poses one ``solve_ik_feasibility`` call may pass; smaller batches are padded to it.
             use_cuda_graph: Replay captured CUDA graphs for the solve, which cuRobo v2 recommends for speed.
             debug: Enable cuRobo/planner debug logging.
@@ -123,9 +116,10 @@ class CuroboIKSolver:
             # Every problem of a batched solve has its own collision world, so each needs an (empty) world up
             # front to allocate its obstacle storage.
             scene_model=[{} for _ in range(max_batch_size)],
-            # The mesh slot is there even when no background is loaded: a cuboid-only solver built before one with an
+            # One cuboid slot per layout object, and one mesh slot because the background is loaded as one mesh. The
+            # mesh slot is there even when no background is loaded: a cuboid-only solver built before one with an
             # empty mesh slot makes cuRobo's solve fail with a CUDA illegal instruction.
-            collision_cache=collision_cache_size or {"cuboid": CUBOID_OBSTACLE_SLOTS, "mesh": BACKGROUND_MESH_SLOTS},
+            collision_cache=collision_cache_size or {"cuboid": 150, "mesh": 1},
             device_cfg=self.device_cfg,
             num_seeds=num_seeds,
             position_tolerance=position_threshold,
@@ -319,7 +313,10 @@ class CuroboIKSolver:
         robot_base_quat_w_xyzw_per_problem: list[tuple[float, float, float, float]],
         include_background: bool,
     ) -> None:
-        """Turn the loaded background mesh on in each problem's world, placed for its robot base, or off in all."""
+        """Enable the loaded background mesh in each problem's world, posed relative to that problem's robot base.
+
+        When ``include_background`` is False or no mesh is loaded, it is disabled in every problem's world instead.
+        """
         mesh_storage = self.ik_solver.scene_collision_checker.data.meshes
         if mesh_storage is None:
             return

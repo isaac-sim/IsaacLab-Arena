@@ -141,6 +141,8 @@ class ReachabilityValidator(PrePhysicsPlacementValidator):
         self._include_background = config.include_background_obstacles
         # Joined from the placer's fixed background meshes on the first batch; it does not change between layouts.
         self._background_mesh_W: trimesh.Trimesh | None = None
+        # The fixed background objects the mesh was joined from, to check that later batches pass the same ones.
+        self._background_objects: list[FixedCollisionObject] = []
         self._solver = _get_shared_solver(
             get_embodiment_curobo_cfg(config.embodiment),
             position_threshold=self._ik_pos_threshold,
@@ -178,8 +180,14 @@ class ReachabilityValidator(PrePhysicsPlacementValidator):
     def _validate_batch(
         self, batch: PlacementCandidateBatch, collision_objects: list[CollisionObject], rejections: list[Rejection]
     ) -> list[bool]:
-        if self._include_background and self._background_mesh_W is None:
-            self._background_mesh_W = _join_background_meshes(collision_objects)
+        if self._include_background:
+            background_objects = [obj for obj in collision_objects if isinstance(obj, FixedCollisionObject)]
+            if self._background_mesh_W is None:
+                self._background_objects = background_objects
+                self._background_mesh_W = _join_background_meshes(background_objects)
+            assert len(background_objects) == len(self._background_objects) and all(
+                obj is first_obj for obj, first_obj in zip(background_objects, self._background_objects)
+            ), "The fixed background changed between batches, but its mesh is joined only on the first batch."
         if self._has_background_mesh():
             # The solver is shared, so it may hold another validator's background; reloading the same mesh is a no-op.
             self._solver.load_background_mesh(self._background_mesh_W)
@@ -385,12 +393,12 @@ class ReachabilityValidator(PrePhysicsPlacementValidator):
         return [obj for obj in objects if obj not in anchors and obj.has_relation(RequiresReachability)]
 
 
-def _join_background_meshes(collision_objects: list[CollisionObject]) -> trimesh.Trimesh:
-    """Return the placer's whole-scene background meshes (``FixedCollisionObject``) joined into one world-frame mesh.
+def _join_background_meshes(background_objects: list[FixedCollisionObject]) -> trimesh.Trimesh:
+    """Return the placer's whole-scene background meshes joined into one world-frame mesh.
 
     Returns an empty mesh when the scene has none.
     """
-    meshes_W = [obj.get_collision_mesh() for obj in collision_objects if isinstance(obj, FixedCollisionObject)]
+    meshes_W = [obj.get_collision_mesh() for obj in background_objects]
     if not meshes_W:
         return trimesh.Trimesh()
     mesh_W = trimesh.util.concatenate(meshes_W)
