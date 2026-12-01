@@ -12,6 +12,7 @@ import hashlib
 import os
 import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 
 from isaaclab.utils.assets import retrieve_file_path, unmirror_file_path
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdUtils
@@ -125,9 +126,14 @@ def _compose_on_stand_usd_cached(
     out_path = cache_root / f"{output_basename}_{content_digest}.usda"
     if not out_path.exists():
         # Write a temporary file and rename it, so out_path never names a half-written file.
-        with tempfile.NamedTemporaryFile("w", suffix=".usda", dir=cache_root, delete=False) as tmp_file:
-            tmp_file.write(composed_usda)
-        os.replace(tmp_file.name, out_path)
+        with tempfile.NamedTemporaryFile(suffix=".usda", dir=cache_root, delete=False) as tmp_file:
+            tmp_path = Path(tmp_file.name)
+        try:
+            tmp_path.write_text(composed_usda)
+            os.replace(tmp_path, out_path)
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
     return str(out_path)
 
 
