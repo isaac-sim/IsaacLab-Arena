@@ -44,44 +44,42 @@ Your base image must already have **Isaac Sim** and **Isaac Lab** installed, suc
 ``nvcr.io/nvidia/isaac-lab:3.0.0``. Use the Isaac Lab version that Arena pins in its
 ``submodules/IsaacLab`` submodule, because Arena's lockfile is resolved against it.
 
-Copy the submodule into the image, install Arena from its lockfile, and then install your own
-package:
+Copy the submodule into the image and install Arena with the script it ships for this. Then copy
+your own package and install it with the companion script:
 
 .. code-block:: dockerfile
 
    FROM nvcr.io/nvidia/isaac-lab:3.0.0
 
-   # Copy the submodule into the image and install Arena from its lockfile
+   # Install Arena from its lockfile
    COPY --chown=isaaclab:isaaclab submodules/IsaacLab-Arena /opt/arena
-   RUN uv sync --project /opt/arena --frozen --inexact --no-default-groups --no-install-project && \
-       uv pip install --no-deps --editable /opt/arena
+   RUN /opt/arena/docker/external_project/install_arena.sh
 
    # Install your package after Arena is in place
    COPY --chown=isaaclab:isaaclab my_package /workspace/my_package
-   RUN uv pip install --editable /workspace/my_package
+   RUN /opt/arena/docker/external_project/install_package.sh --editable /workspace/my_package
 
 The base image runs as the non-root user ``isaaclab``, but ``COPY`` writes files as root.
 ``--chown`` gives the files to the image's user, so the editable installs can write their package
 metadata. For another base image, look up its user with
 ``docker inspect --format '{{.Config.User}}' <image>``.
 
-`uv sync <https://docs.astral.sh/uv/reference/cli/#uv-sync>`_ installs Arena's dependencies into
-the image's Isaac Lab virtual environment, at the versions in Arena's ``uv.lock``:
+``install_arena.sh`` installs Arena and its dependencies into the image's Isaac Lab virtual
+environment, at the versions in Arena's ``uv.lock``, and keeps the image's Isaac Sim and Isaac Lab.
+Its options go to `uv sync <https://docs.astral.sh/uv/reference/cli/#uv-sync>`_: ``--group`` adds one
+of Arena's dependency groups and ``--extra`` adds one of its extras. For example,
+``install_arena.sh --group openpi`` also installs the OpenPI policy client.
 
-* ``--frozen`` installs from the lockfile without updating it.
-* ``--inexact`` keeps installed packages that the lockfile does not list, such as the image's
-  Isaac Lab.
-* ``--no-default-groups`` skips the default groups of Arena's native install. They would add Isaac
-  Sim's pip packages and replace the image's Isaac Lab with the copy in Arena's submodule.
-* ``--no-install-project`` installs only the dependencies. The next command installs Arena itself,
-  and ``--no-deps`` keeps the locked versions in place.
+``install_package.sh`` passes its arguments to ``uv pip install`` and adds Arena's uv settings, so
+your package installs with Arena's version pins and without the packages Arena excludes.
 
-Don't install Arena with a plain ``uv pip install --editable /opt/arena``. It ignores the lockfile
-and installs the ``argparse`` backport that Arena excludes. Arena's scripts then fail with
+Don't install Arena or your package with a plain ``uv pip install``. It ignores Arena's lockfile and
+uv settings. For Arena, or for a package that depends on ``isaaclab_arena``, it adds the
+``argparse`` backport that Arena excludes, and Arena's scripts then fail with
 ``AttributeError: module 'argparse' has no attribute 'BooleanOptionalAction'``.
 
-To install one of Arena's optional dependency groups, add it to ``uv sync``. For example,
-``--group openpi`` installs the OpenPI policy client.
+Installing Arena and your package in separate ``RUN`` steps lets Docker reuse the Arena layer when
+only your package changes.
 
 See Arena's own `Dockerfile
 <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/docker/Dockerfile.isaaclab_arena>`_
