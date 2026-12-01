@@ -10,7 +10,7 @@ model weights. What a zero action does depends on the embodiment's action space.
 actions, such as ``droid_rel_joint_pos``, it commands no motion, so the robot stays still while
 the environment loads and renders. With absolute joint positions, such as
 ``droid_abs_joint_pos``, it is a target of 0 rad for every arm joint, so the arm moves from its
-start pose to the joint-zero pose and can knock objects over. ``replay``
+start pose toward the joint-zero pose and can knock objects over. ``replay``
 plays back one episode from an HDF5 recording. It reports the episode length, so the rollout
 ends when the recording does. ``rsl_rl`` runs a trained RSL-RL checkpoint and loads the
 ``params/agent.yaml`` saved with it.
