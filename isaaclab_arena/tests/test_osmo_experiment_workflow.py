@@ -664,7 +664,7 @@ def test_osmo_workflow_cfg_has_no_kpi_exporters_field():
 
 def test_null_experiment_name_fails_submission():
     """Reject experiment_cfg.name=null, because an Experiment must have a name."""
-    with pytest.raises(AssertionError, match="Experiment 'name' must be a string"):
+    with pytest.raises(AssertionError, match="Experiment name must be a non-empty single-line string, got None"):
         _compose_submission(["experiment_cfg.name=null"])
 
 
