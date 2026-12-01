@@ -69,6 +69,27 @@ relations, so it acts as a passive obstacle. To place objects on a surface
 within the background, such as a countertop prim in a kitchen, anchor an
 ``ObjectReference`` to that prim, as above; see :doc:`./collision_handling`.
 
+.. _relations-asset-parts:
+
+Parts of Placed Assets
+----------------------
+
+An object can rest on one part of another placed asset instead of on the whole
+asset: a drawer, tray, scale pan or turntable of an articulated object, or a
+shelf board inside a cabinet. An ``ObjectReference`` names the part, and the
+part is the parent of ``On``.
+
+- **Where the child lands:** inside the part's footprint, on its top, measured
+  at the asset's initial joint positions.
+- **How it moves:** the part is fixed relative to its asset, so when placement
+  moves or randomizes the asset, the child moves with it.
+- **Collisions:** the child is not checked against the asset that holds the
+  part, whose bounds enclose it. Every other object still is.
+
+The asset keeps a fixed heading in 90° steps, and placement does not see joint
+positions that a task sets at reset. The cube-on-microwave-turntable environment
+is a worked example.
+
 Combining Relations
 -------------------
 
