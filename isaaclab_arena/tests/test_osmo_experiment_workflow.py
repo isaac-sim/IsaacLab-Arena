@@ -266,6 +266,7 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert f"--experiment_output_directory '{OSMO_TASK_OUTPUT_DIR}'" in experiment_runner_command
     assert "--output_base_dir" not in experiment_runner_command
     assert "--enable_cameras" in experiment_runner_command
+    assert "--viz none" in experiment_runner_command
     assert "--record_camera_video" in experiment_runner_command
     assert "--record_viewport_video" not in experiment_runner_command
     assert "--continue_on_error" not in experiment_runner_command
@@ -659,6 +660,8 @@ def test_result_wrapper_preserves_experiment_video_options():
 
     assert "--record_camera_video" not in experiment_runner_command
     assert "--record_viewport_video" in experiment_runner_command
+    # Viewport recording needs a visualizer, which --viz none would disable.
+    assert "--viz" not in experiment_runner_command
     assert experiment_runner_command.startswith("# Record the application result without failing the OSMO task")
     assert experiment_runner_command.endswith("exit 0\n")
 
