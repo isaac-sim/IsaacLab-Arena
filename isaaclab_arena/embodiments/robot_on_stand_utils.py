@@ -8,13 +8,14 @@
 from __future__ import annotations
 
 import functools
+import hashlib
 import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from isaaclab.utils.assets import retrieve_file_path
-from pxr import Gf, Usd, UsdGeom
+from isaaclab.utils.assets import retrieve_file_path, unmirror_file_path
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdUtils
 
 from isaaclab_arena.assets.asset_cache import get_arena_asset_cache_dir
 
@@ -67,14 +68,14 @@ def compose_on_stand_usd(
 ) -> str:
     """Build a robot+stand USD with stand under the robot base link.
 
-    Composes once per unique arguments, writes the result to ``~/.cache/isaaclab_arena/usd/robot_on_stand/``,
-    and returns that path.
+    Writes the result to ``~/.cache/isaaclab_arena/usd/robot_on_stand/`` and never rewrites an existing file, so a run
+    that has it open is not disturbed.
 
     Args:
         robot: Robot USD path and prim layout under the composed default prim.
         stand: Stand reference and footprint parameters.
         stand_height_m: Target absolute stand height after align.
-        output_basename: Stable basename for the composed USD (embodiment-specific).
+        output_basename: Filename prefix for the composed USD (embodiment-specific).
         stand_footprint_xy_m: Target footprint ``(x, y)`` dimensions in meters. ``None`` uses the default.
 
     Returns:
@@ -104,28 +105,37 @@ def _compose_on_stand_usd_cached(
     output_basename: str,
     stand_footprint_xy_m: tuple[float, float],
 ) -> str:
+    stage = Usd.Stage.CreateInMemory()
+    root = stage.DefinePrim(robot.root_prim_path, "Xform")
+    robot_resolved = retrieve_file_path(robot.robot_usd_path)
+    root.GetReferences().AddReference(robot_resolved, robot.root_prim_path)
+    stage.SetDefaultPrim(root)
+    _add_stand(stage, robot, stand, stand_height_m, stand_footprint_xy_m)
+
+    # The stage references this process's temporary copies of the robot and stand USDs. Referencing their sources
+    # instead makes every process compose the same text, so a later process finds the file by its hash and never
+    # replaces it: Kit reports a replaced layer as changed in every window that has it open.
+    composed_layer = Sdf.Layer.CreateAnonymous(".usda")
+    composed_layer.TransferContent(stage.GetRootLayer())
+    UsdUtils.ModifyAssetPaths(composed_layer, lambda asset_path: unmirror_file_path(asset_path) or asset_path)
+    composed_usda = composed_layer.ExportToString().encode()
+
     cache_root = get_arena_asset_cache_dir().parent / "usd" / _ROBOT_ON_STAND_USD_CACHE_DIR
     cache_root.mkdir(parents=True, exist_ok=True)
-    footprint_x_m, footprint_y_m = stand_footprint_xy_m
-    out_path = cache_root / f"{output_basename}_{stand_height_m}_{footprint_x_m}x{footprint_y_m}.usd"
-
-    with tempfile.NamedTemporaryFile(suffix=".usd", dir=cache_root, delete=False) as tmp_file:
-        tmp_path = Path(tmp_file.name)
-
-    try:
-        stage = Usd.Stage.CreateNew(str(tmp_path))
-        root = stage.DefinePrim(robot.root_prim_path, "Xform")
-        robot_resolved = retrieve_file_path(robot.robot_usd_path)
-        root.GetReferences().AddReference(robot_resolved, robot.root_prim_path)
-        stage.SetDefaultPrim(root)
-
-        _add_stand(stage, robot, stand, stand_height_m, stand_footprint_xy_m)
-        assert stage.GetRootLayer().Save(), f"failed to save composed on-stand USD to {tmp_path}"
-        os.replace(tmp_path, out_path)
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
-
+    content_digest = hashlib.sha256(composed_usda).hexdigest()[:16]
+    out_path = cache_root / f"{output_basename}_{content_digest}.usda"
+    if not out_path.exists():
+        # Write a temporary file and link it into place. out_path never names a half-written file, and the link
+        # fails rather than replacing a file that another process wrote first.
+        with tempfile.NamedTemporaryFile(suffix=".usda", dir=cache_root, delete=False) as tmp_file:
+            tmp_path = Path(tmp_file.name)
+        try:
+            tmp_path.write_bytes(composed_usda)
+            os.link(tmp_path, out_path)
+        except FileExistsError:
+            pass
+        finally:
+            tmp_path.unlink(missing_ok=True)
     return str(out_path)
 
 
