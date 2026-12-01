@@ -80,16 +80,13 @@ See the [documentation overview](https://isaac-sim.github.io/IsaacLab-Arena/rele
 - Linux (Ubuntu 22.04+)
 - NVIDIA GPU (see [Isaac Sim hardware requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html))
 - NVIDIA driver 580 or newer (Arena uses PyTorch built for CUDA 13.0)
-- [uv](https://docs.astral.sh/uv/) (for the native install), or Docker and the NVIDIA Container Toolkit (for the container install)
+- [uv](https://docs.astral.sh/uv/) (for the native install), or Docker and the NVIDIA Container Toolkit (for the container install; the Arena image needs about 60 GB of disk)
 - Git
+- CMake and a C++ compiler for the native install (`uv sync` builds `egl-probe` from source; on Ubuntu: `sudo apt-get install -y build-essential cmake`)
 
 ### Installation
 
 **Native developer setup with uv:**
-
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), Git, CMake, and a C++ toolchain first.
-`uv sync` builds some dependencies from source, such as `egl-probe`, and fails without CMake and a compiler.
-On Ubuntu, run `sudo apt-get install -y build-essential cmake`.
 
 ```bash
 # 1. Clone the repository
@@ -116,8 +113,6 @@ python isaaclab_arena/evaluation/experiment_runner.py \
 > for more details and installation flavors.
 
 **Source install inside Docker:**
-
-The Arena image is about 60 GB. Before the first build, make sure the drive that holds Docker's data has room for the image and the build cache.
 
 ```bash
 # 1. Clone the repository
