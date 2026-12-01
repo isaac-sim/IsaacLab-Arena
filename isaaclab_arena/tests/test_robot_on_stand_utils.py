@@ -222,37 +222,25 @@ def _test_droid_on_stand_usd_compose(simulation_app) -> bool:
 
 
 def _test_recomposing_on_stand_usd_leaves_existing_file_untouched(simulation_app) -> bool:
-    """A later compose of the same robot, as in another process, never rewrites a file that a run may have open."""
+    """A later compose of the same robot, as in another process, reuses the existing file without rewriting it."""
     from isaaclab_arena.embodiments.droid.droid import _DROID_ROBOT_PRIM, _DROID_STAND_PRIM
-    from isaaclab_arena.embodiments.robot_on_stand_utils import _compose_on_stand_usd_cached
+    from isaaclab_arena.embodiments.robot_on_stand_utils import _compose_on_stand_usd_cached, compose_on_stand_usd
 
-    try:
-        first_usd = Path(
-            _assert_compose_on_stand_usd(
-                _DROID_ROBOT_PRIM,
-                _DROID_STAND_PRIM,
-                stand_height_m=_DROID_STAND_PRIM.stand_default_height,
-                output_basename="droid_franka_robotiq_on_stand",
-            )
-        )
-        first_bytes = first_usd.read_bytes()
-        first_mtime_ns = first_usd.stat().st_mtime_ns
-
-        # Clearing the in-process cache makes the next call compose again, as a second process does.
-        _compose_on_stand_usd_cached.cache_clear()
-        _assert_compose_on_stand_usd(
+    def compose_default_droid_on_stand() -> str:
+        return compose_on_stand_usd(
             _DROID_ROBOT_PRIM,
             _DROID_STAND_PRIM,
             stand_height_m=_DROID_STAND_PRIM.stand_default_height,
             output_basename="droid_franka_robotiq_on_stand",
         )
 
-        assert first_usd.read_bytes() == first_bytes
-        assert first_usd.stat().st_mtime_ns == first_mtime_ns
-    except Exception as e:
-        print(f"Error: {e}")
-        traceback.print_exc()
-        return False
+    first_usd = compose_default_droid_on_stand()
+    first_mtime_ns = Path(first_usd).stat().st_mtime_ns
+
+    # Clearing the in-process cache makes the next call compose again, as a second process does.
+    _compose_on_stand_usd_cached.cache_clear()
+    assert compose_default_droid_on_stand() == first_usd
+    assert Path(first_usd).stat().st_mtime_ns == first_mtime_ns
     return True
 
 
