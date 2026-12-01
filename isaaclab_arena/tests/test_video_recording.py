@@ -12,7 +12,12 @@ from types import SimpleNamespace
 import imageio.v2 as imageio
 import pytest
 
-from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport_visualizer, wrap_env_for_video
+from isaaclab_arena.video.video_recording import (
+    VideoRecordingCfg,
+    add_viewport_visualizer,
+    wrap_env_for_video,
+    write_viewport_video,
+)
 
 FRAME = np.full((48, 64, 3), 120, dtype=np.uint8)
 
@@ -36,6 +41,18 @@ def _use_visualizer_settings(monkeypatch, explicit=False, disable_all=False):
 
 def _env_cfg(visualizer_cfgs=None):
     return SimpleNamespace(sim=SimpleNamespace(visualizer_cfgs=visualizer_cfgs))
+
+
+def _kit_visualizer(frame):
+    """A Kit visualizer whose captures all return ``frame``."""
+    return SimpleNamespace(cfg=SimpleNamespace(visualizer_type="kit"), render_rgb_array=lambda: frame)
+
+
+def _step_video_recorders(env, num_steps):
+    """Advance the video recorders as the environment does on every step."""
+    for _ in range(num_steps):
+        for recorder in env.video_recorders:
+            recorder.step()
 
 
 def test_add_viewport_visualizer_adds_a_headless_kit_visualizer_without_viz(monkeypatch):
@@ -75,18 +92,39 @@ def test_viewport_recording_requires_a_visualizer_that_captures_frames(tmp_path)
 
 
 def test_viewport_recording_writes_one_clip_of_the_rollout_length(tmp_path):
-    visualizer = SimpleNamespace(cfg=SimpleNamespace(visualizer_type="kit"), render_rgb_array=lambda: FRAME)
-    env = _StubEnv([visualizer])
+    env = _StubEnv([_kit_visualizer(FRAME)])
     video_cfg = VideoRecordingCfg(
         record_viewport_video=True, video_base_dir=str(tmp_path), viewport_name_prefix="viewport-rebuild1"
     )
 
     wrap_env_for_video(env, video_cfg, num_steps=3, num_episodes=None)
-    # The environment advances its video recorders on every step.
-    for _ in range(3):
-        for recorder in env.video_recorders:
-            recorder.step()
+    _step_video_recorders(env, 3)
+    write_viewport_video(env, video_cfg)
 
     assert [path.name for path in tmp_path.iterdir()] == ["viewport-rebuild1_0000.mp4"]
     with imageio.get_reader(str(tmp_path / "viewport-rebuild1_0000.mp4")) as reader:
         assert reader.count_frames() == 3
+
+
+def test_write_viewport_video_writes_the_clip_of_a_rollout_shorter_than_the_video(tmp_path):
+    """An episode-driven rollout can stop before its video length, while the recorder still holds the clip."""
+    env = _StubEnv([_kit_visualizer(FRAME)])
+    video_cfg = VideoRecordingCfg(record_viewport_video=True, video_base_dir=str(tmp_path))
+    wrap_env_for_video(env, video_cfg, num_steps=5, num_episodes=None)
+    _step_video_recorders(env, 2)
+
+    write_viewport_video(env, video_cfg)
+
+    with imageio.get_reader(str(tmp_path / "viewport_0000.mp4")) as reader:
+        assert reader.count_frames() == 2
+
+
+def test_write_viewport_video_fails_when_the_visualizer_captures_no_frames(tmp_path):
+    """Isaac Lab's recorder only logs a visualizer that returns no frame, and writes no clip."""
+    env = _StubEnv([_kit_visualizer(None)])
+    video_cfg = VideoRecordingCfg(record_viewport_video=True, video_base_dir=str(tmp_path))
+    wrap_env_for_video(env, video_cfg, num_steps=3, num_episodes=None)
+    _step_video_recorders(env, 3)
+
+    with pytest.raises(AssertionError, match=r"wrote no viewport_\*\.mp4"):
+        write_viewport_video(env, video_cfg)

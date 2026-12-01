@@ -8,6 +8,7 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import os
+from pathlib import Path
 
 
 @dataclasses.dataclass
@@ -98,7 +99,8 @@ def _add_viewport_video_recorder(env, video_cfg: VideoRecordingCfg, video_length
         video_length=video_length,
     )
     recorder_cfg.validate_config()
-    # 3. The environment steps every recorder in video_recorders and writes the clip when it closes.
+    # 3. The environment steps every recorder in video_recorders. write_viewport_video writes the clip after the
+    #    rollout.
     unwrapped_env.video_recorders.append(VideoRecorder(recorder_cfg, unwrapped_env))
 
 
@@ -133,7 +135,7 @@ def wrap_env_for_video(
 
     Returns ``env`` unchanged when no recorder is requested. The viewport recorder needs a visualizer
     that can capture frames (see ``add_viewport_visualizer``). ``num_steps`` and ``num_episodes``
-    are mutually exclusive and size the viewport video.
+    are mutually exclusive and size the viewport video. Call ``write_viewport_video`` after the rollout.
 
     Args:
         env: The env to wrap.
@@ -171,3 +173,26 @@ def wrap_env_for_video(
         print(f"Recording per-episode per-camera videos to: {video_cfg.video_base_dir}")
 
     return env
+
+
+def write_viewport_video(env, video_cfg: VideoRecordingCfg) -> None:
+    """Write the viewport clip still being recorded, and fail when the rollout left no viewport clip on disk.
+
+    Call it after the rollout. Isaac Lab's recorder writes a clip once it holds ``video_length`` steps, which an
+    episode-driven rollout can stop short of, and only logs a frame it could not capture or a clip it could not
+    write. Does nothing when viewport recording is off.
+
+    Args:
+        env: The env returned by ``wrap_env_for_video``.
+        video_cfg: The video recording configuration passed to ``wrap_env_for_video``.
+    """
+    if not video_cfg.record_viewport_video:
+        return
+    # Closing a recorder writes its buffered frames, so the environment's close finds nothing left to write.
+    for recorder in env.unwrapped.video_recorders:
+        recorder.close()
+    clip_pattern = f"{video_cfg.viewport_name_prefix}_*.mp4"
+    assert any(Path(video_cfg.video_base_dir).glob(clip_pattern)), (
+        f"--record_viewport_video wrote no {clip_pattern} to {video_cfg.video_base_dir}. The [VideoRecorder] error"
+        " logged above says whether no frame was captured or the clip failed to write."
+    )

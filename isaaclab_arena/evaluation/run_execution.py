@@ -34,7 +34,12 @@ from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError
 from isaaclab_arena.relations.runtime.placement_events import get_placement_diagnostics
 from isaaclab_arena.utils.timer import print_timer_stats, reset_timer_stats
 from isaaclab_arena.variations.variations_hydra import overrides_from_dict
-from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport_visualizer, wrap_env_for_video
+from isaaclab_arena.video.video_recording import (
+    VideoRecordingCfg,
+    add_viewport_visualizer,
+    wrap_env_for_video,
+    write_viewport_video,
+)
 
 if TYPE_CHECKING:
     import gymnasium as gym
@@ -159,6 +164,7 @@ def build_and_run(
             )
             env = wrap_env_for_video(env, rebuild_video_cfg, num_steps, num_episodes)
             rollout_policy(env, policy, num_steps=num_steps, num_episodes=num_episodes)
+            write_viewport_video(env, rebuild_video_cfg)
         except Exception as error:
             # A failed fill leaves no pool to read its diagnostics from, so they are taken from its error.
             if isinstance(error, PlacementPoolFillError):
