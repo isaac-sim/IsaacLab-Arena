@@ -31,6 +31,9 @@ object_references:
   params:
     openable_joint_name: microjoint
 # Sample within alignment bands instead of pulling each layout to a single offset.
+placer_params:
+  reachability_config:
+    include_background_obstacles: true
 relations:
 - kind: is_anchor
   subject: floor

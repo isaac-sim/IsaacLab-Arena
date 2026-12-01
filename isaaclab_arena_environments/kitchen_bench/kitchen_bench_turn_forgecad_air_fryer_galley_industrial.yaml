@@ -34,6 +34,9 @@ object_references:
   parent_id: kitchen
   prim_path: counter_left_group
   object_type: base
+placer_params:
+  reachability_config:
+    include_background_obstacles: true
 relations:
 - kind: is_anchor
   subject: floor

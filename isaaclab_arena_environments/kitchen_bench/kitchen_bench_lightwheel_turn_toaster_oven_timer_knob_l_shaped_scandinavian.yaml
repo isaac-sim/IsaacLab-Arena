@@ -34,6 +34,9 @@ object_references:
     max_level_angle_deg: 150.0
     num_levels: 5
 # Sample within alignment bands instead of pulling each layout to a single offset.
+placer_params:
+  reachability_config:
+    include_background_obstacles: true
 relations:
 - kind: is_anchor
   subject: floor

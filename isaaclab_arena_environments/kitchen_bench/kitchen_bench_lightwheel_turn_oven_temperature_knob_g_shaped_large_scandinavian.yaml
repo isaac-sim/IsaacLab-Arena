@@ -33,6 +33,9 @@ object_references:
     min_level_angle_deg: 30.0
     max_level_angle_deg: 150.0
     num_levels: 5
+placer_params:
+  reachability_config:
+    include_background_obstacles: true
 relations:
 - kind: is_anchor
   subject: floor

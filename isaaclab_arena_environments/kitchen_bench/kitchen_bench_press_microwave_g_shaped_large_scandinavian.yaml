@@ -44,6 +44,9 @@ object_references:
   object_type: base
   params:
     collision_mode: bbox
+placer_params:
+  reachability_config:
+    include_background_obstacles: true
 relations:
 - kind: is_anchor
   subject: floor

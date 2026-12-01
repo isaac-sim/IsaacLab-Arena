@@ -43,6 +43,9 @@ object_references:
   parent_id: kitchen
   prim_path: shelves_main_group/corpus/board_0
   object_type: base
+placer_params:
+  reachability_config:
+    include_background_obstacles: true
 relations:
 - kind: is_anchor
   subject: floor

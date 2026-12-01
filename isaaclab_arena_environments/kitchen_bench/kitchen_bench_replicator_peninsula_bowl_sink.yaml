@@ -33,6 +33,9 @@ object_references:
   parent_id: kitchen
   prim_path: CapSurface_01
   object_type: base
+placer_params:
+  reachability_config:
+    include_background_obstacles: true
 relations:
 - kind: is_anchor
   subject: floor

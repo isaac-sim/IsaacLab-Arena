@@ -30,6 +30,9 @@ object_references:
   prim_path: CornerCounter_00_0
   object_type: base
 # Sample within alignment bands instead of pulling each layout to a single offset.
+placer_params:
+  reachability_config:
+    include_background_obstacles: true
 relations:
 - kind: is_anchor
   subject: floor
