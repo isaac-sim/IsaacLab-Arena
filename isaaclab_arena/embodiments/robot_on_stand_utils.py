@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import functools
+import hashlib
 import os
 import tempfile
 from dataclasses import dataclass
@@ -67,8 +68,9 @@ def compose_on_stand_usd(
 ) -> str:
     """Build a robot+stand USD with stand under the robot base link.
 
-    Composes once per unique arguments, writes the result to ``~/.cache/isaaclab_arena/usd/robot_on_stand/``,
-    and returns that path.
+    Composes once per unique arguments per process and writes the result to
+    ``~/.cache/isaaclab_arena/usd/robot_on_stand/``, named after a hash of its contents. A composed file is never
+    rewritten, so a run that has it open is not disturbed when another process composes the same robot.
 
     Args:
         robot: Robot USD path and prim layout under the composed default prim.
@@ -107,7 +109,6 @@ def _compose_on_stand_usd_cached(
     cache_root = get_arena_asset_cache_dir().parent / "usd" / _ROBOT_ON_STAND_USD_CACHE_DIR
     cache_root.mkdir(parents=True, exist_ok=True)
     footprint_x_m, footprint_y_m = stand_footprint_xy_m
-    out_path = cache_root / f"{output_basename}_{stand_height_m}_{footprint_x_m}x{footprint_y_m}.usd"
 
     with tempfile.NamedTemporaryFile(suffix=".usd", dir=cache_root, delete=False) as tmp_file:
         tmp_path = Path(tmp_file.name)
@@ -121,7 +122,17 @@ def _compose_on_stand_usd_cached(
 
         _add_stand(stage, robot, stand, stand_height_m, stand_footprint_xy_m)
         assert stage.GetRootLayer().Save(), f"failed to save composed on-stand USD to {tmp_path}"
-        os.replace(tmp_path, out_path)
+        # The composed layer references per-process copies of the robot and stand USDs, so each process usually
+        # writes different bytes. Naming the file after its contents means an existing file is never replaced:
+        # Kit reports a replaced layer as changed in every window that has it open.
+        content_digest = hashlib.sha256(tmp_path.read_bytes()).hexdigest()[:16]
+        out_path = (
+            cache_root / f"{output_basename}_{stand_height_m}_{footprint_x_m}x{footprint_y_m}_{content_digest}.usd"
+        )
+        if out_path.exists():
+            tmp_path.unlink()
+        else:
+            os.replace(tmp_path, out_path)
     except Exception:
         tmp_path.unlink(missing_ok=True)
         raise

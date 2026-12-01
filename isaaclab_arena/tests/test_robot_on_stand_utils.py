@@ -221,6 +221,41 @@ def _test_droid_on_stand_usd_compose(simulation_app) -> bool:
     return True
 
 
+def _test_recomposing_on_stand_usd_leaves_existing_file_untouched(simulation_app) -> bool:
+    """A later compose of the same robot, as in another process, never rewrites a file that a run may have open."""
+    from isaaclab_arena.embodiments.droid.droid import _DROID_ROBOT_PRIM, _DROID_STAND_PRIM
+    from isaaclab_arena.embodiments.robot_on_stand_utils import _compose_on_stand_usd_cached
+
+    try:
+        first_usd = Path(
+            _assert_compose_on_stand_usd(
+                _DROID_ROBOT_PRIM,
+                _DROID_STAND_PRIM,
+                stand_height_m=_DROID_STAND_PRIM.stand_default_height,
+                output_basename="droid_franka_robotiq_on_stand",
+            )
+        )
+        first_bytes = first_usd.read_bytes()
+        first_mtime_ns = first_usd.stat().st_mtime_ns
+
+        # Clearing the in-process cache makes the next call compose again, as a second process does.
+        _compose_on_stand_usd_cached.cache_clear()
+        _assert_compose_on_stand_usd(
+            _DROID_ROBOT_PRIM,
+            _DROID_STAND_PRIM,
+            stand_height_m=_DROID_STAND_PRIM.stand_default_height,
+            output_basename="droid_franka_robotiq_on_stand",
+        )
+
+        assert first_usd.read_bytes() == first_bytes
+        assert first_usd.stat().st_mtime_ns == first_mtime_ns
+    except Exception as e:
+        print(f"Error: {e}")
+        traceback.print_exc()
+        return False
+    return True
+
+
 def _test_franka_on_stand_usd_compose(simulation_app) -> bool:
     """Franka compose reaches the legacy default stand height."""
     from isaaclab_arena.embodiments.franka.franka import _FRANKA_ROBOT_PRIM, _FRANKA_STAND_PRIM
@@ -282,6 +317,11 @@ def _test_droid_stand_and_externals_under_link0(simulation_app) -> bool:
 def test_droid_on_stand_usd_compose():
     result = run_function_with_persistent_simulation_app(_test_droid_on_stand_usd_compose)
     assert result, f"Test {test_droid_on_stand_usd_compose.__name__} failed"
+
+
+def test_recomposing_on_stand_usd_leaves_existing_file_untouched():
+    result = run_function_with_persistent_simulation_app(_test_recomposing_on_stand_usd_leaves_existing_file_untouched)
+    assert result
 
 
 def test_franka_on_stand_usd_compose():
