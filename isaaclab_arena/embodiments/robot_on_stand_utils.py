@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import functools
+import hashlib
 import os
 import tempfile
 from dataclasses import dataclass
@@ -67,14 +68,14 @@ def compose_on_stand_usd(
     """Build a robot+stand USD with stand under the robot base link.
 
     Composes once per unique arguments per process and writes the result to
-    ``~/.cache/isaaclab_arena/usd/robot_on_stand/``. The file references the source robot and stand USDs, so another
-    process composing the same robot leaves it untouched and does not disturb a run that has it open.
+    ``~/.cache/isaaclab_arena/usd/robot_on_stand/``. The file references the source robot and stand USDs and is never
+    rewritten, so another process composing the same robot reuses it and does not disturb a run that has it open.
 
     Args:
         robot: Robot USD path and prim layout under the composed default prim.
         stand: Stand reference and footprint parameters.
         stand_height_m: Target absolute stand height after align.
-        output_basename: Stable basename for the composed USD (embodiment-specific).
+        output_basename: Filename prefix for the composed USD (embodiment-specific).
         stand_footprint_xy_m: Target footprint ``(x, y)`` dimensions in meters. ``None`` uses the default.
 
     Returns:
@@ -112,8 +113,8 @@ def _compose_on_stand_usd_cached(
     _add_stand(stage, robot, stand, stand_height_m, stand_footprint_xy_m)
 
     # The stage references this process's temporary copies of the robot and stand USDs. Referencing their sources
-    # instead makes every process write the same text, so an existing file is replaced only when a source changed:
-    # Kit reports a replaced layer as changed in every window that has it open.
+    # instead makes every process compose the same text, so a later process finds the file by its hash and never
+    # replaces it: Kit reports a replaced layer as changed in every window that has it open.
     composed_layer = Sdf.Layer.CreateAnonymous(".usda")
     composed_layer.TransferContent(stage.GetRootLayer())
     UsdUtils.ModifyAssetPaths(composed_layer, lambda asset_path: unmirror_file_path(asset_path) or asset_path)
@@ -121,9 +122,9 @@ def _compose_on_stand_usd_cached(
 
     cache_root = get_arena_asset_cache_dir().parent / "usd" / _ROBOT_ON_STAND_USD_CACHE_DIR
     cache_root.mkdir(parents=True, exist_ok=True)
-    footprint_x_m, footprint_y_m = stand_footprint_xy_m
-    out_path = cache_root / f"{output_basename}_{stand_height_m}_{footprint_x_m}x{footprint_y_m}.usda"
-    if not out_path.is_file() or out_path.read_text() != composed_usda:
+    content_digest = hashlib.sha256(composed_usda.encode()).hexdigest()[:16]
+    out_path = cache_root / f"{output_basename}_{content_digest}.usda"
+    if not out_path.exists():
         # Write a temporary file and rename it, so out_path never names a half-written file.
         with tempfile.NamedTemporaryFile("w", suffix=".usda", dir=cache_root, delete=False) as tmp_file:
             tmp_file.write(composed_usda)
