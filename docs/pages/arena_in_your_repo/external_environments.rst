@@ -18,7 +18,9 @@ table. Copy it into your package, for example as
    :start-at: @dataclass
 
 The factory also uses a task, an embodiment (``franka_ik_soft``) and episode recorder terms that the same
-file defines. :doc:`external_tasks_and_embodiments` explains them.
+file defines. :doc:`external_tasks_and_embodiments` explains them. The task, ``SuccessAfterNStepsTask``,
+counts every episode that runs 50 steps as a success, so replace it with your own task, or ``NoTask``, in
+your copy.
 
 To run it, pass the factory class to ``--external_environment_class_path``, followed by the
 environment name and its flags. For example, with a zero-action policy:
