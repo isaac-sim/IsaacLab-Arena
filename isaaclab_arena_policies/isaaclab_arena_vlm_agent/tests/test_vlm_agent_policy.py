@@ -30,7 +30,6 @@ from isaaclab_arena.inference.backend import (
     build_strict_schema,
 )
 from isaaclab_arena.utils.timer import get_timer_stats, reset_timer_stats
-from isaaclab_arena_vlm_agent import vlm_agent_policy
 from isaaclab_arena_vlm_agent.action_adapter import AgentActionAdapter, ChunkActionAdapter, GoalActionAdapter
 from isaaclab_arena_vlm_agent.image_utils import extract_rgb_images_from_camera_observations
 from isaaclab_arena_vlm_agent.motion_generator import MotionGenerator
@@ -493,20 +492,20 @@ def test_chunks_replay_in_order_and_reset_independently(backend, action_dim):
     assert len(calls) == 6
 
 
-def _patch_hold_action(monkeypatch, hold_actions):
-    """Replace the action-manager hold action, which the fake env cannot build, with a fixed tensor."""
-    monkeypatch.setattr(vlm_agent_policy, "hold_action_from_action_manager", lambda env: hold_actions)
+def _set_last_processed_actions(env, last_actions):
+    """Give the fake env the last actions its action manager processed, which idle envs repeat."""
+    env.unwrapped.action_manager.action = last_actions
 
 
-def test_environments_without_an_active_episode_hold_without_requests(backend, monkeypatch):
+def test_environments_without_an_active_episode_hold_without_requests(backend):
     targets = iter([[1, 2], [3, 4], [5, 6], [7, 8], [9, 10]])
     backend.client.chat.completions.create.side_effect = lambda **kwargs: response(
         json.dumps({"target": next(targets)})
     )
     hold_actions = torch.tensor([[-1.0, -1.0], [-2.0, -2.0]])
-    _patch_hold_action(monkeypatch, hold_actions)
     policy = make_policy(backend)
     env, observation = inputs()
+    _set_last_processed_actions(env, hold_actions)
     try:
         # Env 1 never had an episode, so it holds from the first step without a request.
         env.unwrapped.active_episode_mask = torch.tensor([True, False])
@@ -531,8 +530,7 @@ def test_environments_without_an_active_episode_hold_without_requests(backend, m
         policy.close()
 
 
-def test_inactive_environment_keeps_its_unfinished_chunk_without_requests(backend, monkeypatch):
-    _patch_hold_action(monkeypatch, torch.full((2, 2), 4.0))
+def test_inactive_environment_keeps_its_unfinished_chunk_without_requests(backend):
     chunks = iter([
         [[1, 1], [2, 2], [3, 3]],
         [[4, 4], [5, 5], [6, 6]],
@@ -543,6 +541,7 @@ def test_inactive_environment_keeps_its_unfinished_chunk_without_requests(backen
     )
     policy = make_multi_step_policy(backend, JointChunkAdapter(chunk_size=3))
     env, observation = inputs()
+    _set_last_processed_actions(env, torch.full((2, 2), 4.0))
     policy.get_action(env, observation)
     assert backend.client.chat.completions.create.call_count == 2
 
@@ -554,9 +553,7 @@ def test_inactive_environment_keeps_its_unfinished_chunk_without_requests(backen
     assert [command.tolist() for command in policy._chunks[1]] == [[5.0, 5.0], [6.0, 6.0]]
 
 
-def test_inactive_environment_keeps_its_unfinished_goal_without_requests(backend, monkeypatch):
-    _patch_hold_action(monkeypatch, torch.full((2, 2), 0.25))
-
+def test_inactive_environment_keeps_its_unfinished_goal_without_requests(backend):
     def create(**kwargs):
         state = json.loads(kwargs["messages"][1]["content"][1]["text"])
         return response(json.dumps({"target": (np.asarray(state["joint_positions"]) + 1).tolist()}))
@@ -564,6 +561,7 @@ def test_inactive_environment_keeps_its_unfinished_goal_without_requests(backend
     backend.client.chat.completions.create.side_effect = create
     policy = make_multi_step_policy(backend, JointGoalAdapter(), max_steps_per_goal=2)
     env, observation = inputs()
+    _set_last_processed_actions(env, torch.full((2, 2), 0.25))
     torch.testing.assert_close(policy.get_action(env, observation), torch.full((2, 2), 0.25))
     assert backend.client.chat.completions.create.call_count == 2
 

@@ -14,7 +14,7 @@ from typing import Any
 import websockets.exceptions
 from openpi_client import websocket_client_policy
 
-from isaaclab_arena.policy.idle_envs import hold_action_from_action_manager, idle_env_ids
+from isaaclab_arena.policy.idle_envs import idle_env_ids
 from isaaclab_arena.policy.policy_base import PolicyCfg
 from isaaclab_arena.policy.websocket_client import WebsocketClientPolicy
 
@@ -45,7 +45,7 @@ class RemoteChunkReplayPolicy:
     Action handling is chunk replay: fetch one ``(chunk, action_dim)`` prediction
     per env, keep the first ``open_loop_horizon`` actions, and yield them in order before
     refetching. Envs that finished their last episode and got no replacement (see
-    ``idle_env_ids``) fetch nothing and apply the hold action until they are reset.
+    ``idle_env_ids``) fetch nothing until they are reset; the env holds their robots.
 
     Concrete policies inherit (RemoteChunkReplayPolicy, PolicyBase[ConcreteCfg]).
     The PolicyBase[ConcreteCfg] is the concrete config class for the policy, parameterized
@@ -103,14 +103,10 @@ class RemoteChunkReplayPolicy:
         num_envs = env.unwrapped.num_envs
         self._maybe_init_per_env_state(num_envs)
 
-        # Envs that finished their last episode get no more chunks; their robot holds its pose.
+        # Envs that finished their last episode get no more chunks. The env holds their robots and discards
+        # their actions, so their rows repeat the last action the env processed.
         idle_ids = set(idle_env_ids(env))
-        hold_action = hold_action_from_action_manager(env) if idle_ids else None
-        if hold_action is None:
-            # Without a hold action for this action space, idle envs keep requesting chunks as before.
-            idle_ids = set()
-        else:
-            hold_action = hold_action.cpu().numpy()
+        last_actions = env.unwrapped.action_manager.action.cpu().numpy() if idle_ids else None
 
         actions = []
         for env_id in range(num_envs):
@@ -118,7 +114,7 @@ class RemoteChunkReplayPolicy:
                 self._cached_action_chunks[env_id] = None
                 self._next_chunk_steps[env_id] = 0
                 self.idle_steps[env_id] += 1
-                actions.append(hold_action[env_id])
+                actions.append(last_actions[env_id])
                 continue
             chunk_exhausted = (
                 self._cached_action_chunks[env_id] is None or self._next_chunk_steps[env_id] >= self._open_loop_horizon

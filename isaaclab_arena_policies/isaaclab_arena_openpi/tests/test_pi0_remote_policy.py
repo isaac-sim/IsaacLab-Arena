@@ -19,9 +19,13 @@ from isaaclab_arena_openpi.policy.pi0_remote_config import Pi0RemotePolicyCfg
 from isaaclab_arena_openpi.policy.pi0_remote_policy import Pi0RemotePolicy
 
 
-def _fake_env(num_envs: int = 1):
+def _fake_env(num_envs: int = 1, action_dim: int = 8):
     return types.SimpleNamespace(
-        unwrapped=types.SimpleNamespace(num_envs=num_envs, active_episode_mask=torch.ones(num_envs, dtype=torch.bool))
+        unwrapped=types.SimpleNamespace(
+            num_envs=num_envs,
+            active_episode_mask=torch.ones(num_envs, dtype=torch.bool),
+            action_manager=types.SimpleNamespace(action=torch.zeros(num_envs, action_dim)),
+        )
     )
 
 
@@ -233,8 +237,6 @@ def test_pi0_remote_policy_declares_the_adapter_image_size():
 
 def test_envs_that_finished_their_last_episode_hold_without_inference(monkeypatch):
     """An env outside the Arena env's active episode mask requests no chunk and holds; a reset restarts it."""
-    from isaaclab_arena.policy import remote_policy_base
-
     infer_calls: list[int] = []
 
     def counting_infer(self, request):
@@ -242,12 +244,11 @@ def test_envs_that_finished_their_last_episode_hold_without_inference(monkeypatc
         return {"actions": _synthetic_chunk()}
 
     _patch_websocket_client(monkeypatch, infer_impl=counting_infer)
-    hold_action = torch.full((2, 8), -1.0)
-    monkeypatch.setattr(remote_policy_base, "hold_action_from_action_manager", lambda env: hold_action)
     policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu"))
     policy.set_task_description("pick up the block")
     env = _fake_env(num_envs=2)
     env.unwrapped.active_episode_mask = torch.tensor([True, True])
+    env.unwrapped.action_manager.action = torch.full((2, 8), -1.0)  # The env's last processed action.
     obs = _fake_observation(num_envs=2)
 
     policy.get_action(env, obs)  # Both envs fetch their first chunk.

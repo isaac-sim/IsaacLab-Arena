@@ -13,6 +13,7 @@ from isaaclab.envs import ManagerBasedRLEnv, ManagerBasedRLMimicEnv
 from isaaclab.managers.recorder_manager import DatasetExportMode, RecorderManagerBaseCfg, RecorderTermCfg
 
 from isaaclab_arena.environments.arena_world import ArenaWorld
+from isaaclab_arena.environments.idle_robot_hold import IdleRobotHold
 from isaaclab_arena.progress_tracking.progress_tracker import ProgressTracker
 from isaaclab_arena.recording.arena_recorder_manager import (
     ArenaRecorderManager,
@@ -55,6 +56,7 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
 
         apply_arena_global_settings()
         self._arena_world: ArenaWorld | None = None
+        self._idle_robot_hold: IdleRobotHold | None = None
         self._progress_tracker: ProgressTracker | None = None
         self._task_progress_step = -1
         self._object_initial_rest_pose_recorder = ObjectInitialRestPoseRecorder(
@@ -108,7 +110,12 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
 
     @property
     def active_episode_mask(self) -> torch.Tensor:
-        """Environments currently assigned an episode, including any replacement started this step."""
+        """Environments currently assigned an episode, including any replacement started this step.
+
+        The other environments are idle: they keep stepping until the rollout ends, their actions are
+        discarded and their robots are held where they were when they went idle, so a policy can skip
+        inference for them.
+        """
         return self._active_episode_mask
 
     @property
@@ -167,6 +174,17 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
             recorder_cfg.post_step_hook = PostStepHookRecorderCfg()
             self.cfg.recorders = recorder_cfg
         self.recorder_manager = ArenaRecorderManager(recorder_cfg, self)
+        # Idle environments (see active_episode_mask) are held at the joint level after every substep's
+        # actions, so their discarded actions never move the robot. Lab's step loop calls apply_action on
+        # the manager instance, which is the only hook between the action terms and write_data_to_sim.
+        self._idle_robot_hold = IdleRobotHold(self.scene, self.action_manager, self.num_envs, self.device)
+        apply_action = self.action_manager.apply_action
+
+        def apply_action_and_hold_idle_robots() -> None:
+            apply_action()
+            self._idle_robot_hold.apply()
+
+        self.action_manager.apply_action = apply_action_and_hold_idle_robots
 
     def update_task_progress(self) -> None:
         """Advance task progress at most once per control step and publish it in ``extras["progress_tracking"]``."""
@@ -239,6 +257,7 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
             remaining_episode_starts = self._episode_limit - self._started_episode_count
             episode_start_env_ids = episode_start_env_ids[:remaining_episode_starts]
         if len(episode_start_env_ids) == 0:
+            self._idle_robot_hold.update(self._active_episode_mask)
             return
 
         # Reset-mode variation draws must refer to the episode being started.
@@ -258,6 +277,7 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
             self._progress_tracker.reset(episode_start_env_ids)
         self.episode_recorder_manager.reset(episode_start_env_ids)
         self._object_initial_rest_pose_recorder.reset(episode_start_env_ids)
+        self._idle_robot_hold.update(self._active_episode_mask)
 
 
 class IsaacLabArenaManagerBasedRLMimicEnv(IsaacLabArenaManagerBasedRLEnv, ManagerBasedRLMimicEnv):

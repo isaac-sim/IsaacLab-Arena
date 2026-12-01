@@ -30,7 +30,7 @@ from isaaclab_arena.inference.backend import (
     InferenceUsage,
     build_strict_schema,
 )
-from isaaclab_arena.policy.idle_envs import hold_action_from_action_manager, idle_env_ids
+from isaaclab_arena.policy.idle_envs import idle_env_ids
 from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
 from isaaclab_arena.utils.timer import Timer
 from isaaclab_arena_vlm_agent.action_adapter import AgentActionAdapter, ChunkActionAdapter, GoalActionAdapter
@@ -212,8 +212,6 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         assert isinstance(action_adapter, AgentActionAdapter)
         self.observation_adapter = observation_adapter
         self.action_adapter = action_adapter
-        self._last_actions: torch.Tensor | None = None
-        """Actions of the previous step; idle envs repeat them when their action space has no hold action."""
         self._response_schema = build_strict_schema(action_adapter.response_model)
         self._system_prompt = config.system_prompt
         if self._system_prompt is None:
@@ -256,8 +254,8 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         max_concurrent_requests at a time; the step returns once every request is validated.
         A step that waits on the VLM records its wait under the "vlm_inference" timer.
         An environment without an active episode, whose rollout used up its episode budget, sends no
-        request and holds its last action until the rollout ends. Holding keeps the robot still only
-        when the adapter's actions are absolute targets.
+        request until the rollout ends; the env holds its robot and discards its actions, so its row
+        repeats the last action the env processed.
 
         Args:
             env: Arena environment, optionally gym-wrapped.
@@ -271,14 +269,9 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
             env
         ), "Robot action space is unsupported by this adapter"
         # An environment is idle once its episode ended without a replacement, or if it never got one.
-        # Its actions are discarded, so it sends no request and holds its robot in place.
+        # The env holds its robot and discards its actions, so it sends no request.
         inactive_env_ids = set(idle_env_ids(env))
-        hold_actions = hold_action_from_action_manager(env) if inactive_env_ids else None
-        if inactive_env_ids and hold_actions is None:
-            # Without a hold action for this action space, idle envs repeat their last action as before.
-        assert (
-            not inactive_env_ids or hold_actions is not None
-        ), "VLM adapters accept only action terms that have a hold action"
+        last_actions = env.unwrapped.action_manager.action if inactive_env_ids else None
 
         # Build a request for every active environment whose current prediction is used up or finished.
         contents = {}
@@ -300,7 +293,7 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         actions = []
         for env_id in range(env.unwrapped.num_envs):
             if env_id in inactive_env_ids:
-                actions.append(hold_actions[env_id].to(device=env.unwrapped.device))
+                actions.append(last_actions[env_id].to(device=env.unwrapped.device))
                 continue
             command = self._get_next_command(env, env_id)
             action = self.action_adapter.command_to_action(env, command)
@@ -308,8 +301,7 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
                 action.ndim == 1 and action.numel() > 0 and torch.isfinite(action).all()
             ), "Expected a finite action vector"
             actions.append(action.to(device=env.unwrapped.device))
-        self._last_actions = torch.stack(actions)
-        return self._last_actions
+        return torch.stack(actions)
 
     def _update_prediction_state(self, env: gym.Env, env_id: int) -> None:
         """Update env_id's current prediction from the live environment state.
