@@ -239,13 +239,13 @@ def test_replay_samplers_preserve_output_types() -> None:
     continuous.set_replay_sampler(lambda _count, _env_ids: [[0.25], [0.75]])
     torch.testing.assert_close(continuous.sample(2), torch.tensor([[0.25], [0.75]]))
 
-    choice = ChoiceSampler()
+    choice = ChoiceSampler(["live", "recorded"])
     choice.set_replay_sampler(lambda _count, _env_ids: ["recorded"])
-    assert choice.sample(1, choices=["live", "recorded"]) == ["recorded"]
+    assert choice.sample(1) == ["recorded"]
 
-    sequential = SequentialSampler()
+    sequential = SequentialSampler(["live", "recorded"])
     sequential.set_replay_sampler(lambda _count, _env_ids: ["recorded"])
-    assert sequential.sample(1, choices=["live", "recorded"], start_index=0) == ["recorded"]
+    assert sequential.sample(1, start_index=0) == ["recorded"]
 
     bernoulli = BernoulliSampler(probability=0.0)
     bernoulli.set_replay_sampler(lambda _count, _env_ids: [True, False])
@@ -258,28 +258,28 @@ def test_replay_samplers_preserve_public_preconditions() -> None:
     with pytest.raises(AssertionError, match="non-negative"):
         continuous.sample(-1)
 
-    choice = ChoiceSampler()
+    choice = ChoiceSampler([])
     choice.set_replay_sampler(lambda _count, _env_ids: ["recorded"])
     with pytest.raises(AssertionError, match="non-empty"):
-        choice.sample(1, choices=[])
+        choice.sample(1)
+    choice.set_choices(["live"])
     with pytest.raises(AssertionError, match="must belong"):
-        choice.sample(1, choices=["live"])
+        choice.sample(1)
 
-    sequential = SequentialSampler()
+    sequential = SequentialSampler(["live"])
     sequential.set_replay_sampler(lambda _count, _env_ids: ["recorded"])
     with pytest.raises(AssertionError, match=r"samples \['recorded'\] must belong to 'choices': \['live'\]"):
-        sequential.sample(1, choices=["live"], start_index=0)
+        sequential.sample(1, start_index=0)
 
 
 def test_sequential_sampler_takes_choices_in_order_from_the_start_index() -> None:
-    sampler = SequentialSamplerCfg().build()
-    choices = ["a", "b", "c"]
+    sampler = SequentialSamplerCfg(choices=["a", "b", "c"]).build()
 
-    assert sampler.sample(2, choices, start_index=0) == ["a", "b"]
+    assert sampler.sample(2, start_index=0) == ["a", "b"]
     # After the last choice, the items start over at the first.
-    assert sampler.sample(2, choices, start_index=2) == ["c", "a"]
+    assert sampler.sample(2, start_index=2) == ["c", "a"]
     # Start index 5 of 3 choices wraps around to index 2.
-    assert sampler.sample(1, choices, start_index=5) == ["c"]
+    assert sampler.sample(1, start_index=5) == ["c"]
 
 
 def test_variation_replay_scheduler_cycles_globally_across_partial_resets() -> None:

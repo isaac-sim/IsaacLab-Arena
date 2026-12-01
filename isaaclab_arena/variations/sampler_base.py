@@ -42,14 +42,13 @@ class SamplerBase(ABC):
         """Set the generator for random draws; ``None`` draws from torch's global random state."""
         self._generator = generator
 
-    def validate_samples(self, samples: Any, **sampling_kwargs: Any) -> None:
+    def validate_samples(self, samples: Any) -> None:
         """Check supplied values without drawing samples, changing state, or notifying listeners.
 
         Samplers used for variation replay must implement this method.
 
         Args:
             samples: Values to check, one entry per sample.
-            sampling_kwargs: Sampling arguments that constrain the values, such as ``choices``.
         """
         raise NotImplementedError(f"{type(self).__name__} must implement validate_samples() for variation replay.")
 

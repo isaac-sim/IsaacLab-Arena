@@ -27,12 +27,15 @@ if TYPE_CHECKING:
 class AssetSelectionSamplerCfg(SamplerBaseCfg):
     """Config for the sampler that selects a registry name in each build."""
 
+    choices: list[str] = field(default_factory=list)
+    """Registry names in order, including repeated names."""
+
     random_choice: bool = False
     """False takes the names in list order, one per rebuild, starting over after the last name. True draws a name at
     random, seeded by the build seed and the variation key."""
 
     def build(self) -> SamplerBase:
-        return ChoiceSampler() if self.random_choice else SequentialSampler()
+        return ChoiceSampler(self.choices) if self.random_choice else SequentialSampler(self.choices)
 
 
 @configclass
@@ -81,13 +84,12 @@ class RigidAssetSelectionVariation(BuildTimeVariationBase):
         self._rebuild_index = rebuild_index
         super().configure_at_build_time(seed, variation_key, rebuild_index)
 
-    def get_sampling_kwargs(self) -> dict[str, list[str]]:
-        """Return the configured asset choices for sampling and validation."""
-        return {"choices": list(self.cfg.registry_names)}
+    def apply_cfg(self, cfg: RigidAssetSelectionVariationCfg) -> None:
+        super().apply_cfg(cfg)
+        self.sampler.set_choices(cfg.registry_names)
 
     def _realize_at_build_time(self) -> None:
-        sampling_kwargs = self.get_sampling_kwargs()
-        registry_names = sampling_kwargs["choices"]
+        registry_names = self.sampler.choices
         assert registry_names, (
             f"'{self._variation_key}' is enabled but its registry_names is empty. List the registered rigid objects"
             f" to choose from, for example '{self._variation_key}.registry_names=[cracker_box,sugar_box]'."
@@ -105,9 +107,9 @@ class RigidAssetSelectionVariation(BuildTimeVariationBase):
         # The sampler reports the name to the variation recorder and returns the recorded name during replay.
         if isinstance(self.sampler, SequentialSampler):
             # Rebuild k starts at the k-th name, so the rebuilds of a Run take the names in list order.
-            selected_registry_name = self.sampler.sample(1, **sampling_kwargs, start_index=self._rebuild_index)[0]
+            selected_registry_name = self.sampler.sample(1, start_index=self._rebuild_index)[0]
         else:
-            selected_registry_name = self.sampler.sample(1, **sampling_kwargs)[0]
+            selected_registry_name = self.sampler.sample(1)[0]
         self._rigid_object.set_spawned_asset(selected_registry_name, _build_rigid_object(selected_registry_name))
 
 

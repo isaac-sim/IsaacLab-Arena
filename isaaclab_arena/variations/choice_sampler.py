@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import torch
 from collections.abc import Sequence
-from typing import Generic, TypeVar
+from dataclasses import field
+from typing import Any, Generic, TypeVar
 
 from isaaclab.utils.configclass import configclass
 
@@ -18,32 +19,50 @@ T = TypeVar("T")
 
 @configclass
 class ChoiceSamplerCfg(SamplerBaseCfg):
-    """Config for ChoiceSampler (empty; ``choices`` is supplied per call)."""
+    """Config for ChoiceSampler."""
+
+    choices: list[Any] = field(default_factory=list)
+    """Allowed values in order; repeated values retain their sampling weight."""
 
     def build(self) -> ChoiceSampler:
-        return ChoiceSampler()
+        return ChoiceSampler(self.choices)
 
 
 class ChoiceSampler(SamplerBase, Generic[T]):
-    """Uniform sampler returning items drawn from a per-call ``choices`` sequence."""
+    """Uniform sampler returning items drawn from its configured ``choices`` sequence."""
 
-    def validate_samples(self, samples: Sequence[T], choices: Sequence[T]) -> None:
-        """Check that every sample belongs to the supplied choices.
+    def __init__(self, choices: Sequence[T]):
+        super().__init__()
+        self.set_choices(choices)
+
+    @property
+    def choices(self) -> tuple[T, ...]:
+        """Allowed values in order, including repetitions."""
+        return self._choices
+
+    def set_choices(self, choices: Sequence[T]) -> None:
+        """Replace the allowed values without drawing samples or changing sampler bindings.
+
+        Args:
+            choices: Pool to copy. Empty pools are allowed until sampling or validation.
+        """
+        self._choices = tuple(choices)
+
+    def validate_samples(self, samples: Sequence[T]) -> None:
+        """Check that every sample belongs to the configured choices.
 
         Args:
             samples: Values to check.
-            choices: Non-empty pool of allowed values.
         """
-        assert len(choices) >= 1, "ChoiceSampler requires a non-empty 'choices' sequence."
-        assert all(value in choices for value in samples), "Choice samples must belong to 'choices'."
+        assert len(self.choices) >= 1, "ChoiceSampler requires a non-empty 'choices' sequence."
+        assert all(value in self.choices for value in samples), "Choice samples must belong to 'choices'."
 
-    def sample(self, num_samples: int, choices: Sequence[T], env_ids: torch.Tensor | None = None) -> list[T]:
+    def sample(self, num_samples: int, env_ids: torch.Tensor | None = None) -> list[T]:
         """Draw ``num_samples`` items from ``choices``.
 
         Args:
             num_samples: Number of independent samples to draw, typically the
                 number of environments we're drawing a sample for.
-            choices: Pool of items to draw from. Must be non-empty.
             env_ids: The env ids the drawn items correspond to, forwarded to sample listeners so
                 they can attribute values per env. ``None`` when the draw applies to all envs.
 
@@ -51,13 +70,13 @@ class ChoiceSampler(SamplerBase, Generic[T]):
             A ``list`` of length ``num_samples`` of items drawn from ``choices``.
         """
         assert num_samples >= 0, f"num_samples must be non-negative; got {num_samples}."
-        assert len(choices) >= 1, "ChoiceSampler requires a non-empty 'choices' sequence."
+        assert len(self.choices) >= 1, "ChoiceSampler requires a non-empty 'choices' sequence."
         replay_samples = self._get_replay_samples(num_samples, env_ids)
         if replay_samples is not None:
-            self.validate_samples(replay_samples, choices=choices)
+            self.validate_samples(replay_samples)
             result = replay_samples
         else:
-            indices = torch.randint(low=0, high=len(choices), size=(num_samples,), generator=self._generator)
-            result = [choices[int(index)] for index in indices]
+            indices = torch.randint(low=0, high=len(self.choices), size=(num_samples,), generator=self._generator)
+            result = [self.choices[int(index)] for index in indices]
         self._notify(result, env_ids)
         return result

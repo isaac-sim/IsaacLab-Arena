@@ -105,17 +105,7 @@ class VariationBase(ABC):
         Args:
             samples: Recorded values for this variation, one per draw.
         """
-        self.sampler.validate_samples(samples, **self.get_sampling_kwargs())
-
-    def get_sampling_kwargs(self) -> dict[str, Any]:
-        """Return arguments shared by sampling and sample validation.
-
-        Variations with per-call constraints, such as categorical choices, override this method.
-
-        Returns:
-            Keyword arguments describing allowed values, excluding sample counts and environment ids.
-        """
-        return {}
+        self.sampler.validate_samples(samples)
 
     def _prepare_at_build_time(self) -> None:
         """Configure prerequisites required before environment construction. Default: no-op.

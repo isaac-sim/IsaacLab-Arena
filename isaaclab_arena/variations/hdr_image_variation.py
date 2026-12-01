@@ -12,7 +12,7 @@ The HDR is sampled once before env-cfg composition and applied via
 from __future__ import annotations
 
 from dataclasses import field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from isaaclab.utils.configclass import configclass
 
@@ -57,32 +57,35 @@ class HDRImageVariation(BuildTimeVariationBase):
         super().__init__(cfg=cfg if cfg is not None else HDRImageVariationCfg(), name=name)
         self._light = light
 
-    def get_sampling_kwargs(self) -> dict[str, list[str]]:
-        """Return the registered HDR choices for sampling and validation."""
-        return {"choices": self._get_hdr_names()}
+    def apply_cfg(self, cfg: HDRImageVariationCfg) -> None:
+        super().apply_cfg(cfg)
+        self.sampler.set_choices(cfg.hdr_names)
 
-    def _get_hdr_names(self) -> list[str]:
-        """Return the configured HDR choices, checking they are registered."""
+    def validate_replay_samples(self, samples: list[Any]) -> None:
+        self._set_registered_hdr_choices()
+        super().validate_replay_samples(samples)
+
+    def _set_registered_hdr_choices(self) -> None:
+        """Expand the default pool and check sampler choices against the HDR registry."""
         from isaaclab_arena.assets.registries import HDRImageRegistry  # noqa: PLC0415
 
         registry = HDRImageRegistry()
-        if self.cfg.hdr_names:
-            for name in self.cfg.hdr_names:
-                assert registry.is_registered(name), (
-                    f"HDRImageVariation: HDR name '{name}' is not registered. "
-                    f"Registered HDRs: {sorted(registry.get_all_keys())}."
-                )
-            return self.cfg.hdr_names
-        hdr_names = registry.get_all_keys()
-        assert hdr_names, "HDRImageVariation: no HDRs are registered; cannot sample."
-        return hdr_names
+        if not self.sampler.choices:
+            hdr_names = registry.get_all_keys()
+            assert hdr_names, "HDRImageVariation: no HDRs are registered; cannot sample."
+            self.sampler.set_choices(hdr_names)
+        for name in self.sampler.choices:
+            assert registry.is_registered(name), (
+                f"HDRImageVariation: HDR name '{name}' is not registered. "
+                f"Registered HDRs: {sorted(registry.get_all_keys())}."
+            )
 
     def _realize_at_build_time(self) -> None:
         from isaaclab_arena.assets.hdr_image import HDRImage  # noqa: PLC0415
         from isaaclab_arena.assets.registries import HDRImageRegistry  # noqa: PLC0415
 
         assert self.sampler is not None, "HDRImageVariation: sampler not set."
-        # Pass HDR names as the choice sampler's choices.
-        hdr_name = self.sampler.sample(num_samples=1, **self.get_sampling_kwargs())[0]
+        self._set_registered_hdr_choices()
+        hdr_name = self.sampler.sample(num_samples=1)[0]
         hdr_cls: type[HDRImage] = HDRImageRegistry().get_hdr_by_name(hdr_name)
         self._light.add_hdr(hdr_cls())

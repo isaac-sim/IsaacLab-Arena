@@ -66,10 +66,10 @@ def test_uniform_sampler_notifies_listeners():
 
 
 def test_choice_sampler_notifies_listeners():
-    sampler = ChoiceSampler()
+    sampler = ChoiceSampler(["x", "y", "z"])
     seen: list = []
     sampler.add_listener(lambda s, env_ids: seen.append((s, env_ids)))
-    sampler.sample(num_samples=3, choices=["x", "y", "z"], env_ids=[4, 5, 6])
+    sampler.sample(num_samples=3, env_ids=[4, 5, 6])
     assert len(seen) == 1
     sample, env_ids = seen[0]
     assert isinstance(sample, list) and len(sample) == 3
@@ -77,13 +77,13 @@ def test_choice_sampler_notifies_listeners():
 
 
 def test_sequential_sampler_notifies_listeners_with_live_and_replayed_items():
-    sampler = SequentialSampler()
+    sampler = SequentialSampler(["x", "y", "z"])
     notified_samples: list = []
     sampler.add_listener(lambda sample, env_ids: notified_samples.append((sample, env_ids)))
-    sampler.sample(num_samples=2, choices=["x", "y", "z"], start_index=0, env_ids=[4, 5])
+    sampler.sample(num_samples=2, start_index=0, env_ids=[4, 5])
     # A live draw from start index 2 would return "z".
     sampler.set_replay_sampler(lambda _count, _env_ids: ["x"])
-    sampler.sample(num_samples=1, choices=["x", "y", "z"], start_index=2)
+    sampler.sample(num_samples=1, start_index=2)
     assert notified_samples == [(["x", "y"], [4, 5]), (["x"], None)]
 
 
