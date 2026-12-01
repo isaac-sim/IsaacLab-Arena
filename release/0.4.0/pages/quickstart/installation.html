@@ -581,16 +581,27 @@
 or from source inside a Docker container.</p>
 <section id="supported-systems">
 <h2>Supported Systems<a class="headerlink" href="#supported-systems" title="Link to this heading">#</a></h2>
-<p>Isaac Lab Arena runs on Isaac Sim <code class="docutils literal notranslate"><span class="pre">6.0.1</span></code> and Isaac Lab <code class="docutils literal notranslate"><span class="pre">3.0.0</span></code>.
+<p>Isaac Lab Arena runs on Isaac Sim <code class="docutils literal notranslate"><span class="pre">6.2.0</span></code> and Isaac Lab <code class="docutils literal notranslate"><span class="pre">3.0.0</span></code>.
 The dependencies are installed automatically by either workflow below.
 Hardware requirements for Isaac Lab Arena are shared with Isaac Sim, and are detailed in
-<a class="reference external" href="https://docs.isaacsim.omniverse.nvidia.com/6.0.0/installation/requirements.html">Isaac Sim Requirements</a>.</p>
+<a class="reference external" href="https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html">Isaac Sim Requirements</a>.</p>
+<p>Isaac Lab Arena requires NVIDIA driver 580 or newer, because it uses PyTorch built for CUDA 13.0.</p>
 </section>
 <section id="native-uv-developer-setup">
 <h2>Native uv developer setup<a class="headerlink" href="#native-uv-developer-setup" title="Link to this heading">#</a></h2>
 <p>Isaac Lab Arena can be installed natively with <a class="reference external" href="https://docs.astral.sh/uv/">uv</a>;
 the committed lockfile pins the complete environment. Isaac Lab is installed
 editable from the <code class="docutils literal notranslate"><span class="pre">submodules/IsaacLab</span></code> checkout.</p>
+<p>Install the prerequisites:</p>
+<ul>
+<li><p><a class="reference external" href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and Git.</p></li>
+<li><p>CMake and a C++ toolchain. <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span></code> builds some dependencies from source, such as
+<code class="docutils literal notranslate"><span class="pre">egl-probe</span></code>, and fails with <code class="docutils literal notranslate"><span class="pre">CMake</span> <span class="pre">must</span> <span class="pre">be</span> <span class="pre">installed</span></code> without them. On Ubuntu:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>build-essential<span class="w"> </span>cmake
+</pre></div>
+</div>
+</li>
+</ul>
 <p>Clone the repository:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>clone<span class="w"> </span>--branch<span class="w"> </span>release/0.4.0<span class="w"> </span>--recurse-submodules<span class="w"> </span>git@github.com:isaac-sim/IsaacLab-Arena.git
 <span class="nb">cd</span><span class="w"> </span>IsaacLab-Arena
@@ -636,6 +647,11 @@ see <a class="reference internal" href="arena_env.html"><span class="doc">First 
 <p>Isaac Lab Arena supports installation from source inside a Docker container.
 Future versions of Isaac Lab Arena will support a larger range of
 installation options.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The Arena image is about 60 GB. Before the first build, make sure the drive that holds
+Docker’s data (<code class="docutils literal notranslate"><span class="pre">/var/lib/docker</span></code> by default) has room for the image and the build cache.</p>
+</div>
 <ol class="arabic simple">
 <li><p><strong>Clone the repository and initialize submodules:</strong></p></li>
 </ol>

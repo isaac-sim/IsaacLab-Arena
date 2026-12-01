@@ -167,7 +167,7 @@ success rate over three episodes, with ``sugar_box`` as the lone outright failur
 despite the object being moved in every episode. Performance is strong but not
 uniform, consistent with the broader picture that VLA models are improving but
 not yet fully robust under zero-shot distribution shift. See
-`[robolab] <https://gitlab-master.nvidia.com/xuningy/robolab/-/blob/main/docs/analysis.md>`_
+`[robolab] <https://research.nvidia.com/labs/srl/projects/robolab/leaderboard.html>`_
 for a cross-model comparison.
 
 Viewing rollouts as an HTML report

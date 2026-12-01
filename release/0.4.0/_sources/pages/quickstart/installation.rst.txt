@@ -7,10 +7,12 @@ or from source inside a Docker container.
 Supported Systems
 -----------------
 
-Isaac Lab Arena runs on Isaac Sim ``6.0.1`` and Isaac Lab ``3.0.0``.
+Isaac Lab Arena runs on Isaac Sim ``6.2.0`` and Isaac Lab ``3.0.0``.
 The dependencies are installed automatically by either workflow below.
 Hardware requirements for Isaac Lab Arena are shared with Isaac Sim, and are detailed in
-`Isaac Sim Requirements <https://docs.isaacsim.omniverse.nvidia.com/6.0.0/installation/requirements.html>`_.
+`Isaac Sim Requirements <https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html>`_.
+
+Isaac Lab Arena requires NVIDIA driver 580 or newer, because it uses PyTorch built for CUDA 13.0.
 
 
 Native uv developer setup
@@ -19,6 +21,16 @@ Native uv developer setup
 Isaac Lab Arena can be installed natively with `uv <https://docs.astral.sh/uv/>`_;
 the committed lockfile pins the complete environment. Isaac Lab is installed
 editable from the ``submodules/IsaacLab`` checkout.
+
+Install the prerequisites:
+
+- `uv <https://docs.astral.sh/uv/getting-started/installation/>`__ and Git.
+- CMake and a C++ toolchain. ``uv sync`` builds some dependencies from source, such as
+  ``egl-probe``, and fails with ``CMake must be installed`` without them. On Ubuntu:
+
+  .. code-block:: bash
+
+      sudo apt-get install -y build-essential cmake
 
 Clone the repository:
 
@@ -78,6 +90,10 @@ Installation via Docker
 Isaac Lab Arena supports installation from source inside a Docker container.
 Future versions of Isaac Lab Arena will support a larger range of
 installation options.
+
+.. note::
+   The Arena image is about 60 GB. Before the first build, make sure the drive that holds
+   Docker's data (``/var/lib/docker`` by default) has room for the image and the build cache.
 
 
 1. **Clone the repository and initialize submodules:**
