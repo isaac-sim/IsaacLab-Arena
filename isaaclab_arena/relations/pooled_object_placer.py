@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import math
 import torch
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
@@ -20,6 +21,45 @@ from isaaclab_arena.utils.timer import Timer
 if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
     from isaaclab_arena.relations.placement_asset import PlaceableAsset
+
+
+REFILL_EXPECTED_VALID_PER_LAYOUT = 1.5
+"""Valid candidates a refill expects to find for each layout it needs, at the valid rate of the fill's first batch.
+
+Every refill pays the fixed cost of a solve, so it solves more candidates per layout than the first batch when the
+first batch found few valid ones, and avoids a second refill."""
+
+MAX_REFILL_ATTEMPTS_PER_LAYOUT = 128
+"""Most candidates a refill solves for each layout it needs."""
+
+REFILL_CANDIDATE_BUDGET_PER_LAYOUT = 10
+"""Candidates per pool layout that one refill may solve in total, which is ObjectPlacerParams's former default
+``max_placement_attempts``. It bounds a refill that needs many layouts, such as one for a scene no layout satisfies,
+while the few envs left short by earlier refills can solve many more candidates each."""
+
+
+def refill_attempts_per_layout(
+    first_batch_valid_rate: float,
+    first_batch_attempts: int,
+    previous_refill_attempts: int | None,
+    num_layouts_needed: int,
+    candidate_budget: int,
+) -> int:
+    """Return the candidates a refill solves for each layout it needs.
+
+    Args:
+        first_batch_valid_rate: Fraction of the fill's first batch that was valid.
+        first_batch_attempts: Candidates per layout of the first batch, the least a refill solves.
+        previous_refill_attempts: Candidates per layout of the fill's previous refill, or None for the first refill.
+            An env still short after it solves at least twice as many.
+        num_layouts_needed: Layouts the refill has to find over all envs that are short.
+        candidate_budget: Most candidates the refill may solve.
+    """
+    wanted = math.ceil(REFILL_EXPECTED_VALID_PER_LAYOUT / max(first_batch_valid_rate, 1e-3))
+    if previous_refill_attempts is not None:
+        wanted = max(wanted, 2 * previous_refill_attempts)
+    affordable = candidate_budget // max(num_layouts_needed, 1)
+    return max(first_batch_attempts, min(MAX_REFILL_ATTEMPTS_PER_LAYOUT, wanted, affordable))
 
 
 class PlacementPoolFillError(RuntimeError):
@@ -159,6 +199,7 @@ class PooledObjectPlacer:
     def _solve_and_store(self, num_layouts: int) -> None:
         """Solve and store layouts until every env has target_num_layouts_per_env unread layouts.
 
+        The first batch solves candidates for every env; each later batch only for the envs that are still short.
         Bounded by max_pool_fill_batches; raises if the target cannot be met.
         """
         self._discard_consumed_layouts()
@@ -166,15 +207,31 @@ class PooledObjectPlacer:
         target_num_layouts_per_env = max(1, (num_layouts + self._num_envs - 1) // self._num_envs)
         max_solve_batches = self._placer.params.max_pool_fill_batches
 
+        refill_attempts: int | None = None
         for batch_idx in range(max_solve_batches):
-            max_missing = target_num_layouts_per_env - min(self._available_per_env())
+            missing_per_env = [target_num_layouts_per_env - available for available in self._available_per_env()]
+            max_missing = max(missing_per_env)
             if max_missing <= 0:
                 return
 
+            short_env_ids = [env_id for env_id, missing in enumerate(missing_per_env) if missing > 0]
             batch_size = max_missing * self._num_envs
             allow_fallback = self._allow_best_loss_fallbacks and batch_idx == max_solve_batches - 1
+            attempts_per_layout = self._placer.params.max_placement_attempts
+            if batch_idx > 0:
+                first_batch = self._last_fill_diagnostics.batches[0]
+                refill_attempts = refill_attempts_per_layout(
+                    first_batch.num_valid / max(first_batch.num_candidates, 1),
+                    attempts_per_layout,
+                    refill_attempts,
+                    max_missing * len(short_env_ids),
+                    self._pool_size * REFILL_CANDIDATE_BUDGET_PER_LAYOUT,
+                )
+                attempts_per_layout = refill_attempts
             with Timer("placement"):
-                ranked_results_per_env, layouts_per_env = self._solve_env_ranked_layouts(batch_size)
+                ranked_results_per_env, layouts_per_env = self._solve_env_ranked_layouts(
+                    batch_size, short_env_ids, attempts_per_layout
+                )
             self._last_fill_diagnostics.batches.append(self._placer.last_batch_validation_diagnostics)
             self._store_env_matched_results(
                 ranked_results_per_env,
@@ -193,12 +250,15 @@ class PooledObjectPlacer:
             self._last_fill_diagnostics,
         )
 
-    def _solve_env_ranked_layouts(self, num_layouts: int) -> tuple[list[list[PlacementResult]], int]:
+    def _solve_env_ranked_layouts(
+        self, num_layouts: int, env_ids: list[int] | None = None, attempts_per_layout: int | None = None
+    ) -> tuple[list[list[PlacementResult]], int]:
         """Solve ranked layouts tied to each env's actual object geometry.
 
         Returns ranked candidate lists per real env so the pool can store
         multiple layouts for each env without treating candidate rows as
-        environments.
+        environments. Envs outside ``env_ids`` (None solves every env) get empty lists. Each env solves
+        ``attempts_per_layout`` candidates per layout, or ``max_placement_attempts`` when None.
         """
         layouts_per_env = max(1, (num_layouts + self._num_envs - 1) // self._num_envs)
         self._prepare_seeded_solve()
@@ -209,6 +269,8 @@ class PooledObjectPlacer:
                 num_envs=self._num_envs,
                 results_per_env=layouts_per_env,
                 collision_objects=self._collision_objects,
+                env_ids=env_ids,
+                attempts_per_result=attempts_per_layout,
             )
 
         return ranked_results_per_env, layouts_per_env

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from isaaclab_arena.relations.object_placer import ObjectPlacer
 from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
 from isaaclab_arena.relations.placement_diagnostics import (
     AggregatedPlacementDiagnostics,
@@ -17,7 +18,12 @@ from isaaclab_arena.relations.placement_diagnostics import (
     Rejection,
     ValidationCheckDiagnostics,
 )
-from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError, PooledObjectPlacer
+from isaaclab_arena.relations.pooled_object_placer import (
+    REFILL_CANDIDATE_BUDGET_PER_LAYOUT,
+    PlacementPoolFillError,
+    PooledObjectPlacer,
+    refill_attempts_per_layout,
+)
 from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
 from isaaclab_arena.relations.relations import IsAnchor, On
 from isaaclab_arena.tests.dummy_object import DummyObject
@@ -87,6 +93,53 @@ def test_pool_diagnostics_describe_only_the_most_recent_fill():
 
     assert pool.last_fill_diagnostics is not first_fill and pool.last_fill_diagnostics.batches
     assert len(first_fill.batches) == num_first_fill_batches
+
+
+def test_a_refill_solves_candidates_only_for_the_envs_that_are_still_short(monkeypatch):
+    """Env 1 gets no layouts from the first batch, so the second batch solves candidates for env 1 alone."""
+    solved_env_ids: list[list[int] | None] = []
+    place_ranked_per_env = ObjectPlacer.place_ranked_per_env
+
+    def drop_env_1_from_the_first_batch(
+        self, objects, num_envs, results_per_env, collision_objects=None, env_ids=None, attempts_per_result=None
+    ):
+        solved_env_ids.append(env_ids)
+        ranked_results_per_env = place_ranked_per_env(
+            self, objects, num_envs, results_per_env, collision_objects, env_ids, attempts_per_result
+        )
+        if len(solved_env_ids) == 1:
+            ranked_results_per_env[1] = []
+        return ranked_results_per_env
+
+    monkeypatch.setattr(ObjectPlacer, "place_ranked_per_env", drop_env_1_from_the_first_batch)
+    pool = PooledObjectPlacer(_desk_and_box(box_width_m=0.2), _placer_params(), pool_size=2 * 3, num_envs=2)
+
+    assert solved_env_ids == [[0, 1], [1]]
+    assert [len(layouts) for layouts in pool.layouts_per_env()] == [3, 3]
+    [first_batch, second_batch] = pool.last_fill_diagnostics.batches
+    attempts_per_layout = refill_attempts_per_layout(
+        first_batch.num_valid / first_batch.num_candidates,
+        _placer_params().max_placement_attempts,
+        None,
+        3,
+        pool.pool_size * REFILL_CANDIDATE_BUDGET_PER_LAYOUT,
+    )
+    assert second_batch.num_candidates == 3 * attempts_per_layout
+
+
+def test_a_refill_sizes_its_candidates_from_the_first_batch_and_the_budget():
+    base_attempts = 2
+    budget = 1000
+    # Few valid candidates in the first batch: more candidates per layout, within the budget.
+    assert refill_attempts_per_layout(0.25, base_attempts, None, 10, budget) == 6
+    assert refill_attempts_per_layout(0.25, base_attempts, None, 500, budget) == 2
+    # A refill that finds nothing valid never solves more than the budget.
+    assert refill_attempts_per_layout(0.0, base_attempts, None, 100, budget) == 10
+    # Envs still short after a refill solve at least twice as many candidates per layout, up to the largest count.
+    assert refill_attempts_per_layout(0.25, base_attempts, 6, 1, budget) == 12
+    assert refill_attempts_per_layout(0.25, base_attempts, 100, 1, budget) == 128
+    # A first batch that found everything valid asks for no more than the first batch's attempts.
+    assert refill_attempts_per_layout(1.0, base_attempts, None, 1, budget) == base_attempts
 
 
 def test_pool_diagnostics_record_fallbacks_and_explain_fill_failures():

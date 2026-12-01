@@ -40,13 +40,19 @@ class PlacementCandidateGenerator:
         candidates_per_env: int,
         generator: torch.Generator | None,
         collision_objects: list[CollisionObject],
+        env_ids: list[int] | None = None,
     ) -> PlacementCandidateBatch:
         """Generate initial layouts with oriented bounds and prepared clutter release heights.
 
         Layouts are grouped by environment and seeded by environment and sample ID.
+
+        Args:
+            env_bboxes: Bounds of every environment, indexed by environment id.
+            env_ids: Environments to generate layouts for, or None for all of ``env_bboxes``.
         """
         candidates = []
-        for env_id, bounds in enumerate(env_bboxes):
+        for env_id in range(len(env_bboxes)) if env_ids is None else env_ids:
+            bounds = env_bboxes[env_id]
             self._validate_alignment_headings(objects, bounds)
             for candidate_id in range(candidates_per_env):
                 if generator is not None:
