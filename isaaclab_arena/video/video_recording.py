@@ -35,6 +35,9 @@ class VideoRecordingCfg:
         return self.record_viewport_video or self.record_camera_video
 
 
+_VIEWPORT_VISUALIZER_HINT = "Omit --viz to record from a headless Kit visualizer, or pass --viz kit."
+
+
 def assert_viz_allows_viewport_recording(visualizers: list[str] | None) -> None:
     """Fail before Isaac Sim starts when ``--viz none`` leaves viewport recording no visualizer to record from.
 
@@ -42,8 +45,8 @@ def assert_viz_allows_viewport_recording(visualizers: list[str] | None) -> None:
         visualizers: The parsed ``--viz`` value: ``[]`` for ``--viz none``, or ``None`` when ``--viz`` is omitted.
     """
     assert visualizers != [], (
-        "--record_viewport_video records from a visualizer, but --viz none disables all visualizers. Omit --viz"
-        " to record from a headless Kit visualizer, or pass --viz kit."
+        "--record_viewport_video records from a visualizer, but --viz none disables all visualizers. "
+        f"{_VIEWPORT_VISUALIZER_HINT}"
     )
 
 
@@ -78,13 +81,12 @@ def _add_viewport_video_recorder(env, video_cfg: VideoRecordingCfg, video_length
     from isaaclab.envs.utils.video_recorder_cfg import VideoRecorderCfg
 
     unwrapped_env = env.unwrapped
-    # 1. Fail now if no active visualizer can capture frames; the recorder would only log the error.
+    # 1. Fail now if no active visualizer can capture frames, for example under --viz rerun; the recorder would
+    #    only log the error.
     visualizers = unwrapped_env.sim.visualizers
-    capture_visualizers = [visualizer for visualizer in visualizers if hasattr(visualizer, "render_rgb_array")]
-    active_visualizer_types = [visualizer.cfg.visualizer_type for visualizer in visualizers]
-    assert capture_visualizers, (
-        f"--record_viewport_video found no visualizer that can capture frames (active: {active_visualizer_types})."
-        " Omit --viz to record from a headless Kit visualizer, or pass --viz kit."
+    assert any(hasattr(visualizer, "render_rgb_array") for visualizer in visualizers), (
+        "--record_viewport_video found no visualizer that can capture frames"
+        f" (active: {[visualizer.cfg.visualizer_type for visualizer in visualizers]}). {_VIEWPORT_VISUALIZER_HINT}"
     )
     # 2. Record one clip as long as the rollout. Isaac Lab's --video declares its recorders on the environment
     #    config instead, but the rollout length is known only after the environment and policy exist. Validate
