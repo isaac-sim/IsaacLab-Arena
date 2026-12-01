@@ -697,29 +697,27 @@ class ExternalTestCube(LibraryObject):
 """
 
 
-def _write_spec_naming_external_assets(tmp_path: Path, python_modules: list[str] | None) -> Path:
-    """Write a module registering a robot and an object, and a spec naming both, as an external package would.
+def _write_spec_naming_external_assets(tmp_path: Path) -> Path:
+    """Write a module registering a robot and an object, and a spec that names both and lists the module.
 
     Args:
         tmp_path: Directory that receives the module and the spec.
-        python_modules: Value written to the spec's ``python_modules``, or None to leave it out.
 
     Returns:
         Path of the written spec YAML.
     """
     (tmp_path / "external_test_assets.py").write_text(_EXTERNAL_ASSETS_MODULE, encoding="utf-8")
     data = _minimal_env_graph_data()
+    data["python_modules"] = ["external_test_assets"]
     data["embodiment"]["registry_name"] = "external_test_franka"
     data["objects"][0]["registry_name"] = "external_test_cube"
-    if python_modules is not None:
-        data["python_modules"] = python_modules
     path = tmp_path / "external_assets_env_graph.yaml"
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return path
 
 
 def test_a_spec_loads_assets_registered_by_its_python_modules(tmp_path):
-    path = _write_spec_naming_external_assets(tmp_path, python_modules=["external_test_assets"])
+    path = _write_spec_naming_external_assets(tmp_path)
 
     result = _load_spec_in_a_fresh_process(path, extra_python_path=tmp_path)
 
@@ -740,7 +738,7 @@ print("CATALOGUE_NAMES=" + ",".join(entry["name"] for entry in catalogue.embodim
 
 
 def test_the_agent_catalogue_leaves_out_assets_registered_by_python_modules(tmp_path):
-    path = _write_spec_naming_external_assets(tmp_path, python_modules=["external_test_assets"])
+    path = _write_spec_naming_external_assets(tmp_path)
 
     result = _load_spec_in_a_fresh_process(path, extra_python_path=tmp_path, script=_CATALOGUE_SCRIPT)
 
