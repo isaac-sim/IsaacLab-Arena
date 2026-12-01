@@ -8,14 +8,12 @@
 from __future__ import annotations
 
 import functools
-import hashlib
 import os
 import tempfile
 from dataclasses import dataclass
-from pathlib import Path
 
-from isaaclab.utils.assets import retrieve_file_path
-from pxr import Gf, Usd, UsdGeom
+from isaaclab.utils.assets import retrieve_file_path, unmirror_file_path
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdUtils
 
 from isaaclab_arena.assets.asset_cache import get_arena_asset_cache_dir
 
@@ -69,8 +67,8 @@ def compose_on_stand_usd(
     """Build a robot+stand USD with stand under the robot base link.
 
     Composes once per unique arguments per process and writes the result to
-    ``~/.cache/isaaclab_arena/usd/robot_on_stand/``, named after a hash of its contents. A composed file is never
-    rewritten, so a run that has it open is not disturbed when another process composes the same robot.
+    ``~/.cache/isaaclab_arena/usd/robot_on_stand/``. The file references the source robot and stand USDs, so another
+    process composing the same robot leaves it untouched and does not disturb a run that has it open.
 
     Args:
         robot: Robot USD path and prim layout under the composed default prim.
@@ -106,37 +104,30 @@ def _compose_on_stand_usd_cached(
     output_basename: str,
     stand_footprint_xy_m: tuple[float, float],
 ) -> str:
+    stage = Usd.Stage.CreateInMemory()
+    root = stage.DefinePrim(robot.root_prim_path, "Xform")
+    robot_resolved = retrieve_file_path(robot.robot_usd_path)
+    root.GetReferences().AddReference(robot_resolved, robot.root_prim_path)
+    stage.SetDefaultPrim(root)
+    _add_stand(stage, robot, stand, stand_height_m, stand_footprint_xy_m)
+
+    # The stage references this process's temporary copies of the robot and stand USDs. Referencing their sources
+    # instead makes every process write the same text, so an existing file is replaced only when a source changed:
+    # Kit reports a replaced layer as changed in every window that has it open.
+    composed_layer = Sdf.Layer.CreateAnonymous(".usda")
+    composed_layer.TransferContent(stage.GetRootLayer())
+    UsdUtils.ModifyAssetPaths(composed_layer, lambda asset_path: unmirror_file_path(asset_path) or asset_path)
+    composed_usda = composed_layer.ExportToString()
+
     cache_root = get_arena_asset_cache_dir().parent / "usd" / _ROBOT_ON_STAND_USD_CACHE_DIR
     cache_root.mkdir(parents=True, exist_ok=True)
     footprint_x_m, footprint_y_m = stand_footprint_xy_m
-
-    with tempfile.NamedTemporaryFile(suffix=".usd", dir=cache_root, delete=False) as tmp_file:
-        tmp_path = Path(tmp_file.name)
-
-    try:
-        stage = Usd.Stage.CreateNew(str(tmp_path))
-        root = stage.DefinePrim(robot.root_prim_path, "Xform")
-        robot_resolved = retrieve_file_path(robot.robot_usd_path)
-        root.GetReferences().AddReference(robot_resolved, robot.root_prim_path)
-        stage.SetDefaultPrim(root)
-
-        _add_stand(stage, robot, stand, stand_height_m, stand_footprint_xy_m)
-        assert stage.GetRootLayer().Save(), f"failed to save composed on-stand USD to {tmp_path}"
-        # The composed layer references per-process copies of the robot and stand USDs, so each process usually
-        # writes different bytes. Naming the file after its contents means an existing file is never replaced:
-        # Kit reports a replaced layer as changed in every window that has it open.
-        content_digest = hashlib.sha256(tmp_path.read_bytes()).hexdigest()[:16]
-        out_path = (
-            cache_root / f"{output_basename}_{stand_height_m}_{footprint_x_m}x{footprint_y_m}_{content_digest}.usd"
-        )
-        if out_path.exists():
-            tmp_path.unlink()
-        else:
-            os.replace(tmp_path, out_path)
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
-
+    out_path = cache_root / f"{output_basename}_{stand_height_m}_{footprint_x_m}x{footprint_y_m}.usda"
+    if not out_path.is_file() or out_path.read_text() != composed_usda:
+        # Write a temporary file and rename it, so out_path never names a half-written file.
+        with tempfile.NamedTemporaryFile("w", suffix=".usda", dir=cache_root, delete=False) as tmp_file:
+            tmp_file.write(composed_usda)
+        os.replace(tmp_file.name, out_path)
     return str(out_path)
 
 
