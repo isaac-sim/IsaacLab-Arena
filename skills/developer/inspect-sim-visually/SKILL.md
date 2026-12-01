@@ -1,6 +1,6 @@
 ---
 name: inspect-sim-visually
-description: Gets images of an Isaac Lab-Arena simulation without desktop screenshots, from the Kit viewer at any angle and from the policy's cameras. Use when you need to visually inspect a scene or a running simulation, or when env.render() gives no image. Do not use for recording evaluation or viewport videos (run-experiment).
+description: Gets images of an Isaac Lab-Arena simulation without desktop screenshots, from the Kit viewer at any angle and from the policy's cameras. Use when you need to visually inspect a scene or a running simulation. Do not use for recording evaluation or viewport videos (run-experiment).
 ---
 
 # Inspect the Simulation Visually
@@ -187,7 +187,6 @@ code, and `sim_helpers.py` adds one-line helpers. One launch serves any number o
 | Red, green and blue arrows in the image | Isaac Lab debug markers for frames such as the goal and the end effector | Hide with `find_arena_env().command_manager.set_debug_vis(False)` and `set_debug_vis(False)` on frame sensors, e.g. `find_arena_env().scene["ee_frame"]` |
 | `AssertionError: The Kit timeline is stopped` | Newton run launched without `--viz kit` | Capture while it steps, or relaunch with `--viz kit` |
 | Run ends with `step_index must advance by exactly one per environment between resets` | Seen once in about a dozen pauses in Arena's progress tracker; not reproduced | Relaunch |
-| `env.render()` returns `None` | Isaac Lab no longer renders `render_mode="rgb_array"` | Use this skill's captures, or `--record_viewport_video` for a video of the default view |
 | `--record_viewport_video` fails with `--viz none disables all visualizers` | The video is recorded from a visualizer | Omit `--viz` to record from a headless Kit visualizer, or pass `--viz kit` |
 | `/isaac-sim/skills/isaac-sim-remote` scripts fail (`isaacsim.core.experimental`) or freeze the sim | Written for the Isaac Sim app, not Isaac Lab | Use `sim_helpers.py` |
 | `outputs/` appears in the repository | `experiment_runner.py` default output directory | Pass `--output_base_dir /tmp/<run>/outputs` |
