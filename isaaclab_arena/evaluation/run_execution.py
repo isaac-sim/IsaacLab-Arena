@@ -34,7 +34,7 @@ from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError
 from isaaclab_arena.relations.runtime.placement_events import get_placement_diagnostics
 from isaaclab_arena.utils.timer import print_timer_stats, reset_timer_stats
 from isaaclab_arena.variations.variations_hydra import overrides_from_dict
-from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport_visualizer, wrap_env_for_video
+from isaaclab_arena.video.video_recording import VideoRecordingCfg, make_registered_env_for_video, wrap_env_for_video
 
 if TYPE_CHECKING:
     import gymnasium as gym
@@ -227,8 +227,7 @@ def _build_environment_from_cfg(
     run_cfg.environment_builder.recorder_dataset_filename = f"dataset_{cfg.name}_rebuild{rebuild_index}"
     arena_builder = build_arena_builder_from_run_cfg(run_cfg, rebuild_index=rebuild_index)
     env_cfg, env_kwargs = arena_builder.build_env_cfg()
-    add_viewport_visualizer(env_cfg, video_cfg)
-    return arena_builder.make_registered(env_cfg, env_kwargs)
+    return make_registered_env_for_video(arena_builder, env_cfg, env_kwargs, video_cfg)
 
 
 def build_arena_builder_from_run_cfg(cfg: ArenaRunCfg, rebuild_index: int = 0) -> ArenaEnvBuilder:

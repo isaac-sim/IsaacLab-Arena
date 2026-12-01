@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport_visualizer, wrap_env_for_video
+from isaaclab_arena.video.video_recording import VideoRecordingCfg, _add_viewport_visualizer, wrap_env_for_video
 
 FRAME = np.full((48, 64, 3), 120, dtype=np.uint8)
 
@@ -41,7 +41,7 @@ def test_add_viewport_visualizer_adds_a_headless_kit_visualizer_without_viz(monk
     _use_visualizer_settings(monkeypatch)
     env_cfg = _env_cfg()
 
-    add_viewport_visualizer(env_cfg, VideoRecordingCfg(record_viewport_video=True))
+    _add_viewport_visualizer(env_cfg, VideoRecordingCfg(record_viewport_video=True))
 
     assert [(cfg.visualizer_type, cfg.headless) for cfg in env_cfg.sim.visualizer_cfgs] == [("kit", True)]
 
@@ -61,7 +61,7 @@ def test_add_viewport_visualizer_keeps_the_selected_visualizers(
     _use_visualizer_settings(monkeypatch, explicit=explicit)
     env_cfg = _env_cfg(visualizer_cfgs)
 
-    add_viewport_visualizer(env_cfg, VideoRecordingCfg(record_viewport_video=record_viewport_video))
+    _add_viewport_visualizer(env_cfg, VideoRecordingCfg(record_viewport_video=record_viewport_video))
 
     assert env_cfg.sim.visualizer_cfgs is visualizer_cfgs
 
@@ -70,7 +70,7 @@ def test_add_viewport_visualizer_rejects_viz_none(monkeypatch):
     _use_visualizer_settings(monkeypatch, explicit=True, disable_all=True)
 
     with pytest.raises(AssertionError, match="--viz none disables all visualizers"):
-        add_viewport_visualizer(_env_cfg(), VideoRecordingCfg(record_viewport_video=True))
+        _add_viewport_visualizer(_env_cfg(), VideoRecordingCfg(record_viewport_video=True))
 
 
 def test_viewport_recording_requires_a_visualizer_that_captures_frames(tmp_path):
