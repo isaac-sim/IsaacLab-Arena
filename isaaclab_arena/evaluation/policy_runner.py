@@ -22,8 +22,8 @@ from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppCont
 from isaaclab_arena.utils.multiprocess import get_local_rank, get_world_size
 from isaaclab_arena.video.video_recording import (
     VideoRecordingCfg,
+    add_viewport_visualizer,
     assert_viz_allows_viewport_recording,
-    make_registered_env_with_viewport_visualizer,
     timestamped_run_dir,
     wrap_env_for_video,
 )
@@ -125,7 +125,9 @@ def main():
             video_base_dir=output_dir,
         )
         env_cfg, env_kwargs = arena_builder.build_env_cfg()
-        env = make_registered_env_with_viewport_visualizer(arena_builder, env_cfg, env_kwargs, video_cfg)
+        if video_cfg.record_viewport_video:
+            add_viewport_visualizer(env_cfg)
+        env = arena_builder.make_registered(env_cfg, env_kwargs)
 
         # Write per-episode results to disk.
         results_path = os.path.join(output_dir, f"episode_results_rank{local_rank}.jsonl")

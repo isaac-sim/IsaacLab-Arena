@@ -50,32 +50,13 @@ def assert_viz_allows_viewport_recording(visualizers: list[str] | None) -> None:
     assert visualizers != [], _VIZ_NONE_MESSAGE
 
 
-def make_registered_env_with_viewport_visualizer(arena_builder, env_cfg, env_kwargs, video_cfg: VideoRecordingCfg):
-    """Make the environment from ``env_cfg``, first adding a visualizer to record the viewport from if needed.
-
-    Without viewport recording this is ``arena_builder.make_registered(env_cfg, env_kwargs)``. Camera recording
-    reads the cameras' observations and needs no visualizer. The simulation creates its visualizers with the
-    environment, so the visualizer goes into ``env_cfg`` before the environment is made.
-
-    Args:
-        arena_builder: Builder that registers and makes the environment.
-        env_cfg: Environment config from ``arena_builder.build_env_cfg()``.
-        env_kwargs: Environment keyword arguments from ``arena_builder.build_env_cfg()``.
-        video_cfg: The video recording configuration struct.
-
-    Returns:
-        The environment.
-    """
-    if video_cfg.record_viewport_video:
-        _add_viewport_visualizer(env_cfg)
-    return arena_builder.make_registered(env_cfg, env_kwargs)
-
-
-def _add_viewport_visualizer(env_cfg) -> None:
+def add_viewport_visualizer(env_cfg) -> None:
     """Add a headless Kit visualizer to ``env_cfg`` to record the viewport from, unless one is selected already.
 
-    Does nothing when ``--viz`` names the visualizers or ``env_cfg`` already configures one. Fails under
-    ``--viz none``, which disables every visualizer.
+    Call it only to record the viewport, before the environment is made: the simulation creates its
+    visualizers with the environment. Camera recording needs no visualizer. Does nothing when ``--viz`` names
+    the visualizers or ``env_cfg`` already configures one. Fails under ``--viz none``, which disables every
+    visualizer.
 
     Args:
         env_cfg: Environment config whose ``sim.visualizer_cfgs`` may be extended in place.
@@ -166,7 +147,7 @@ def wrap_env_for_video(
     """Attach the recorders enabled in ``video_cfg`` to ``env`` and return the env to step.
 
     Returns ``env`` unchanged when no recorder is requested. The viewport recorder needs a visualizer
-    that can capture frames (see ``make_registered_env_with_viewport_visualizer``). ``num_steps`` and ``num_episodes``
+    that can capture frames (see ``add_viewport_visualizer``). ``num_steps`` and ``num_episodes``
     are mutually exclusive and size the viewport video.
 
     Args:
