@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import tempfile
 import torch
 import traceback
 from pathlib import Path
@@ -236,6 +237,8 @@ def _test_recomposing_on_stand_usd_leaves_existing_file_untouched(simulation_app
 
     first_usd = compose_default_droid_on_stand()
     first_mtime_ns = Path(first_usd).stat().st_mtime_ns
+    # The file references the source assets, not this process's local copies of them.
+    assert tempfile.gettempdir() not in Path(first_usd).read_text()
 
     # Clearing the in-process cache makes the next call compose again, as a second process does.
     _compose_on_stand_usd_cached.cache_clear()
