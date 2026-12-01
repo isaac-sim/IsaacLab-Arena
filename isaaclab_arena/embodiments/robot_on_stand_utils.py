@@ -118,22 +118,24 @@ def _compose_on_stand_usd_cached(
     composed_layer = Sdf.Layer.CreateAnonymous(".usda")
     composed_layer.TransferContent(stage.GetRootLayer())
     UsdUtils.ModifyAssetPaths(composed_layer, lambda asset_path: unmirror_file_path(asset_path) or asset_path)
-    composed_usda = composed_layer.ExportToString()
+    composed_usda = composed_layer.ExportToString().encode()
 
     cache_root = get_arena_asset_cache_dir().parent / "usd" / _ROBOT_ON_STAND_USD_CACHE_DIR
     cache_root.mkdir(parents=True, exist_ok=True)
-    content_digest = hashlib.sha256(composed_usda.encode()).hexdigest()[:16]
+    content_digest = hashlib.sha256(composed_usda).hexdigest()[:16]
     out_path = cache_root / f"{output_basename}_{content_digest}.usda"
     if not out_path.exists():
-        # Write a temporary file and rename it, so out_path never names a half-written file.
+        # Write a temporary file and link it into place. out_path never names a half-written file, and the link
+        # fails rather than replacing a file that another process wrote first.
         with tempfile.NamedTemporaryFile(suffix=".usda", dir=cache_root, delete=False) as tmp_file:
             tmp_path = Path(tmp_file.name)
         try:
-            tmp_path.write_text(composed_usda)
-            os.replace(tmp_path, out_path)
-        except Exception:
+            tmp_path.write_bytes(composed_usda)
+            os.link(tmp_path, out_path)
+        except FileExistsError:
+            pass
+        finally:
             tmp_path.unlink(missing_ok=True)
-            raise
     return str(out_path)
 
 
