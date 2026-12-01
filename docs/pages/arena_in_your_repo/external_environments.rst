@@ -17,15 +17,12 @@ table. Copy it into your package, for example as
    :language: python
    :start-at: @dataclass
 
-The factory also uses a custom task, a custom embodiment (``franka_ik_soft``) and two episode recorder
-terms. The same file defines them, and :doc:`external_tasks_and_embodiments` explains them.
+The factory also uses a custom task, embodiment and episode recorder terms from the same file;
+:doc:`external_tasks_and_embodiments` explains them. Replace the task in your copy:
+``SuccessAfterNStepsTask`` counts every episode that runs 50 steps as a success.
 
-Replace the task in your copy. ``SuccessAfterNStepsTask`` only shows how a task is defined: it counts
-every episode that runs 50 steps as a success. Use your own task, or ``NoTask`` for no success check.
-
-To run the environment, pass the factory's class path to ``--external_environment_class_path``. Then give
-the environment name, ``franka_table``, and set config fields as flags, such as ``--object``. For example,
-with a zero-action policy:
+To run it, pass the class path to ``--external_environment_class_path``, then the environment name and
+its config fields as flags. For example, with a zero-action policy:
 
 .. code-block:: bash
 
