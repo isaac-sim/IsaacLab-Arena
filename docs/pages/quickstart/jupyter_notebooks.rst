@@ -67,11 +67,29 @@ or Cursor.
 **Jupyter web UI**
 
 1. Open one of the printed URLs in a browser on the host.
-2. In the top-level folder of the file browser (the repository root, ``/workspaces/isaaclab_arena`` in
-   Docker), select **File > New > Notebook** and choose the **Python 3 (ipykernel)** kernel.
+2. Stay in the top-level folder of the file browser. This is the repository root: your
+   ``IsaacLab-Arena/`` clone in the native ``uv`` runtime, or ``/workspaces/isaaclab_arena`` in Docker.
+   Select **File > New > Notebook** there and choose the **Python 3 (ipykernel)** kernel.
 3. Copy each ``# %%`` block of ``isaaclab_arena/examples/example_env_notebook.py`` into its own cell,
    in order.
 4. Run the cells one at a time. The first cell launches the simulation app; run it only once per kernel.
+
+.. warning::
+
+   Don't create a notebook directly in the ``isaaclab_arena/`` folder. The kernel imports from the
+   notebook's folder first, so ``isaaclab_arena/hydra/`` hides the installed ``hydra`` package, and
+   the example fails with ``ModuleNotFoundError: No module named 'hydra.core'``. Move the notebook to
+   the repository root, shut down its kernel, and open the notebook again from the root so a new
+   kernel starts there. Restarting the kernel keeps the old working directory.
+
+   If the notebook has to stay elsewhere, make its first cell switch to the repository root, and
+   run that cell in a fresh kernel before any other cell:
+
+   .. code-block:: python
+
+      import os
+
+      os.chdir("/path/to/IsaacLab-Arena")  # /workspaces/isaaclab_arena in Docker
 
 **VS Code-based editors**
 
