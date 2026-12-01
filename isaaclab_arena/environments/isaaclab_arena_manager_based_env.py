@@ -44,6 +44,9 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
 
     cfg: IsaacLabArenaManagerBasedRLEnvCfg
 
+    _idle_robot_hold: IdleRobotHold | None = None
+    """Joint-level hold of idle environments' robots, installed with the action manager in load_managers."""
+
     def __init__(
         self,
         cfg: IsaacLabArenaManagerBasedRLEnvCfg,
@@ -56,7 +59,6 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
 
         apply_arena_global_settings()
         self._arena_world: ArenaWorld | None = None
-        self._idle_robot_hold: IdleRobotHold | None = None
         self._progress_tracker: ProgressTracker | None = None
         self._task_progress_step = -1
         self._object_initial_rest_pose_recorder = ObjectInitialRestPoseRecorder(
@@ -177,14 +179,20 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
         # Idle environments (see active_episode_mask) are held at the joint level after every substep's
         # actions, so their discarded actions never move the robot. Lab's step loop calls apply_action on
         # the manager instance, which is the only hook between the action terms and write_data_to_sim.
-        self._idle_robot_hold = IdleRobotHold(self.scene, self.action_manager, self.num_envs, self.device)
-        apply_action = self.action_manager.apply_action
+        # Lab's load_managers creates the action manager; tests that stub it out have no robot to hold.
+        if hasattr(self, "action_manager"):
+            self._idle_robot_hold = IdleRobotHold(self.scene, self.action_manager, self.num_envs, self.device)
+            apply_action = self.action_manager.apply_action
 
-        def apply_action_and_hold_idle_robots() -> None:
-            apply_action()
-            self._idle_robot_hold.apply()
+            def apply_action_and_hold_idle_robots() -> None:
+                apply_action()
+                self._idle_robot_hold.apply()
 
-        self.action_manager.apply_action = apply_action_and_hold_idle_robots
+            self.action_manager.apply_action = apply_action_and_hold_idle_robots
+
+    def _update_idle_robot_hold(self) -> None:
+        if self._idle_robot_hold is not None:
+            self._idle_robot_hold.update(self._active_episode_mask)
 
     def update_task_progress(self) -> None:
         """Advance task progress at most once per control step and publish it in ``extras["progress_tracking"]``."""
@@ -257,7 +265,7 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
             remaining_episode_starts = self._episode_limit - self._started_episode_count
             episode_start_env_ids = episode_start_env_ids[:remaining_episode_starts]
         if len(episode_start_env_ids) == 0:
-            self._idle_robot_hold.update(self._active_episode_mask)
+            self._update_idle_robot_hold()
             return
 
         # Reset-mode variation draws must refer to the episode being started.
@@ -277,7 +285,7 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
             self._progress_tracker.reset(episode_start_env_ids)
         self.episode_recorder_manager.reset(episode_start_env_ids)
         self._object_initial_rest_pose_recorder.reset(episode_start_env_ids)
-        self._idle_robot_hold.update(self._active_episode_mask)
+        self._update_idle_robot_hold()
 
 
 class IsaacLabArenaManagerBasedRLMimicEnv(IsaacLabArenaManagerBasedRLEnv, ManagerBasedRLMimicEnv):
