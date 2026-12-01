@@ -11,7 +11,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from isaaclab_arena.video.video_recording import VideoRecordingCfg, _add_viewport_visualizer, wrap_env_for_video
+from isaaclab_arena.video.video_recording import (
+    VideoRecordingCfg,
+    _add_viewport_visualizer,
+    make_registered_env_with_viewport_visualizer,
+    wrap_env_for_video,
+)
 
 FRAME = np.full((48, 64, 3), 120, dtype=np.uint8)
 
@@ -41,36 +46,53 @@ def test_add_viewport_visualizer_adds_a_headless_kit_visualizer_without_viz(monk
     _use_visualizer_settings(monkeypatch)
     env_cfg = _env_cfg()
 
-    _add_viewport_visualizer(env_cfg, VideoRecordingCfg(record_viewport_video=True))
+    _add_viewport_visualizer(env_cfg)
 
     assert [(cfg.visualizer_type, cfg.headless) for cfg in env_cfg.sim.visualizer_cfgs] == [("kit", True)]
 
 
 @pytest.mark.parametrize(
-    ("record_viewport_video", "explicit", "visualizer_cfgs"),
+    ("explicit", "visualizer_cfgs"),
     [
-        (False, False, None),
-        (True, True, None),
-        (True, False, [SimpleNamespace(visualizer_type="newton_gl")]),
+        (True, None),
+        (False, [SimpleNamespace(visualizer_type="newton_gl")]),
     ],
-    ids=["not_recording", "viz_passed", "visualizer_configured"],
+    ids=["viz_passed", "visualizer_configured"],
 )
-def test_add_viewport_visualizer_keeps_the_selected_visualizers(
-    monkeypatch, record_viewport_video, explicit, visualizer_cfgs
-):
+def test_add_viewport_visualizer_keeps_the_selected_visualizers(monkeypatch, explicit, visualizer_cfgs):
     _use_visualizer_settings(monkeypatch, explicit=explicit)
     env_cfg = _env_cfg(visualizer_cfgs)
 
-    _add_viewport_visualizer(env_cfg, VideoRecordingCfg(record_viewport_video=record_viewport_video))
+    _add_viewport_visualizer(env_cfg)
 
     assert env_cfg.sim.visualizer_cfgs is visualizer_cfgs
+
+
+@pytest.mark.parametrize(
+    "video_cfg",
+    [VideoRecordingCfg(), VideoRecordingCfg(record_camera_video=True)],
+    ids=["no_recording", "camera_recording"],
+)
+def test_make_registered_env_adds_no_visualizer_without_viewport_recording(monkeypatch, video_cfg):
+    # Under --viz none, adding a viewport visualizer would fail, so passing shows the step is skipped.
+    _use_visualizer_settings(monkeypatch, explicit=True, disable_all=True)
+    env_cfg = _env_cfg()
+    env_kwargs = {"seed": 0}
+    made_with = []
+    arena_builder = SimpleNamespace(make_registered=lambda *args: made_with.append(args) or "env")
+
+    env = make_registered_env_with_viewport_visualizer(arena_builder, env_cfg, env_kwargs, video_cfg)
+
+    assert env == "env"
+    assert made_with == [(env_cfg, env_kwargs)]
+    assert env_cfg.sim.visualizer_cfgs is None
 
 
 def test_add_viewport_visualizer_rejects_viz_none(monkeypatch):
     _use_visualizer_settings(monkeypatch, explicit=True, disable_all=True)
 
     with pytest.raises(AssertionError, match="--viz none disables all visualizers"):
-        _add_viewport_visualizer(_env_cfg(), VideoRecordingCfg(record_viewport_video=True))
+        _add_viewport_visualizer(_env_cfg())
 
 
 def test_viewport_recording_requires_a_visualizer_that_captures_frames(tmp_path):
