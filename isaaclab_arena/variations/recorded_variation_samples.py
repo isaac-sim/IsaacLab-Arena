@@ -67,7 +67,7 @@ def load_rebuild_variation_record(
     path = Path(path)
     assert path.suffix.lower() == ".jsonl", f"Recorded variation samples must be loaded from JSONL: {path}"
     build_time_samples: dict[str, Any] = {}
-    build_time_counts = dict.fromkeys(build_time_variation_keys, 0)
+    sample_counts: dict[str, int] = {}
     samples_per_record: list[dict[str, Any]] = []
     placement_samples: list[dict[str, Any] | None] = []
     for record in read_episode_records(path):
@@ -84,24 +84,25 @@ def load_rebuild_variation_record(
         ), "placement must be a mapping when present"
         placement_samples.append(placement_sample)
         for key, value in record_samples.items():
+            sample_counts[key] = sample_counts.get(key, 0) + 1
             if key not in build_time_variation_keys:
                 continue
             if key in build_time_samples:
                 assert value == build_time_samples[key], f"Build-time variation {key!r} changes across episodes"
             else:
                 build_time_samples[key] = value
-            build_time_counts[key] += 1
 
     assert samples_per_record, f"No episode records found in {path}"
     placement_presence = [sample is not None for sample in placement_samples]
     assert not any(placement_presence) or all(
         placement_presence
     ), "Recorded placement must be present in every episode record or none"
-    for key in sorted(build_time_variation_keys):
-        count = build_time_counts[key]
-        assert count == 0 or count == len(
-            samples_per_record
-        ), f"Build-time variation {key!r} is missing from some episode records"
+    for key, count in sorted(sample_counts.items()):
+        phase = "Build-time" if key in build_time_variation_keys else "Run-time"
+        assert count == len(samples_per_record), (
+            f"{phase} variation {key!r} is missing from some episode records: "
+            f"{_missing_variation_locations(path, key, samples_per_record)}"
+        )
 
     episode_records: list[EpisodeVariationRecord] = []
     for record_samples, placement_sample in zip(samples_per_record, placement_samples):
@@ -117,6 +118,19 @@ def load_rebuild_variation_record(
         build_time_samples=build_time_samples,
         episode_records=episode_records,
     )
+
+
+def _missing_variation_locations(path: Path, key: str, samples_per_record: list[dict[str, Any]]) -> str:
+    """Locate missing samples in the source file when formatting a validation error."""
+    # Scan only on failure. Blank lines are skipped by the parser, so record indices are not file line numbers.
+    with path.open(encoding="utf-8") as stream:
+        record_line_numbers = (number for number, line in enumerate(stream, start=1) if line.strip())
+        missing_line_numbers = []
+        for line_number, samples in zip(record_line_numbers, samples_per_record):
+            if key not in samples:
+                missing_line_numbers.append(str(line_number))
+    label = "line" if len(missing_line_numbers) == 1 else "lines"
+    return f"{path}, {label} {', '.join(missing_line_numbers)}"
 
 
 def validate_recorded_variation_sample_keys(

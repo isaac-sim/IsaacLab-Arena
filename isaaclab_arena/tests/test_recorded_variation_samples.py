@@ -138,6 +138,53 @@ def test_loader_rejects_inconsistent_build_time_values(
         )
 
 
+@pytest.mark.parametrize("build_time", [True, False], ids=["build-time", "runtime"])
+@pytest.mark.parametrize(
+    ("missing_indices", "missing_record", "location"),
+    [
+        ([0], {}, "line 2"),
+        ([1], {"variations": {}}, "line 4"),
+        ([2], {"variations": {"other.value": [0.5]}}, "line 7"),
+        ([0, 2], {}, "lines 2, 7"),
+    ],
+)
+def test_missing_variation_reports_file_and_physical_lines(
+    tmp_path, build_time, missing_indices, missing_record, location
+):
+    records = [{"variations": {"asset.value": [0.5], "other.value": [0.5]}} for _ in range(3)]
+    for index in missing_indices:
+        records[index] = missing_record
+    path = tmp_path / "missing_variations.jsonl"
+    # Include leading, whitespace-only and consecutive blank lines to distinguish lines from record indices.
+    path.write_text(f"\n{json.dumps(records[0])}\n \t\n{json.dumps(records[1])}\n\n\n{json.dumps(records[2])}\n")
+    with pytest.raises(AssertionError) as error_info:
+        load_rebuild_variation_record(path, build_time_variation_keys={"asset.value"} if build_time else set())
+
+    phase = "Build-time" if build_time else "Run-time"
+    assert (
+        str(error_info.value)
+        == f"{phase} variation 'asset.value' is missing from some episode records: {path}, {location}"
+    )
+
+
+def test_loader_allows_variations_absent_from_every_record(tmp_path):
+    path = _write_jsonl(tmp_path, [{}, {"variations": {}}])
+    loaded = load_rebuild_variation_record(path, build_time_variation_keys={"asset.build_value"})
+
+    assert loaded.build_time_samples == {}
+    assert [record.runtime_samples for record in loaded.episode_records] == [{}, {}]
+
+
+def test_malformed_json_still_reports_file_and_physical_line(tmp_path):
+    path = tmp_path / "malformed.jsonl"
+    path.write_text('\n{"variations": {}}\n \n{"variations":\n')
+
+    with pytest.raises(AssertionError) as error_info:
+        load_rebuild_variation_record(path, build_time_variation_keys=set())
+
+    assert f"{path}, line 4:" in str(error_info.value)
+
+
 def test_duplicate_json_keys_are_rejected(tmp_path: Path) -> None:
     path = tmp_path / "duplicates.jsonl"
     path.write_text('{"variations":{"obj.mass":[1.0],"obj.mass":[2.0]}}\n')
