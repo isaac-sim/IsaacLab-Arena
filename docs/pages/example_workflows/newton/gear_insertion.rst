@@ -119,7 +119,6 @@ Choose the tab for your input device.
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
            --viz kit \
-           --enable_cameras \
            --teleop_device keyboard \
            --num_demos 1 \
            --num_success_steps 1 \
@@ -137,7 +136,6 @@ Choose the tab for your input device.
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
            --viz kit \
-           --enable_cameras \
            --teleop_device spacemouse \
            --num_demos 1 \
            --num_success_steps 1 \
@@ -158,8 +156,9 @@ The script exits after saving ``--num_demos`` successful demonstrations. Increas
 
 .. note::
 
-   Saving a long demonstration can take a few minutes. The Isaac Sim window may appear unresponsive
-   while writing the HDF5 file. Force-quitting at this point can lose the recording.
+   The Isaac Sim window may pause while writing the HDF5 file. Wait for the terminal to confirm
+   that the demonstration was saved before closing the window. Force quitting while the HDF5 file
+   is being written can lose the recording.
 
 The recording options used here are:
 
