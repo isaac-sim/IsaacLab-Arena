@@ -50,13 +50,17 @@ def add_viewport_visualizer(env_cfg, video_cfg: VideoRecordingCfg) -> None:
         return
     from isaaclab.app.settings_manager import get_settings_manager
 
+    # These steps follow Isaac Lab's --video setup (_resolve_video_source in isaaclab_rl).
+    # 1. --viz none disables every visualizer, so there is nothing to record from.
     settings = get_settings_manager()
     assert not settings.get("/isaaclab/visualizer/disable_all"), (
         "--record_viewport_video records from a visualizer, but --viz none disables all visualizers. Omit --viz"
         " to record from a headless Kit visualizer, or pass --viz kit."
     )
+    # 2. --viz names the visualizers to create; the recorder uses the first one that can capture frames.
     if settings.get("/isaaclab/visualizer/explicit"):
         return
+    # 3. A visualizer that the environment config already declares is used as it is.
     visualizer_cfgs = env_cfg.sim.visualizer_cfgs
     if visualizer_cfgs is None:
         visualizer_cfgs = []
@@ -64,6 +68,7 @@ def add_viewport_visualizer(env_cfg, video_cfg: VideoRecordingCfg) -> None:
         visualizer_cfgs = [visualizer_cfgs]
     if any(getattr(cfg, "visualizer_type", None) is not None for cfg in visualizer_cfgs):
         return
+    # 4. Otherwise add a headless Kit visualizer, which renders frames without opening a window.
     from isaaclab_visualizers.kit import KitVisualizerCfg
 
     env_cfg.sim.visualizer_cfgs = [*visualizer_cfgs, KitVisualizerCfg(headless=True)]
@@ -80,6 +85,7 @@ def _add_viewport_video_recorder(env, video_cfg: VideoRecordingCfg, video_length
     from isaaclab.envs.utils.video_recorder_cfg import VideoRecorderCfg
 
     unwrapped_env = env.unwrapped
+    # 1. Fail now if no active visualizer can capture frames; the recorder would only log the error.
     visualizers = unwrapped_env.sim.visualizers
     capture_visualizers = [visualizer for visualizer in visualizers if hasattr(visualizer, "render_rgb_array")]
     active_visualizer_types = [visualizer.cfg.visualizer_type for visualizer in visualizers]
@@ -87,12 +93,15 @@ def _add_viewport_video_recorder(env, video_cfg: VideoRecordingCfg, video_length
         f"--record_viewport_video found no visualizer that can capture frames (active: {active_visualizer_types})."
         " Omit --viz to record from a headless Kit visualizer, or pass --viz kit."
     )
+    # 2. Record one clip as long as the rollout. Isaac Lab's --video declares its recorders on the environment
+    #    config instead, but the rollout length is known only after the environment and policy exist.
     recorder_cfg = VideoRecorderCfg(
         source="visualizer",
         output_dir=video_cfg.video_base_dir,
         output_filename_prefix=video_cfg.viewport_name_prefix,
         video_length=video_length,
     )
+    # 3. The environment steps every recorder in video_recorders and writes the clip when it closes.
     unwrapped_env.video_recorders.append(VideoRecorder(recorder_cfg, unwrapped_env))
 
 
