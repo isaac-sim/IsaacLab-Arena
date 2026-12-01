@@ -462,7 +462,7 @@ def test_mixed_cosmos_variants_derive_per_run_server_checkpoints():
     nano_policy = _embedded_experiment(groups[1]["tasks"][0])["runs"]["cosmos3_nano"]["policy"]
     # The serializer writes enums by name; the typed loader accepts the name or the value.
     assert nano_policy["policy_variant"] == CosmosPolicyVariant.NANO.name
-    assert nano_policy["open_loop_horizon"] == 32
+    assert nano_policy["open_loop_horizon"] is None
 
 
 def test_mixed_pi0_and_gr00t_experiment_fans_out_per_run_servers():

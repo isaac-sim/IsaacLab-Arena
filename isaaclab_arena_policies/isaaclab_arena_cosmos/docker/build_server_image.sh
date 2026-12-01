@@ -22,10 +22,11 @@ NGC_PATH="${NGC_NAMESPACE}/${IMAGE_REF}"
 # Policy checkpoints baked into the image at build time, so the server needs no network access or
 # HF token at run time. Kept in sync with COSMOS_CHECKPOINT_BY_POLICY_VARIANT in
 # osmo/tasks/cosmos_server_task.py and with run_cosmos_server.sh.
+# Revisions are pinned so that rebuilding the image does not silently change the served models.
 EDGE_CHECKPOINT="nvidia/Cosmos3-Edge-Policy-DROID"
+EDGE_CHECKPOINT_REVISION="a74e848cdfd222ec1ff80bd82d4b07eeb3c78d14"
 EDGE_CHECKPOINT_LOCAL_PATH="/workspace/baked_checkpoint_edge"
 NANO_CHECKPOINT="nvidia/Cosmos3-Nano-Policy-DROID"
-# Pinned so that rebuilding the image does not silently change the served Nano model.
 NANO_CHECKPOINT_REVISION="5e9dd43c3c99d813c512960594bfd7b40678b180"
 NANO_CHECKPOINT_LOCAL_PATH="/workspace/baked_checkpoint_nano"
 
@@ -91,7 +92,7 @@ cat >> "$TMPDIR/Dockerfile" <<DOCKERFILE
 WORKDIR /workspace
 RUN --mount=type=secret,id=hf_token \\
     HF_TOKEN="\$(cat /run/secrets/hf_token)" HF_HUB_ENABLE_HF_TRANSFER=1 \\
-    uv run --frozen --with hf_transfer python -c "from huggingface_hub import snapshot_download; snapshot_download('${EDGE_CHECKPOINT}', local_dir='${EDGE_CHECKPOINT_LOCAL_PATH}')"
+    uv run --frozen --with hf_transfer python -c "from huggingface_hub import snapshot_download; snapshot_download('${EDGE_CHECKPOINT}', revision='${EDGE_CHECKPOINT_REVISION}', local_dir='${EDGE_CHECKPOINT_LOCAL_PATH}')"
 RUN --mount=type=secret,id=hf_token \\
     HF_TOKEN="\$(cat /run/secrets/hf_token)" HF_HUB_ENABLE_HF_TRANSFER=1 \\
     uv run --frozen --with hf_transfer python -c "from huggingface_hub import snapshot_download; snapshot_download('${NANO_CHECKPOINT}', revision='${NANO_CHECKPOINT_REVISION}', local_dir='${NANO_CHECKPOINT_LOCAL_PATH}')"

@@ -43,20 +43,11 @@ class CosmosServerTaskCfg(TaskCfg):
     image: str = "nvcr.io/nvstaging/isaac-amr/isaaclab_arena:cosmos_server"
     """Cosmos server image (built by isaaclab_arena_policies/isaaclab_arena_cosmos/docker/build_server_image.sh)."""
 
-    checkpoint: str = COSMOS_CHECKPOINT_BY_POLICY_VARIANT[CosmosPolicyVariant.EDGE]
-    """Checkpoint directory the server serves, baked into the image at build time (see build_server_image.sh)."""
+    policy_variant: CosmosPolicyVariant = CosmosPolicyVariant.EDGE
+    """Client policy variant; selects the served checkpoint and its prompt format."""
 
-    format_prompt_as_json: bool | None = COSMOS_FORMAT_PROMPT_AS_JSON_BY_POLICY_VARIANT[CosmosPolicyVariant.EDGE]
-    """Whether the server wraps the instruction in a structured JSON prompt, or None to use the server default."""
-
-    @classmethod
-    def for_policy_variant(cls, policy_variant: CosmosPolicyVariant) -> CosmosServerTaskCfg:
-        """Build the default server deployment for a client ``policy_variant``."""
-        policy_variant = CosmosPolicyVariant(policy_variant)
-        return cls(
-            checkpoint=COSMOS_CHECKPOINT_BY_POLICY_VARIANT[policy_variant],
-            format_prompt_as_json=COSMOS_FORMAT_PROMPT_AS_JSON_BY_POLICY_VARIANT[policy_variant],
-        )
+    def __post_init__(self) -> None:
+        self.policy_variant = CosmosPolicyVariant(self.policy_variant)
 
 
 @register_server_task
@@ -70,7 +61,7 @@ class CosmosServerTask(PolicyServerTask):
     def task_cfg_for_policy(cls, policy_cfg: PolicyCfg) -> CosmosServerTaskCfg:
         """Derive the served checkpoint and prompt format from the client policy variant."""
         assert isinstance(policy_cfg, CosmosRemotePolicyCfg)
-        return cls.task_cfg_type.for_policy_variant(policy_cfg.policy_variant)
+        return cls.task_cfg_type(policy_variant=policy_cfg.policy_variant)
 
     def __init__(
         self,
@@ -96,11 +87,12 @@ class CosmosServerTask(PolicyServerTask):
             "-m",
             "cosmos_framework.scripts.action_policy_server_robolab",
             "--checkpoint_path",
-            self.task_cfg.checkpoint,
+            COSMOS_CHECKPOINT_BY_POLICY_VARIANT[self.task_cfg.policy_variant],
             "--port",
             str(POLICY_SERVER_PORT),
         ]
-        if self.task_cfg.format_prompt_as_json is not None:
-            serve_args += ["--format-prompt-as-json", str(self.task_cfg.format_prompt_as_json)]
+        format_prompt_as_json = COSMOS_FORMAT_PROMPT_AS_JSON_BY_POLICY_VARIANT[self.task_cfg.policy_variant]
+        if format_prompt_as_json is not None:
+            serve_args += ["--format-prompt-as-json", str(format_prompt_as_json)]
         serve_command = shlex.join(serve_args)
         return f"set -euxo pipefail\nnvidia-smi\nexec {serve_command}\n"

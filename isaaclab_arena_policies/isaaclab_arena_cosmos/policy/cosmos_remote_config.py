@@ -71,6 +71,10 @@ class CosmosRemotePolicyCfg(PolicyCfg):
             self.policy_variant in valid_variants
         ), f"Cosmos policy_variant must be one of {valid_variants}, got {self.policy_variant!r}"
         self.policy_variant = CosmosPolicyVariant(self.policy_variant)
-        if self.open_loop_horizon is None:
-            self.open_loop_horizon = COSMOS_OPEN_LOOP_HORIZON_BY_POLICY_VARIANT[self.policy_variant]
-        assert self.open_loop_horizon > 0, "open_loop_horizon must be positive"
+        assert self.open_loop_horizon is None or self.open_loop_horizon > 0, "open_loop_horizon must be positive"
+
+    def open_loop_horizon_or_variant_default(self) -> int:
+        """Return ``open_loop_horizon``, or the policy variant's default when it is None."""
+        if self.open_loop_horizon is not None:
+            return self.open_loop_horizon
+        return COSMOS_OPEN_LOOP_HORIZON_BY_POLICY_VARIANT[self.policy_variant]
