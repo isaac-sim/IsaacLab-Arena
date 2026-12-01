@@ -513,23 +513,28 @@ def test_build_environment_tolerates_an_environment_without_recorders(monkeypatc
     assert builder.made_with.env_cfg.sim.visualizer_cfgs == []
 
 
-@pytest.mark.parametrize("record_viewport_video", [False, True])
-def test_build_environment_adds_a_visualizer_only_to_record_the_viewport(monkeypatch, tmp_path, record_viewport_video):
+@pytest.mark.parametrize(
+    ("video_cfg", "expected_visualizers"),
+    [
+        (VideoRecordingCfg(), []),
+        (VideoRecordingCfg(record_camera_video=True), []),
+        (VideoRecordingCfg(record_viewport_video=True), [("kit", True)]),
+    ],
+    ids=["no_recording", "camera_recording", "viewport_recording"],
+)
+def test_build_environment_adds_a_visualizer_only_to_record_the_viewport(
+    monkeypatch, tmp_path, video_cfg, expected_visualizers
+):
     import isaaclab.app.settings_manager as settings_manager
 
     # Stand in for a launch without --viz, whatever app this pytest process started.
     monkeypatch.setattr(settings_manager, "get_settings_manager", lambda: SimpleNamespace(get=lambda path: None))
     builder = _builder(monkeypatch, None)
 
-    run_execution._build_environment_from_cfg(
-        _run(), VideoRecordingCfg(record_viewport_video=record_viewport_video), output_dir=tmp_path
-    )
+    run_execution._build_environment_from_cfg(_run(), video_cfg, output_dir=tmp_path)
 
     visualizer_cfgs = builder.made_with.env_cfg.sim.visualizer_cfgs
-    if record_viewport_video:
-        assert [(cfg.visualizer_type, cfg.headless) for cfg in visualizer_cfgs] == [("kit", True)]
-    else:
-        assert visualizer_cfgs == []
+    assert [(cfg.visualizer_type, cfg.headless) for cfg in visualizer_cfgs] == expected_visualizers
 
 
 def test_execute_experiment_writes_one_timings_file_per_run(monkeypatch, tmp_path):
