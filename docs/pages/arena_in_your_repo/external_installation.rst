@@ -1,14 +1,11 @@
 Installing IsaacLab-Arena in Your Repository
 ============================================
 
-The recommended way to consume IsaacLab-Arena from an external project is to include it as an
-**unmodified git submodule** and extend it purely through its registration API — without editing
-any file inside the Arena source tree.
+The recommended way to use IsaacLab-Arena in your own project is to add it as an **unmodified git
+submodule** and extend it through its registration API, without editing Arena's source.
 
-This is the currently recommended integration pattern until IsaacLab-Arena is available as a
-published ``pip`` package, at which point the submodule will be replaced by a simple
-``pip install isaaclab_arena``. The environment and asset extension patterns below will
-remain unchanged.
+Once Arena is published as a ``pip`` package, ``pip install isaaclab_arena`` will replace the
+submodule. The extension patterns below stay the same.
 
 
 Repository Layout
@@ -40,56 +37,29 @@ Add the submodule with:
 Dockerfile
 ----------
 
-Your base image must already have **Isaac Sim** and **Isaac Lab** installed, such as
-``nvcr.io/nvidia/isaac-lab:3.0.0``. Use the Isaac Lab version that Arena pins in its
-``submodules/IsaacLab`` submodule, because Arena's lockfile is resolved against it.
-
-Copy the submodule into the image and install Arena with the script it ships for this. Then copy
-your own package and install it with the companion script:
+Start from an image that has Isaac Sim and Isaac Lab, at the Isaac Lab version that Arena pins in
+``submodules/IsaacLab``. Then install Arena and your package with the scripts that Arena ships:
 
 .. code-block:: dockerfile
 
    FROM nvcr.io/nvidia/isaac-lab:3.0.0
 
-   # Install Arena from its lockfile
+   # Install Arena
    COPY --chown=isaaclab:isaaclab submodules/IsaacLab-Arena /opt/arena
    RUN /opt/arena/docker/external_project/install_arena.sh
 
-   # Install your package after Arena is in place
+   # Install your package
    COPY --chown=isaaclab:isaaclab my_package /workspace/my_package
    RUN /opt/arena/docker/external_project/install_package.sh --editable /workspace/my_package
 
-The base image runs as the non-root user ``isaaclab``, but ``COPY`` writes files as root.
-``--chown`` gives the files to the image's user, so the editable installs can write their package
-metadata. For another base image, look up its user with
-``docker inspect --format '{{.Config.User}}' <image>``.
+``--chown`` gives the files to the image's user, ``isaaclab``, so the installs can write to them. For
+another base image, use the user that ``docker inspect --format '{{.Config.User}}' <image>`` prints.
 
-``install_arena.sh`` installs Arena and its dependencies into the image's Isaac Lab virtual
-environment, at the versions in Arena's ``uv.lock``, and keeps the image's Isaac Sim and Isaac Lab.
-Its options go to `uv sync <https://docs.astral.sh/uv/reference/cli/#uv-sync>`_: ``--group`` adds one
-of Arena's dependency groups and ``--extra`` adds one of its extras. For example,
-``install_arena.sh --group openpi`` also installs the OpenPI policy client.
+To add optional dependencies, pass them to ``install_arena.sh``. For example, ``--group openpi`` adds
+the OpenPI policy client, and ``--extra dev`` adds Arena's development tools.
 
-``install_package.sh`` passes its arguments to ``uv pip install`` and adds Arena's uv settings, so
-your package installs with Arena's version pins and without the packages Arena excludes.
-
-Don't install Arena or your package with a plain ``uv pip install``. It ignores Arena's lockfile and
-uv settings. For Arena, or for a package that depends on ``isaaclab_arena``, it adds the
-``argparse`` backport that Arena excludes, and Arena's scripts then fail with
-``AttributeError: module 'argparse' has no attribute 'BooleanOptionalAction'``.
-
-Installing Arena and your package in separate ``RUN`` steps lets Docker reuse the Arena layer when
-only your package changes.
-
-See Arena's own `Dockerfile
-<https://github.com/isaac-sim/IsaacLab-Arena/blob/main/docker/Dockerfile.isaaclab_arena>`_
-for a complete reference, including Isaac Lab installation and optional GR00T dependencies.
-
-.. note::
-
-   Note that above we have assumed that Arena is being installed inside a Docker container.
-   Of course, if you have an non-Docker environment that satisfies the prerequisites, you can
-   install Arena directly into that environment, without the need for Docker.
+Install your package with ``install_package.sh`` rather than ``uv pip install``. A plain install
+ignores the versions Arena pins and can break Arena's scripts.
 
 
 Build and Run
@@ -101,9 +71,9 @@ Build the image from the root of your repository:
 
    docker build -f docker/Dockerfile -t my_project .
 
-The image has no ``python`` on its ``PATH``. Run Arena's scripts with Isaac Lab's launcher,
-``/workspace/isaaclab/isaaclab.sh -p``, which sets up Isaac Sim before it starts Python. This
-command runs the environment from :doc:`external_environments` with a zero-action policy:
+The image has no ``python`` on its ``PATH``, so run Arena's scripts with Isaac Lab's launcher,
+``isaaclab.sh -p``. For example, to run the environment from :doc:`external_environments` with a
+zero-action policy:
 
 .. code-block:: bash
 
@@ -119,12 +89,7 @@ command runs the environment from :doc:`external_environments` with a zero-actio
      franka_table \
      --object tomato_soup_can
 
-``ACCEPT_EULA=Y`` accepts the Isaac Sim license. ``--entrypoint`` replaces the image's default
-command, which starts an Isaac Sim streaming app, and the arguments after the image name go to the
-launcher.
-
-In an interactive shell, ``python`` is an alias for the launcher, so the ``python`` commands in
-these guides work unchanged:
+For an interactive shell, where ``python`` runs the launcher:
 
 .. code-block:: bash
 
