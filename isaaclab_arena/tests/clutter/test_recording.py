@@ -81,8 +81,8 @@ def _test_recording_writes_complete_layouts(simulation_app, tmp_path):
     arena_env.placer_params.max_placement_attempts = 1
     solve = PooledObjectPlacer._solve_env_ranked_layouts
 
-    def one_layout_per_env(pool, count):
-        ranked, layouts_per_env = solve(pool, count)
+    def one_layout_per_env(pool, count, *args):
+        ranked, layouts_per_env = solve(pool, count, *args)
         return [layouts[:1] for layouts in ranked], layouts_per_env
 
     with patch.object(PooledObjectPlacer, "_solve_env_ranked_layouts", one_layout_per_env):

@@ -124,6 +124,8 @@ class ObjectPlacer:
         num_envs: int,
         results_per_env: int,
         collision_objects: list[CollisionObject] | None = None,
+        env_ids: list[int] | None = None,
+        attempts_per_result: int | None = None,
     ) -> list[list[PlacementResult]]:
         """Return ranked placement candidates per env.
 
@@ -136,11 +138,15 @@ class ObjectPlacer:
         Args:
             collision_objects: Optional fixed background obstacles avoided during
                 placement but never optimized or relation-constrained.
+            env_ids: Envs to solve candidates for, or None for all ``num_envs``. The lists of the other envs
+                are empty, so a refill can solve only the envs that still lack layouts.
+            attempts_per_result: Candidates solved for each requested result, or None for
+                ``params.max_placement_attempts``. Validation stops once an env has ``results_per_env`` valid ones.
         """
         collision_objects = collision_objects or []
         assert results_per_env > 0, f"results_per_env must be positive, got {results_per_env}"
         anchor_objects_set, generator = self._prepare_placement(objects)
-        max_attempts = self.params.max_placement_attempts
+        max_attempts = attempts_per_result or self.params.max_placement_attempts
         ranked_results_per_env = self._place_ranked(
             objects,
             anchor_objects_set,
@@ -149,6 +155,7 @@ class ObjectPlacer:
             attempts_per_result=max_attempts,
             generator=generator,
             collision_objects=collision_objects,
+            env_ids=env_ids,
         )
 
         return [ranked_results[:results_per_env] for ranked_results in ranked_results_per_env]
@@ -210,6 +217,7 @@ class ObjectPlacer:
         attempts_per_result: int,
         generator: torch.Generator | None,
         collision_objects: list[CollisionObject] | None = None,
+        env_ids: list[int] | None = None,
     ) -> list[list[PlacementResult]]:
         """Solve and rank placement candidates per environment.
 
@@ -220,10 +228,10 @@ class ObjectPlacer:
         collision_objects = collision_objects or []
         # Variant assignment fixes the env-to-USD mapping before bbox expansion.
         assign_variants_for_envs(objects, num_envs, placement_seed=self.params.placement_seed)
-        num_candidates = num_envs * candidates_per_env
+        num_candidates = (num_envs if env_ids is None else len(env_ids)) * candidates_per_env
         env_bboxes = build_per_env_bounding_boxes(objects, num_envs).get_bounding_boxes_for_all_envs()
         batch = self._candidate_generator.generate_candidates(
-            objects, anchor_objects_set, env_bboxes, candidates_per_env, generator, collision_objects
+            objects, anchor_objects_set, env_bboxes, candidates_per_env, generator, collision_objects, env_ids
         )
         with Timer("optimize"):
             self._solver.solve_candidates(objects, batch, collision_objects)
@@ -249,8 +257,9 @@ class ObjectPlacer:
                 for candidate in ranked.candidates
             ])
         if self.params.verbose:
-            n_valid = sum(env_results[0].success for env_results in results)
-            print(f"Solved {num_candidates} candidates in one batch: {n_valid}/{num_envs} env(s) valid")
+            solved_results = [env_results for env_results in results if env_results]
+            n_valid = sum(env_results[0].success for env_results in solved_results)
+            print(f"Solved {num_candidates} candidates in one batch: {n_valid}/{len(solved_results)} env(s) valid")
         return results
 
     def _finish_candidate_geometry(
