@@ -365,7 +365,8 @@ class G1PickAndPlaceMimicEnvCfg(MimicEnvCfg):
         self.datagen_config.generation_joint_pos = False
         self.datagen_config.generation_transform_first_robot_pose = False
         self.datagen_config.generation_interpolate_from_last_target_pose = True
-        self.datagen_config.max_num_failures = 25
+        # Keep retrying until the requested number of successful demos is saved.
+        self.datagen_config.max_num_failures = None
         self.datagen_config.seed = 1
         self.datagen_config.use_navigation_controller = True
 
