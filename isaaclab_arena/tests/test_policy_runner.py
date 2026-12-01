@@ -3,6 +3,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import os
+import subprocess
+from pathlib import Path
+
 import pytest
 
 from isaaclab_arena.tests.utils.constants import TestConstants
@@ -10,6 +14,7 @@ from isaaclab_arena.tests.utils.subprocess import run_subprocess
 
 HEADLESS = True
 NUM_STEPS = 2
+VIEWPORT_VIDEO_NUM_STEPS = 5
 
 
 def run_policy_runner(
@@ -98,3 +103,56 @@ def test_zero_action_policy_with_objects(object_name):
         object_name=object_name,
         num_steps=NUM_STEPS,
     )
+
+
+def _viewport_video_policy_runner_args(output_base_dir: Path, extra_args: list[str] | None = None) -> list[str]:
+    """Return a policy runner command that records the viewport of a short zero-action rollout."""
+    return [
+        TestConstants.python_path,
+        f"{TestConstants.evaluation_dir}/policy_runner.py",
+        "--policy_type",
+        "zero_action",
+        "--num_steps",
+        str(VIEWPORT_VIDEO_NUM_STEPS),
+        "--record_viewport_video",
+        "--output_base_dir",
+        str(output_base_dir),
+        *(extra_args or []),
+        "cube_goal_pose",
+    ]
+
+
+@pytest.mark.with_subprocess
+def test_record_viewport_video_writes_a_rendered_mp4(tmp_path):
+    """Without --viz or --enable_cameras, record the viewport from a headless Kit visualizer."""
+    import numpy as np
+
+    import imageio.v2 as imageio
+
+    run_subprocess(_viewport_video_policy_runner_args(tmp_path))
+
+    video_paths = list(tmp_path.rglob("*.mp4"))
+    assert [path.name for path in video_paths] == ["viewport_0000.mp4"]
+    with imageio.get_reader(str(video_paths[0])) as reader:
+        frame_means = [np.asarray(frame).mean() for frame in reader]
+    assert len(frame_means) == VIEWPORT_VIDEO_NUM_STEPS
+    # A frame the renderer did not draw is black.
+    assert frame_means[-1] > 10
+
+
+@pytest.mark.with_subprocess
+def test_record_viewport_video_rejects_viz_none(tmp_path):
+    """--viz none disables every visualizer, so viewport recording fails instead of writing no video."""
+    result = subprocess.run(
+        _viewport_video_policy_runner_args(tmp_path, ["--viz", "none"]),
+        env={**os.environ, "ISAACLAB_ARENA_FORCE_EXIT_ON_COMPLETE": "1"},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=600,
+        start_new_session=True,
+    )
+
+    assert result.returncode != 0
+    assert "--viz none disables all visualizers" in result.stdout + result.stderr
+    assert not list(tmp_path.rglob("*.mp4"))

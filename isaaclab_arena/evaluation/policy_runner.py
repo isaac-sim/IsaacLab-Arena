@@ -23,7 +23,12 @@ from isaaclab_arena.utils.hydra_overrides import assert_hydra_overrides
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
 from isaaclab_arena.utils.multiprocess import get_local_rank, get_world_size
 from isaaclab_arena.utils.timer import Timer
-from isaaclab_arena.video.video_recording import VideoRecordingCfg, timestamped_run_dir, wrap_env_for_video
+from isaaclab_arena.video.video_recording import (
+    VideoRecordingCfg,
+    add_viewport_visualizer,
+    timestamped_run_dir,
+    wrap_env_for_video,
+)
 from isaaclab_arena.visualization.report import build_report, serve_until_ctrl_c
 from isaaclab_arena_environments.cli import get_arena_builder_from_cli, get_isaaclab_arena_environments_cli_parser
 
@@ -162,7 +167,9 @@ def main():
         print(f"[Rank {local_rank}/{world_size}] One Isaac Lab instance per process on cuda:{local_rank}")
 
     # --record_camera_video requires cameras to be enabled at sim startup, before SimulationAppContext.
-    if "--record_camera_video" in unknown:
+    # --record_viewport_video needs the renderer that enabling cameras loads; the full parse below resets
+    # enable_cameras, so the environment gets no cameras unless --enable_cameras is passed.
+    if "--record_camera_video" in unknown or "--record_viewport_video" in unknown:
         args_cli.enable_cameras = True
 
     with SimulationAppContext(args_cli):
@@ -201,7 +208,7 @@ def main():
         if args_cli.record_camera_video:
             args_cli.enable_cameras = True
 
-        # Build scene. Use rgb_array render mode when recording so RecordVideo can grab frames.
+        # Build scene.
         arena_builder = get_arena_builder_from_cli(args_cli, hydra_overrides=hydra_overrides)
 
         output_dir = timestamped_run_dir(args_cli.output_base_dir)
@@ -210,7 +217,10 @@ def main():
             record_camera_video=args_cli.record_camera_video,
             video_base_dir=output_dir,
         )
-        env = arena_builder.make_registered(render_mode=video_cfg.render_mode)
+        env_cfg, env_kwargs = arena_builder.build_env_cfg()
+        # The simulation creates its visualizers with the environment, so add the one to record from first.
+        add_viewport_visualizer(env_cfg, video_cfg)
+        env = arena_builder.make_registered(env_cfg, env_kwargs)
 
         # Write per-episode results to disk.
         results_path = os.path.join(output_dir, f"episode_results_rank{local_rank}.jsonl")

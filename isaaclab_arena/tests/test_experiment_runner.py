@@ -290,6 +290,34 @@ runs:
 
 
 @pytest.mark.with_subprocess
+def test_experiment_runner_records_one_viewport_video_per_rebuild(tmp_path):
+    """Record each rebuild's viewport to its own file, from a headless Kit visualizer."""
+    experiment_config_path = tmp_path / "experiment.yaml"
+    experiment_config_path.write_text(
+        """
+runs:
+  viewport:
+    environment:
+      type: cube_goal_pose
+    policy:
+      type: zero_action
+    rollout_limit:
+      num_steps: 3
+    num_rebuilds: 2
+""",
+        encoding="utf-8",
+    )
+
+    run_experiment_runner(
+        str(experiment_config_path),
+        extra_args=["--experiment_output_directory", str(tmp_path / "output"), "--record_viewport_video"],
+    )
+
+    video_names = sorted(path.name for path in (tmp_path / "output").rglob("*.mp4"))
+    assert video_names == ["viewport-rebuild0_0000.mp4", "viewport-rebuild1_0000.mp4"]
+
+
+@pytest.mark.with_subprocess
 def test_experiment_runner_replays_recorded_variation_samples(tmp_path):
     """Record and replay variation samples through the typed Experiment Runner CLI."""
     source_config_path = (
