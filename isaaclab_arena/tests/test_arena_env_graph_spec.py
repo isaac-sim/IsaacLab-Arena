@@ -611,19 +611,25 @@ print("USD_PATH=" + spec.objects[0].resolve_usd_path())
 """
 
 
-def _load_spec_in_a_fresh_process(path: Path, extra_python_path: Path | None = None) -> subprocess.CompletedProcess:
+def _load_spec_in_a_fresh_process(
+    path: Path, extra_python_path: Path | None = None, script: str = _REPLAY_SCRIPT
+) -> subprocess.CompletedProcess:
     """Load a written spec in a new process, where nothing has been registered by a search.
 
     Args:
         path: Graph spec YAML to load.
         extra_python_path: Directory prepended to ``PYTHONPATH`` in the new process, or None.
+        script: Python source run in the new process, with ``path`` as its only argument.
+
+    Returns:
+        The finished process, with its output captured as text.
     """
     env = None
     if extra_python_path is not None:
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(extra_python_path), env.get("PYTHONPATH")]))
     return subprocess.run(
-        [TestConstants.python_path, "-c", _REPLAY_SCRIPT, str(path)],
+        [TestConstants.python_path, "-c", script, str(path)],
         capture_output=True,
         text=True,
         timeout=600,
@@ -692,7 +698,15 @@ class ExternalTestCube(LibraryObject):
 
 
 def _write_spec_naming_external_assets(tmp_path: Path, python_modules: list[str] | None) -> Path:
-    """Write a module registering a robot and an object, and a spec naming both, as an external package would."""
+    """Write a module registering a robot and an object, and a spec naming both, as an external package would.
+
+    Args:
+        tmp_path: Directory that receives the module and the spec.
+        python_modules: Value written to the spec's ``python_modules``, or None to leave it out.
+
+    Returns:
+        Path of the written spec YAML.
+    """
     (tmp_path / "external_test_assets.py").write_text(_EXTERNAL_ASSETS_MODULE, encoding="utf-8")
     data = _minimal_env_graph_data()
     data["embodiment"]["registry_name"] = "external_test_franka"
@@ -713,14 +727,75 @@ def test_a_spec_loads_assets_registered_by_its_python_modules(tmp_path):
     assert "USD_PATH=external_test_cube.usd" in result.stdout
 
 
-def test_a_spec_naming_unimported_external_assets_points_to_python_modules(tmp_path):
-    path = _write_spec_naming_external_assets(tmp_path, python_modules=None)
+_CATALOGUE_SCRIPT = """
+import sys
 
-    result = _load_spec_in_a_fresh_process(path, extra_python_path=tmp_path)
+from isaaclab_arena.agentic_environment_generation.catalogues import build_asset_catalogue
+from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
 
-    assert result.returncode != 0
-    assert "Unknown asset registry_name 'external_test_franka'" in result.stderr
-    assert "list that module under python_modules" in result.stderr
+ArenaEnvGraphSpec.from_yaml(sys.argv[1])
+catalogue = build_asset_catalogue()
+print("CATALOGUE_NAMES=" + ",".join(entry["name"] for entry in catalogue.embodiments + catalogue.objects))
+"""
+
+
+def test_the_agent_catalogue_leaves_out_assets_registered_by_python_modules(tmp_path):
+    path = _write_spec_naming_external_assets(tmp_path, python_modules=["external_test_assets"])
+
+    result = _load_spec_in_a_fresh_process(path, extra_python_path=tmp_path, script=_CATALOGUE_SCRIPT)
+
+    assert result.returncode == 0, f"building the catalogue failed:\n{result.stderr}"
+    catalogue_line = next(line for line in result.stdout.splitlines() if line.startswith("CATALOGUE_NAMES="))
+    catalogue_names = catalogue_line.removeprefix("CATALOGUE_NAMES=").split(",")
+    assert "franka_ik" in catalogue_names
+    assert "external_test_franka" not in catalogue_names
+    assert "external_test_cube" not in catalogue_names
+
+
+@pytest.mark.parametrize("unknown_name_field", ["embodiment", "task", "relation"])
+def test_from_dict_points_an_unknown_name_to_python_modules(unknown_name_field):
+    data = _minimal_env_graph_data()
+    if unknown_name_field == "embodiment":
+        data["embodiment"]["registry_name"] = "not_a_registered_robot"
+    elif unknown_name_field == "task":
+        data["task"]["subtasks"][0]["kind"] = "NotARegisteredTask"
+    else:
+        data["relations"][0]["kind"] = "not_a_registered_relation"
+
+    with pytest.raises(ValidationError) as from_dict_error:
+        ArenaEnvGraphSpec.from_dict(data)
+    with pytest.raises(ValidationError) as model_validate_error:
+        ArenaEnvGraphSpec.model_validate(data)
+
+    assert any("list that module under python_modules" in note for note in from_dict_error.value.__notes__)
+    # Generated specs are validated with model_validate and cannot set python_modules, so they get no hint.
+    assert not getattr(model_validate_error.value, "__notes__", [])
+
+
+def test_from_dict_gives_no_python_modules_hint_for_other_errors():
+    data = _minimal_env_graph_data()
+    data["relations"][0]["subject"] = "not_a_node"
+
+    with pytest.raises(ValidationError) as exc_info:
+        ArenaEnvGraphSpec.from_dict(data)
+
+    assert not getattr(exc_info.value, "__notes__", [])
+
+
+def test_graph_spec_names_a_python_modules_entry_that_cannot_be_imported():
+    data = _minimal_env_graph_data()
+    data["python_modules"] = ["module_that_no_installed_package_provides"]
+    with pytest.raises(
+        ValidationError, match="python_modules entry 'module_that_no_installed_package_provides' could not be imported"
+    ):
+        ArenaEnvGraphSpec.from_dict(data)
+
+
+def test_graph_spec_rejects_a_relative_python_modules_entry():
+    data = _minimal_env_graph_data()
+    data["python_modules"] = [".robots"]
+    with pytest.raises(ValidationError, match="python_modules entry '.robots' must be an absolute module name"):
+        ArenaEnvGraphSpec.from_dict(data)
 
 
 def test_graph_spec_rejects_python_modules_that_is_not_a_list():
@@ -730,8 +805,8 @@ def test_graph_spec_rejects_python_modules_that_is_not_a_list():
         ArenaEnvGraphSpec.from_dict(data)
 
 
-def test_graph_spec_schema_hides_python_modules():
-    assert "python_modules" not in ArenaEnvGraphSpec.model_json_schema()["properties"]
+def test_graph_spec_schema_lists_python_modules():
+    assert "python_modules" in ArenaEnvGraphSpec.model_json_schema()["properties"]
 
 
 def test_graph_spec_leaves_shipped_envs_out_of_the_debug_view():

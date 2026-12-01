@@ -137,8 +137,9 @@ When addon values depend on the backend, set them in ``_configure_physics_backen
 For per-prim settings in YAML, use the same constructor-parameter pattern to construct
 ``ColliderFrictionCfg`` from the supplied friction value.
 
-Save the ``ContactFranka`` definition in ``my_project/robots.py``. Both examples set contact
-friction to ``1.2`` for this environment:
+Save the ``ContactFranka`` definition in ``my_project/robots.py``, in a package installed in
+Arena's Python environment or on ``PYTHONPATH``. Both examples set contact friction to ``1.2`` for
+this environment:
 
 .. tab-set::
 

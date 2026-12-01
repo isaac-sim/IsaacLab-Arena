@@ -10,9 +10,9 @@ import yaml
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Self
 
-from pydantic import BaseModel, Field, field_validator, model_validator
-from pydantic.json_schema import SkipJsonSchema
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
+from isaaclab_arena.assets.registries import AssetRegistry, ensure_assets_registered
 from isaaclab_arena.environment_spec.arena_env_graph_types import (
     AssetSpec,
     CliOverrideSpec,
@@ -30,6 +30,48 @@ if TYPE_CHECKING:
 
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
 
+_UNREGISTERED_NAME_ERRORS = ("Unknown asset registry_name", "Unknown task kind", "Unknown relation kind")
+"""Error text of the checks that reject an asset, task, or relation name missing from its registry."""
+
+_PYTHON_MODULES_HINT = "If a module in your own package registers a name above, list that module under python_modules."
+
+_asset_names_registered_by_python_modules: set[str] = set()
+"""Asset registry names that were first registered while a spec's ``python_modules`` were imported."""
+
+
+def asset_names_registered_by_python_modules() -> frozenset[str]:
+    """Return the asset registry names that importing a spec's ``python_modules`` registered in this process.
+
+    A spec can name these assets only if it lists the same ``python_modules``; without them it fails to load
+    in a new process.
+    """
+    return frozenset(_asset_names_registered_by_python_modules)
+
+
+def _import_registering_modules(module_names: list[str]) -> None:
+    """Import ``module_names`` after Arena's own assets, recording the asset names the imports register.
+
+    Arena's assets register first, so a module that reuses a built-in registry name cannot claim it.
+
+    Args:
+        module_names: Absolute names of the modules to import.
+    """
+    ensure_assets_registered()
+    asset_names_before = set(AssetRegistry().get_all_keys())
+    for module_name in module_names:
+        assert not module_name.startswith("."), f"python_modules entry '{module_name}' must be an absolute module name"
+        try:
+            importlib.import_module(module_name)
+        except ImportError as exc:
+            raise ValueError(f"python_modules entry '{module_name}' could not be imported: {exc}") from exc
+    _asset_names_registered_by_python_modules.update(set(AssetRegistry().get_all_keys()) - asset_names_before)
+
+
+def _rejects_an_unregistered_name(exc: ValidationError) -> bool:
+    """Return whether ``exc`` includes a failed registry lookup of an asset, task, or relation name."""
+    error_messages = "\n".join(error["msg"] for error in exc.errors())
+    return any(error_text in error_messages for error_text in _UNREGISTERED_NAME_ERRORS)
+
 
 class ArenaEnvGraphSpec(BaseModel):
     """Environment graph spec — the single source of truth for scene layout and tasks."""
@@ -39,8 +81,7 @@ class ArenaEnvGraphSpec(BaseModel):
         default_factory=list,
         description="Labels associated with this environment.",
     )
-    # Hidden from the JSON schema so that generated specs cannot import code.
-    python_modules: SkipJsonSchema[list[str] | None] = Field(
+    python_modules: list[str] | None = Field(
         default=None,
         description=(
             "Python modules to import before the spec is validated, so that assets, tasks, and relations they"
@@ -107,15 +148,22 @@ class ArenaEnvGraphSpec(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _import_python_modules(cls, value: Any) -> Any:
-        """Import the modules listed in ``python_modules`` so their registrations exist before names are checked."""
+        """Import the modules listed in ``python_modules`` so their registrations exist before names are checked.
+
+        Args:
+            value: Raw spec input.
+
+        Returns:
+            ``value``, unchanged.
+        """
         if not isinstance(value, dict):
             return value
         module_names = value.get("python_modules") or []
         assert isinstance(module_names, list) and all(
             isinstance(module_name, str) for module_name in module_names
         ), f"python_modules must be a list of module names, got {module_names!r}"
-        for module_name in module_names:
-            importlib.import_module(module_name)
+        if module_names:
+            _import_registering_modules(module_names)
         return value
 
     # TODO(qianl, 2026-09-22): [env-spec-refactor] Set extra="forbid" on ArenaEnvGraphSpec model and remove this.
@@ -241,8 +289,24 @@ class ArenaEnvGraphSpec(BaseModel):
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
+        """Validate an authored spec mapping, such as a parsed environment YAML.
+
+        When validation rejects an unregistered asset, task, or relation name, the error carries a note
+        pointing to ``python_modules``. Use ``model_validate`` for generated specs, which cannot set it.
+
+        Args:
+            data: Spec mapping to validate.
+
+        Returns:
+            The validated spec.
+        """
         assert isinstance(data, dict), f"Env graph spec must be a dict, got {type(data).__name__}"
-        return cls.model_validate(data)
+        try:
+            return cls.model_validate(data)
+        except ValidationError as exc:
+            if _rejects_an_unregistered_name(exc):
+                exc.add_note(_PYTHON_MODULES_HINT)
+            raise
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to the plain YAML mapping — the inverse of ``from_dict``."""

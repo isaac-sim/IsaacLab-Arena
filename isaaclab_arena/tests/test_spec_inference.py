@@ -199,3 +199,4 @@ def test_infer_drops_python_modules_from_a_generated_spec(spec_inference):
     assert isinstance(spec, ArenaEnvGraphSpec)
     assert spec.python_modules is None
     assert "python_modules" not in inference._schema["properties"]
+    assert "python_modules" not in inference._schema["required"]

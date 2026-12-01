@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any
 
 _YAML_INCLUDE_KEY = "external_yaml"
+_JOINED_LIST_KEYS = frozenset({"python_modules"})
+"""Top-level keys whose lists from several files are joined, keeping each entry once."""
 
 
 def load_env_graph_spec_dict(path: str | Path) -> dict[str, Any]:
@@ -17,7 +19,8 @@ def load_env_graph_spec_dict(path: str | Path) -> dict[str, Any]:
 
     ``external_yaml`` is a file path or a list of file paths, relative to the including file. Only the
     entry YAML may declare ``external_yaml``; included files must not contain a further include (no nesting).
-    The files are merged without overrides, so no value may be defined in more than one file.
+    The files are merged without overrides, so no value may be defined in more than one file. The
+    exception is ``python_modules``: each file's modules are joined into one list.
 
     Args:
         path: Path to the root YAML file.
@@ -71,8 +74,9 @@ def _merge_env_graph_dicts(named_dicts: list[tuple[str, dict[str, Any]]]) -> dic
     """Merge env-graph dicts so that no value is defined by more than one dict.
 
     Dicts merge recursively. Lists whose elements are all dicts with an ``id`` concatenate, and an
-    ``id`` may appear only once. Every other value (scalar, ``null``, any other list) may be defined by
-    only one dict, even if the dicts agree. A conflict fails with the path of the value and the names of both dicts.
+    ``id`` may appear only once. Top-level ``python_modules`` lists join, keeping each module once. Every
+    other value (scalar, ``null``, any other list) may be defined by only one dict, even if the dicts agree.
+    A conflict fails with the path of the value and the names of both dicts.
 
     Args:
         named_dicts: ``(source_name, dict)`` pairs, where ``source_name`` (normally a file path) names the dict
@@ -124,6 +128,8 @@ class _ConflictFreeMerger:
                 self._merge_dict_recurse(source_name, new_value, merged_value, value_path)
             elif _is_id_list(merged_value) and _is_id_list(new_value):
                 self._merge_id_lists(source_name, merged_value, new_value, value_path)
+            elif value_path in _JOINED_LIST_KEYS and isinstance(merged_value, list) and isinstance(new_value, list):
+                _append_missing_entries(merged_value, new_value)
             else:
                 raise ValueError(
                     f"Conflicting env graph spec value at '{value_path}': defined in both "
@@ -156,6 +162,13 @@ class _ConflictFreeMerger:
         elif _is_id_list(value):
             for element in value:
                 self._source_name_by_value_path[f"{value_path}[id={element['id']}]"] = source_name
+
+
+def _append_missing_entries(merged_list: list[Any], new_list: list[Any]) -> None:
+    """Append each entry of ``new_list`` that ``merged_list`` does not already hold, in order."""
+    for entry in new_list:
+        if entry not in merged_list:
+            merged_list.append(entry)
 
 
 def _is_id_list(value: Any) -> bool:
