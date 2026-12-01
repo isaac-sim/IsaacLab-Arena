@@ -235,7 +235,7 @@ def test_variation_cannot_be_both_build_time_and_runtime() -> None:
 
 
 def test_replay_samplers_preserve_output_types() -> None:
-    continuous = UniformSamplerCfg(low=[0.0], high=[0.0]).build()
+    continuous = UniformSamplerCfg(low=[0.0], high=[1.0]).build()
     continuous.set_replay_sampler(lambda _count, _env_ids: [[0.25], [0.75]])
     torch.testing.assert_close(continuous.sample(2), torch.tensor([[0.25], [0.75]]))
 
@@ -324,6 +324,7 @@ def test_replay_scheduler_aligns_placement_with_variations() -> None:
 
 def test_variation_replay_replays_present_variation_and_samples_absent_live() -> None:
     replayed = _RunTimeTestVariation("replayed", live_value=9.0)
+    replayed.apply_cfg(VariationBaseCfg(enabled=True, sampler_cfg=UniformSamplerCfg(low=[0.0], high=[10.0])))
     live = _RunTimeTestVariation("live", live_value=7.0)
     variation_record = RebuildVariationRecord(
         build_time_samples={},
@@ -357,6 +358,7 @@ def test_variation_replay_replays_present_variation_and_samples_absent_live() ->
         (BernoulliSamplerCfg(), [True, 0], AssertionError, "must be booleans"),
         (UniformSamplerCfg(low=[0.0], high=[1.0]), [[0.1], [0.2, 0.3]], ValueError, ""),
         (UniformSamplerCfg(low=[0.0], high=[1.0]), [[0.1, 0.2], [0.3, 0.4]], RuntimeError, "shape"),
+        (UniformSamplerCfg(low=[0.0], high=[1.0]), [[0.1], [1.1]], AssertionError, "within the configured bounds"),
     ],
 )
 def test_replay_validation_checks_all_runtime_values(tmp_path, sampler_cfg, values, error_type, message):
@@ -370,6 +372,7 @@ def test_replay_validation_checks_all_runtime_values(tmp_path, sampler_cfg, valu
 
 def test_replay_validation_does_not_modify_live_sampler():
     variation = _RunTimeTestVariation("value", live_value=0.0)
+    variation.apply_cfg(VariationBaseCfg(enabled=True, sampler_cfg=UniformSamplerCfg(low=[0.0], high=[1.0])))
     variation.configure_at_build_time(seed=5, variation_key="asset.value")
     variation.set_replay_sampler(lambda _count, _env_ids: [[0.75]])
     listener = Mock()
@@ -385,6 +388,14 @@ def test_replay_validation_does_not_modify_live_sampler():
     assert torch.equal(variation._generator.get_state(), generator_state)
     assert torch.equal(torch.random.get_rng_state(), global_state)
     torch.testing.assert_close(variation.sampler.sample(1), torch.tensor([[0.75]]))
+
+
+def test_replay_validation_checks_build_time_bounds(tmp_path):
+    variation = _BuildTimeTestVariation("value", live_value=0.0)
+    path = _write_jsonl(tmp_path, [{"variations": {"asset.value": [0.1]}}])
+
+    with pytest.raises(AssertionError, match="within the configured bounds"):
+        load_validated_variation_record(path, {"asset": [variation]})
 
 
 @pytest.mark.parametrize("hdr_names", [[], ["studio"]])

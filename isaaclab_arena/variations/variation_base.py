@@ -102,14 +102,20 @@ class VariationBase(ABC):
     def validate_replay_samples(self, samples: list[Any]) -> None:
         """Check recorded values without drawing live samples or changing the bound asset.
 
-        Variations whose samplers need additional arguments override this method to supply them.
-
         Args:
             samples: Recorded values for this variation, one per draw.
         """
-        sampler = self.cfg.sampler_cfg.build()
-        sampler.set_replay_sampler(lambda _count, _env_ids: samples)
-        sampler.sample(len(samples))
+        self.sampler.validate_samples(samples, **self.get_sampling_kwargs())
+
+    def get_sampling_kwargs(self) -> dict[str, Any]:
+        """Return arguments shared by sampling and sample validation.
+
+        Variations with per-call constraints, such as categorical choices, override this method.
+
+        Returns:
+            Keyword arguments describing allowed values, excluding sample counts and environment ids.
+        """
+        return {}
 
     def _prepare_at_build_time(self) -> None:
         """Configure prerequisites required before environment construction. Default: no-op.

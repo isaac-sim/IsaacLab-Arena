@@ -30,6 +30,19 @@ class SequentialSampler(SamplerBase, Generic[T]):
     It draws no random numbers, so the generator does not change its items.
     """
 
+    def validate_samples(self, samples: Sequence[T], choices: Sequence[T]) -> None:
+        """Check that every sample belongs to the supplied choices.
+
+        Args:
+            samples: Values to check.
+            choices: Non-empty pool of allowed values.
+        """
+        assert len(choices) >= 1, "SequentialSampler requires a non-empty 'choices' sequence."
+        values_outside_choices = [value for value in samples if value not in choices]
+        assert (
+            not values_outside_choices
+        ), f"Sequential samples {values_outside_choices} must belong to 'choices': {list(choices)}."
+
     def sample(
         self,
         num_samples: int,
@@ -58,10 +71,7 @@ class SequentialSampler(SamplerBase, Generic[T]):
         assert start_index >= 0, f"start_index must be non-negative; got {start_index}."
         replay_samples = self._get_replay_samples(num_samples, env_ids)
         if replay_samples is not None:
-            values_outside_choices = [value for value in replay_samples if value not in choices]
-            assert (
-                not values_outside_choices
-            ), f"Sequential replay samples {values_outside_choices} must belong to 'choices': {list(choices)}."
+            self.validate_samples(replay_samples, choices=choices)
             result = replay_samples
         else:
             result = [choices[(start_index + offset) % len(choices)] for offset in range(num_samples)]

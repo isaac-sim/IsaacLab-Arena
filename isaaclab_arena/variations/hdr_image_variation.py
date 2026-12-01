@@ -57,11 +57,9 @@ class HDRImageVariation(BuildTimeVariationBase):
         super().__init__(cfg=cfg if cfg is not None else HDRImageVariationCfg(), name=name)
         self._light = light
 
-    def validate_replay_samples(self, samples: list[str]) -> None:
-        """Check recorded HDR names against the configured choices without loading an HDR."""
-        sampler = self.cfg.sampler_cfg.build()
-        sampler.set_replay_sampler(lambda _count, _env_ids: samples)
-        sampler.sample(len(samples), choices=self._get_hdr_names())
+    def get_sampling_kwargs(self) -> dict[str, list[str]]:
+        """Return the registered HDR choices for sampling and validation."""
+        return {"choices": self._get_hdr_names()}
 
     def _get_hdr_names(self) -> list[str]:
         """Return the configured HDR choices, checking they are registered."""
@@ -83,9 +81,8 @@ class HDRImageVariation(BuildTimeVariationBase):
         from isaaclab_arena.assets.hdr_image import HDRImage  # noqa: PLC0415
         from isaaclab_arena.assets.registries import HDRImageRegistry  # noqa: PLC0415
 
-        hdr_names = self._get_hdr_names()
         assert self.sampler is not None, "HDRImageVariation: sampler not set."
         # Pass HDR names as the choice sampler's choices.
-        hdr_name = self.sampler.sample(num_samples=1, choices=hdr_names)[0]
+        hdr_name = self.sampler.sample(num_samples=1, **self.get_sampling_kwargs())[0]
         hdr_cls: type[HDRImage] = HDRImageRegistry().get_hdr_by_name(hdr_name)
         self._light.add_hdr(hdr_cls())

@@ -81,17 +81,13 @@ class RigidAssetSelectionVariation(BuildTimeVariationBase):
         self._rebuild_index = rebuild_index
         super().configure_at_build_time(seed, variation_key, rebuild_index)
 
-    def validate_replay_samples(self, samples: list[str]) -> None:
-        """Check recorded asset names against the configured choices without building any assets."""
-        sampler = self.cfg.sampler_cfg.build()
-        sampler.set_replay_sampler(lambda _count, _env_ids: samples)
-        if isinstance(sampler, SequentialSampler):
-            sampler.sample(len(samples), self.cfg.registry_names, start_index=0)
-        else:
-            sampler.sample(len(samples), self.cfg.registry_names)
+    def get_sampling_kwargs(self) -> dict[str, list[str]]:
+        """Return the configured asset choices for sampling and validation."""
+        return {"choices": list(self.cfg.registry_names)}
 
     def _realize_at_build_time(self) -> None:
-        registry_names = list(self.cfg.registry_names)
+        sampling_kwargs = self.get_sampling_kwargs()
+        registry_names = sampling_kwargs["choices"]
         assert registry_names, (
             f"'{self._variation_key}' is enabled but its registry_names is empty. List the registered rigid objects"
             f" to choose from, for example '{self._variation_key}.registry_names=[cracker_box,sugar_box]'."
@@ -109,9 +105,9 @@ class RigidAssetSelectionVariation(BuildTimeVariationBase):
         # The sampler reports the name to the variation recorder and returns the recorded name during replay.
         if isinstance(self.sampler, SequentialSampler):
             # Rebuild k starts at the k-th name, so the rebuilds of a Run take the names in list order.
-            selected_registry_name = self.sampler.sample(1, registry_names, start_index=self._rebuild_index)[0]
+            selected_registry_name = self.sampler.sample(1, **sampling_kwargs, start_index=self._rebuild_index)[0]
         else:
-            selected_registry_name = self.sampler.sample(1, registry_names)[0]
+            selected_registry_name = self.sampler.sample(1, **sampling_kwargs)[0]
         self._rigid_object.set_spawned_asset(selected_registry_name, _build_rigid_object(selected_registry_name))
 
 

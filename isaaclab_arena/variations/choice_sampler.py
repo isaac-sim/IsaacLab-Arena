@@ -27,6 +27,16 @@ class ChoiceSamplerCfg(SamplerBaseCfg):
 class ChoiceSampler(SamplerBase, Generic[T]):
     """Uniform sampler returning items drawn from a per-call ``choices`` sequence."""
 
+    def validate_samples(self, samples: Sequence[T], choices: Sequence[T]) -> None:
+        """Check that every sample belongs to the supplied choices.
+
+        Args:
+            samples: Values to check.
+            choices: Non-empty pool of allowed values.
+        """
+        assert len(choices) >= 1, "ChoiceSampler requires a non-empty 'choices' sequence."
+        assert all(value in choices for value in samples), "Choice samples must belong to 'choices'."
+
     def sample(self, num_samples: int, choices: Sequence[T], env_ids: torch.Tensor | None = None) -> list[T]:
         """Draw ``num_samples`` items from ``choices``.
 
@@ -44,7 +54,7 @@ class ChoiceSampler(SamplerBase, Generic[T]):
         assert len(choices) >= 1, "ChoiceSampler requires a non-empty 'choices' sequence."
         replay_samples = self._get_replay_samples(num_samples, env_ids)
         if replay_samples is not None:
-            assert all(value in choices for value in replay_samples), "Choice replay samples must belong to 'choices'."
+            self.validate_samples(replay_samples, choices=choices)
             result = replay_samples
         else:
             indices = torch.randint(low=0, high=len(choices), size=(num_samples,), generator=self._generator)
