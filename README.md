@@ -87,6 +87,10 @@ See the [documentation overview](https://isaac-sim.github.io/IsaacLab-Arena/rele
 
 **Native developer setup with uv:**
 
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), Git, CMake, and a C++ toolchain first.
+`uv sync` builds some dependencies from source, such as `egl-probe`, and fails without CMake and a compiler.
+On Ubuntu, run `sudo apt-get install -y build-essential cmake`.
+
 ```bash
 # 1. Clone the repository
 git clone --recurse-submodules git@github.com:isaac-sim/IsaacLab-Arena.git
@@ -113,6 +117,8 @@ python isaaclab_arena/evaluation/policy_runner.py \
 > for more details and installation flavors.
 
 **Source install inside Docker:**
+
+The Arena image is about 60 GB. Before the first build, make sure the drive that holds Docker's data has room for the image and the build cache.
 
 ```bash
 # 1. Clone the repository
