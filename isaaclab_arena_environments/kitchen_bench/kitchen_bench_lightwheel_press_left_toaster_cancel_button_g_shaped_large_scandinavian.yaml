@@ -30,6 +30,9 @@ object_references:
   object_type: articulation
   params:
     pressable_joint_name: sideL_button_cancel_joint
+placer_params:
+  reachability_config:
+    include_background_obstacles: true
 relations:
 - kind: is_anchor
   subject: floor

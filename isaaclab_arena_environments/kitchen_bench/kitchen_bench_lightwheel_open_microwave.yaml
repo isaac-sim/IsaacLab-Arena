@@ -26,6 +26,9 @@ object_references:
   object_type: articulation
   params:
     openable_joint_name: microjoint
+placer_params:
+  reachability_config:
+    include_background_obstacles: true
 relations:
 - kind: is_anchor
   subject: floor
