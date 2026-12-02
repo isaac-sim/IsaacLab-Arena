@@ -6,6 +6,7 @@
 """Compare reset camera pixels with rigid and deformable simulation positions."""
 
 import torch
+from functools import cache
 from itertools import product
 
 import pytest
@@ -164,18 +165,24 @@ def _collect_reset_frames(simulation_app, backend, deformable, hard_reset, frame
 @pytest.fixture(scope="module", params=RESET_CASES)
 def reset_pose_frames(request):
     backend, deformable, hard_reset = request.param
-    frames = []
-    result = run_function_with_persistent_simulation_app(
-        _collect_reset_frames,
-        headless=True,
-        enable_cameras=True,
-        backend=backend,
-        deformable=deformable,
-        hard_reset=hard_reset,
-        frames=frames,
-    )
-    assert result
-    return backend, deformable, hard_reset, frames
+
+    # Run simulation work during the test call: the existing shutdown hook
+    # tracks call failures, not fixture setup or teardown failures.
+    @cache
+    def collect_frames():
+        frames = []
+        result = run_function_with_persistent_simulation_app(
+            _collect_reset_frames,
+            headless=True,
+            enable_cameras=True,
+            backend=backend,
+            deformable=deformable,
+            hard_reset=hard_reset,
+            frames=frames,
+        )
+        return result, frames
+
+    return backend, deformable, hard_reset, collect_frames
 
 
 @pytest.mark.with_cameras
@@ -184,7 +191,9 @@ def reset_pose_frames(request):
 )
 def test_camera_frames_show_reset_object_pose(reset_pose_frames, frame_index):
     """Locate the object in the first two observations of the initial and subsequent episodes."""
-    backend, deformable, hard_reset, frames = reset_pose_frames
+    backend, deformable, hard_reset, collect_frames = reset_pose_frames
+    result, frames = collect_frames()
+    assert result, f"Camera frame collection failed: {backend}, deformable={deformable}, hard_reset={hard_reset}"
     if backend == "physx" and frame_index % 2 == 0 and (deformable or frame_index == 0):
         # TODO(qianl, 2026-12-01): Enable these cases when PhysX reset poses render correctly.
         # https://nvbugs.nvidia.com/7183639
