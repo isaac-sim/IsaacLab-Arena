@@ -58,6 +58,8 @@ class CuroboIKSolver:
         max_batch_size: int = 1,
         use_cuda_graph: bool = True,
         debug: bool = False,
+        scene_model: Scene | None = None,
+        locked_joint_positions: dict[str, float] | None = None,
     ) -> None:
         """Build the solver from a cuRobo embodiment config, sim-free.
 
@@ -75,6 +77,8 @@ class CuroboIKSolver:
             max_batch_size: Most poses one ``solve_ik_feasibility`` call may pass; smaller batches are padded to it.
             use_cuda_graph: Replay captured CUDA graphs for the solve, which cuRobo v2 recommends for speed.
             debug: Enable cuRobo/planner debug logging.
+            scene_model: Optional mesh or cuboid scene already expressed in the robot base frame.
+            locked_joint_positions: Override locked joints, for example to solve with a closed gripper.
         """
         self.logger = logging.getLogger("CuroboIKSolver")
         if not self.logger.handlers:
@@ -86,12 +90,16 @@ class CuroboIKSolver:
         self.device_cfg = DeviceCfg(device=self.device, dtype=torch.float32)
 
         self.robot_cfg = load_patched_robot_yaml(curobo_cfg)["robot_cfg"]
+        if locked_joint_positions:
+            locks = self.robot_cfg["kinematics"].setdefault("lock_joints", {})
+            assert set(locked_joint_positions) <= set(locks), "Only existing locked joints may be overridden."
+            locks.update(locked_joint_positions)
         self.hand_link_names = list(curobo_cfg.hand_link_names)
 
         ik_config = InverseKinematicsCfg.create(
             robot=self.robot_cfg,
             # cuRobo only builds a collision checker when given a scene; update_world() fills it per layout.
-            scene_model=Scene(cuboid=[]),
+            scene_model=scene_model if scene_model is not None else Scene(cuboid=[]),
             collision_cache=collision_cache_size or {"cuboid": 150},
             device_cfg=self.device_cfg,
             num_seeds=num_seeds,
@@ -100,6 +108,7 @@ class CuroboIKSolver:
             optimizer_collision_activation_distance=collision_activation_distance,
             max_batch_size=max_batch_size,
             use_cuda_graph=use_cuda_graph,
+            self_collision_check=True,
         )
         self.ik_solver = InverseKinematics(ik_config)
 
