@@ -11,12 +11,14 @@ exercise that boundary without constructing an Isaac Sim environment.
 """
 
 import argparse
+import subprocess
 from dataclasses import fields, is_dataclass
 
 import pytest
 
 from isaaclab_arena.assets.registries import EnvironmentRegistry
 from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg, ArenaEnvironmentFactory
+from isaaclab_arena.tests.utils.constants import TestConstants
 from isaaclab_arena_environments.cli import (
     _environment_cfg_from_cli,
     add_environment_cli_args,
@@ -164,3 +166,19 @@ def test_maple_teleop_device_remains_a_cli_only_option():
 
     assert legacy_arguments.teleop_device == "spacemouse"
     assert "teleop_device" not in {config_field.name for config_field in fields(environment_cfg)}
+
+
+def test_the_removed_external_environment_flag_points_to_arena_plugins():
+    """Passing the removed class-path flag names its replacement instead of rejecting the class path as a name."""
+    script = (
+        "from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser\n"
+        "get_isaaclab_arena_cli_parser().parse_known_args("
+        "['--external_environment_class_path', 'my_package.envs.MyEnvironment', 'my_environment'])\n"
+    )
+
+    # The parser exits on the flag, so it runs in a child process.
+    result = subprocess.run([TestConstants.python_path, "-c", script], capture_output=True, text=True, timeout=600)
+
+    assert result.returncode == 2
+    assert "--external_environment_class_path was removed" in result.stderr
+    assert "isaaclab_arena.plugins entry point" in result.stderr
