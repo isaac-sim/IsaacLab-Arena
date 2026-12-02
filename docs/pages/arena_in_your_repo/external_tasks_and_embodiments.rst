@@ -108,7 +108,7 @@ register them as entry points in the ``isaaclab_arena.plugins`` group of your pa
 .. code-block:: toml
 
    [project.entry-points."isaaclab_arena.plugins"]
-   my_package = "my_package.isaaclab_arena_environments.my_environment_with_task"
+   my_package_task = "my_package.isaaclab_arena_environments.my_environment_with_task"
 
 Then reinstall the package, for example with ``uv pip install --editable my_package``, so that
 its entry points are recorded. A directory on ``PYTHONPATH`` has no package metadata, so it
