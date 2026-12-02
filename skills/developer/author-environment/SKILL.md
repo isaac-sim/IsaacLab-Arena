@@ -141,6 +141,10 @@ design document is required.
   pose and joint-position targets with bounded forces, without a robot policy, checks the task's
   success predicates, and diagnoses why an interaction or success condition fails. Its
   documentation covers recipe and live-command usage, commands and outputs.
+- **Check pickup and placement configurations:**
+  [validate-reachability](../validate-reachability/SKILL.md) searches explicit grasp and goal candidates with
+  cuRobo and live collision meshes, and can render accepted endpoints. This checks sampled configurations;
+  it does not replace physics validation or prove a continuous path.
 - **List environment variations:** `--list_variations` through
   [run-experiment](../../user/run-experiment/SKILL.md). Lists the variations an environment
   declares, without running rollouts.

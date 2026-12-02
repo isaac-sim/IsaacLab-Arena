@@ -45,6 +45,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+reachability = ["python-fcl>=0.7.0.11,<0.8", "trimesh"]
 dev = [
     "jupyter",
     "debugpy",

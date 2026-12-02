@@ -1,0 +1,41 @@
+{
+  "object_name": "cup",
+  "tool_body": "base_link",
+  "finger_pad_patterns": [
+    "/left_inner_finger/.*fingertips",
+    "/right_inner_finger/.*fingertips"
+  ],
+  "grasps": [
+    {
+      "name": "front-oblique-handle",
+      "pose_O_tool": [
+        0.13665443581041625,
+        5.706760949308887e-05,
+        0.09647141802513981,
+        0.2588190451025206,
+        0,
+        -0.9659258262890681,
+        0
+      ],
+      "joint_positions": {
+        "finger_joint": 0.228544,
+        "right_outer_knuckle_joint": 0.228544,
+        "left_inner_finger_joint": -0.228544,
+        "right_inner_finger_joint": 0.228544,
+        "left_inner_finger_knuckle_joint": -0.228544,
+        "right_inner_finger_knuckle_joint": -0.228544
+      }
+    }
+  ],
+  "goal_poses_W": [
+    [
+      5.585,
+      -0.25,
+      1.45,
+      0,
+      0,
+      -0.9770473449349202,
+      0.21302226586820242
+    ]
+  ]
+}
