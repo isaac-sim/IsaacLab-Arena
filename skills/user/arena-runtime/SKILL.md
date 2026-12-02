@@ -1,6 +1,6 @@
 ---
 name: arena-runtime
-description: Selects the ready native uv or Docker runtime of an Isaac Lab-Arena checkout and builds commands that run Arena or Isaac Sim code in it. Use before running an Arena script, simulation, validation, training, or pytest command when the session has not yet established a runtime, when a command fails with `python: command not found` or a missing container, or when deciding whether runtime validation is possible. Do not use for installing or repairing a runtime (setup-arena) or for contributor hooks and image rebuilds (dev-container).
+description: "Selects the ready native uv or Docker runtime of an Isaac Lab-Arena checkout and builds commands that run Arena or Isaac Sim code in it. Use before running an Arena script, simulation, validation, training, or pytest command when the session has not yet established a runtime, when a command fails with `python: command not found` or a missing container, or when deciding whether runtime validation is possible. Do not use for installing or repairing a runtime (setup-arena) or for contributor hooks and image rebuilds (dev-container)."
 allowed-tools: Read Grep Glob Bash(git rev-parse --show-toplevel) Bash(id --user --name) Bash(test -x .venv/bin/python) Bash(env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y .venv/bin/python *) Bash(docker ps *) Bash(docker exec *)
 ---
 
