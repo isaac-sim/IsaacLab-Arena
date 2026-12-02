@@ -50,6 +50,9 @@ Once registered, the class is available in the registry like any other asset cla
 
    obj = asset_registry.get_asset_by_name("my_object")()
 
+To use an asset from your own package in Arena's runners and environment YAML, install the
+package as an :ref:`Arena plugin <arena-plugins>`.
+
 Assets can also be tagged to make them discoverable by category:
 
 .. code-block:: python

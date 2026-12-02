@@ -77,6 +77,10 @@ external environment module and class. The environment name is then specified as
 first non flag argument to the policy runner, and any additional arguments are passed to the
 environment's ``add_cli_args()`` method.
 
+``@register_environment`` registers the factory under its ``name`` when the module is imported. If you
+install your package as an :ref:`Arena plugin <arena-plugins>`, every runner and Experiment finds
+``franka_table`` by name, without ``--external_environment_class_path``.
+
 .. note::
 
     The environment above is actually located in ``isaaclab_arena_examples/external_environments/basic.py``.
