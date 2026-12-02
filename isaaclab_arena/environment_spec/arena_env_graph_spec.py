@@ -9,7 +9,7 @@ import yaml
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Self
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from isaaclab_arena.environment_spec.arena_env_graph_types import (
     AssetSpec,
@@ -27,6 +27,19 @@ if TYPE_CHECKING:
     import argparse
 
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
+
+
+def _rejects_an_unregistered_name(exc: ValidationError) -> bool:
+    """Return whether ``exc`` includes a failed registry lookup of an asset, task, or relation name.
+
+    Args:
+        exc: Validation error raised for a spec.
+    """
+    error_messages = "\n".join(error["msg"] for error in exc.errors())
+    return any(
+        error_text in error_messages
+        for error_text in ("Unknown asset registry_name", "Unknown task kind", "Unknown relation kind")
+    )
 
 
 class ArenaEnvGraphSpec(BaseModel):
@@ -217,8 +230,27 @@ class ArenaEnvGraphSpec(BaseModel):
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
+        """Validate an authored spec mapping, such as a parsed environment YAML.
+
+        When validation rejects an unregistered asset, task, or relation name, the error carries a note
+        pointing to Arena plugins. Generated specs use ``model_validate``, since a model cannot act on the note.
+
+        Args:
+            data: Spec mapping to validate.
+
+        Returns:
+            The validated spec.
+        """
         assert isinstance(data, dict), f"Env graph spec must be a dict, got {type(data).__name__}"
-        return cls.model_validate(data)
+        try:
+            return cls.model_validate(data)
+        except ValidationError as exc:
+            if _rejects_an_unregistered_name(exc):
+                exc.add_note(
+                    "If your own package registers a name above, declare the module that registers it as an"
+                    " isaaclab_arena.plugins entry point and reinstall the package."
+                )
+            raise
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to the plain YAML mapping — the inverse of ``from_dict``."""
