@@ -9,25 +9,16 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from isaaclab_arena.hydra.typed_experiment_loader import build_typed_experiment
+from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 from isaaclab_arena.utils.class_path import import_class_from_path
 
 if TYPE_CHECKING:
     from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg
     from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
     from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
-
-
-def validate_experiment_config_path(experiment_config: str | Path) -> Path:
-    """Return an existing Experiment configuration path with a YAML suffix."""
-    experiment_config_path = Path(experiment_config)
-    assert experiment_config_path.is_file(), f"Experiment config does not exist: '{experiment_config_path}'"
-    assert experiment_config_path.suffix.lower() in {".yaml", ".yml"}, (
-        f"Experiment config must be a YAML file (.yaml or .yml), got '{experiment_config_path}'. "
-        "JSON Experiment configs are no longer supported; write their jobs as Runs in a YAML Experiment."
-    )
-    return experiment_config_path
 
 
 def load_arena_experiment_from_config_file(
@@ -46,14 +37,23 @@ def load_arena_experiment_from_config_file(
     Returns:
         The loaded, typed Experiment configuration with the process device applied.
     """
-    from isaaclab_arena.hydra.typed_experiment_loader import load_arena_experiment_from_yaml
+    return build_arena_experiment_cfg(read_untyped_experiment(experiment_config_path, overrides), device=device)
 
-    path = validate_experiment_config_path(experiment_config_path)
-    experiment_cfg = load_arena_experiment_from_yaml(
-        path,
+
+def build_arena_experiment_cfg(untyped_experiment: dict[str, Any], *, device: str) -> ArenaExperimentCfg:
+    """Build the typed Experiment configuration from the untyped Experiment, and apply the process device.
+
+    Args:
+        untyped_experiment: The untyped Experiment from read_untyped_experiment.
+        device: Process-wide simulation device applied to every Run.
+
+    Returns:
+        The typed Experiment configuration with the process device applied.
+    """
+    experiment_cfg = build_typed_experiment(
+        untyped_experiment,
         environment_cfg_types=_registered_environment_cfg_types(),
         policy_cfg_type_resolver=_resolve_policy_cfg_type_from_name_or_class_path,
-        overrides=overrides,
     )
 
     # TODO(cvolk, 2026-07-09): [typed-config-migration] Make device a process-level

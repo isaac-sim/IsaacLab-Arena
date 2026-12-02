@@ -53,6 +53,12 @@ def test_experiment_cfg_rejects_invalid_named_runs(runs, error):
         ArenaExperimentCfg(runs=runs, name="experiment")
 
 
+@pytest.mark.parametrize("name", [None, 2026, "", "two\nlines", ["a"]])
+def test_experiment_cfg_rejects_a_name_that_is_not_a_single_line_string(name):
+    with pytest.raises(AssertionError, match="Experiment name must be a non-empty single-line string"):
+        ArenaExperimentCfg(runs={"run": _run("run")}, name=name)
+
+
 def test_experiment_cfg_exports_timing_and_resource_usage_kpis_by_default():
     experiment_cfg = ArenaExperimentCfg(runs={"run": _run("run")}, name="experiment")
 

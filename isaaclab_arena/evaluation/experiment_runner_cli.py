@@ -9,7 +9,6 @@ from pathlib import Path
 from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
 from isaaclab_arena.utils.hydra_overrides import assert_hydra_overrides
 
-_DEFAULT_EXPERIMENT_CONFIG_PATH = "isaaclab_arena_environments/experiment_configs/smoke_test_experiment.yaml"
 _DEFAULT_EXPERIMENT_OUTPUT_BASE_DIRECTORY = "outputs"
 
 
@@ -18,12 +17,11 @@ def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--experiment_config",
         type=str,
-        default=_DEFAULT_EXPERIMENT_CONFIG_PATH,
+        default=None,
         help=(
-            "Path to a typed YAML Experiment. "
-            "Use shared.<path>=<value> to change a default for every Run, or "
-            "runs.<name>.<path>=<value> to change one Run. Shared values must already be declared in the YAML; "
-            "Hydra's +, ++, and ~ operators are not supported for them."
+            "Path to a typed YAML Experiment. Use shared.<path>=<value> to change a default for every Run, or "
+            "runs.<name>.<path>=<value> to set a value in one Run; overrides cannot add a Run to the file. "
+            "Without this option, the overrides start from an empty Experiment."
         ),
     )
     parser.add_argument(
