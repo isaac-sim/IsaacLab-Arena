@@ -237,7 +237,14 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
         """Step all environments and report completions only for assigned episodes."""
         active_before_step = self._active_episode_mask.clone()
         self._reset_env_ids = self._reset_env_ids[:0]
-        observations, rewards, terminated, truncated, extras = super().step(action)
+        num_rerenders_on_reset = self.cfg.num_rerenders_on_reset
+        # Avoid reset renders triggered by idle environments once all episodes have been assigned.
+        if self._episode_limit is not None and self._started_episode_count >= self._episode_limit:
+            self.cfg.num_rerenders_on_reset = 0
+        try:
+            observations, rewards, terminated, truncated, extras = super().step(action)
+        finally:
+            self.cfg.num_rerenders_on_reset = num_rerenders_on_reset
         # Report an episode's completion even if its environment became inactive during this step.
         return observations, rewards, terminated & active_before_step, truncated & active_before_step, extras
 
