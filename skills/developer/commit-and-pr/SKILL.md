@@ -11,7 +11,7 @@ Creates commits and PRs that follow Arena's contributor guidelines.
 
 ## Commit
 
-1. Run the `pre-commit-check` skill (or `pre-commit run --all-files` on the host — pre-commit is not installed in the container) until the working tree is clean. Do not commit through hook failures.
+1. Run `pre-commit run --all-files` on the host until the working tree is clean. Do not commit through hook failures.
 2. Stage **specific files** rather than using `git add -A` — this avoids accidentally committing dotfiles, credentials, or large untracked artifacts.
 3. Sign off the commit (per `CONTRIBUTING.md` — Arena currently requires DCO sign-off; the policy is on the books but not yet CI-enforced):
 
