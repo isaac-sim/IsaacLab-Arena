@@ -23,14 +23,11 @@ if TYPE_CHECKING:
 
 
 def ensure_environments_registered():
-    """Trigger registration of all environments in the ``isaaclab_arena_environments`` package.
-
-    Importing the package fires the ``@register_environment`` decorator on each
-    environment module, which handles registration.  The import is cached by
-    Python, so subsequent calls are free. The installed Arena plugins load too,
-    so the environments they register are found.
-    """
+    """Register first-party and externally packaged Arena environments."""
     import isaaclab_arena_environments  # noqa: F401
+    from isaaclab_arena.environments.environment_discovery import load_external_environment_entry_points
+
+    load_external_environment_entry_points()
 
     ensure_assets_registered()
 
