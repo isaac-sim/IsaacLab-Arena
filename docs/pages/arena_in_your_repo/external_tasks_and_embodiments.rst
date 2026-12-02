@@ -17,6 +17,11 @@ every episode that runs a fixed number of steps as a success, so it only shows h
    :language: python
    :pyobject: SuccessAfterNStepsTask
 
+When the module is imported, ``@register_task`` adds the class to the ``TaskRegistry`` under its class
+name. An environment YAML can then name it as a subtask ``kind``, as :ref:`external-environment-yaml`
+shows. The YAML passes its task ``description`` to the constructor as ``task_description``, so a task
+used from YAML must accept that argument.
+
 Defining a Custom Embodiment
 ----------------------------
 
@@ -52,6 +57,45 @@ to ``IsaacLabArenaEnvironment`` as ``episode_recorder_terms``, as :ref:`putting_
 Each episode's line in the episode results holds both values under these names, for example
 ``"object_final_height": 0.12, "object_peak_speed": 0.83``.
 
+.. _arena-plugins:
+
+Registering Your Package as an Arena Plugin
+-------------------------------------------
+
+To make your custom components available to every Arena runner and tool, declare the modules that
+register them as entry points in the ``isaaclab_arena.plugins`` group of your package's
+``pyproject.toml``:
+
+.. code-block:: toml
+
+   [project.entry-points."isaaclab_arena.plugins"]
+   my_package_franka_table = "my_package.isaaclab_arena_environments.franka_table_environment"
+
+Declare the entry points before you install the package with ``install_package.sh``, as shown in
+:doc:`external_installation`. Arena reads plugins from the metadata that the install writes, so
+putting your source folder on ``PYTHONPATH`` is not enough. If you change the entry points later,
+rebuild the image.
+
+Registration decorators such as ``@register_asset`` run only when their module is imported. Arena's
+runners and tools (``experiment_runner.py``, ``policy_runner.py``, ``environment_runner.py``, and
+the review GUI) never import your package on their own. Without a plugin, an environment YAML naming
+``franka_ik_soft`` fails with ``Unknown asset registry_name``, and an Experiment cannot select an
+environment that your package registers.
+
+Arena loads every installed plugin once per process, the first time it looks up a registered
+component, such as an asset, task, relation, policy, or environment. It imports the plugin modules
+in entry-point name order, after its own built-in components. Each entry point must name a module;
+an entry point that names a function or another module attribute is rejected.
+
+Keep these rules in mind when writing a plugin:
+
+* Plugins can load before Isaac Sim starts, so a plugin module must import without a running
+  simulation app, just like Arena's own asset modules.
+* If a plugin registers a name that is already taken, Arena keeps the first registration and prints
+  a warning.
+* If a plugin fails to load, Arena stops with an error whose note names the plugin. To fix this,
+  repair or uninstall the broken package.
+
 .. _putting_it_all_together:
 
 Putting It All Together
@@ -65,4 +109,39 @@ the task and the two episode recorder terms to ``IsaacLabArenaEnvironment``:
    :start-at: task = SuccessAfterNStepsTask(
    :dedent: 8
 
-Run it as shown on the :doc:`previous page <external_environments>`.
+``@register_environment`` registers the factory under its ``name``, ``franka_table``. With your
+package installed as a plugin, an Experiment selects the environment by that name, and the config
+fields set its values. For example, to run it with a zero-action policy, without an Experiment file:
+
+.. code-block:: bash
+
+   python isaaclab_arena/evaluation/experiment_runner.py \
+     runs.franka_table.environment.type=franka_table \
+     runs.franka_table.environment.object=tomato_soup_can \
+     runs.franka_table.policy.type=zero_action \
+     runs.franka_table.rollout_limit.num_steps=50
+
+.. _external-environment-yaml:
+
+The Same Environment in YAML
+----------------------------
+
+An environment YAML names the plugin's components like built-in ones. This YAML,
+``isaaclab_arena_examples/external_environments/franka_table.yaml``, describes the same scene and
+task. It has no episode recorder terms, because they have no YAML form:
+
+.. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table.yaml
+   :language: yaml
+   :start-at: env_name:
+
+``cli_override_specs`` declares an ``object`` value that replaces the object's ``registry_name``,
+like the ``object`` field of the Python config. An Experiment selects the YAML by its path, relative
+to the working directory. For a copy at ``my_package/franka_table.yaml``:
+
+.. code-block:: bash
+
+   python isaaclab_arena/evaluation/experiment_runner.py \
+     runs.franka_table_yaml.environment.type=my_package/franka_table.yaml \
+     runs.franka_table_yaml.environment.object=tomato_soup_can \
+     runs.franka_table_yaml.policy.type=zero_action \
+     runs.franka_table_yaml.rollout_limit.num_steps=50

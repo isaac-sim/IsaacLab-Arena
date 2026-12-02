@@ -4,7 +4,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import importlib.metadata
-import inspect
 import random
 from typing import TYPE_CHECKING, Any
 
@@ -390,22 +389,18 @@ ARENA_PLUGIN_ENTRY_POINT_GROUP = "isaaclab_arena.plugins"
 
 
 def _load_arena_plugins() -> None:
-    """Load every installed ``isaaclab_arena.plugins`` entry point, in name order.
+    """Import the module of every installed ``isaaclab_arena.plugins`` entry point, in name order.
 
-    An entry point names either a module, whose registration decorators run when it is imported, or a
-    ``module:function`` that is called with no arguments. Errors propagate with a note naming the plugin.
+    Importing a module runs its registration decorators. An entry point that names an attribute, such as
+    ``module:function``, is rejected. Errors propagate with a note naming the plugin.
     """
     entry_points = sorted(
         importlib.metadata.entry_points(group=ARENA_PLUGIN_ENTRY_POINT_GROUP), key=lambda entry_point: entry_point.name
     )
     for entry_point in entry_points:
         try:
-            plugin = entry_point.load()
-            assert inspect.ismodule(plugin) or inspect.isfunction(
-                plugin
-            ), f"expected a module or a function, got {type(plugin).__name__}"
-            if inspect.isfunction(plugin):
-                plugin()
+            assert entry_point.attr is None, "an Arena plugin entry point must name a module, not a module attribute"
+            entry_point.load()
         except Exception as exc:
             exc.add_note(f"Raised while loading Arena plugin '{entry_point.name} = {entry_point.value}'.")
             raise

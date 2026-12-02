@@ -38,6 +38,10 @@ class ``ExternalFrankaTableEnvironment`` in ``my_package/isaaclab_arena_environm
 is ``my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment``. Python must be
 able to import the module, for example because your package is installed or on ``PYTHONPATH``.
 
+``@register_environment`` registers the factory under its ``name`` when the module is imported. If you
+install your package as an :ref:`Arena plugin <arena-plugins>`, every runner and Experiment finds
+``franka_table`` by name, without ``--external_environment_class_path``.
+
 .. note::
 
     The example lives in the Arena source tree but is not a built-in environment, so it needs
