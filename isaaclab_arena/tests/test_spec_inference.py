@@ -185,18 +185,3 @@ def test_infer_never_mentions_the_asset_search(spec_inference):
     messages = client.chat.completions.create.call_args.kwargs["messages"]
     assert SIMREADY_USD_OBJECT_REGISTRY_NAME not in messages[0]["content"]
     assert "simready" not in messages[0]["content"].lower()
-
-
-def test_infer_drops_python_modules_from_a_generated_spec(spec_inference):
-    inference, client = spec_inference
-    generated = minimal_spec_dict()
-    # Importing this would raise ModuleNotFoundError, so the spec only validates if the module list is dropped.
-    generated["python_modules"] = ["module_named_by_a_generated_spec"]
-    client.chat.completions.create.return_value = chat_response(content=json.dumps(generated))
-
-    spec, _ = _infer(inference, client)
-
-    assert isinstance(spec, ArenaEnvGraphSpec)
-    assert spec.python_modules is None
-    assert "python_modules" not in inference._schema["properties"]
-    assert "python_modules" not in inference._schema["required"]

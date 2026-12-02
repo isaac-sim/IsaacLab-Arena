@@ -3,6 +3,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import importlib.metadata
+import inspect
 import random
 from typing import TYPE_CHECKING, Any
 
@@ -362,7 +364,10 @@ _registration_in_progress = False
 
 
 def ensure_assets_registered():
-    """Ensure all assets are registered. Call this before accessing the registry."""
+    """Ensure all assets are registered. Call this before accessing the registry.
+
+    Registers Arena's own components first, then loads the installed Arena plugins.
+    """
     global _assets_registered, _registration_in_progress
     if _assets_registered or _registration_in_progress:
         return
@@ -381,6 +386,33 @@ def ensure_assets_registered():
         import isaaclab_arena.relations.relations  # noqa: F401
         import isaaclab_arena.tasks.task_library  # noqa: F401
 
+        _load_arena_plugins()
         _assets_registered = True
     finally:
         _registration_in_progress = False
+
+
+ARENA_PLUGIN_ENTRY_POINT_GROUP = "isaaclab_arena.plugins"
+"""Entry-point group through which an installed package registers its own Arena components."""
+
+
+def _load_arena_plugins() -> None:
+    """Load every installed ``isaaclab_arena.plugins`` entry point, in name order.
+
+    An entry point names either a module, whose registration decorators run when it is imported, or a
+    ``module:function`` that is called with no arguments. Errors propagate with a note naming the plugin.
+    """
+    entry_points = sorted(
+        importlib.metadata.entry_points(group=ARENA_PLUGIN_ENTRY_POINT_GROUP), key=lambda entry_point: entry_point.name
+    )
+    for entry_point in entry_points:
+        try:
+            plugin = entry_point.load()
+            assert inspect.ismodule(plugin) or inspect.isfunction(
+                plugin
+            ), f"expected a module or a function, got {type(plugin).__name__}"
+            if inspect.isfunction(plugin):
+                plugin()
+        except Exception as exc:
+            exc.add_note(f"Raised while loading Arena plugin '{entry_point.name} = {entry_point.value}'.")
+            raise

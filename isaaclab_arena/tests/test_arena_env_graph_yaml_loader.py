@@ -126,16 +126,6 @@ def test_merge_gives_yaml_aliases_independent_copies():
     assert merged["env_cfg_override"] == {"a": {"x": 1, "y": 2}, "b": {"x": 1}}
 
 
-def test_merge_joins_python_modules_keeping_each_module_once():
-    sources = [
-        ("scene.yaml", {"python_modules": ["my_project.scenes", "my_project.objects"]}),
-        ("task.yaml", {"python_modules": ["my_project.objects", "my_project.tasks"]}),
-    ]
-    merged = _merge_env_graph_dicts(sources)
-    assert merged["python_modules"] == ["my_project.scenes", "my_project.objects", "my_project.tasks"]
-    assert sources[0][1]["python_modules"] == ["my_project.scenes", "my_project.objects"]
-
-
 def test_merge_rejects_lists_without_ids():
     sources = [("a.yaml", {"hdr_names": ["x"]}), ("b.yaml", {"hdr_names": ["y"]})]
     with pytest.raises(ValueError, match="'hdr_names'"):

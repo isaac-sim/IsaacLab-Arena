@@ -29,9 +29,6 @@ class SpecInference:
     def __init__(self, inference_backend: InferenceBackend):
         self._inference_backend = inference_backend
         self._schema = build_strict_schema(ArenaEnvGraphSpec)
-        # Validating python_modules imports them, so the schema gives the model no way to write it.
-        self._schema["properties"].pop("python_modules")
-        self._schema["required"].remove("python_modules")
 
     def infer(
         self,
@@ -77,9 +74,6 @@ class SpecInference:
                     retry_label="generate_spec",
                 )
             )
-            # Validating python_modules imports them, so a generated spec must never set it.
-            if isinstance(data, dict):
-                data.pop("python_modules", None)
             try:
                 spec = ArenaEnvGraphSpec.model_validate(data)
                 validation_traces = collect_catalogue_validation_trace(

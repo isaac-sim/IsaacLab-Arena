@@ -611,15 +611,15 @@ print("USD_PATH=" + spec.objects[0].resolve_usd_path())
 """
 
 
-def _load_spec_in_a_fresh_process(
-    path: Path, extra_python_path: Path | None = None, script: str = _REPLAY_SCRIPT
+def _run_in_a_fresh_process(
+    script: str, args: list[str], extra_python_path: Path | None = None
 ) -> subprocess.CompletedProcess:
-    """Load a written spec in a new process, where nothing has been registered by a search.
+    """Run a Python script in a new process, where nothing has been registered by a search or a test.
 
     Args:
-        path: Graph spec YAML to load.
+        script: Python source to run.
+        args: Command-line arguments passed to the script.
         extra_python_path: Directory prepended to ``PYTHONPATH`` in the new process, or None.
-        script: Python source run in the new process, with ``path`` as its only argument.
 
     Returns:
         The finished process, with its output captured as text.
@@ -629,12 +629,25 @@ def _load_spec_in_a_fresh_process(
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(extra_python_path), env.get("PYTHONPATH")]))
     return subprocess.run(
-        [TestConstants.python_path, "-c", script, str(path)],
+        [TestConstants.python_path, "-c", script, *args],
         capture_output=True,
         text=True,
         timeout=600,
         env=env,
     )
+
+
+def _load_spec_in_a_fresh_process(path: Path, extra_python_path: Path | None = None) -> subprocess.CompletedProcess:
+    """Load a written spec in a new process, where nothing has been registered by a search.
+
+    Args:
+        path: Graph spec YAML to load.
+        extra_python_path: Directory prepended to ``PYTHONPATH`` in the new process, or None.
+
+    Returns:
+        The finished process, with its output captured as text.
+    """
+    return _run_in_a_fresh_process(_REPLAY_SCRIPT, [str(path)], extra_python_path)
 
 
 def test_a_searched_simready_object_loads_in_a_fresh_process(tmp_path):
@@ -696,19 +709,58 @@ class ExternalTestCube(LibraryObject):
     object_type = ObjectType.RIGID
 """
 
+# The same assets, registered by a function instead of on import.
+_EXTERNAL_ASSETS_FUNCTION_MODULE = """
+def register_assets():
+    from isaaclab_arena.assets.object_library import LibraryObject
+    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena.assets.register import register_asset
+    from isaaclab_arena.embodiments.franka.franka import FrankaIKEmbodiment
 
-def _write_spec_naming_external_assets(tmp_path: Path) -> Path:
-    """Write a module registering a robot and an object, and a spec that names both and lists the module.
+    @register_asset
+    class ExternalTestFranka(FrankaIKEmbodiment):
+        registry_name = "external_test_franka"
+
+    @register_asset
+    class ExternalTestCube(LibraryObject):
+        registry_name = "external_test_cube"
+        tags = ["object", "graspable"]
+        usd_path = "external_test_cube.usd"
+        object_type = ObjectType.RIGID
+"""
+
+
+def _install_plugin_package(tmp_path: Path, module_source: str, entry_point_value: str) -> None:
+    """Write a module and the installed-package metadata that declares it as an Arena plugin.
+
+    The package counts as installed in a process that has ``tmp_path`` on ``PYTHONPATH``.
 
     Args:
-        tmp_path: Directory that receives the module and the spec.
+        tmp_path: Directory that receives the module and its ``.dist-info`` metadata.
+        module_source: Source of the ``external_test_assets`` module.
+        entry_point_value: The ``isaaclab_arena.plugins`` entry point, a module or ``module:function``.
+    """
+    (tmp_path / "external_test_assets.py").write_text(module_source, encoding="utf-8")
+    dist_info = tmp_path / "external_test_assets-0.1.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: external-test-assets\nVersion: 0.1\n", encoding="utf-8"
+    )
+    (dist_info / "entry_points.txt").write_text(
+        f"[isaaclab_arena.plugins]\nexternal_test_assets = {entry_point_value}\n", encoding="utf-8"
+    )
+
+
+def _write_spec_naming_external_assets(tmp_path: Path) -> Path:
+    """Write a spec that names the robot and the object the external test plugin registers.
+
+    Args:
+        tmp_path: Directory that receives the spec.
 
     Returns:
         Path of the written spec YAML.
     """
-    (tmp_path / "external_test_assets.py").write_text(_EXTERNAL_ASSETS_MODULE, encoding="utf-8")
     data = _minimal_env_graph_data()
-    data["python_modules"] = ["external_test_assets"]
     data["embodiment"]["registry_name"] = "external_test_franka"
     data["objects"][0]["registry_name"] = "external_test_cube"
     path = tmp_path / "external_assets_env_graph.yaml"
@@ -716,7 +768,16 @@ def _write_spec_naming_external_assets(tmp_path: Path) -> Path:
     return path
 
 
-def test_a_spec_loads_assets_registered_by_its_python_modules(tmp_path):
+@pytest.mark.parametrize(
+    "module_source, entry_point_value",
+    [
+        (_EXTERNAL_ASSETS_MODULE, "external_test_assets"),
+        (_EXTERNAL_ASSETS_FUNCTION_MODULE, "external_test_assets:register_assets"),
+    ],
+    ids=["module", "function"],
+)
+def test_a_spec_names_assets_that_an_installed_plugin_registers(tmp_path, module_source, entry_point_value):
+    _install_plugin_package(tmp_path, module_source, entry_point_value)
     path = _write_spec_naming_external_assets(tmp_path)
 
     result = _load_spec_in_a_fresh_process(path, extra_python_path=tmp_path)
@@ -725,33 +786,37 @@ def test_a_spec_loads_assets_registered_by_its_python_modules(tmp_path):
     assert "USD_PATH=external_test_cube.usd" in result.stdout
 
 
-_CATALOGUE_SCRIPT = """
-import sys
+def test_a_plugin_that_fails_to_load_is_named_in_the_error(tmp_path):
+    _install_plugin_package(tmp_path, 'raise RuntimeError("broken test plugin")\n', "external_test_assets")
+    path = _write_spec_naming_external_assets(tmp_path)
 
-from isaaclab_arena.agentic_environment_generation.catalogues import build_asset_catalogue
-from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
+    result = _load_spec_in_a_fresh_process(path, extra_python_path=tmp_path)
 
-ArenaEnvGraphSpec.from_yaml(sys.argv[1])
-catalogue = build_asset_catalogue()
-print("CATALOGUE_NAMES=" + ",".join(entry["name"] for entry in catalogue.embodiments + catalogue.objects))
+    assert result.returncode != 0
+    assert "broken test plugin" in result.stderr
+    assert "Raised while loading Arena plugin 'external_test_assets = external_test_assets'" in result.stderr
+
+
+_ENVIRONMENT_REGISTRATION_SCRIPT = """
+from isaaclab_arena.assets.registries import AssetRegistry
+from isaaclab_arena_environments.cli import ensure_environments_registered
+
+ensure_environments_registered()
+print("PLUGIN_REGISTERED=" + str(AssetRegistry().is_registered("external_test_franka", ensure_loaded=False)))
 """
 
 
-def test_the_agent_catalogue_leaves_out_assets_registered_by_python_modules(tmp_path):
-    path = _write_spec_naming_external_assets(tmp_path)
+def test_environment_registration_loads_installed_plugins(tmp_path):
+    _install_plugin_package(tmp_path, _EXTERNAL_ASSETS_MODULE, "external_test_assets")
 
-    result = _load_spec_in_a_fresh_process(path, extra_python_path=tmp_path, script=_CATALOGUE_SCRIPT)
+    result = _run_in_a_fresh_process(_ENVIRONMENT_REGISTRATION_SCRIPT, [], extra_python_path=tmp_path)
 
-    assert result.returncode == 0, f"building the catalogue failed:\n{result.stderr}"
-    catalogue_line = next(line for line in result.stdout.splitlines() if line.startswith("CATALOGUE_NAMES="))
-    catalogue_names = catalogue_line.removeprefix("CATALOGUE_NAMES=").split(",")
-    assert "franka_ik" in catalogue_names
-    assert "external_test_franka" not in catalogue_names
-    assert "external_test_cube" not in catalogue_names
+    assert result.returncode == 0, f"registering environments failed:\n{result.stderr}"
+    assert "PLUGIN_REGISTERED=True" in result.stdout
 
 
 @pytest.mark.parametrize("unknown_name_field", ["embodiment", "task", "relation"])
-def test_from_dict_points_an_unknown_name_to_python_modules(unknown_name_field):
+def test_from_dict_points_an_unknown_name_to_arena_plugins(unknown_name_field):
     data = _minimal_env_graph_data()
     if unknown_name_field == "embodiment":
         data["embodiment"]["registry_name"] = "not_a_registered_robot"
@@ -765,12 +830,12 @@ def test_from_dict_points_an_unknown_name_to_python_modules(unknown_name_field):
     with pytest.raises(ValidationError) as model_validate_error:
         ArenaEnvGraphSpec.model_validate(data)
 
-    assert any("list that module under python_modules" in note for note in from_dict_error.value.__notes__)
-    # Generated specs are validated with model_validate and cannot set python_modules, so they get no hint.
+    assert any("isaaclab_arena.plugins entry point" in note for note in from_dict_error.value.__notes__)
+    # Generated specs are validated with model_validate, and a model cannot act on the note.
     assert not getattr(model_validate_error.value, "__notes__", [])
 
 
-def test_from_dict_gives_no_python_modules_hint_for_other_errors():
+def test_from_dict_gives_no_plugin_hint_for_other_errors():
     data = _minimal_env_graph_data()
     data["relations"][0]["subject"] = "not_a_node"
 
@@ -778,33 +843,6 @@ def test_from_dict_gives_no_python_modules_hint_for_other_errors():
         ArenaEnvGraphSpec.from_dict(data)
 
     assert not getattr(exc_info.value, "__notes__", [])
-
-
-def test_graph_spec_names_a_python_modules_entry_that_cannot_be_imported():
-    data = _minimal_env_graph_data()
-    data["python_modules"] = ["module_that_no_installed_package_provides"]
-    with pytest.raises(
-        ValidationError, match="python_modules entry 'module_that_no_installed_package_provides' could not be imported"
-    ):
-        ArenaEnvGraphSpec.from_dict(data)
-
-
-def test_graph_spec_rejects_a_relative_python_modules_entry():
-    data = _minimal_env_graph_data()
-    data["python_modules"] = [".robots"]
-    with pytest.raises(ValidationError, match="python_modules entry '.robots' must be an absolute module name"):
-        ArenaEnvGraphSpec.from_dict(data)
-
-
-def test_graph_spec_rejects_python_modules_that_is_not_a_list():
-    data = _minimal_env_graph_data()
-    data["python_modules"] = "my_project.robots"
-    with pytest.raises(ValidationError, match="python_modules must be a list of module names"):
-        ArenaEnvGraphSpec.from_dict(data)
-
-
-def test_graph_spec_schema_lists_python_modules():
-    assert "python_modules" in ArenaEnvGraphSpec.model_json_schema()["properties"]
 
 
 def test_graph_spec_leaves_shipped_envs_out_of_the_debug_view():

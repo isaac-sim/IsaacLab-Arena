@@ -137,21 +137,19 @@ When addon values depend on the backend, set them in ``_configure_physics_backen
 For per-prim settings in YAML, use the same constructor-parameter pattern to construct
 ``ColliderFrictionCfg`` from the supplied friction value.
 
-Save the ``ContactFranka`` definition in ``my_project/robots.py``, in a package installed in
-Arena's Python environment or on ``PYTHONPATH``. Both examples set contact friction to ``1.2`` for
-this environment:
+Save the ``ContactFranka`` definition in ``my_project/robots.py``. Both examples set contact
+friction to ``1.2`` for this environment:
 
 .. tab-set::
 
    .. tab-item:: env.yaml
 
-      List ``my_project.robots`` under ``python_modules`` so its registration runs before the
-      graph is validated, and add this embodiment block to your environment YAML:
+      Install ``my_project`` as an :ref:`Arena plugin <arena-plugins>` with ``my_project.robots``
+      as its entry point, so Arena registers ``contact_franka`` before it loads the graph. Add
+      this embodiment block to your environment YAML:
 
       .. code-block:: yaml
 
-         python_modules:
-         - my_project.robots
          embodiment:
            id: robot
            registry_name: contact_franka

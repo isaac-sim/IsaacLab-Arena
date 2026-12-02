@@ -268,7 +268,6 @@ All external YAML files are merged into one spec under the following rules:
 * Exception: lists of dicts with an ``id`` (such as ``objects:``) are concatenated in file
   order. Each ``id`` may appear only once across all files.
   Other lists, such as ``relations``, may be defined in only one file.
-* Exception: ``python_modules`` lists from all files are joined, keeping each module once.
 * Nested includes are not allowed. An included file cannot declare ``external_yaml`` itself.
 
 **Declared CLI overrides.** ``cli_override_specs`` turns a node into a CLI flag
@@ -283,33 +282,9 @@ with no code change. Below, ``--object`` replaces that node's ``registry_name``:
 Graph specs may also declare ``default_physics_backend`` and ``env_cfg_override``;
 see :doc:`env_cfg_override` and :doc:`physics_backend_selection`.
 
-.. _env-graph-python-modules:
-
 **Assets from your own package.** A spec can name only registered assets, tasks, and relations.
-``python_modules`` lists the modules to import before the spec is validated, so the
-``@register_asset`` decorators in them run first:
-
-.. code-block:: yaml
-
-   python_modules:
-   - my_project.robots
-   - my_project.objects
-   embodiment:
-     id: robot
-     registry_name: contact_franka
-
-Each entry is an absolute module name imported from ``sys.path``, so install your package in
-Arena's Python environment or add its parent directory to ``PYTHONPATH``. The directory of the YAML
-file is not searched. The spec may be loaded before Isaac Sim starts, so each module must import
-without a running simulation app, as Arena's own asset modules do.
-
-Loading the YAML runs these imports, so load environment YAMLs only from sources you trust.
-An import lasts for the rest of the process: in a long-running process such as the review GUI, a
-spec that names these assets still validates after its ``python_modules`` entry is removed, but
-it fails to load in a new process.
-
-The environment generation agent never writes ``python_modules``, and its catalogue leaves out
-the assets they register.
+To name ones that your own package registers, install the package as an
+:ref:`Arena plugin <arena-plugins>`. The YAML needs no extra keys.
 
 **Tags.** ``tags`` is an optional list of labels, such as ``spatial_reasoning``, for
 properties the task does not already describe. Experiment results record them under each

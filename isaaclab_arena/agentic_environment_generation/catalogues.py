@@ -14,7 +14,6 @@ from enum import Enum
 from typing import Any, get_args, get_type_hints
 
 from isaaclab_arena.assets.registries import AssetRegistry, ObjectRelationLibraryRegistry, TaskRegistry
-from isaaclab_arena.environment_spec.arena_env_graph_spec import asset_names_registered_by_python_modules
 from isaaclab_arena.relations.relations import RelationBase
 
 # Keep the default prompt vocabulary limited to the previously tested tasks and relations.
@@ -76,11 +75,7 @@ def build_asset_catalogue(registry: AssetRegistry | None = None) -> AssetCatalog
     # TODO(qianl): handle optional lights and hdr images.
     # Classify by registry tags, not issubclass(Background/Object/EmbodimentBase): importing those
     # types pulls in pxr before SimulationApp and breaks unit tests.
-    # A generated spec has no python_modules, so it cannot name assets that a loaded spec's
-    # python_modules registered: it would fail to load in any other process.
-    excluded_names = asset_names_registered_by_python_modules()
-    catalogue_names = [name for name in registry.get_all_keys() if name not in excluded_names]
-    for name in catalogue_names:
+    for name in registry.get_all_keys():
         cls = registry.get_asset_by_name(name)
         tags = getattr(cls, "tags", None) or []
         # TODO(xinjieyao): Support agentic environment generation consuming procedural assets.
