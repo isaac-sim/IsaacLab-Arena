@@ -29,6 +29,6 @@ def pytest_sessionstart(session):
 
 def pytest_runtest_logreport(report):
     # This function is called after each test is run.
-    # We set the tests_failed flag to True if the test failed.
-    if report.when == "call" and report.failed:
+    # Fixture setup and teardown failures must also survive Kit's process shutdown.
+    if report.failed:
         PYTEST_SESSION.tests_failed = True

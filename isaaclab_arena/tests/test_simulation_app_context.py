@@ -7,11 +7,31 @@ from types import SimpleNamespace
 
 import pytest
 
+from isaaclab_arena.tests import conftest
 from isaaclab_arena.tests.utils import persistent_simulation_app
 from isaaclab_arena.tests.utils import subprocess as subprocess_utils
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 
 TEST_ARG = 123
+
+
+@pytest.mark.parametrize("when", ["setup", "call", "teardown"])
+@pytest.mark.parametrize("outcome", ["passed", "failed", "skipped"])
+@pytest.mark.parametrize("previously_failed", [False, True])
+def test_pytest_failure_tracking(monkeypatch, when, outcome, previously_failed):
+    """Track failures from every phase without treating skips as failures or clearing earlier failures."""
+    session = SimpleNamespace(tests_failed=previously_failed)
+    monkeypatch.setattr(conftest, "PYTEST_SESSION", session)
+    report = pytest.TestReport(
+        nodeid="example.py::test_example",
+        location=("example.py", 0, "test_example"),
+        keywords={},
+        outcome=outcome,
+        longrepr=None,
+        when=when,
+    )
+    conftest.pytest_runtest_logreport(report)
+    assert session.tests_failed == (previously_failed or outcome == "failed")
 
 
 def simulation_app_running(simulation_app) -> bool:
