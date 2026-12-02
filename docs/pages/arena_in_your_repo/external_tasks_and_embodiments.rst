@@ -48,10 +48,10 @@ methods are omitted here. See the
 `complete example <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_examples/external_environments/advanced.py>`_
 for their definitions.
 
-When the module is imported, ``@register_task`` adds the class to the ``TaskRegistry`` under its class
-name. An environment YAML can then name it as a subtask ``kind``, as :ref:`external-environment-yaml`
-shows. The YAML passes its task ``description`` to the constructor as ``task_description``, so a task
-used from YAML must accept that argument.
+To name the task as a subtask ``kind`` in an environment YAML, decorate the class with
+``@register_task``, which adds it to the ``TaskRegistry`` under its class name, and install your
+package as an :ref:`Arena plugin <arena-plugins>`. The YAML passes its task ``description`` to the
+constructor as ``task_description``, so the task must also accept that argument.
 
 Defining a Custom Embodiment
 ----------------------------
@@ -96,7 +96,7 @@ register them as entry points in the ``isaaclab_arena.plugins`` group of your pa
 .. code-block:: toml
 
    [project.entry-points."isaaclab_arena.plugins"]
-   my_package_franka_table = "my_package.isaaclab_arena_environments.franka_table_environment"
+   my_package_task = "my_package.isaaclab_arena_environments.my_environment_with_task"
 
 Declare the entry points before you install the package with ``install_package.sh``, as shown in
 :doc:`external_installation`. Arena reads plugins from the metadata that the install writes, so

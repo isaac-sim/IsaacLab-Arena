@@ -679,13 +679,8 @@ def test_a_spec_naming_a_searched_simready_asset_by_its_search_name_is_rejected(
     assert "Unknown asset registry_name 'simready_replay_teapot'" in result.stderr
 
 
-_EXAMPLE_PLUGIN_MODULE = "isaaclab_arena_examples.external_environments.franka_table_environment"
-"""The documented external environment example, which registers a task, an embodiment, and an environment."""
-
-_EXAMPLE_ENVIRONMENT_YAML = (
-    Path(TestConstants.repo_root) / "isaaclab_arena_examples/external_environments/franka_table.yaml"
-)
-"""The documented environment YAML that names the example's embodiment and task."""
+_EXAMPLE_PLUGIN_MODULE = "isaaclab_arena_examples.external_environments.advanced"
+"""The documented external environment example, which registers the ``franka_ik_soft`` embodiment."""
 
 
 def _install_plugin_package(tmp_path: Path, plugin_module: str) -> None:
@@ -709,8 +704,12 @@ def _install_plugin_package(tmp_path: Path, plugin_module: str) -> None:
 
 def test_a_spec_names_components_that_an_installed_plugin_registers(tmp_path):
     _install_plugin_package(tmp_path, _EXAMPLE_PLUGIN_MODULE)
+    data = _minimal_env_graph_data()
+    data["embodiment"]["registry_name"] = "franka_ik_soft"
+    spec_path = tmp_path / "env_graph.yaml"
+    spec_path.write_text(yaml.safe_dump(data), encoding="utf-8")
 
-    result = _load_spec_in_a_fresh_process(_EXAMPLE_ENVIRONMENT_YAML, extra_python_path=tmp_path)
+    result = _load_spec_in_a_fresh_process(spec_path, extra_python_path=tmp_path)
 
     assert result.returncode == 0, f"loading the spec failed:\n{result.stderr}"
 
@@ -729,11 +728,11 @@ def test_a_plugin_that_fails_to_load_is_named_in_the_error(tmp_path):
 
 
 _ENVIRONMENT_REGISTRATION_SCRIPT = """
-from isaaclab_arena.assets.registries import EnvironmentRegistry
+from isaaclab_arena.assets.registries import AssetRegistry
 from isaaclab_arena_environments.cli import ensure_environments_registered
 
 ensure_environments_registered()
-print("PLUGIN_ENVIRONMENT_REGISTERED=" + str(EnvironmentRegistry().is_registered("franka_table", ensure_loaded=False)))
+print("PLUGIN_REGISTERED=" + str(AssetRegistry().is_registered("franka_ik_soft", ensure_loaded=False)))
 """
 
 
@@ -743,7 +742,7 @@ def test_environment_registration_loads_installed_plugins(tmp_path):
     result = _run_in_a_fresh_process(_ENVIRONMENT_REGISTRATION_SCRIPT, [], extra_python_path=tmp_path)
 
     assert result.returncode == 0, f"registering environments failed:\n{result.stderr}"
-    assert "PLUGIN_ENVIRONMENT_REGISTERED=True" in result.stdout
+    assert "PLUGIN_REGISTERED=True" in result.stdout
 
 
 @pytest.mark.parametrize("unknown_name_field", ["embodiment", "task", "relation"])
