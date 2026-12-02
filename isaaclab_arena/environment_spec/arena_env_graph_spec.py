@@ -28,14 +28,6 @@ if TYPE_CHECKING:
 
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
 
-_UNREGISTERED_NAME_ERRORS = ("Unknown asset registry_name", "Unknown task kind", "Unknown relation kind")
-"""Error text of the checks that reject an asset, task, or relation name missing from its registry."""
-
-_ARENA_PLUGIN_HINT = (
-    "If your own package registers a name above, declare the module that registers it as an"
-    " isaaclab_arena.plugins entry point and reinstall the package."
-)
-
 
 def _rejects_an_unregistered_name(exc: ValidationError) -> bool:
     """Return whether ``exc`` includes a failed registry lookup of an asset, task, or relation name.
@@ -44,7 +36,10 @@ def _rejects_an_unregistered_name(exc: ValidationError) -> bool:
         exc: Validation error raised for a spec.
     """
     error_messages = "\n".join(error["msg"] for error in exc.errors())
-    return any(error_text in error_messages for error_text in _UNREGISTERED_NAME_ERRORS)
+    return any(
+        error_text in error_messages
+        for error_text in ("Unknown asset registry_name", "Unknown task kind", "Unknown relation kind")
+    )
 
 
 class ArenaEnvGraphSpec(BaseModel):
@@ -251,7 +246,10 @@ class ArenaEnvGraphSpec(BaseModel):
             return cls.model_validate(data)
         except ValidationError as exc:
             if _rejects_an_unregistered_name(exc):
-                exc.add_note(_ARENA_PLUGIN_HINT)
+                exc.add_note(
+                    "If your own package registers a name above, declare the module that registers it as an"
+                    " isaaclab_arena.plugins entry point and reinstall the package."
+                )
             raise
 
     def to_dict(self) -> dict[str, Any]:
