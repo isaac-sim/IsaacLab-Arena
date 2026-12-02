@@ -489,8 +489,8 @@ Select the RL library with ``--rl_library``. The other arguments are unchanged (
 Runner behavior
 ^^^^^^^^^^^^^^^
 
-- ``policy_runner.py --record_viewport_video`` no longer enables cameras. Pass ``--enable_cameras``
-  when the environment needs them.
+- ``policy_runner.py --record_viewport_video`` no longer enables the environment's cameras. Pass
+  ``--enable_cameras`` when the environment needs them.
 - ``--presets`` accepts only ``physx`` or ``newton``.
 - ``environment_runner.py`` requires PhysX and fails early under ``--presets newton``. It now keeps
   Fabric enabled, which keeps CPU PhysX scenes stable (#1385, #1554).
@@ -601,9 +601,11 @@ Recordings and videos
   directory. It no longer writes ``dataset_<run>.hdf5`` to ``/tmp/isaaclab/logs``, where Runs and
   concurrent jobs could overwrite each other (#1449).
 - **Camera videos:** ``--record_camera_video`` records only RGB cameras. File names are unchanged.
-- **Viewport videos:** the viewport video uses Gymnasium's default name, ``rl-video-step-0.mp4``,
-  instead of ``viewport-rebuild<i>-env0-viewport-episode-0.mp4``. Every rebuild writes to the same
-  file, so with ``num_rebuilds`` greater than 1 only the last rebuild's video is kept.
+- **Viewport videos:** ``--record_viewport_video`` records from a visualizer with Isaac Lab's
+  ``VideoRecorder``. Without ``--viz``, it records from a headless Kit visualizer; ``--viz none``
+  fails because it disables every visualizer. The Experiment Runner writes
+  ``viewport-rebuild<i>_0000.mp4`` for each rebuild, instead of
+  ``viewport-rebuild<i>-env0-viewport-episode-0.mp4``, and the policy runner writes ``viewport_0000.mp4``.
 
 Metric values
 ^^^^^^^^^^^^^
