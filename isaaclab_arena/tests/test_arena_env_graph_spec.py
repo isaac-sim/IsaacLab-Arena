@@ -5,7 +5,6 @@
 
 """Unit tests for :class:`~isaaclab_arena.environment_spec.arena_env_graph_spec.ArenaEnvGraphSpec`."""
 
-import os
 import subprocess
 import yaml
 from pathlib import Path
@@ -19,6 +18,7 @@ from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry, Task
 from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
 from isaaclab_arena.environment_spec.arena_env_graph_types import CliOverrideSpec, TaskCompositionType
 from isaaclab_arena.relations.relations import AtPosition, IsAnchor, On, PositionLimitsBox, PositionLimitsCylindrical
+from isaaclab_arena.tests.utils.arena_plugins import environment_with_python_path, write_arena_plugin_metadata
 from isaaclab_arena.tests.utils.constants import TestConstants
 
 TEST_DATA_DIR = Path(__file__).parent / "test_data"
@@ -624,16 +624,12 @@ def _run_in_a_fresh_process(
     Returns:
         The finished process, with its output captured as text.
     """
-    env = None
-    if extra_python_path is not None:
-        env = dict(os.environ)
-        env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(extra_python_path), env.get("PYTHONPATH")]))
     return subprocess.run(
         [TestConstants.python_path, "-c", script, *args],
         capture_output=True,
         text=True,
         timeout=600,
-        env=env,
+        env=environment_with_python_path(extra_python_path) if extra_python_path is not None else None,
     )
 
 
@@ -698,27 +694,8 @@ _EXAMPLE_ENVIRONMENT_YAML = (
 """The documented environment YAML that names the example's embodiment and task."""
 
 
-def _install_plugin_package(tmp_path: Path, plugin_module: str) -> None:
-    """Write the installed-package metadata that declares ``plugin_module`` as an Arena plugin.
-
-    The package counts as installed in a process that has ``tmp_path`` on ``PYTHONPATH``.
-
-    Args:
-        tmp_path: Directory that receives the ``.dist-info`` metadata.
-        plugin_module: Module that the ``isaaclab_arena.plugins`` entry point names.
-    """
-    dist_info = tmp_path / "external_test_plugin-0.1.dist-info"
-    dist_info.mkdir()
-    (dist_info / "METADATA").write_text(
-        "Metadata-Version: 2.1\nName: external-test-plugin\nVersion: 0.1\n", encoding="utf-8"
-    )
-    (dist_info / "entry_points.txt").write_text(
-        f"[isaaclab_arena.plugins]\nexternal_test_plugin = {plugin_module}\n", encoding="utf-8"
-    )
-
-
 def test_a_spec_names_components_that_an_installed_plugin_registers(tmp_path):
-    _install_plugin_package(tmp_path, _EXAMPLE_PLUGIN_MODULE)
+    write_arena_plugin_metadata(tmp_path, _EXAMPLE_PLUGIN_MODULE)
 
     result = _load_spec_in_a_fresh_process(_EXAMPLE_ENVIRONMENT_YAML, extra_python_path=tmp_path)
 
@@ -727,7 +704,7 @@ def test_a_spec_names_components_that_an_installed_plugin_registers(tmp_path):
 
 def test_a_plugin_that_fails_to_load_is_named_in_the_error(tmp_path):
     (tmp_path / "broken_test_plugin.py").write_text('raise RuntimeError("broken test plugin")\n', encoding="utf-8")
-    _install_plugin_package(tmp_path, "broken_test_plugin")
+    write_arena_plugin_metadata(tmp_path, "broken_test_plugin")
     spec_path = tmp_path / "env_graph.yaml"
     spec_path.write_text(yaml.safe_dump(_minimal_env_graph_data()), encoding="utf-8")
 
@@ -748,7 +725,7 @@ print("PLUGIN_ENVIRONMENT_REGISTERED=" + str(EnvironmentRegistry().is_registered
 
 
 def test_environment_registration_loads_installed_plugins(tmp_path):
-    _install_plugin_package(tmp_path, _EXAMPLE_PLUGIN_MODULE)
+    write_arena_plugin_metadata(tmp_path, _EXAMPLE_PLUGIN_MODULE)
 
     result = _run_in_a_fresh_process(_ENVIRONMENT_REGISTRATION_SCRIPT, [], extra_python_path=tmp_path)
 

@@ -35,7 +35,6 @@ def get_isaaclab_arena_cli_parser() -> argparse.ArgumentParser:
     AppLauncher.add_app_launcher_args(parser)
     add_isaac_lab_cli_args(parser)
     add_isaaclab_arena_cli_args(parser)
-    add_external_environments_cli_args(parser)
     add_env_graph_spec_cli_args(parser)
     return parser
 
@@ -145,17 +144,4 @@ def add_env_graph_spec_cli_args(parser: argparse.ArgumentParser) -> None:
             " a registered example-environment name; the env-name subcommand then becomes optional. Any override flags"
             " the YAML declares under `cli_override_specs` are added to the parser dynamically."
         ),
-    )
-
-
-def add_external_environments_cli_args(parser: argparse.ArgumentParser) -> None:
-    """Add external environments specific command line arguments to the given parser."""
-    external_environments_group = parser.add_argument_group(
-        "External Environments Arguments", "Arguments specific to external environments"
-    )
-    external_environments_group.add_argument(
-        "--external_environment_class_path",
-        type=str,
-        default=None,
-        help="Module path and class name of an external environment factory, as module_path.ClassName.",
     )
