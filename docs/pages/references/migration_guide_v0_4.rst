@@ -601,6 +601,8 @@ Recordings and videos
   directory. It no longer writes ``dataset_<run>.hdf5`` to ``/tmp/isaaclab/logs``, where Runs and
   concurrent jobs could overwrite each other (#1449).
 - **Camera videos:** ``--record_camera_video`` records only RGB cameras. File names are unchanged.
+  The Experiment Runner requires every Run to set ``environment.enable_cameras: true``, and fails
+  before Isaac Sim starts when one does not.
 - **Viewport videos:** ``--record_viewport_video`` records from a visualizer with Isaac Lab's
   ``VideoRecorder``. Without ``--viz``, it records from a headless Kit visualizer; ``--viz none``
   fails because it disables every visualizer. The Experiment Runner writes

@@ -374,6 +374,92 @@ def test_experiment_runner_rejects_viewport_recording_with_viz_none_before_simul
         experiment_runner.main()
 
 
+CAMERA_VIDEO_EXPERIMENT_YAML = """\
+shared:
+  environment: {type: kitchen_pick_and_place}
+  policy: {type: zero_action}
+runs:
+  with_cameras:
+    environment: {enable_cameras: true}
+  without_cameras: {}
+  cameras_off:
+    environment: {enable_cameras: false}
+"""
+
+
+class SimulationStartedError(Exception):
+    """Raised in place of starting Isaac Sim, to stop a test once the pre-start checks pass."""
+
+
+def _run_experiment_runner_main_until_simulation_starts(monkeypatch, tmp_path: Path, extra_args: list[str]) -> None:
+    """Run ``experiment_runner.main()`` on ``CAMERA_VIDEO_EXPERIMENT_YAML`` with ``--record_camera_video``.
+
+    Isaac Sim startup is replaced by raising ``SimulationStartedError``, so only the checks before startup run.
+
+    Args:
+        monkeypatch: Pytest fixture that replaces ``sys.argv`` and ``SimulationAppContext``.
+        tmp_path: Directory for the Experiment file and the timestamped output directory.
+        extra_args: Further command-line arguments, such as overrides.
+    """
+    from isaaclab_arena.evaluation import experiment_runner
+
+    def fail_when_simulation_starts(_args_cli):
+        raise SimulationStartedError
+
+    experiment_config_path = tmp_path / "experiment.yaml"
+    experiment_config_path.write_text(CAMERA_VIDEO_EXPERIMENT_YAML, encoding="utf-8")
+    monkeypatch.setattr(experiment_runner, "SimulationAppContext", fail_when_simulation_starts)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "experiment_runner.py",
+            "--experiment_config",
+            str(experiment_config_path),
+            "--output_base_dir",
+            str(tmp_path / "outputs"),
+            "--record_camera_video",
+            *extra_args,
+        ],
+    )
+    experiment_runner.main()
+
+
+@pytest.mark.parametrize(
+    "overrides, rejected_run_names",
+    [
+        ([], "['without_cameras', 'cameras_off']"),
+        (
+            ["shared.environment.enable_cameras=true", "runs.cameras_off.environment.enable_cameras=off"],
+            "['cameras_off']",
+        ),
+    ],
+)
+def test_experiment_runner_rejects_camera_video_for_runs_without_cameras_before_simulation_starts(
+    monkeypatch, tmp_path, overrides, rejected_run_names
+):
+    """Camera video fails before Isaac Sim starts and names each Run whose enable_cameras is not true."""
+    with pytest.raises(AssertionError) as exc_info:
+        _run_experiment_runner_main_until_simulation_starts(monkeypatch, tmp_path, extra_args=overrides)
+    assert f"Runs {rejected_run_names} do not set environment.enable_cameras: true" in str(exc_info.value)
+    assert "runs.cameras_off.environment.enable_cameras=true" in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "extra_args",
+    [
+        ["shared.environment.enable_cameras=true", "runs.cameras_off.environment.enable_cameras=true"],
+        ["--list_variations"],
+    ],
+    ids=["every_run_enables_cameras", "list_variations"],
+)
+def test_experiment_runner_starts_camera_video_when_runs_enable_cameras_or_variations_are_listed(
+    monkeypatch, tmp_path, extra_args
+):
+    """Camera video starts Isaac Sim once every Run enables cameras, and listing variations skips the check."""
+    with pytest.raises(SimulationStartedError):
+        _run_experiment_runner_main_until_simulation_starts(monkeypatch, tmp_path, extra_args=extra_args)
+
+
 @pytest.mark.with_subprocess
 def test_experiment_runner_replays_recorded_variation_samples(tmp_path):
     """Record and replay variation samples through the typed Experiment Runner CLI."""
