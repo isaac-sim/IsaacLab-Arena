@@ -93,3 +93,54 @@ def top_down_grasp_pose_from_world_poses(
 
     t_R_O, q_R_O_xyzw = world_pose_to_robot_frame(t_W_O, q_W_O_xyzw, t_W_R, q_W_R_xyzw)
     return top_down_grasp_matrix(t_R_O, q_R_O_xyzw, grasp_z_offset, align_yaw_to_object)
+
+
+def tilt_grasp_approach_away_from_base(T_R_G: torch.Tensor, tilt_rad: float) -> torch.Tensor:
+    """Lean each grasp's approach ``tilt_rad`` away from the robot base, keeping its grasp point.
+
+    The approach stays in the vertical plane through the base and the grasp point, so a top-down grasp ends up
+    with the hand above the object and pulled back toward the robot. A tilt of 0 returns the grasps unchanged.
+
+    Args:
+        T_R_G: ``(..., 4, 4)`` grasp transforms in the robot base frame R; their +z axis is the approach direction.
+        tilt_rad: Angle (rad) to lean each approach away from the base.
+
+    Returns:
+        ``(..., 4, 4)`` tilted grasp transforms in R, with the grasp points of ``T_R_G``.
+    """
+    if tilt_rad == 0.0:
+        return T_R_G.clone()
+    t_R_G = T_R_G[..., :3, 3]
+    # Bearing phi of the grasp point seen from above the base. u = (cos phi, sin phi, 0) is the horizontal unit
+    # vector pointing from the base toward the grasp point, i.e. away from the base.
+    bearing_rad = torch.atan2(t_R_G[..., 1], t_R_G[..., 0])
+    # Tilt axis a = u x z = (sin phi, -cos phi, 0): horizontal and perpendicular to u. Rodrigues' formula turns a
+    # vector v by theta about a into v cos(theta) + (a x v) sin(theta) + a (a . v)(1 - cos(theta)). For the
+    # downward approach v = -z, a . v = 0 and a x v = u, so it becomes -z cos(theta) + u sin(theta): still in
+    # the vertical plane through the base and the grasp point, theta off vertical, leaning away from the base.
+    tilt_axis_R = torch.stack([torch.sin(bearing_rad), -torch.cos(bearing_rad), torch.zeros_like(bearing_rad)], dim=-1)
+    tilt_angle_rad = torch.full_like(bearing_rad, tilt_rad)
+    q_tilt_xyzw = math_utils.quat_from_angle_axis(tilt_angle_rad.reshape(-1), tilt_axis_R.reshape(-1, 3))
+    R_tilt = math_utils.matrix_from_quat(q_tilt_xyzw).reshape(*bearing_rad.shape, 3, 3)
+    # Left-multiplying turns all the grasp's axes about a, which is fixed in R. The translation is unchanged, so the
+    # grasp point stays put and the hand, which sits behind it along -approach, moves up and back toward the base.
+    T_R_G_tilted = T_R_G.clone()
+    T_R_G_tilted[..., :3, :3] = R_tilt @ T_R_G[..., :3, :3]
+    return T_R_G_tilted
+
+
+def ee_link_pose_for_grasp(T_R_G: torch.Tensor, t_E_G: tuple[float, float, float]) -> torch.Tensor:
+    """Return the end-effector link poses that put the grasp point on each grasp pose, keeping its orientation.
+
+    Args:
+        T_R_G: ``(..., 4, 4)`` grasp transforms in the robot base frame R.
+        t_E_G: Grasp point G relative to the end-effector link E, in E (m); G shares E's axes.
+
+    Returns:
+        ``(..., 4, 4)`` end-effector link transforms ``T_R_E`` in R.
+    """
+    t_E_G_tensor = torch.tensor(t_E_G, dtype=T_R_G.dtype, device=T_R_G.device)
+    T_R_E = T_R_G.clone()
+    # T_R_E = T_R_G * T_G_E, where T_G_E only translates by -t_E_G since E and G share their axes.
+    T_R_E[..., :3, 3] = T_R_G[..., :3, 3] - T_R_G[..., :3, :3] @ t_E_G_tensor
+    return T_R_E

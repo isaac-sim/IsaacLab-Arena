@@ -10,8 +10,8 @@ from __future__ import annotations
 import torch
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from dataclasses import dataclass, field, fields
+from typing import TYPE_CHECKING, Self
 
 import isaaclab.utils.math as math_utils
 from curobo.scene import Cuboid, Scene
@@ -91,8 +91,30 @@ def scene_from_cuboids(
     return Scene(cuboid=curobo_cuboids)
 
 
+class _PerRowTensors:
+    """Row indexing for a dataclass whose fields each hold one entry per row: tensors, or other such dataclasses."""
+
+    def __getitem__(self, rows: int | slice | torch.Tensor | list[int]) -> Self:
+        """Return the entries at ``rows`` (an index, slice, index list or tensor, or mask), field by field."""
+        return type(self)(**{f.name: getattr(self, f.name)[rows] for f in fields(self)})
+
+    def __setitem__(self, rows: int | slice | torch.Tensor | list[int], other: Self) -> None:
+        """Overwrite the entries at ``rows`` with ``other``'s, in order, field by field."""
+        for f in fields(self):
+            getattr(self, f.name)[rows] = getattr(other, f.name)
+
+    @classmethod
+    def cat(cls, parts: Sequence[Self]) -> Self:
+        """Concatenate ``parts`` row-wise, field by field."""
+        joined = {}
+        for f in fields(cls):
+            values = [getattr(part, f.name) for part in parts]
+            joined[f.name] = type(values[0]).cat(values) if isinstance(values[0], _PerRowTensors) else torch.cat(values)
+        return cls(**joined)
+
+
 @dataclass
-class IKFeasibility:
+class IKFeasibility(_PerRowTensors):
     """One batched IK solver's solved results."""
 
     feasible: torch.Tensor
@@ -106,6 +128,20 @@ class IKFeasibility:
 
     joint_positions: torch.Tensor
     """Joint configuration solved per pose, of length joint_dim of the robot."""
+
+
+@dataclass
+class SelectedGrasps(_PerRowTensors):
+    """Per target, its first reachable grasp in tilt order, else the one with the smallest IK position error."""
+
+    grasp_poses: torch.Tensor
+    """``(num_targets, 4, 4)`` selected grasp transforms in the robot base frame."""
+
+    approach_tilts_rad: torch.Tensor
+    """``(num_targets,)`` approach tilt (rad) per selected grasp; 0 is top-down, positive leans away from the base."""
+
+    ik: IKFeasibility
+    """IK result of each selected grasp."""
 
 
 def solve_ik_feasibility(

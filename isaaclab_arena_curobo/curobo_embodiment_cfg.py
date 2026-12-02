@@ -39,6 +39,11 @@ class CuroboEmbodimentCfg:
     """Links forming the hand, whose collision spheres are disabled while checking so that
     contact with the grasped object does not read as a collision."""
 
+    t_E_G: tuple[float, float, float]
+    """Grasp point G between the open fingers, relative to the end-effector link E (``ee_link_name``), in E (m).
+
+    G shares E's axes; all zeros when E already is the grasp point."""
+
     grasp_gripper_open_val: float = 10.0
     """cuRobo grasp-approach gripper opening value."""
 

@@ -23,7 +23,7 @@ class ReachabilityConfig:
     """Robot embodiment the grasps must be reachable by; the cuRobo check builds its IK solver from it."""
 
     grasp_z_offset_m: float = 0.02
-    """Height above each object's root for the top-down grasp pose the check tests."""
+    """Height (m) of the grasp point above each object's root."""
 
     ik_position_threshold_m: float = 0.01
     """Max IK position error (m) for a grasp to count as reachable."""

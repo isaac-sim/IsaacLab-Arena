@@ -5,7 +5,7 @@
 
 """The reachability check's layer of the placement Rerun debug view, sim-free (no SimApp).
 Adds to existing visualizer what only the IK check knows -- where the
-robot stands, the top-down grasps it solved, whether each one was reachable, and the collision
+robot stands, the grasp it settled on per target, whether each one was reachable, and the collision
 spheres the robot holds at each solved grasp.
 """
 

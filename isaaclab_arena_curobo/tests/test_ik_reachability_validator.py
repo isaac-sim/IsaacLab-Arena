@@ -14,7 +14,9 @@ reconstruction runs for real on CPU.
 
 from __future__ import annotations
 
+import math
 import torch
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -65,12 +67,19 @@ def _make_desk_box_pool(num_envs: int = 1, min_layouts_per_env: int = 2):
     )
 
 
-def _patch_curobo(monkeypatch, feasible_fn):
+def _patch_curobo(monkeypatch, feasible_fn=None, grasp_verdict_fn=None, t_E_G=(0.0, 0.0, 0.0)):
     """Replace the cuRobo solver build and the batched IK solve; return the captured fake solver.
 
-    ``feasible_fn(num_grasps) -> list[bool]`` decides per-grasp feasibility for one batched solve. The fake
-    solver records the worlds passed to ``load_collision_worlds``, and each solve records the world every grasp
-    ran against, so a test can assert which objects were obstacles to which grasp.
+    The fake solver records the worlds passed to ``load_collision_worlds``, and each solve records the world every
+    grasp ran against and the poses it solved.
+
+    Args:
+        monkeypatch: Pytest fixture that applies the patches.
+        feasible_fn: ``feasible_fn(num_grasps) -> list[bool]``, each grasp's feasibility in one solve, with zero IK
+            errors.
+        grasp_verdict_fn: ``grasp_verdict_fn(T_R_G) -> (feasible, position_error)``, each grasp's verdict from its
+            ``(4, 4)`` pose; used in place of ``feasible_fn``.
+        t_E_G: Grasp point of the patched cuRobo config, in the end-effector link frame (m).
     """
     import isaaclab_arena_curobo.ik_reachability_validator as mod
 
@@ -95,22 +104,31 @@ def _patch_curobo(monkeypatch, feasible_fn):
         from isaaclab_arena_curobo.utils.ik_solver_utils import IKFeasibility
 
         num = target_poses.shape[0]
-        feasible = torch.tensor(feasible_fn(num), dtype=torch.bool)
+        if grasp_verdict_fn is not None:
+            verdicts = [grasp_verdict_fn(T_R_G) for T_R_G in target_poses]
+            feasible = torch.tensor([is_feasible for is_feasible, _ in verdicts], dtype=torch.bool)
+            position_error = torch.tensor([error for _, error in verdicts], dtype=torch.float32)
+        else:
+            feasible = torch.tensor(feasible_fn(num), dtype=torch.bool)
+            position_error = torch.zeros(num)
         captured["num_grasps"] = num
         captured["total_grasps"] = captured.get("total_grasps", 0) + num
         captured.setdefault("grasps_per_solve", []).append(num)
         captured["ik_kwargs"] = kwargs
+        captured.setdefault("solved_poses", []).append(target_poses.clone())
         # The world each grasp was checked against, in grasp order.
         captured.setdefault("worlds_per_grasp", []).extend(
             [cuboid.name for cuboid in world] for world in solver.world_cuboids_per_problem
         )
-        return IKFeasibility(feasible, torch.zeros(num), torch.zeros(num), torch.zeros(num, DOF))
+        return IKFeasibility(feasible, position_error, torch.zeros(num), torch.zeros(num, DOF))
 
     monkeypatch.setattr(mod, "CuroboIKSolver", _make_solver)
     # A fresh cache per test, so a fake solver built in one test is not shared with the next.
     monkeypatch.setattr(mod, "_SHARED_SOLVERS", {})
     monkeypatch.setattr(mod, "solve_ik_feasibility", _fake_ik)
-    monkeypatch.setattr(mod, "get_embodiment_curobo_cfg", lambda embodiment: None)
+    # One config object, like a registered config, so validators share the solver cached for it.
+    curobo_cfg = SimpleNamespace(t_E_G=t_E_G)
+    monkeypatch.setattr(mod, "get_embodiment_curobo_cfg", lambda embodiment: curobo_cfg)
     # The sphere helpers are cuRobo kinematics calls; they are covered in test_ik_solver_utils.py.
     monkeypatch.setattr(mod, "robot_collision_spheres", lambda solver, q: torch.zeros(q.shape[0], NUM_SPHERES, 4))
     monkeypatch.setattr(mod, "hand_sphere_mask", lambda solver: torch.zeros(NUM_SPHERES, dtype=torch.bool))
@@ -208,10 +226,17 @@ def _make_unstamped_desk_box_pool(num_envs: int = 1, min_layouts_per_env: int = 
     )
 
 
-def _make_reachability_validator(embodiment, visualizer=None, require_collision_free=None):
+def _make_reachability_validator(
+    embodiment, visualizer=None, require_collision_free=None, grasp_approach_tilts_rad=(0.0,)
+):
     """Construct the registered ReachabilityValidator with ``embodiment`` set on its params.
 
-    ``require_collision_free`` overrides that config default when given.
+    Args:
+        embodiment: Robot embodiment the grasps must be reachable by.
+        visualizer: Placement visualizer, or None for no debug view.
+        require_collision_free: Overrides the config default when given.
+        grasp_approach_tilts_rad: Approach tilts to try, top-down only by default; None keeps
+            ``GRASP_APPROACH_TILTS_RAD``.
     """
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena_curobo.ik_reachability_validator import ReachabilityValidator
@@ -220,7 +245,15 @@ def _make_reachability_validator(embodiment, visualizer=None, require_collision_
     params.reachability_config.embodiment = embodiment
     if require_collision_free is not None:
         params.reachability_config.require_collision_free = require_collision_free
-    return ReachabilityValidator(params, visualizer)
+    validator = ReachabilityValidator(params, visualizer)
+    if grasp_approach_tilts_rad is not None:
+        validator._grasp_approach_tilts_rad = grasp_approach_tilts_rad
+    return validator
+
+
+def _approach_tilt_rad(T_R_G: torch.Tensor) -> float:
+    """Angle (rad) between a grasp's approach (its +z axis) and straight down."""
+    return math.acos(max(-1.0, min(1.0, -T_R_G[2, 2].item())))
 
 
 @pytest.mark.curobo_deps
@@ -493,3 +526,191 @@ def test_validator_splits_grasps_over_solves_of_the_solver_batch_size(monkeypatc
     assert validator.validate_batch(batch, []) == [True, False, True]
 
     assert captured["grasps_per_solve"] == [2, 1]
+
+
+TILTS_RAD = (0.0, math.radians(30.0), math.radians(45.0), math.radians(60.0))
+"""Approach tilts from top-down to 60 degrees, in the order they are tried."""
+
+
+def _top_down_grasp_pose(layout, target) -> torch.Tensor:
+    """``(4, 4)`` top-down grasp at a layout's target, in the frame of a robot base at the world origin."""
+    from isaaclab_arena.relations.reachability_config import ReachabilityConfig
+    from isaaclab_arena.relations.runtime.placement_events import get_base_rotation_per_asset
+    from isaaclab_arena_curobo.ik_reachability_validator import get_object_world_pose_from_layout
+    from isaaclab_arena_curobo.utils.frame_utils import top_down_grasp_pose_from_world_poses
+
+    base_rotations = get_base_rotation_per_asset(list(layout.positions.keys()))
+    T_W_O = get_object_world_pose_from_layout(layout.positions, layout.orientations, target, base_rotations)
+    return top_down_grasp_pose_from_world_poses(
+        T_W_O.position_xyz,
+        T_W_O.rotation_xyzw,
+        (0.0, 0.0, 0.0),
+        (0.0, 0.0, 0.0, 1.0),
+        ReachabilityConfig().grasp_z_offset_m,
+        device="cpu",
+    )
+
+
+def _solved_tilts_deg(captured: dict) -> list[float]:
+    """Approach tilt (deg) of every grasp the patched solve was given, in solve order."""
+    return [math.degrees(_approach_tilt_rad(T_R_G)) for poses in captured["solved_poses"] for T_R_G in poses]
+
+
+@pytest.mark.curobo_deps
+def test_top_down_only_solves_one_grasp_per_target(monkeypatch):
+    """Top-down only, each target's yaw-aligned grasp is solved once, and its rejection reports that grasp."""
+    captured = _patch_curobo(monkeypatch, feasible_fn=lambda n: [False] * n)
+    validator = _make_reachability_validator(_fake_embodiment(), grasp_approach_tilts_rad=(0.0,))
+
+    layout = _make_two_box_pool(stamped=("box_a", "box_b")).layouts_per_env()[0][0]
+    rejections = []
+    assert validator.validate_batch(
+        make_candidate_batch([layout.positions], [layout.orientations], [{}]), [], rejections
+    ) == [False]
+
+    targets = [obj for obj in layout.positions if obj.name in ("box_a", "box_b")]
+    (solved_poses,) = captured["solved_poses"]
+    assert tuple(solved_poses.shape) == (len(targets), 4, 4)
+    for T_R_G, target in zip(solved_poses, targets, strict=True):
+        assert torch.equal(T_R_G, _top_down_grasp_pose(layout, target))
+    # Infeasible with zero IK errors, so the rejection names a collision.
+    assert [rejection.format() for rejection in rejections] == [
+        f"'{target.name}' ik_reachable: grasp unreachable at every approach tilt (closest at tilt 0.000 rad:"
+        " IK position error 0.000 m, rotation error 0.000 rad, in collision)"
+        for target in targets
+    ]
+
+
+@pytest.mark.curobo_deps
+def test_unreachable_top_down_grasp_is_retried_at_30_degrees(monkeypatch):
+    """An unreachable top-down grasp is retried tilted 30 degrees, and no further."""
+    captured = _patch_curobo(monkeypatch, feasible_fn=lambda n: [False] * n)
+    validator = _make_reachability_validator(_fake_embodiment(), grasp_approach_tilts_rad=None)
+
+    layout = _make_two_box_pool(stamped=("box_a", "box_b")).layouts_per_env()[0][0]
+    assert validator.validate_batch(make_candidate_batch([layout.positions], [layout.orientations], [{}]), []) == [
+        False
+    ]
+
+    assert captured["grasps_per_solve"] == [2, 2]
+    assert _solved_tilts_deg(captured) == pytest.approx([0.0, 0.0, 30.0, 30.0], abs=1e-3)
+
+
+@pytest.mark.curobo_deps
+def test_tilted_grasp_makes_layout_reachable_when_top_down_is_not(monkeypatch):
+    """A target unreachable top-down passes at its first reachable tilt, and the tilts after it are never solved."""
+    captured = _patch_curobo(
+        monkeypatch, grasp_verdict_fn=lambda T_R_G: (_approach_tilt_rad(T_R_G) > math.radians(40.0), 0.0)
+    )
+    visualizer = MagicMock()
+    visualizer.get_layout_index_across_batch.return_value = 0
+    validator = _make_reachability_validator(
+        _fake_embodiment(), visualizer=visualizer, grasp_approach_tilts_rad=TILTS_RAD
+    )
+    drawn: list[dict] = []
+    monkeypatch.setattr(validator._rerun_layer, "log_layout", lambda **kwargs: drawn.append(kwargs))
+
+    layout = _make_desk_box_pool().layouts_per_env()[0][0]
+    rejections = []
+    assert validator.validate_batch(
+        make_candidate_batch([layout.positions], [layout.orientations], [{}]), [], rejections
+    ) == [True]
+
+    assert rejections == []
+    assert _solved_tilts_deg(captured) == pytest.approx([0.0, 30.0, 45.0], abs=1e-3)
+    # The view draws the grasp that made the target reachable.
+    (entry,) = drawn
+    assert math.degrees(_approach_tilt_rad(entry["grasp_poses_base_frame"][0])) == pytest.approx(45.0, abs=1e-3)
+    assert entry["feasible"].tolist() == [True]
+
+
+@pytest.mark.curobo_deps
+def test_target_unreachable_at_every_tilt_reports_its_closest_grasp(monkeypatch):
+    """With no reachable tilt, every candidate is solved, and the rejection and the view report the closest one."""
+    # The miss shrinks toward 45 degrees and grows past it, so the 45-degree grasp is the closest.
+    captured = _patch_curobo(
+        monkeypatch,
+        grasp_verdict_fn=lambda T_R_G: (False, 0.05 + abs(_approach_tilt_rad(T_R_G) - math.radians(45.0))),
+    )
+    visualizer = MagicMock()
+    visualizer.get_layout_index_across_batch.return_value = 0
+    validator = _make_reachability_validator(
+        _fake_embodiment(), visualizer=visualizer, grasp_approach_tilts_rad=TILTS_RAD
+    )
+    drawn: list[dict] = []
+    monkeypatch.setattr(validator._rerun_layer, "log_layout", lambda **kwargs: drawn.append(kwargs))
+
+    layout = _make_desk_box_pool().layouts_per_env()[0][0]
+    rejections = []
+    assert validator.validate_batch(
+        make_candidate_batch([layout.positions], [layout.orientations], [{}]), [], rejections
+    ) == [False]
+
+    assert _solved_tilts_deg(captured) == pytest.approx([0.0, 30.0, 45.0, 60.0], abs=1e-3)
+    assert [rejection.format() for rejection in rejections] == [
+        "'box' ik_reachable: grasp unreachable at every approach tilt"
+        " (closest at tilt 0.785 rad: IK position error 0.050 m, rotation error 0.000 rad)"
+    ]
+    (entry,) = drawn
+    assert math.degrees(_approach_tilt_rad(entry["grasp_poses_base_frame"][0])) == pytest.approx(45.0, abs=1e-3)
+    assert entry["feasible"].tolist() == [False]
+    assert entry["position_error"].tolist() == pytest.approx([0.05], abs=1e-4)
+
+
+@pytest.mark.curobo_deps
+def test_each_tilt_is_solved_only_for_grasps_still_unreachable(monkeypatch):
+    """Each tilt is one batched solve over the grasps no earlier tilt reached, each in its own layout's world."""
+    # Grasp order: layout 0's box_a and box_b, then layout 1's. Both box_a grasps are reachable top-down;
+    # layout 0's box_b is reachable at 30 degrees, and layout 1's box_b at no tilt.
+    feasibility_per_grasp = iter([True, False, True, False, True, False, False, False])
+    captured = _patch_curobo(monkeypatch, feasible_fn=lambda n: [next(feasibility_per_grasp) for _ in range(n)])
+    validator = _make_reachability_validator(_fake_embodiment(), grasp_approach_tilts_rad=TILTS_RAD)
+
+    layout = _make_two_box_pool(stamped=("box_a", "box_b")).layouts_per_env()[0][0]
+    batch = make_candidate_batch([layout.positions] * 2, [layout.orientations] * 2, [{}] * 2)
+    rejections = []
+    assert validator.validate_batch(batch, [], rejections) == [True, False]
+
+    assert captured["grasps_per_solve"] == [4, 2, 1, 1]
+    assert _solved_tilts_deg(captured) == pytest.approx([0.0, 0.0, 0.0, 0.0, 30.0, 30.0, 45.0, 60.0], abs=1e-3)
+    # Every box_b retry is still checked against its own layout's box_a.
+    assert [sorted(names) for names in captured["worlds_per_grasp"]] == [
+        ["box_b", "desk"],
+        ["box_a", "desk"],
+        ["box_b", "desk"],
+        ["box_a", "desk"],
+    ] + [["box_a", "desk"]] * 4
+    assert [rejection.cause for rejection in rejections] == [
+        "'box_b' ik_reachable: grasp unreachable at every approach tilt"
+    ]
+
+
+@pytest.mark.curobo_deps
+def test_ik_goal_backs_the_end_effector_off_each_grasp_by_the_grasp_point(monkeypatch):
+    """IK solves for the end-effector link with its grasp point on each tilted grasp; the view draws the grasp."""
+    grasp_point_depth_m = 0.131
+    captured = _patch_curobo(monkeypatch, feasible_fn=lambda n: [False] * n, t_E_G=(0.0, 0.0, grasp_point_depth_m))
+    visualizer = MagicMock()
+    visualizer.get_layout_index_across_batch.return_value = 0
+    validator = _make_reachability_validator(
+        _fake_embodiment(), visualizer=visualizer, grasp_approach_tilts_rad=TILTS_RAD
+    )
+    drawn: list[dict] = []
+    monkeypatch.setattr(validator._rerun_layer, "log_layout", lambda **kwargs: drawn.append(kwargs))
+
+    layout = _make_desk_box_pool().layouts_per_env()[0][0]
+    assert validator.validate_batch(make_candidate_batch([layout.positions], [layout.orientations], [{}]), []) == [
+        False
+    ]
+
+    (target,) = (obj for obj in layout.positions if obj.name == "box")
+    T_R_G_top_down = _top_down_grasp_pose(layout, target)
+    assert _solved_tilts_deg(captured) == pytest.approx([0.0, 30.0, 45.0, 60.0], abs=1e-3)
+    for (T_R_E,) in captured["solved_poses"]:
+        # Every tilt turns about the grasp point, so each goal sits the grasp point's depth back along its approach.
+        assert torch.allclose(T_R_E[:3, 3] + grasp_point_depth_m * T_R_E[:3, 2], T_R_G_top_down[:3, 3], atol=1e-6)
+    # Top-down, that is straight above the grasp.
+    T_R_E_top_down = captured["solved_poses"][0][0]
+    assert T_R_E_top_down[2, 3].item() == pytest.approx(T_R_G_top_down[2, 3].item() + grasp_point_depth_m, abs=1e-6)
+    (entry,) = drawn
+    assert torch.equal(entry["grasp_poses_base_frame"][0], T_R_G_top_down)
