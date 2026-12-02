@@ -4,8 +4,10 @@ Installing IsaacLab-Arena in Your Repository
 The recommended way to use IsaacLab-Arena in your own project is to add it as an **unmodified git
 submodule** and extend it through its registration API, without editing Arena's source.
 
-Once Arena is published as a ``pip`` package, ``pip install isaaclab_arena`` will replace the
-submodule. The extension patterns below stay the same.
+This is the currently recommended integration pattern until IsaacLab-Arena is available as a
+published ``pip`` package, at which point the submodule will be replaced by a simple
+``pip install isaaclab_arena``. The environment and asset extension patterns below will
+remain unchanged.
 
 
 Repository Layout
