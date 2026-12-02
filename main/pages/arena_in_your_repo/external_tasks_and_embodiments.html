@@ -580,19 +580,15 @@
                   
   <section id="your-own-tasks-and-embodiments">
 <h1>Your Own Tasks and Embodiments<a class="headerlink" href="#your-own-tasks-and-embodiments" title="Link to this heading">#</a></h1>
-<p>The <a class="reference internal" href="external_environments.html"><span class="doc">previous page</span></a> showed how to define an
-environment in your repository, external to the Isaac Lab - Arena source tree.
-Typical users will also want to define their own tasks and embodiments.
-This page describes how that is done, in an external repo. The code comes from
-<code class="docutils literal notranslate"><span class="pre">isaaclab_arena_examples/external_environments/advanced.py</span></code>. Copy the file into your package, for
-example as <code class="docutils literal notranslate"><span class="pre">my_package/isaaclab_arena_environments/my_environment_with_task.py</span></code>.</p>
+<p>The environment on the <a class="reference internal" href="external_environments.html"><span class="doc">previous page</span></a> uses its own task, embodiment and
+episode recorder terms. This page explains them. All three are defined in the same file,
+<code class="docutils literal notranslate"><span class="pre">isaaclab_arena_examples/external_environments/franka_table_environment.py</span></code>.</p>
 <section id="defining-a-custom-task">
 <h2>Defining a Custom Task<a class="headerlink" href="#defining-a-custom-task" title="Link to this heading">#</a></h2>
-<p>A custom task is defined by subclassing <code class="docutils literal notranslate"><span class="pre">TaskBase</span></code> and implementing the required methods.
-The excerpt below shows a task that succeeds after a fixed number of steps.
-<code class="docutils literal notranslate"><span class="pre">get_termination_cfg()</span></code> declares its success criteria, failure conditions, and time limit.
-This task can be passed to the <code class="docutils literal notranslate"><span class="pre">ArenaEnvBuilder</span></code> to create an environment
-(see <a class="reference internal" href="#putting-it-all-together"><span class="std std-ref">Putting It All Together</span></a> below for an example).</p>
+<p>To define a task, subclass <code class="docutils literal notranslate"><span class="pre">TaskBase</span></code> and implement its required methods. The example task counts
+every episode that runs a fixed number of steps as a success, so it only shows how a task is defined.
+<code class="docutils literal notranslate"><span class="pre">get_termination_cfg()</span></code> sets its success check and its time limit. The factory passes the task to
+<code class="docutils literal notranslate"><span class="pre">IsaacLabArenaEnvironment</span></code>, as <a class="reference internal" href="#putting-it-all-together"><span class="std std-ref">Putting It All Together</span></a> shows.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">SuccessAfterNStepsTask</span><span class="p">(</span><span class="n">TaskBase</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Minimal task: the episode succeeds after a fixed number of steps.&quot;&quot;&quot;</span>
 
@@ -634,11 +630,9 @@ This task can be passed to the <code class="docutils literal notranslate"><span 
 </section>
 <section id="defining-a-custom-embodiment">
 <h2>Defining a Custom Embodiment<a class="headerlink" href="#defining-a-custom-embodiment" title="Link to this heading">#</a></h2>
-<p>Custom embodiments are defined by subclassing <code class="docutils literal notranslate"><span class="pre">EmbodimentBase</span></code> and implementing
-the required methods.
-In this example, we keep things simple by subclassing an existing embodiment
-(<code class="docutils literal notranslate"><span class="pre">FrankaIKEmbodiment</span></code>) and overriding some joint PD gains to produce a more compliant
-arm:</p>
+<p>To define an embodiment, subclass <code class="docutils literal notranslate"><span class="pre">EmbodimentBase</span></code> and implement its required methods. The example
+keeps it simple: it subclasses <code class="docutils literal notranslate"><span class="pre">FrankaIKEmbodiment</span></code> and halves the joint PD gains, which makes the
+arm more compliant:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@register_asset</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SoftFrankaIKEmbodiment</span><span class="p">(</span><span class="n">FrankaIKEmbodiment</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Franka IK embodiment with halved joint PD gains for more compliant behaviour.</span>
@@ -658,103 +652,55 @@ arm:</p>
             <span class="n">actuator</span><span class="o">.</span><span class="n">damping</span> <span class="o">=</span> <span class="mf">40.0</span>
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">&#64;register_asset</span></code> decorator registers the class with the
-<code class="docutils literal notranslate"><span class="pre">AssetRegistry</span></code> under its <code class="docutils literal notranslate"><span class="pre">registry_name</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;franka_ik_soft&quot;</span></code>, so it can be fetched
-the same way as any built-in embodiment (see <a class="reference internal" href="#putting-it-all-together"><span class="std std-ref">Putting It All Together</span></a> below for an example).</p>
+<p>When the module is imported, <code class="docutils literal notranslate"><span class="pre">&#64;register_asset</span></code> adds the class to the <code class="docutils literal notranslate"><span class="pre">AssetRegistry</span></code> under its
+<code class="docutils literal notranslate"><span class="pre">registry_name</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;franka_ik_soft&quot;</span></code>. The factory then gets it by that name, like any built-in
+embodiment.</p>
 </section>
 <section id="recording-a-custom-value-per-episode">
 <span id="recording-per-episode-values"></span><h2>Recording a Custom Value per Episode<a class="headerlink" href="#recording-a-custom-value-per-episode" title="Link to this heading">#</a></h2>
-<p>The example also records two values for each episode through <code class="docutils literal notranslate"><span class="pre">episode_recorder_terms</span></code>, shown below. It
-defines <code class="docutils literal notranslate"><span class="pre">record_object_final_height</span></code>, a function for a value read when the episode ends, and uses Arena’s
-<code class="docutils literal notranslate"><span class="pre">ObjectPeakSpeed</span></code>, a class derived from <code class="docutils literal notranslate"><span class="pre">EpisodeRecorderTerm</span></code> for a value that builds up during the
-episode. Each episode’s line in the episode results holds the values under the terms’ names, for example
+<p>The example records two values for each episode with two episode recorder terms. The factory passes them
+to <code class="docutils literal notranslate"><span class="pre">IsaacLabArenaEnvironment</span></code> as <code class="docutils literal notranslate"><span class="pre">episode_recorder_terms</span></code>, as <a class="reference internal" href="#putting-it-all-together"><span class="std std-ref">Putting It All Together</span></a> shows:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">object_final_height</span></code> uses the function <code class="docutils literal notranslate"><span class="pre">record_object_final_height</span></code>, which reads the object’s
+height when the episode ends.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">object_peak_speed</span></code> uses Arena’s <code class="docutils literal notranslate"><span class="pre">ObjectPeakSpeed</span></code>, an <code class="docutils literal notranslate"><span class="pre">EpisodeRecorderTerm</span></code> class for a value
+that builds up during the episode.</p></li>
+</ul>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">record_object_final_height</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">env_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">object_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Records the height [m] of an object when the episode ends.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">arena_world</span><span class="o">.</span><span class="n">get_pose_w</span><span class="p">(</span><span class="n">object_name</span><span class="p">)[</span><span class="n">env_id</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>Each episode’s line in the episode results holds both values under these names, for example
 <code class="docutils literal notranslate"><span class="pre">&quot;object_final_height&quot;:</span> <span class="pre">0.12,</span> <span class="pre">&quot;object_peak_speed&quot;:</span> <span class="pre">0.83</span></code>.</p>
 </section>
 <section id="putting-it-all-together">
 <span id="id1"></span><h2>Putting It All Together<a class="headerlink" href="#putting-it-all-together" title="Link to this heading">#</a></h2>
-<p>Here we create an example environment, like in <a class="reference internal" href="external_environments.html"><span class="doc">Defining Environments in Your Repository</span></a>. This time it passes
-the custom task, the custom embodiment, and the two episode recorder terms to <code class="docutils literal notranslate"><span class="pre">IsaacLabArenaEnvironment</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@dataclass</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">ExternalFrankaTableWithTaskEnvironmentCfg</span><span class="p">(</span><span class="n">ArenaEnvironmentCfg</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Configure the external Franka table environment with a custom task.&quot;&quot;&quot;</span>
+<p>The factory’s <code class="docutils literal notranslate"><span class="pre">build(cfg)</span></code> gets the embodiment by its name, <code class="docutils literal notranslate"><span class="pre">&quot;franka_ik_soft&quot;</span></code>, and ends by passing
+the task and the two episode recorder terms to <code class="docutils literal notranslate"><span class="pre">IsaacLabArenaEnvironment</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">task</span> <span class="o">=</span> <span class="n">SuccessAfterNStepsTask</span><span class="p">(</span>
+    <span class="n">num_steps_for_success</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>
+    <span class="n">episode_length_s</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span>
+<span class="p">)</span>
 
-    <span class="nb">object</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;cracker_box&quot;</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Registered name of the object placed on the table.&quot;&quot;&quot;</span>
-
-
-<span class="k">class</span><span class="w"> </span><span class="nc">ExternalFrankaTableWithTaskEnvironment</span><span class="p">(</span><span class="n">ArenaEnvironmentFactory</span><span class="p">[</span><span class="n">ExternalFrankaTableWithTaskEnvironmentCfg</span><span class="p">]):</span>
-
-    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;franka_table_with_task&quot;</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cfg</span><span class="p">:</span> <span class="n">ExternalFrankaTableWithTaskEnvironmentCfg</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IsaacLabArenaEnvironment</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build the environment from its config.&quot;&quot;&quot;</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.assets.object_reference</span><span class="w"> </span><span class="kn">import</span> <span class="n">ObjectReference</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.environments.isaaclab_arena_environment</span><span class="w"> </span><span class="kn">import</span> <span class="n">IsaacLabArenaEnvironment</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.relations.relations</span><span class="w"> </span><span class="kn">import</span> <span class="n">IsAnchor</span><span class="p">,</span> <span class="n">On</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.scene.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">Scene</span>
-
-        <span class="n">background</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="s2">&quot;maple_table_robolab&quot;</span><span class="p">)()</span>
-        <span class="n">light</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="s2">&quot;light&quot;</span><span class="p">)()</span>
-        <span class="n">pick_up_object</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">object</span><span class="p">)()</span>
-        <span class="n">embodiment</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="s2">&quot;franka_ik_soft&quot;</span><span class="p">)(</span><span class="n">enable_cameras</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">enable_cameras</span><span class="p">)</span>
-
-        <span class="n">table_reference</span> <span class="o">=</span> <span class="n">ObjectReference</span><span class="p">(</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;table&quot;</span><span class="p">,</span>
-            <span class="n">prim_path</span><span class="o">=</span><span class="s2">&quot;</span><span class="si">{ENV_REGEX_NS}</span><span class="s2">/maple_table_robolab/table&quot;</span><span class="p">,</span>
-            <span class="n">parent_asset</span><span class="o">=</span><span class="n">background</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">table_reference</span><span class="o">.</span><span class="n">add_relation</span><span class="p">(</span><span class="n">IsAnchor</span><span class="p">())</span>
-        <span class="n">pick_up_object</span><span class="o">.</span><span class="n">add_relation</span><span class="p">(</span><span class="n">On</span><span class="p">(</span><span class="n">table_reference</span><span class="p">))</span>
-
-        <span class="n">scene</span> <span class="o">=</span> <span class="n">Scene</span><span class="p">(</span><span class="n">assets</span><span class="o">=</span><span class="p">[</span><span class="n">background</span><span class="p">,</span> <span class="n">table_reference</span><span class="p">,</span> <span class="n">pick_up_object</span><span class="p">,</span> <span class="n">light</span><span class="p">])</span>
-
-        <span class="n">task</span> <span class="o">=</span> <span class="n">SuccessAfterNStepsTask</span><span class="p">(</span>
-            <span class="n">num_steps_for_success</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>
-            <span class="n">episode_length_s</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span>
-        <span class="p">)</span>
-
-        <span class="k">return</span> <span class="n">IsaacLabArenaEnvironment</span><span class="p">(</span>
-            <span class="n">name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-            <span class="n">embodiment</span><span class="o">=</span><span class="n">embodiment</span><span class="p">,</span>
-            <span class="n">scene</span><span class="o">=</span><span class="n">scene</span><span class="p">,</span>
-            <span class="n">task</span><span class="o">=</span><span class="n">task</span><span class="p">,</span>
-            <span class="n">episode_recorder_terms</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;object_final_height&quot;</span><span class="p">:</span> <span class="n">EpisodeRecorderTermCfg</span><span class="p">(</span>
-                    <span class="n">func</span><span class="o">=</span><span class="n">record_object_final_height</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;object_name&quot;</span><span class="p">:</span> <span class="n">pick_up_object</span><span class="o">.</span><span class="n">name</span><span class="p">}</span>
-                <span class="p">),</span>
-                <span class="s2">&quot;object_peak_speed&quot;</span><span class="p">:</span> <span class="n">EpisodeRecorderTermCfg</span><span class="p">(</span>
-                    <span class="n">func</span><span class="o">=</span><span class="n">ObjectPeakSpeed</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;object_name&quot;</span><span class="p">:</span> <span class="n">pick_up_object</span><span class="o">.</span><span class="n">name</span><span class="p">}</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-        <span class="p">)</span>
+<span class="c1"># Create the environment with the custom episode recorder terms</span>
+<span class="k">return</span> <span class="n">IsaacLabArenaEnvironment</span><span class="p">(</span>
+    <span class="n">name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+    <span class="n">embodiment</span><span class="o">=</span><span class="n">embodiment</span><span class="p">,</span>
+    <span class="n">scene</span><span class="o">=</span><span class="n">scene</span><span class="p">,</span>
+    <span class="n">task</span><span class="o">=</span><span class="n">task</span><span class="p">,</span>
+    <span class="n">episode_recorder_terms</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">&quot;object_final_height&quot;</span><span class="p">:</span> <span class="n">EpisodeRecorderTermCfg</span><span class="p">(</span>
+            <span class="n">func</span><span class="o">=</span><span class="n">record_object_final_height</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;object_name&quot;</span><span class="p">:</span> <span class="n">pick_up_object</span><span class="o">.</span><span class="n">name</span><span class="p">}</span>
+        <span class="p">),</span>
+        <span class="s2">&quot;object_peak_speed&quot;</span><span class="p">:</span> <span class="n">EpisodeRecorderTermCfg</span><span class="p">(</span>
+            <span class="n">func</span><span class="o">=</span><span class="n">ObjectPeakSpeed</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;object_name&quot;</span><span class="p">:</span> <span class="n">pick_up_object</span><span class="o">.</span><span class="n">name</span><span class="p">}</span>
+        <span class="p">),</span>
+    <span class="p">},</span>
+<span class="p">)</span>
 </pre></div>
 </div>
-<p>To run it, pass the factory class to <code class="docutils literal notranslate"><span class="pre">--external_environment_class_path</span></code>, followed by the
-environment name and its flags. For example, with a zero-action policy:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--num_episodes<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.isaaclab_arena_environments.my_environment_with_task.ExternalFrankaTableWithTaskEnvironment<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>franka_table_with_task<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
-</pre></div>
-</div>
-<p>Importing the module also registers the custom embodiment, because <code class="docutils literal notranslate"><span class="pre">&#64;register_asset</span></code> runs on
-import.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>The example is not a built-in environment, so it also runs through
-<code class="docutils literal notranslate"><span class="pre">--external_environment_class_path</span></code> from the Arena source tree:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--num_episodes<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--external_environment_class_path<span class="w"> </span>isaaclab_arena_examples.external_environments.advanced.ExternalFrankaTableWithTaskEnvironment<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>franka_table_with_task<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
-</pre></div>
-</div>
-</div>
+<p>Run it as shown on the <a class="reference internal" href="external_environments.html"><span class="doc">previous page</span></a>.</p>
 </section>
 </section>
 

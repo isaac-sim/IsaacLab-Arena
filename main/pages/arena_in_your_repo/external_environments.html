@@ -236,10 +236,6 @@
   
 
   
-    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
-      <span class="fa-solid fa-outdent"></span>
-    </button>
-  
 </div>
 
     </header>
@@ -588,21 +584,10 @@ set. Each environment needs its own config class.</p></li>
 <li><p>A factory class that subclasses <code class="docutils literal notranslate"><span class="pre">ArenaEnvironmentFactory[YourCfg]</span></code>, sets a unique <code class="docutils literal notranslate"><span class="pre">name</span></code>,
 and builds the environment in <code class="docutils literal notranslate"><span class="pre">build(cfg)</span></code>.</p></li>
 </ul>
-<p>This example, <code class="docutils literal notranslate"><span class="pre">isaaclab_arena_examples/external_environments/basic.py</span></code>, places one object on a
+<p>The example <code class="docutils literal notranslate"><span class="pre">isaaclab_arena_examples/external_environments/franka_table_environment.py</span></code> places one object on a
 table. Copy it into your package, for example as
-<code class="docutils literal notranslate"><span class="pre">my_package/isaaclab_arena_environments/my_environment.py</span></code>:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.environments.arena_environment_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArenaEnvironmentCfg</span><span class="p">,</span> <span class="n">ArenaEnvironmentFactory</span>
-
-<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.environments.isaaclab_arena_environment</span><span class="w"> </span><span class="kn">import</span> <span class="n">IsaacLabArenaEnvironment</span>
-
-
-<span class="nd">@dataclass</span>
+<code class="docutils literal notranslate"><span class="pre">my_package/isaaclab_arena_environments/franka_table_environment.py</span></code>. Here are its config and factory:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ExternalFrankaTableEnvironmentCfg</span><span class="p">(</span><span class="n">ArenaEnvironmentCfg</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Configure the external Franka table environment.&quot;&quot;&quot;</span>
 
@@ -620,13 +605,12 @@ table. Copy it into your package, for example as
         <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.environments.isaaclab_arena_environment</span><span class="w"> </span><span class="kn">import</span> <span class="n">IsaacLabArenaEnvironment</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.relations.relations</span><span class="w"> </span><span class="kn">import</span> <span class="n">IsAnchor</span><span class="p">,</span> <span class="n">On</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.scene.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">Scene</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.tasks.no_task</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoTask</span>
 
-        <span class="c1"># Grab some assets from the registry.</span>
+        <span class="c1"># Grab some assets from the registry. franka_ik_soft is the custom embodiment above.</span>
         <span class="n">background</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="s2">&quot;maple_table_robolab&quot;</span><span class="p">)()</span>
         <span class="n">light</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="s2">&quot;light&quot;</span><span class="p">)()</span>
         <span class="n">pick_up_object</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">object</span><span class="p">)()</span>
-        <span class="n">embodiment</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="s2">&quot;franka_ik&quot;</span><span class="p">)(</span><span class="n">enable_cameras</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">enable_cameras</span><span class="p">)</span>
+        <span class="n">embodiment</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="s2">&quot;franka_ik_soft&quot;</span><span class="p">)(</span><span class="n">enable_cameras</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">enable_cameras</span><span class="p">)</span>
 
         <span class="c1"># Position the assets</span>
         <span class="n">table_reference</span> <span class="o">=</span> <span class="n">ObjectReference</span><span class="p">(</span>
@@ -637,56 +621,65 @@ table. Copy it into your package, for example as
         <span class="n">table_reference</span><span class="o">.</span><span class="n">add_relation</span><span class="p">(</span><span class="n">IsAnchor</span><span class="p">())</span>
         <span class="n">pick_up_object</span><span class="o">.</span><span class="n">add_relation</span><span class="p">(</span><span class="n">On</span><span class="p">(</span><span class="n">table_reference</span><span class="p">))</span>
 
-        <span class="c1"># Compose the scene</span>
+        <span class="c1"># Build the scene and the custom task. The task counts every episode that runs 50 steps as a success,</span>
+        <span class="c1"># so replace it with your own task, or NoTask, when you copy this file.</span>
         <span class="n">scene</span> <span class="o">=</span> <span class="n">Scene</span><span class="p">(</span><span class="n">assets</span><span class="o">=</span><span class="p">[</span><span class="n">background</span><span class="p">,</span> <span class="n">table_reference</span><span class="p">,</span> <span class="n">pick_up_object</span><span class="p">,</span> <span class="n">light</span><span class="p">])</span>
+        <span class="n">task</span> <span class="o">=</span> <span class="n">SuccessAfterNStepsTask</span><span class="p">(</span>
+            <span class="n">num_steps_for_success</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>
+            <span class="n">episode_length_s</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span>
+        <span class="p">)</span>
 
-        <span class="c1"># Create the environment</span>
-        <span class="n">isaaclab_arena_environment</span> <span class="o">=</span> <span class="n">IsaacLabArenaEnvironment</span><span class="p">(</span>
+        <span class="c1"># Create the environment with the custom episode recorder terms</span>
+        <span class="k">return</span> <span class="n">IsaacLabArenaEnvironment</span><span class="p">(</span>
             <span class="n">name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="n">embodiment</span><span class="o">=</span><span class="n">embodiment</span><span class="p">,</span>
             <span class="n">scene</span><span class="o">=</span><span class="n">scene</span><span class="p">,</span>
-            <span class="n">task</span><span class="o">=</span><span class="n">NoTask</span><span class="p">(),</span>
+            <span class="n">task</span><span class="o">=</span><span class="n">task</span><span class="p">,</span>
+            <span class="n">episode_recorder_terms</span><span class="o">=</span><span class="p">{</span>
+                <span class="s2">&quot;object_final_height&quot;</span><span class="p">:</span> <span class="n">EpisodeRecorderTermCfg</span><span class="p">(</span>
+                    <span class="n">func</span><span class="o">=</span><span class="n">record_object_final_height</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;object_name&quot;</span><span class="p">:</span> <span class="n">pick_up_object</span><span class="o">.</span><span class="n">name</span><span class="p">}</span>
+                <span class="p">),</span>
+                <span class="s2">&quot;object_peak_speed&quot;</span><span class="p">:</span> <span class="n">EpisodeRecorderTermCfg</span><span class="p">(</span>
+                    <span class="n">func</span><span class="o">=</span><span class="n">ObjectPeakSpeed</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;object_name&quot;</span><span class="p">:</span> <span class="n">pick_up_object</span><span class="o">.</span><span class="n">name</span><span class="p">}</span>
+                <span class="p">),</span>
+            <span class="p">},</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="n">isaaclab_arena_environment</span>
 </pre></div>
 </div>
-<p>To run it, pass the factory class to <code class="docutils literal notranslate"><span class="pre">--external_environment_class_path</span></code>, followed by the
-environment name and its flags. For example, with a zero-action policy:</p>
+<p>The factory also uses a custom task, embodiment and episode recorder terms from the same file;
+<a class="reference internal" href="external_tasks_and_embodiments.html"><span class="doc">Your Own Tasks and Embodiments</span></a> explains them. Replace the task in your copy:
+<code class="docutils literal notranslate"><span class="pre">SuccessAfterNStepsTask</span></code> counts every episode that runs 50 steps as a success.</p>
+<p>To run it, pass the class path to <code class="docutils literal notranslate"><span class="pre">--external_environment_class_path</span></code>, then the environment name and
+its config fields as flags. For example, with a zero-action policy:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_steps<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.isaaclab_arena_environments.my_environment.ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>franka_table<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
 </pre></div>
 </div>
-<p>The class path is the module path and the class name, joined by a dot as in a Python import. For a
-class <code class="docutils literal notranslate"><span class="pre">MyEnvironment</span></code> in <code class="docutils literal notranslate"><span class="pre">my_package/my_environment.py</span></code>, it is
-<code class="docutils literal notranslate"><span class="pre">my_package.my_environment.MyEnvironment</span></code>. The module must be importable, for example because your
-package is installed or on <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code>.</p>
+<p>The class path is the module path and the class name, joined by a dot as in a Python import. For the
+class <code class="docutils literal notranslate"><span class="pre">ExternalFrankaTableEnvironment</span></code> in <code class="docutils literal notranslate"><span class="pre">my_package/isaaclab_arena_environments/franka_table_environment.py</span></code>, it
+is <code class="docutils literal notranslate"><span class="pre">my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment</span></code>. Python must be
+able to import the module, for example because your package is installed or on <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>The example is not a built-in environment, so it also runs through
-<code class="docutils literal notranslate"><span class="pre">--external_environment_class_path</span></code> from the Arena source tree:</p>
+<p>The example lives in the Arena source tree but is not a built-in environment, so it needs
+<code class="docutils literal notranslate"><span class="pre">--external_environment_class_path</span></code> as well. <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">kit</span></code> opens a viewer:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_steps<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--external_environment_class_path<span class="w"> </span>isaaclab_arena_examples.external_environments.basic.ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_environment_class_path<span class="w"> </span>isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>franka_table<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
 </pre></div>
 </div>
-<p>which results in an environment like the one below:</p>
+<p>The environment looks like this:</p>
 <a class="reference internal image-reference" href="../../_images/externally_defined_environment.png"><img alt="External environment example" class="align-center" src="../../_images/externally_defined_environment.png" style="width: 50%;" />
 </a>
 </div>
-<section id="next-steps">
-<h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading">#</a></h2>
-<p>The example above uses a built-in task (<code class="docutils literal notranslate"><span class="pre">NoTask</span></code>) and a built-in embodiment
-(<code class="docutils literal notranslate"><span class="pre">franka_ik</span></code>).  To learn how to define your own custom tasks and embodiment
-variants, see <a class="reference internal" href="external_tasks_and_embodiments.html"><span class="doc">Your Own Tasks and Embodiments</span></a>.</p>
-</section>
 </section>
 
 
@@ -724,25 +717,9 @@ variants, see <a class="reference internal" href="external_tasks_and_embodiments
             
             
 
-
-              
-                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
-                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+<div class="bd-sidebar-secondary"></div>
 
 
-  <div class="sidebar-secondary-item">
-<div
-    id="pst-page-navigation-heading-2"
-    class="page-toc tocsection onthispage">
-    <i class="fa-solid fa-list"></i> On this page
-  </div>
-  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
-    <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#next-steps">Next Steps</a></li>
-</ul>
-  </nav></div>
-
-</div></div>
               
             
 
