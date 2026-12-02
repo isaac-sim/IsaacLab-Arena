@@ -32,6 +32,7 @@ from isaaclab_arena.recording.episode_results import read_episode_records
 from isaaclab_arena.relations.placement_diagnostics import AggregatedPlacementDiagnostics
 from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError
 from isaaclab_arena.relations.runtime.placement_events import get_placement_diagnostics
+from isaaclab_arena.utils.compute_resource.resource_usage_tracker import ResourceUsageTrackerDaemon
 from isaaclab_arena.utils.timer import print_timer_stats, reset_timer_stats
 from isaaclab_arena.variations.variations_hydra import overrides_from_dict
 from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport_visualizer, wrap_env_for_video
@@ -74,15 +75,16 @@ def execute_experiment(
         try:
             # Load before the rollout, so a graph YAML edited or deleted during the Run fails this Run only.
             graph_spec = _load_graph_spec(run_cfg)
-            result = build_and_run(
-                run_cfg,
-                output_dir=run_output_dir,
-                video_cfg=VideoRecordingCfg(
-                    record_viewport_video=record_viewport_video,
-                    record_camera_video=record_camera_video,
-                    video_base_dir=str(run_output_dir),
-                ),
-            )
+            with ResourceUsageTrackerDaemon() as resource_tracker:
+                result = build_and_run(
+                    run_cfg,
+                    output_dir=run_output_dir,
+                    video_cfg=VideoRecordingCfg(
+                        record_viewport_video=record_viewport_video,
+                        record_camera_video=record_camera_video,
+                        video_base_dir=str(run_output_dir),
+                    ),
+                )
         except Exception as error:
             results.append(
                 ArenaRunResult(
@@ -99,7 +101,7 @@ def execute_experiment(
             continue
 
         print_timer_stats()
-        write_run_outputs(run_output_dir, result, graph_spec)
+        write_run_outputs(run_output_dir, result, graph_spec, resource_tracker.get_usage())
         results.append(result)
     return results
 
