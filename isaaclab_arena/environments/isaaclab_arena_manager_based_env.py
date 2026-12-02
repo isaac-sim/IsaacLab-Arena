@@ -212,9 +212,7 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
         active_before_step = self._active_episode_mask.clone()
         self._reset_env_ids = self._reset_env_ids[:0]
         num_rerenders_on_reset = self.cfg.num_rerenders_on_reset
-        # Once all episodes have been assigned, _reset_idx cannot start another
-        # episode. Lab still requests resets for idle environments, but no reset
-        # state changes need rendering, including on the final completion steps.
+        # Avoid reset renders triggered by idle environments once all episodes have been assigned.
         if self._episode_limit is not None and self._started_episode_count >= self._episode_limit:
             self.cfg.num_rerenders_on_reset = 0
         try:
