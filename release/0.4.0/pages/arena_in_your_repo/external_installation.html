@@ -580,9 +580,8 @@
                   
   <section id="installing-isaaclab-arena-in-your-repository">
 <h1>Installing IsaacLab-Arena in Your Repository<a class="headerlink" href="#installing-isaaclab-arena-in-your-repository" title="Link to this heading">#</a></h1>
-<p>The recommended way to consume IsaacLab-Arena from an external project is to include it as an
-<strong>unmodified git submodule</strong> and extend it purely through its registration API — without editing
-any file inside the Arena source tree.</p>
+<p>The recommended way to use IsaacLab-Arena in your own project is to add it as an <strong>unmodified git
+submodule</strong> and extend it through its registration API, without editing Arena’s source.</p>
 <p>This is the currently recommended integration pattern until IsaacLab-Arena is available as a
 published <code class="docutils literal notranslate"><span class="pre">pip</span></code> package, at which point the submodule will be replaced by a simple
 <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">isaaclab_arena</span></code>. The environment and asset extension patterns below will
@@ -610,28 +609,51 @@ remain unchanged.</p>
 </section>
 <section id="dockerfile">
 <h2>Dockerfile<a class="headerlink" href="#dockerfile" title="Link to this heading">#</a></h2>
-<p>Your base image must already have <strong>Isaac Sim</strong> and <strong>Isaac Lab</strong> installed, such as
-<code class="docutils literal notranslate"><span class="pre">nvcr.io/nvidia/isaac-lab:3.0.0</span></code>.</p>
-<p>Copy the submodule into the image and install Arena
-before your own package run <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">-e</span></code>.</p>
+<p>Start from an image that has Isaac Sim and Isaac Lab, at the Isaac Lab version that Arena pins in
+<code class="docutils literal notranslate"><span class="pre">submodules/IsaacLab</span></code>. Then install Arena and your package with the scripts that Arena ships:</p>
 <div class="highlight-dockerfile notranslate"><div class="highlight"><pre><span></span><span class="k">FROM</span><span class="w"> </span><span class="s">nvcr.io/nvidia/isaac-lab:3.0.0</span>
 
-<span class="c"># Copy the submodule into the image and install Arena</span>
-<span class="k">COPY</span><span class="w"> </span>submodules/IsaacLab-Arena<span class="w"> </span>/opt/arena
-<span class="k">RUN</span><span class="w"> </span>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--editable<span class="w"> </span>/opt/arena
+<span class="c"># Install Arena</span>
+<span class="k">COPY</span><span class="w"> </span>--chown<span class="o">=</span>isaaclab:isaaclab<span class="w"> </span>submodules/IsaacLab-Arena<span class="w"> </span>/opt/arena
+<span class="k">RUN</span><span class="w"> </span>/opt/arena/docker/external_project/install_arena.sh
 
-<span class="c"># Install your package after Arena is in place</span>
-<span class="k">COPY</span><span class="w"> </span>my_package<span class="w"> </span>/workspace/my_package
-<span class="k">RUN</span><span class="w"> </span>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--editable<span class="w"> </span>/workspace/my_package
+<span class="c"># Install your package</span>
+<span class="k">COPY</span><span class="w"> </span>--chown<span class="o">=</span>isaaclab:isaaclab<span class="w"> </span>my_package<span class="w"> </span>/workspace/my_package
+<span class="k">RUN</span><span class="w"> </span>/opt/arena/docker/external_project/install_package.sh<span class="w"> </span>--editable<span class="w"> </span>/workspace/my_package
 </pre></div>
 </div>
-<p>See Arena’s own <a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/docker/Dockerfile.isaaclab_arena">Dockerfile</a>
-for a complete reference, including Isaac Lab installation and optional GR00T dependencies.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>Note that above we have assumed that Arena is being installed inside a Docker container.
-Of course, if you have an non-Docker environment that satisfies the prerequisites, you can
-install Arena directly into that environment, without the need for Docker.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--chown</span></code> gives the files to the image’s user, <code class="docutils literal notranslate"><span class="pre">isaaclab</span></code>, so the installs can write to them. For
+another base image, use the user that <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">inspect</span> <span class="pre">--format</span> <span class="pre">'{{.Config.User}}'</span> <span class="pre">&lt;image&gt;</span></code> prints.</p>
+<p>To add optional dependencies, pass them to <code class="docutils literal notranslate"><span class="pre">install_arena.sh</span></code>. For example, <code class="docutils literal notranslate"><span class="pre">--group</span> <span class="pre">openpi</span></code> adds
+the OpenPI policy client, and <code class="docutils literal notranslate"><span class="pre">--extra</span> <span class="pre">dev</span></code> adds Arena’s development tools.</p>
+<p>Install your package with <code class="docutils literal notranslate"><span class="pre">install_package.sh</span></code> rather than <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">pip</span> <span class="pre">install</span></code>. A plain install
+ignores the versions Arena pins and can break Arena’s scripts.</p>
+</section>
+<section id="build-and-run">
+<h2>Build and Run<a class="headerlink" href="#build-and-run" title="Link to this heading">#</a></h2>
+<p>Build the image from the root of your repository:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>build<span class="w"> </span>-f<span class="w"> </span>docker/Dockerfile<span class="w"> </span>-t<span class="w"> </span>my_project<span class="w"> </span>.
+</pre></div>
+</div>
+<p>The image has no <code class="docutils literal notranslate"><span class="pre">python</span></code> on its <code class="docutils literal notranslate"><span class="pre">PATH</span></code>, so run Arena’s scripts with Isaac Lab’s launcher,
+<code class="docutils literal notranslate"><span class="pre">isaaclab.sh</span> <span class="pre">-p</span></code>. For example, to run the environment from <a class="reference internal" href="external_environments.html"><span class="doc">Defining Environments in Your Repository</span></a> with a
+zero-action policy:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--gpus<span class="w"> </span>all<span class="w"> </span>-e<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--workdir<span class="w"> </span>/opt/arena<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--entrypoint<span class="w"> </span>/workspace/isaaclab/isaaclab.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>my_project<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-p<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>none<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--num_steps<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.isaaclab_arena_environments.my_environment:ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>franka_table<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
+</pre></div>
+</div>
+<p>For an interactive shell, where <code class="docutils literal notranslate"><span class="pre">python</span></code> runs the launcher:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-it<span class="w"> </span>--gpus<span class="w"> </span>all<span class="w"> </span>-e<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span>--workdir<span class="w"> </span>/opt/arena<span class="w"> </span>--entrypoint<span class="w"> </span>bash<span class="w"> </span>my_project
+</pre></div>
 </div>
 </section>
 <section id="next-steps">
@@ -692,6 +714,7 @@ your own environments in your repository.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#repository-layout">Repository Layout</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dockerfile">Dockerfile</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#build-and-run">Build and Run</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#next-steps">Next Steps</a></li>
 </ul>
   </nav></div>
