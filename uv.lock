@@ -1984,8 +1984,8 @@ requires-dist = [
     { name = "numpydantic", marker = "extra == 'rlinf'", specifier = ">=1.7.0" },
     { name = "onnx", specifier = ">=1.18.0" },
     { name = "open3d", marker = "(python_full_version < '3.13' and platform_machine != 'aarch64') or (python_full_version < '3.13' and sys_platform != 'linux')", specifier = ">=0.19.0" },
-    { name = "ovphysx", marker = "extra == 'ov'", specifier = "==0.8.0.43443703471", index = "https://pypi.org/simple" },
-    { name = "ovphysx", marker = "extra == 'ovphysx'", specifier = "==0.8.0.43443703471", index = "https://pypi.org/simple" },
+    { name = "ovphysx", marker = "extra == 'ov'", specifier = "==0.8.1.45833638316", index = "https://pypi.org/simple" },
+    { name = "ovphysx", marker = "extra == 'ovphysx'", specifier = "==0.8.1.45833638316", index = "https://pypi.org/simple" },
     { name = "ovrtx", marker = "extra == 'ov'", specifier = "==0.7.0.1794596436", index = "https://pypi.org/simple" },
     { name = "ovrtx", marker = "extra == 'ovrtx'", specifier = "==0.7.0.1794596436", index = "https://pypi.org/simple" },
     { name = "ovstage", marker = "extra == 'ov'", specifier = "==0.4.0.1794520352", index = "https://pypi.org/simple" },
@@ -3988,7 +3988,7 @@ wheels = [
 
 [[package]]
 name = "ovphysx"
-version = "0.8.0.43443703471"
+version = "0.8.1.45833638316"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ovstage", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -3996,7 +3996,7 @@ dependencies = [
     { name = "warp-lang", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/91/99/4949b3d7d5b8e620d385100d1608d9fd7b462ce1af805fdb6f5700c28adc/ovphysx-0.8.0.43443703471-py3-none-manylinux_2_35_x86_64.whl", hash = "sha256:0b3186bae349e003a5e4e70641c2b349935ceb1d67342e2fcfe19960bab43ddd", size = 161284488, upload-time = "2026-11-13T21:01:15.459Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/e6/f8873be9fd03438f87a4ab920d1e0620629fc538a768108d7bf78b1f1b1a/ovphysx-0.8.1.45833638316-py3-none-manylinux_2_35_x86_64.whl", hash = "sha256:38e39e1621dc021b0b42974eba3a5f5582c336f6083ba1aca08ca8a6590dac70", size = 161348289, upload-time = "2026-12-01T13:58:00.228Z" },
 ]
 
 [[package]]
