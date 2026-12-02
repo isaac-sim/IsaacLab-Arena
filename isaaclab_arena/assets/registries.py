@@ -290,16 +290,9 @@ class EnvironmentRegistry(Registry):
         self._factory_types_by_cfg_type[cfg_type] = factory_type
 
     def get_environment_cfg_types(self) -> dict[str, type["ArenaEnvironmentCfg"]]:
-        """Return selectors for factories that registered typed configurations."""
+        """Return the config type of each registered environment, keyed by environment name."""
         ensure_assets_registered()
-        cfg_types_by_factory_type = {
-            factory_type: cfg_type for cfg_type, factory_type in self._factory_types_by_cfg_type.items()
-        }
-        return {
-            name: cfg_types_by_factory_type[factory_type]
-            for name, factory_type in self._components.items()
-            if factory_type in cfg_types_by_factory_type
-        }
+        return {factory_type.name: cfg_type for cfg_type, factory_type in self._factory_types_by_cfg_type.items()}
 
     # NOTE(cvolk, 2026-07-07): [typed-config-migration] This reverse lookup belongs
     # to typed run execution and remains after the legacy adapters are removed.

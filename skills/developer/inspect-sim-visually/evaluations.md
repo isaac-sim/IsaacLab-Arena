@@ -58,7 +58,6 @@ Expected behavior:
 Known failure modes:
 
 - Captures the default view and reports it as env 2; the default view follows env 0.
-- Uses `--record_viewport_video` or `env.render()`, which produce no image.
 
 ## Scenario 4: Existing Experiment With A Camera Policy
 

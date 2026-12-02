@@ -1,7 +1,7 @@
 Policy
 ======
 
-The quickstart guides run the ``zero_action`` policy, which keeps the robot still, and then swap in
+The quickstart guides run the ``zero_action`` policy, which keeps their robot still, and then swap in
 a trained model such as π0.5 or GR00T. That swap works because every policy in Arena sits behind
 the same class, ``PolicyBase``. The policy runner and the Experiment Runner only call that
 class, so they evaluate a recorded episode, a trained network, a model behind a server, a

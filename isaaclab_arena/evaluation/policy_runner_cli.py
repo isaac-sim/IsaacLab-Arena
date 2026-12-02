@@ -96,7 +96,10 @@ def add_policy_runner_arguments(parser: argparse.ArgumentParser) -> None:
         "--record_viewport_video",
         action="store_true",
         default=False,
-        help="Record an mp4 video of the rollout viewport (uses gymnasium.wrappers.RecordVideo).",
+        help=(
+            "Record an mp4 video of the rollout viewport from a visualizer. Without --viz, a headless Kit"
+            " visualizer is added; --viz none is not supported."
+        ),
     )
     parser.add_argument(
         "--output_base_dir",

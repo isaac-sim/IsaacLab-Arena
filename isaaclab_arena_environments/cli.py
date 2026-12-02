@@ -50,12 +50,7 @@ def _registered_environment_cfg_type(
     environment_factory_type: type[ArenaEnvironmentFactory],
 ) -> type[ArenaEnvironmentCfg]:
     """Return the config type that ``@register_environment`` recorded for an environment factory."""
-    environment_cfg_types = EnvironmentRegistry().get_environment_cfg_types()
-    assert environment_factory_type.name in environment_cfg_types, (
-        f"{environment_factory_type.__name__} has no config in EnvironmentRegistry. Register it with"
-        " @register_environment, or load it with --external_environment_class_path."
-    )
-    return environment_cfg_types[environment_factory_type.name]
+    return EnvironmentRegistry().get_environment_cfg_types()[environment_factory_type.name]
 
 
 def add_environment_cli_args(

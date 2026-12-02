@@ -32,9 +32,10 @@ from isaaclab_arena.recording.episode_results import read_episode_records
 from isaaclab_arena.relations.placement_diagnostics import AggregatedPlacementDiagnostics
 from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError
 from isaaclab_arena.relations.runtime.placement_events import get_placement_diagnostics
+from isaaclab_arena.utils.compute_resource.resource_usage_tracker import ResourceUsageTrackerDaemon
 from isaaclab_arena.utils.timer import print_timer_stats, reset_timer_stats
 from isaaclab_arena.variations.variations_hydra import overrides_from_dict
-from isaaclab_arena.video.video_recording import VideoRecordingCfg, wrap_env_for_video
+from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport_visualizer, wrap_env_for_video
 
 if TYPE_CHECKING:
     import gymnasium as gym
@@ -74,15 +75,16 @@ def execute_experiment(
         try:
             # Load before the rollout, so a graph YAML edited or deleted during the Run fails this Run only.
             graph_spec = _load_graph_spec(run_cfg)
-            result = build_and_run(
-                run_cfg,
-                output_dir=run_output_dir,
-                video_cfg=VideoRecordingCfg(
-                    record_viewport_video=record_viewport_video,
-                    record_camera_video=record_camera_video,
-                    video_base_dir=str(run_output_dir),
-                ),
-            )
+            with ResourceUsageTrackerDaemon() as resource_tracker:
+                result = build_and_run(
+                    run_cfg,
+                    output_dir=run_output_dir,
+                    video_cfg=VideoRecordingCfg(
+                        record_viewport_video=record_viewport_video,
+                        record_camera_video=record_camera_video,
+                        video_base_dir=str(run_output_dir),
+                    ),
+                )
         except Exception as error:
             results.append(
                 ArenaRunResult(
@@ -99,7 +101,7 @@ def execute_experiment(
             continue
 
         print_timer_stats()
-        write_run_outputs(run_output_dir, result, graph_spec)
+        write_run_outputs(run_output_dir, result, graph_spec, resource_tracker.get_usage())
         results.append(result)
     return results
 
@@ -134,11 +136,12 @@ def build_and_run(
                 video_cfg,
                 video_base_dir=output_dir,
                 camera_name_prefix=f"robot-cam-rebuild{rebuild_index}",
+                viewport_name_prefix=f"viewport-rebuild{rebuild_index}",
             )
             rebuild_cfg = _cfg_for_rebuild(cfg, rebuild_index)
             env = _build_environment_from_cfg(
                 rebuild_cfg,
-                rebuild_video_cfg.render_mode,
+                rebuild_video_cfg,
                 output_dir=output_dir,
                 rebuild_index=rebuild_index,
             )
@@ -207,7 +210,7 @@ def _cfg_for_rebuild(cfg: ArenaRunCfg, rebuild_index: int) -> ArenaRunCfg:
 
 def _build_environment_from_cfg(
     cfg: ArenaRunCfg,
-    render_mode: str | None,
+    video_cfg: VideoRecordingCfg,
     output_dir: str | Path,
     rebuild_index: int = 0,
 ) -> gym.Env:
@@ -215,7 +218,7 @@ def _build_environment_from_cfg(
 
     Args:
         cfg: The run whose environment is being built.
-        render_mode: Render mode required by the enabled video recorders.
+        video_cfg: Video recording options; viewport recording adds a visualizer to the environment.
         output_dir: Directory the run's recorded dataset is exported to.
         rebuild_index: Index of the rebuild this environment serves.
     """
@@ -225,7 +228,10 @@ def _build_environment_from_cfg(
     run_cfg.environment_builder.recorder_dataset_export_dir_path = str(output_dir)
     run_cfg.environment_builder.recorder_dataset_filename = f"dataset_{cfg.name}_rebuild{rebuild_index}"
     arena_builder = build_arena_builder_from_run_cfg(run_cfg, rebuild_index=rebuild_index)
-    return arena_builder.make_registered(render_mode=render_mode)
+    env_cfg, env_kwargs = arena_builder.build_env_cfg()
+    if video_cfg.record_viewport_video:
+        add_viewport_visualizer(env_cfg)
+    return arena_builder.make_registered(env_cfg, env_kwargs)
 
 
 def build_arena_builder_from_run_cfg(cfg: ArenaRunCfg, rebuild_index: int = 0) -> ArenaEnvBuilder:

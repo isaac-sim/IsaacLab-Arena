@@ -290,6 +290,59 @@ def test_episode_limit(tmp_path, num_episodes, episode_lengths, expected_starts,
     )
 
 
+def _test_idle_environments_do_not_trigger_reset_renders(
+    simulation_app, output_dir, num_episodes, num_rerenders_on_reset
+):
+    import torch
+    from unittest.mock import PropertyMock, patch
+
+    from isaaclab.envs import ManagerBasedRLEnv
+
+    env, _, _ = _create_episode_limit_env(output_dir, (1, 4), record_trajectories=False)
+    base_env = env.unwrapped
+    try:
+        if num_episodes is not None:
+            base_env.configure_episode_limit(num_episodes)
+        base_env.cfg.num_rerenders_on_reset = num_rerenders_on_reset
+        env.reset()
+        assert base_env.cfg.num_rerenders_on_reset == num_rerenders_on_reset
+        action = torch.zeros(env.action_space.shape, device=base_env.device)
+        # Exercise Lab's RTX render scheduling without allocating camera render products.
+        with (
+            torch.inference_mode(),
+            patch.object(base_env, "has_rtx_sensors", True),
+            patch.object(type(base_env.sim), "is_rendering", new_callable=PropertyMock, return_value=True),
+            patch.object(base_env.sim, "render") as render,
+        ):
+            for _ in range(6):
+                render.reset_mock()
+                env.step(action)
+                # One normal render, plus reset renders only when an episode starts.
+                assert render.call_count == 1 + num_rerenders_on_reset * int(base_env.reset_env_ids.numel() > 0)
+                assert base_env.cfg.num_rerenders_on_reset == num_rerenders_on_reset
+            if num_episodes is not None:
+                assert base_env.completed_episode_count == num_episodes
+            with patch.object(ManagerBasedRLEnv, "step", side_effect=RuntimeError("forced step failure")):
+                with pytest.raises(RuntimeError, match="forced step failure"):
+                    env.step(action)
+            assert base_env.cfg.num_rerenders_on_reset == num_rerenders_on_reset
+    finally:
+        env.close()
+    return True
+
+
+@pytest.mark.parametrize("num_episodes", [1, 3, None], ids=["initially-idle", "asynchronous-completions", "unbounded"])
+@pytest.mark.parametrize("num_rerenders_on_reset", [0, 1, 2])
+def test_idle_environments_do_not_trigger_reset_renders(tmp_path, num_episodes, num_rerenders_on_reset):
+    result = run_function_with_persistent_simulation_app(
+        _test_idle_environments_do_not_trigger_reset_renders,
+        output_dir=tmp_path,
+        num_episodes=num_episodes,
+        num_rerenders_on_reset=num_rerenders_on_reset,
+    )
+    assert result
+
+
 def _test_variation_replay_cycles_across_async_resets(simulation_app, output_dir):
     import torch
 

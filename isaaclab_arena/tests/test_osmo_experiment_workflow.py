@@ -192,6 +192,45 @@ def test_explicit_experiment_composes_typed_defaults():
     assert submission_cfg.experiment_runner.image == "nvcr.io/nvstaging/isaac-amr/isaaclab_arena:latest"
 
 
+def test_experiment_cfg_override_changes_a_run_type():
+    """Apply an ``experiment_cfg.runs`` override to the untyped Experiment, so it can change a Run's policy type."""
+    # The OpenPI policy keys do not exist on ZeroActionPolicyCfg, so the whole policy section is replaced.
+    submission_cfg = _compose_submission([f"experiment_cfg.runs.{OPENPI_RUN_NAME}.policy={{type:zero_action}}"])
+
+    assert isinstance(submission_cfg.experiment_cfg.runs[OPENPI_RUN_NAME].policy, ZeroActionPolicyCfg)
+
+
+def test_plus_on_experiment_cfg_shared_override_is_accepted(tmp_path):
+    """Treat ``+experiment_cfg.shared...`` as a plain assignment, even for a path the Experiment lacks."""
+    experiment_config_path = tmp_path / "experiment.yaml"
+    experiment_config_path.write_text("""
+shared:
+  environment:
+    type: pick_and_place_maple_table
+    embodiment: droid_rel_joint_pos
+  policy:
+    type: zero_action
+  rollout_limit:
+    num_episodes: 1
+runs:
+  first: {}
+  second: {}
+""")
+
+    submission_cfg = _compose_submission(
+        ["+experiment_cfg.shared.rollout_limit.num_steps=7", "~experiment_cfg.shared.rollout_limit.num_episodes"],
+        experiment_config_path,
+    )
+
+    assert {run.rollout_limit.num_steps for run in submission_cfg.experiment_cfg.runs.values()} == {7}
+
+
+def test_unknown_run_in_experiment_cfg_override_lists_the_runs():
+    """Reject an override for a Run the file does not declare, naming the declared Runs."""
+    with pytest.raises(AssertionError, match=f"not declared.*{OPENPI_RUN_NAME}"):
+        _compose_submission(["experiment_cfg.runs.no_such_run.rollout_limit.num_episodes=1"])
+
+
 @pytest.mark.parametrize("config_path", ["osmo.not_a_field", "experiment_runner.not_a_field", "servers"])
 def test_hydra_rejects_unknown_typed_config_fields(config_path):
     """Let the structured Hydra root reject fields outside their owning config."""
@@ -266,6 +305,7 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert f"--experiment_output_directory '{OSMO_TASK_OUTPUT_DIR}'" in experiment_runner_command
     assert "--output_base_dir" not in experiment_runner_command
     assert "--enable_cameras" in experiment_runner_command
+    assert "--viz none" in experiment_runner_command
     assert "--record_camera_video" in experiment_runner_command
     assert "--record_viewport_video" not in experiment_runner_command
     assert "--continue_on_error" not in experiment_runner_command
@@ -314,8 +354,8 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert "def build_experiment_output" in experiment_output_script_file["contents"]
     assert "from isaaclab_arena.evaluation.arena_experiment_result import" in experiment_output_script_file["contents"]
     assert EXPERIMENT_RUNNER_RESULT_FILE_NAME in experiment_output_script_file["contents"]
-    assert "from isaaclab_arena.evaluation.experiment_timings import" in experiment_output_script_file["contents"]
-    assert "aggregate_experiment_timings(" in experiment_output_script_file["contents"]
+    assert "from isaaclab_arena.evaluation.experiment_outputs import" in experiment_output_script_file["contents"]
+    assert "aggregate_experiment_run_outputs(" in experiment_output_script_file["contents"]
     experiment_output_command = _task_file(experiment_output_task, "/tmp/entry.sh")["contents"]
     assert experiment_output_command.startswith("set -euo pipefail")
     assert _REMOTE_BUILD_EXPERIMENT_OUTPUT_SCRIPT_PATH in experiment_output_command
@@ -596,7 +636,10 @@ def test_empty_kpi_exporters_override_gives_the_collector_no_exporters():
 def test_unknown_kpi_exporter_fails_submission_with_the_valid_names():
     """Reject an exporter name that is not in the registry, listing the valid names."""
     with pytest.raises(
-        AssertionError, match=r"Unknown KPI exporters \['latency'\].*\['placement_success', 'success_rate', 'timing'\]"
+        AssertionError,
+        match=(
+            r"Unknown KPI exporters \['latency'\].*\['placement_success', 'resource_usage', 'success_rate', 'timing'\]"
+        ),
     ):
         _compose_submission(
             ["experiment_cfg.kpi_exporters=[success_rate,latency]"],
@@ -621,7 +664,7 @@ def test_osmo_workflow_cfg_has_no_kpi_exporters_field():
 
 def test_null_experiment_name_fails_submission():
     """Reject experiment_cfg.name=null, because an Experiment must have a name."""
-    with pytest.raises(Exception, match="experiment_cfg.name=null"):
+    with pytest.raises(AssertionError, match="Experiment name must be a non-empty single-line string, got None"):
         _compose_submission(["experiment_cfg.name=null"])
 
 
@@ -659,6 +702,8 @@ def test_result_wrapper_preserves_experiment_video_options():
 
     assert "--record_camera_video" not in experiment_runner_command
     assert "--record_viewport_video" in experiment_runner_command
+    # Viewport recording needs a visualizer, which --viz none would disable.
+    assert "--viz" not in experiment_runner_command
     assert experiment_runner_command.startswith("# Record the application result without failing the OSMO task")
     assert experiment_runner_command.endswith("exit 0\n")
 

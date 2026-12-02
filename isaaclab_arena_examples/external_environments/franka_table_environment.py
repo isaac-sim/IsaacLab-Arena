@@ -3,17 +3,17 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Advanced example: an environment defined outside Arena with its own task and embodiment.
+"""Example of an environment defined outside Arena, with its own task, embodiment and episode recorder terms.
 
-Builds on the basic example by defining a custom task, a custom embodiment
-variant (with modified controller gains), and two custom episode recorder terms
-in the same file::
+Like the built-in environments, the environment is a config dataclass plus a factory with ``build(cfg)``. Load it
+with the ``--external_environment_class_path`` flag, which also registers it; the config fields become flags after the
+environment name::
 
     python isaaclab_arena/evaluation/policy_runner.py \\
-        --policy_type zero_action --num_steps 100 \\
+        --policy_type zero_action --num_steps 50 \\
         --external_environment_class_path \\
-        isaaclab_arena_examples.external_environments.advanced.ExternalFrankaTableWithTaskEnvironment \\
-        franka_table_with_task --object cracker_box
+        isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment \\
+        franka_table --object cracker_box
 """
 
 from __future__ import annotations
@@ -119,29 +119,31 @@ def record_object_final_height(env, env_id: int, object_name: str) -> float:
 
 
 @dataclass
-class ExternalFrankaTableWithTaskEnvironmentCfg(ArenaEnvironmentCfg):
-    """Configure the external Franka table environment with a custom task."""
+class ExternalFrankaTableEnvironmentCfg(ArenaEnvironmentCfg):
+    """Configure the external Franka table environment."""
 
     object: str = "cracker_box"
     """Registered name of the object placed on the table."""
 
 
-class ExternalFrankaTableWithTaskEnvironment(ArenaEnvironmentFactory[ExternalFrankaTableWithTaskEnvironmentCfg]):
+class ExternalFrankaTableEnvironment(ArenaEnvironmentFactory[ExternalFrankaTableEnvironmentCfg]):
 
-    name: str = "franka_table_with_task"
+    name: str = "franka_table"
 
-    def build(self, cfg: ExternalFrankaTableWithTaskEnvironmentCfg) -> IsaacLabArenaEnvironment:
+    def build(self, cfg: ExternalFrankaTableEnvironmentCfg) -> IsaacLabArenaEnvironment:
         """Build the environment from its config."""
         from isaaclab_arena.assets.object_reference import ObjectReference
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
         from isaaclab_arena.relations.relations import IsAnchor, On
         from isaaclab_arena.scene.scene import Scene
 
+        # Grab some assets from the registry. franka_ik_soft is the custom embodiment above.
         background = self.asset_registry.get_asset_by_name("maple_table_robolab")()
         light = self.asset_registry.get_asset_by_name("light")()
         pick_up_object = self.asset_registry.get_asset_by_name(cfg.object)()
         embodiment = self.asset_registry.get_asset_by_name("franka_ik_soft")(enable_cameras=cfg.enable_cameras)
 
+        # Position the assets
         table_reference = ObjectReference(
             name="table",
             prim_path="{ENV_REGEX_NS}/maple_table_robolab/table",
@@ -150,13 +152,15 @@ class ExternalFrankaTableWithTaskEnvironment(ArenaEnvironmentFactory[ExternalFra
         table_reference.add_relation(IsAnchor())
         pick_up_object.add_relation(On(table_reference))
 
+        # Build the scene and the custom task. The task counts every episode that runs 50 steps as a success,
+        # so replace it with your own task, or NoTask, when you copy this file.
         scene = Scene(assets=[background, table_reference, pick_up_object, light])
-
         task = SuccessAfterNStepsTask(
             num_steps_for_success=50,
             episode_length_s=10.0,
         )
 
+        # Create the environment with the custom episode recorder terms
         return IsaacLabArenaEnvironment(
             name=self.name,
             embodiment=embodiment,
