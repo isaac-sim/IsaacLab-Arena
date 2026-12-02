@@ -38,6 +38,8 @@ def build_categorical_variation_table(result: ArenaExperimentResult) -> PrettyTa
             for rebuild in run["rebuilds"]:
                 for episode in rebuild["episodes"]:
                     for variation, value in episode.get("variations", {}).items():
+                        # TODO(xyao, 2026-11-30): Add a row per numeric value, such as the [0.17] and [0.24] masses
+                        # a ChoiceSampler draws from a fixed set, so each value of the set gets its own success rate.
                         if isinstance(value, (str, bool)):
                             # JSON labels distinguish a boolean from a string with the same spelling.
                             label = json.dumps(value, ensure_ascii=False)

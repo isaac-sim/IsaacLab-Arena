@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import torch
 from abc import abstractmethod
+from dataclasses import MISSING
 
 from isaaclab.utils.configclass import configclass
 
@@ -16,6 +17,10 @@ from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
 @configclass
 class ContinuousSamplerCfg(SamplerBaseCfg):
     """Config for ContinuousSampler."""
+
+    distribution: str = MISSING
+    """Name of the sampler's distribution, such as ``"uniform"``. Each concrete subclass sets its own name. In a
+    variation override, ``<variation>.sampler_cfg.distribution=<name>`` selects the sampler with that name."""
 
     def build(self) -> ContinuousSampler:
         """Return the live ContinuousSampler described by this cfg."""
@@ -52,6 +57,12 @@ class ContinuousSampler(SamplerBase):
             result = torch.as_tensor(replay_samples, dtype=torch.float32).reshape(num_samples, *self.shape_per_sample)
         self._notify(result, env_ids)
         return result
+
+    def check_numeric_sample_shape(self, shape_per_sample: tuple[int, ...], cfg_path: str) -> None:
+        assert tuple(self.shape_per_sample) == tuple(shape_per_sample), (
+            f"'{cfg_path}' draws samples of shape {tuple(self.shape_per_sample)}; it needs samples of shape"
+            f" {tuple(shape_per_sample)}."
+        )
 
     @abstractmethod
     def _sample(self, num_samples: int) -> torch.Tensor:

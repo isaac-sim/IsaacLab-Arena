@@ -88,6 +88,7 @@ include the Run's own ``variations`` entries, so a variation that the Run enable
        Enable: pick_up_object.mass.enabled=true  (default: False)
        Fields:
          pick_up_object.mass.recompute_inertia = True
+         pick_up_object.mass.sampler_cfg.distribution = 'uniform'
          pick_up_object.mass.sampler_cfg.high = [2.0]
          pick_up_object.mass.sampler_cfg.low = [0.05]
 
@@ -153,6 +154,31 @@ Arena consumes its variation overrides and returns the remaining arguments to th
 See :doc:`Teleoperation Data Collection <../../example_workflows/sequential_static_manipulation/step_2_teleoperation>`
 for recording setup and the full command using the callback.
 
+
+.. _fixed-set-variation-values:
+
+Drawing from a fixed set of values
+----------------------------------
+
+Numeric variations, such as object mass, light intensity, color and direction, and camera
+extrinsics and intrinsics, draw from a uniform range by default. They can draw from a fixed set of
+values instead, such as two apple masses of 0.17 kg and 0.24 kg. This suits evaluations that
+compare a few known settings rather than a spread. HDR image and asset selection pick from a list
+of names in the same two ways.
+
+A fixed set is used in one of two ways:
+
+- **Random:** each reset picks a value at random, seeded like other variations, optionally
+  weighted toward some values.
+- **In list order:** values are taken in turn, with no randomness, so every value is evaluated.
+  For a run-time variation, each parallel environment keeps one value across resets, cycling
+  through the set, so use at least as many environments as values. For a build-time variation,
+  each rebuild takes the next value, as in :ref:`in-order asset selection <asset-selection-variation>`,
+  so set ``num_rebuilds`` to the number of values to evaluate each one once.
+
+A value of the wrong shape, such as two numbers for a mass, fails before the environment is built.
+``--list_variations`` shows each variation's sampler fields.
+
 .. _available-variations:
 
 Available variations
@@ -185,7 +211,8 @@ variations are sampled once and applied to asset configs before the environment 
      - Perturbs a pinhole camera's focal lengths and principal point on every reset.
    * - ``HDRImageVariation``
      - build-time
-     - Samples a single HDR and attaches it to a dome light.
+     - Picks an HDR and attaches it to a dome light: at random, or rebuild k takes the k-th name of
+       ``hdr_names`` with ``sampler_cfg.random_choice: false``.
    * - ``LightColorTemperatureVariation``
      - build-time
      - Samples a white-point color temperature (Kelvin) and applies it to a light.

@@ -16,11 +16,24 @@ from typing import TYPE_CHECKING
 
 from isaaclab.utils.configclass import configclass
 
-from isaaclab_arena.variations.choice_sampler import ChoiceSamplerCfg
+from isaaclab_arena.variations.choice_sampler import ChoiceSampler
+from isaaclab_arena.variations.sampler_base import SamplerBaseCfg
 from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
     from isaaclab_arena.assets.object_library import DomeLight
+
+
+@configclass
+class HDRImageSamplerCfg(SamplerBaseCfg):
+    """Config for the sampler that picks an HDR name in each build."""
+
+    random_choice: bool = True
+    """True draws an HDR name at random, seeded by the build seed and the variation key. False takes the names in list
+    order, one per rebuild, starting over after the last name."""
+
+    def build(self) -> ChoiceSampler:
+        return ChoiceSampler(random_choice=self.random_choice)
 
 
 @configclass
@@ -30,8 +43,8 @@ class HDRImageVariationCfg(VariationBaseCfg):
     hdr_names: list[str] = field(default_factory=list)
     """Registered HDR names to sample from; empty means sample over every registered HDR."""
 
-    sampler_cfg: ChoiceSamplerCfg = field(default_factory=ChoiceSamplerCfg)
-    """Uniform distribution over the resolved HDR pool."""
+    sampler_cfg: HDRImageSamplerCfg = field(default_factory=HDRImageSamplerCfg)
+    """Sampler that picks the HDR name in each build."""
 
 
 class HDRImageVariation(BuildTimeVariationBase):
@@ -41,7 +54,7 @@ class HDRImageVariation(BuildTimeVariationBase):
         light: The dome light to mutate. A reference is captured; ``apply``
             mutates this instance.
         cfg: Tunable parameters. Defaults to sampling over every registered HDR.
-            Override the choice sampler via ``cfg.sampler_cfg``.
+            ``cfg.sampler_cfg.random_choice=False`` takes the HDR names in order, one per rebuild.
         name: Identifier under which this variation is registered on the asset.
             Defaults to ``"hdr_image"``.
     """

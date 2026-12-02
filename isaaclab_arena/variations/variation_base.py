@@ -56,12 +56,17 @@ class VariationBase(ABC):
     name: str
     """Identifier under which this variation is registered on its asset."""
 
+    numeric_sample_shape: tuple[int, ...] | None = None
+    """Shape of each numeric sample this variation draws, such as ``(3,)`` for an xyz offset, or ``None`` when its
+    samples are not numbers. ``configure_at_build_time`` checks the sampler against it before the env is built."""
+
     def __init__(self, cfg: VariationBaseCfg, name: str):
         self.name = name
         self._sampler: SamplerBase
         self._sample_listeners: list[Callable[[Any, Any], None]] = []
         self._replay_sampler: Callable[[int, torch.Tensor | None], list[Any] | None] | None = None
         self._generator: torch.Generator | None = None
+        self._rebuild_index: int = 0
         self.apply_cfg(cfg)
 
     @property
@@ -128,6 +133,12 @@ class VariationBase(ABC):
         # split across resets, so the k-th episode to start gets the same run-time values for any num_envs.
         self._generator = torch.Generator(device="cpu").manual_seed(variation_seed)
         self._sampler.set_generator(self._generator)
+        # A sampler that takes entries in turn gives rebuild k its k-th entry.
+        self._rebuild_index = rebuild_index
+        self._sampler.set_rebuild_index(rebuild_index)
+        if self.numeric_sample_shape is not None:
+            # Check every value now: a random draw can reach a wrong value only late in a run.
+            self._sampler.check_numeric_sample_shape(self.numeric_sample_shape, f"{variation_key}.sampler_cfg")
         self._prepare_at_build_time()
         self._realize_at_build_time()
 
@@ -135,7 +146,7 @@ class VariationBase(ABC):
         """Apply new ``cfg``.
 
         Replaces ``cfg`` and rebuilds ``sampler`` from ``cfg.sampler_cfg``, re-binding the
-        variation's generator, replay sampler and sample listeners onto the new sampler. Subclasses
+        variation's generator, rebuild index, replay sampler and sample listeners onto the new sampler. Subclasses
         with extra derived state should override and call ``super().apply_cfg(cfg)`` first.
 
         Args:
@@ -148,6 +159,7 @@ class VariationBase(ABC):
         self._sampler = cfg.sampler_cfg.build()
         self._sampler.set_replay_sampler(self._replay_sampler)
         self._sampler.set_generator(self._generator)
+        self._sampler.set_rebuild_index(self._rebuild_index)
         # Re-bind variation-owned listeners so a cfg/sampler swap doesn't drop subscriptions.
         for listener in self._sample_listeners:
             self._sampler.add_listener(listener)
