@@ -64,12 +64,13 @@ Arena takes a simple approach to scheduling experiments across a cluster.
 Submit an Experiment
 --------------------
 
-Submit an Experiment with ``osmo/submit_arena_experiment.py``. Point ``--experiment_cfg`` at an
-Experiment YAML file. The command uses an experiment file included in the Arena repository.
+Submit an Experiment with the ``osmo.submit_arena_experiment`` module. Run the commands on this
+page from the root of the Arena repository. Point ``--experiment_cfg`` at an Experiment YAML file.
+The command uses an experiment file included in the Arena repository.
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_2_tasks_pi0_and_cosmos.yaml \
      osmo.pool=isaac-dev-l40-03 \
      osmo.platform=ovx-l40 \
@@ -166,7 +167,7 @@ To run ``pi0.5`` with the wrist camera extrinsics variations enabled run:
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0.yaml \
      osmo.pool=isaac-dev-l40-03 \
      osmo.platform=ovx-l40 \
@@ -226,7 +227,7 @@ to see which paths are declared below ``shared``.
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      --list_overrides
 
@@ -234,7 +235,7 @@ For example, to shorten every Run to four episodes, override the value declared 
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      experiment_cfg.shared.rollout_limit.num_episodes=4
 
@@ -245,7 +246,7 @@ To shorten only the banana in bowl ``pi0.5`` Run to four episodes:
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      experiment_cfg.runs.banana_in_bowl_pi0.rollout_limit.num_episodes=4
 
@@ -294,7 +295,7 @@ Add ``--dry_run`` to render the OSMO workflow YAML and print it instead of submi
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      osmo.workflow_name=alex_arena_20tasks_pi_cosmos_robolab_100ep \
      --dry_run
