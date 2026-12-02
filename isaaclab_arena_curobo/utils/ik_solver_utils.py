@@ -147,6 +147,8 @@ def solve_ik_feasibility(
             ik_seed = ik_seed.unsqueeze(0)
 
     # The gripper is meant to touch what it grasps, so its own links are disabled to detect collisions with the grasped object.
+    # They are disabled against the background mesh too, so the hand can still hit it (e.g. a cabinet) while the grasp
+    # passes; catching that needs a second, smaller check with the hand on against the background only.
     muted_links = list(solver.hand_link_names) if require_collision_free else []
     with _disabled_link_spheres(ik_solver, muted_links):
         ik_result = ik_solver.solve_pose(goal_pose, seed_config=ik_seed)
