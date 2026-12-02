@@ -96,8 +96,8 @@ def _resolve_environment_cfg_type_from_name_or_class_path(
     if environment_name_or_class_path in environment_cfg_types:
         return environment_cfg_types[environment_name_or_class_path]
     assert "." in environment_name_or_class_path, (
-        f"{environment_name_or_class_path!r} is neither a registered environment name nor the class path"
-        " module_path.ClassName of an environment factory. Registered names:"
+        f"{environment_name_or_class_path!r} is neither an available environment name nor the class path"
+        " module_path.ClassName of an environment factory. Available names:"
         f" {', '.join(sorted(environment_cfg_types))}"
     )
     environment_factory_type = import_external_environment_factory(environment_name_or_class_path)

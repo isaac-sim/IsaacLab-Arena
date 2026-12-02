@@ -70,9 +70,9 @@ def _environment_yaml_values(
     if isinstance(run_cfg.environment, LegacyGraphEnvironmentCfg):
         return {"type": run_cfg.environment.env_spec_path, **run_cfg.environment.per_run_overrides}
     environment_type = environment_registry.get_factory_type_for_cfg(run_cfg.environment)
-    # A process that loads the saved Experiment registers only the environments in isaaclab_arena_environments
-    # by name. Other factories are registered when the loader imports their class path.
-    if environment_type.__module__.startswith("isaaclab_arena_environments."):
+    # A process that loads the saved Experiment registers the environments in the top-level modules of
+    # isaaclab_arena_environments by name. Other factories are registered when the loader imports their class path.
+    if environment_type.__module__.rpartition(".")[0] == "isaaclab_arena_environments":
         environment_selector = environment_type.name
     else:
         environment_selector = _importable_class_path(environment_type)

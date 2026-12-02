@@ -304,8 +304,8 @@ def test_environment_type_selects_an_external_factory_by_class_path(tmp_path, mo
         (
             "missing_environment",
             (
-                "is neither a registered environment name nor the class path module_path.ClassName of an environment"
-                " factory. Registered names: .*pick_and_place_maple_table"
+                "is neither an available environment name nor the class path module_path.ClassName of an environment"
+                " factory. Available names: .*pick_and_place_maple_table"
             ),
         ),
         ("missing_package.environments.MissingEnvironment", "No module named 'missing_package'"),
@@ -408,6 +408,50 @@ def test_serializer_rejects_a_nested_environment_factory(tmp_path, monkeypatch):
         match=(
             r"nested_environment_factory_module\.EnvironmentGroup\.NestedEnvironment cannot be imported as"
             r" 'nested_environment_factory_module\.NestedEnvironment'"
+        ),
+    ):
+        serialize_arena_experiment_to_yaml(experiment_cfg)
+
+
+def test_serializer_rejects_a_nested_policy(tmp_path, monkeypatch):
+    """Stop instead of writing a policy class path that the loader cannot import."""
+    _write_external_module(
+        tmp_path,
+        monkeypatch,
+        "nested_policy_module",
+        """
+        from dataclasses import dataclass
+
+        from isaaclab_arena.assets.register import register_policy
+        from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
+
+
+        @dataclass
+        class NestedPolicyCfg(PolicyCfg):
+            pass
+
+
+        class PolicyGroup:
+
+            @register_policy
+            class NestedPolicy(PolicyBase[NestedPolicyCfg]):
+                name = "nested_policy"
+
+                def get_action(self, env, observation):
+                    raise NotImplementedError
+        """,
+    )
+    nested_module = importlib.import_module("nested_policy_module")
+    run_cfg = ArenaRunCfg(
+        name="nested", environment=PickAndPlaceMapleTableEnvironmentCfg(), policy=nested_module.NestedPolicyCfg()
+    )
+    experiment_cfg = ArenaExperimentCfg(runs={run_cfg.name: run_cfg}, name="experiment")
+
+    with pytest.raises(
+        AssertionError,
+        match=(
+            r"nested_policy_module\.PolicyGroup\.NestedPolicy cannot be imported as"
+            r" 'nested_policy_module\.NestedPolicy'"
         ),
     ):
         serialize_arena_experiment_to_yaml(experiment_cfg)
