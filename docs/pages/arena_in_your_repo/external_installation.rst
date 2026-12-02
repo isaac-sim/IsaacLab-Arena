@@ -87,7 +87,7 @@ zero-action policy:
      --viz none \
      --policy_type zero_action \
      --num_steps 50 \
-     --external_environment_class_path my_package.isaaclab_arena_environments.my_environment.ExternalFrankaTableEnvironment \
+     --external_environment_class_path my_package.isaaclab_arena_environments.my_environment:ExternalFrankaTableEnvironment \
      franka_table \
      --object tomato_soup_can
 
