@@ -21,45 +21,22 @@ The factory also uses a custom task, embodiment and episode recorder terms from 
 :doc:`external_tasks_and_embodiments` explains them. Replace the task in your copy:
 ``SuccessAfterNStepsTask`` counts every episode that runs 50 steps as a success.
 
-To run it, pass the class path to ``--external_environment_class_path``, then the environment name and
-its config fields as flags. For example, with a zero-action policy:
+``@register_environment`` registers the factory under its ``name``, ``franka_table``, when the module
+is imported. To have Arena import it, install your package as an :ref:`Arena plugin <arena-plugins>`.
+Every runner and Experiment then finds the environment by its name, and the config fields set its
+values. For example, to run it with a zero-action policy, without an Experiment file:
 
 .. code-block:: bash
 
-   python isaaclab_arena/evaluation/policy_runner.py \
-     --policy_type zero_action \
-     --num_steps 50 \
-     --external_environment_class_path my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment \
-     franka_table \
-     --object tomato_soup_can
+   python isaaclab_arena/evaluation/experiment_runner.py \
+     runs.franka_table.environment.type=franka_table \
+     runs.franka_table.environment.object=tomato_soup_can \
+     runs.franka_table.policy.type=zero_action \
+     runs.franka_table.rollout_limit.num_steps=50
 
-The class path is the module path and the class name, joined by a dot as in a Python import. For the
-class ``ExternalFrankaTableEnvironment`` in ``my_package/isaaclab_arena_environments/franka_table_environment.py``, it
-is ``my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment``. Python must be
-able to import the module, for example because your package is installed or on ``PYTHONPATH``.
+The environment looks like this:
 
-``@register_environment`` registers the factory under its ``name`` when the module is imported. If you
-install your package as an :ref:`Arena plugin <arena-plugins>`, every runner and Experiment finds
-``franka_table`` by name, without ``--external_environment_class_path``.
-
-.. note::
-
-    The example lives in the Arena source tree but is not a built-in environment, so it needs
-    ``--external_environment_class_path`` as well. ``--viz kit`` opens a viewer:
-
-    .. code-block:: bash
-
-        python isaaclab_arena/evaluation/policy_runner.py \
-          --viz kit \
-          --policy_type zero_action \
-          --num_steps 50 \
-          --external_environment_class_path isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment \
-          franka_table \
-          --object tomato_soup_can
-
-    The environment looks like this:
-
-    .. image:: ../../images/externally_defined_environment.png
-       :width: 50%
-       :alt: External environment example
-       :align: center
+.. image:: ../../images/externally_defined_environment.png
+   :width: 50%
+   :alt: External environment example
+   :align: center

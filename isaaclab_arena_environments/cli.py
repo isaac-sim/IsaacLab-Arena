@@ -8,14 +8,12 @@ from __future__ import annotations
 import argparse
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.assets.register import register_environment
 from isaaclab_arena.assets.registries import EnvironmentRegistry, ensure_assets_registered
 from isaaclab_arena.cli.dataclass_cli import add_dataclass_cli_args, dataclass_from_cli
 from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
 from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
 from isaaclab_arena.environment_spec.arena_env_graph_types import CliOverrideSpec
 from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg, ArenaEnvironmentFactory
-from isaaclab_arena.utils.class_path import import_class_from_path
 
 if TYPE_CHECKING:
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
@@ -88,38 +86,6 @@ def build_environment_from_cli(
     return environment_factory.build(_environment_cfg_from_cli(environment_factory_type, args_cli))
 
 
-def import_external_environment_factory(environment_class_path: str) -> type[ArenaEnvironmentFactory]:
-    """Import an environment factory named by a ``module_path.ClassName`` path and register it under its name.
-
-    A factory that its module already registered with ``@register_environment`` is used as is. Built-in
-    environments are registered first, so a factory that reuses a built-in name is rejected.
-    Repeated calls return the same class.
-
-    Args:
-        environment_class_path: Module path and class name of the factory, joined by a dot.
-
-    Returns:
-        The environment factory registered under its ``name``.
-    """
-    ensure_environments_registered()
-    environment_factory_type = import_class_from_path(environment_class_path)
-    assert issubclass(
-        environment_factory_type, ArenaEnvironmentFactory
-    ), f"{environment_class_path!r} is not an ArenaEnvironmentFactory subclass"
-    environment_name = environment_factory_type.name
-    assert environment_name is not None, f"{environment_class_path!r} must set a name"
-
-    environment_registry = EnvironmentRegistry()
-    if not environment_registry.is_registered(environment_name):
-        register_environment(environment_factory_type)
-    registered_factory_type = environment_registry.get_component_by_name(environment_name)
-    assert registered_factory_type is environment_factory_type, (
-        f"{environment_class_path!r} uses the name {environment_name!r}, which is taken by"
-        f" {registered_factory_type.__module__}.{registered_factory_type.__qualname__}. Choose another name."
-    )
-    return environment_factory_type
-
-
 def add_cli_override_args(parser: argparse.ArgumentParser, override_specs: list[CliOverrideSpec]) -> None:
     """Add each declared override to the CLI ``parser`` as a ``--flag``."""
     for override in override_specs:
@@ -141,10 +107,6 @@ def add_example_environments_cli_args(args_parser: argparse.ArgumentParser) -> a
     env_registry = EnvironmentRegistry()
 
     args, unknown = args_parser.parse_known_args()
-    external_environment_class_path = getattr(args, "external_environment_class_path", None)
-    if external_environment_class_path is not None:
-        print(f"Adding external environment: {external_environment_class_path}")
-        import_external_environment_factory(external_environment_class_path)
 
     # A graph spec YAML may declare its own swappable flags under `cli_override_specs`. Register them
     # here, before parsing, so they appear in --help and parse like any other flag.
