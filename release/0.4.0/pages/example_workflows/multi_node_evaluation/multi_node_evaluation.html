@@ -633,9 +633,10 @@ an output bucket.</p></li>
 </section>
 <section id="submit-an-experiment">
 <h2>Submit an Experiment<a class="headerlink" href="#submit-an-experiment" title="Link to this heading">#</a></h2>
-<p>Submit an Experiment with <code class="docutils literal notranslate"><span class="pre">osmo/submit_arena_experiment.py</span></code>. Point <code class="docutils literal notranslate"><span class="pre">--experiment_cfg</span></code> at an
-Experiment YAML file. The command uses an experiment file included in the Arena repository.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>osmo/submit_arena_experiment.py<span class="w"> </span><span class="se">\</span>
+<p>Submit an Experiment with the <code class="docutils literal notranslate"><span class="pre">osmo.submit_arena_experiment</span></code> module. Run the commands on this
+page from the root of the Arena repository. Point <code class="docutils literal notranslate"><span class="pre">--experiment_cfg</span></code> at an Experiment YAML file.
+The command uses an experiment file included in the Arena repository.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>osmo.submit_arena_experiment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_cfg<span class="w"> </span>isaaclab_arena_environments/robolab/experiment_configs/robolab_2_tasks_pi0_and_cosmos.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>osmo.pool<span class="o">=</span>isaac-dev-l40-03<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>osmo.platform<span class="o">=</span>ovx-l40<span class="w"> </span><span class="se">\</span>
@@ -661,6 +662,9 @@ Workflow Overview  - https://us-west-2-aws.osmo.nvidia.com/workflows/robolab_2ta
 Workflow Dashboard - https://ovx-l40-03.osmo.nvidia.com/dashboard/#/search?namespace=osmo-prod&amp;q=92795d52950048e8
 </pre></div>
 </div>
+<p>The workflow ID is the <code class="docutils literal notranslate"><span class="pre">osmo.workflow_name</span></code> value followed by <code class="docutils literal notranslate"><span class="pre">-</span></code> and a number. OSMO increases
+the number with every workflow submitted under that name, by any user, so your ID will likely end
+in a different number. You need this ID to download the results.</p>
 <p>In the OSMO dashboard, you can view the workflow and its runs:</p>
 <figure class="align-center" id="id2">
 <a class="reference internal image-reference" href="../../../_images/multinode_evaluation.png"><img alt="OSMO workflow view of a multi-node Arena experiment with parallel arena-run groups" src="../../../_images/multinode_evaluation.png" style="width: 100%;" />
@@ -680,11 +684,13 @@ runner and a policy server in parallel; a final collect task gathers the results
 <li><p>click on the <code class="docutils literal notranslate"><span class="pre">Logs</span></code> button</p></li>
 <li><p>scroll to the bottom of the logs and you will see the path to the upload bucket
 e.g. <code class="docutils literal notranslate"><span class="pre">Uploaded</span> <span class="pre">swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_2tasks_pi_and_cosmos_100ep-1</span></code></p></li>
-<li><p>download the experiment data with</p></li>
+<li><p>download the experiment data from that path:</p></li>
 </ul>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>osmo<span class="w"> </span>data<span class="w"> </span>download<span class="w"> </span>swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_2tasks_pi_and_cosmos_100ep-1<span class="w"> </span>&lt;PATH_TO_DOWNLOAD_FOLDER&gt;
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>osmo<span class="w"> </span>data<span class="w"> </span>download<span class="w"> </span>&lt;UPLOADED_PATH&gt;<span class="w"> </span>&lt;PATH_TO_DOWNLOAD_FOLDER&gt;
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">&lt;UPLOADED_PATH&gt;</span></code> is your <code class="docutils literal notranslate"><span class="pre">osmo.output_url</span></code> with <code class="docutils literal notranslate"><span class="pre">{{workflow_id}}</span></code> replaced by the workflow ID
+printed at submission.</p>
 <p>To view the experiment results, double click on the <code class="docutils literal notranslate"><span class="pre">index.html</span></code> file in the downloaded folder.
 This will open the results in your browser.</p>
 <p>The results of the evaluation can also be plotted as a grouped success-rate bar chart. Point the
@@ -715,7 +721,7 @@ experiment configuration file <code class="docutils literal notranslate"><span c
 However, sensitivity analysis typically requires many rollouts to produce an accurate estimate, so it is a good candidate for multi-node execution.
 Here we show how to run sensitivity analysis using multiple compute nodes.</p>
 <p>To run <code class="docutils literal notranslate"><span class="pre">pi0.5</span></code> with the wrist camera extrinsics variations enabled run:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>osmo/submit_arena_experiment.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>osmo.submit_arena_experiment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_cfg<span class="w"> </span>isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>osmo.pool<span class="o">=</span>isaac-dev-l40-03<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>osmo.platform<span class="o">=</span>ovx-l40<span class="w"> </span><span class="se">\</span>
@@ -725,11 +731,11 @@ Here we show how to run sensitivity analysis using multiple compute nodes.</p>
 </pre></div>
 </div>
 <p>Note that you should replace <code class="docutils literal notranslate"><span class="pre">isaac-dev-l40-03</span></code> with your cluster name and <code class="docutils literal notranslate"><span class="pre">ovx-l40</span></code> with the model of available compute nodes.</p>
-<p>Download the results as described above with a command of the form:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>osmo<span class="w"> </span>data<span class="w"> </span>download<span class="w"> </span>swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_20tasks_pi_extrinsics-1<span class="w"> </span>&lt;PATH_TO_DOWNLOAD_FOLDER&gt;
+<p>Download the results as described above:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>osmo<span class="w"> </span>data<span class="w"> </span>download<span class="w"> </span>&lt;UPLOADED_PATH&gt;<span class="w"> </span>&lt;PATH_TO_DOWNLOAD_FOLDER&gt;
 </pre></div>
 </div>
-<p>Where <code class="docutils literal notranslate"><span class="pre">robolab_20tasks_pi_extrinsics-1</span></code> is the workflow name assigned by OSMO during submission.</p>
+<p>Here the workflow ID in <code class="docutils literal notranslate"><span class="pre">&lt;UPLOADED_PATH&gt;</span></code> starts with <code class="docutils literal notranslate"><span class="pre">robolab_20tasks_pi_extrinsics-</span></code>.</p>
 <p>To analyze the results, for sensitivity to camera extrinsics variations, run:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>isaaclab_arena.analysis.sensitivity.generate_report<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--outcome<span class="w"> </span>success<span class="w"> </span><span class="se">\</span>
@@ -763,13 +769,13 @@ Experiment below <code class="docutils literal notranslate"><span class="pre">ex
 <p>To inspect the effective Run values and submission settings, use the <code class="docutils literal notranslate"><span class="pre">--list_overrides</span></code> flag.
 Shared values have already been expanded into the Runs in this output; inspect the Experiment YAML
 to see which paths are declared below <code class="docutils literal notranslate"><span class="pre">shared</span></code>.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>osmo/submit_arena_experiment.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>osmo.submit_arena_experiment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_cfg<span class="w"> </span>isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--list_overrides
 </pre></div>
 </div>
 <p>For example, to shorten every Run to four episodes, override the value declared below <code class="docutils literal notranslate"><span class="pre">shared</span></code>:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>osmo/submit_arena_experiment.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>osmo.submit_arena_experiment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_cfg<span class="w"> </span>isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>experiment_cfg.shared.rollout_limit.num_episodes<span class="o">=</span><span class="m">4</span>
 </pre></div>
@@ -777,7 +783,7 @@ to see which paths are declared below <code class="docutils literal notranslate"
 <p>Do not add <code class="docutils literal notranslate"><span class="pre">+</span></code> to a shared override. If Hydra suggests <code class="docutils literal notranslate"><span class="pre">+shared.&lt;path&gt;=&lt;value&gt;</span></code>, use the missing
 <code class="docutils literal notranslate"><span class="pre">experiment_cfg.</span></code> prefix instead.</p>
 <p>To shorten only the banana in bowl <code class="docutils literal notranslate"><span class="pre">pi0.5</span></code> Run to four episodes:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>osmo/submit_arena_experiment.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>osmo.submit_arena_experiment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_cfg<span class="w"> </span>isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>experiment_cfg.runs.banana_in_bowl_pi0.rollout_limit.num_episodes<span class="o">=</span><span class="m">4</span>
 </pre></div>
@@ -838,7 +844,7 @@ Use <code class="docutils literal notranslate"><span class="pre">{{workflow_id}}
 <section id="preview-before-submitting">
 <h2>Preview before submitting<a class="headerlink" href="#preview-before-submitting" title="Link to this heading">#</a></h2>
 <p>Add <code class="docutils literal notranslate"><span class="pre">--dry_run</span></code> to render the OSMO workflow YAML and print it instead of submitting it.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>osmo/submit_arena_experiment.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>osmo.submit_arena_experiment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_cfg<span class="w"> </span>isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>osmo.workflow_name<span class="o">=</span>alex_arena_20tasks_pi_cosmos_robolab_100ep<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--dry_run

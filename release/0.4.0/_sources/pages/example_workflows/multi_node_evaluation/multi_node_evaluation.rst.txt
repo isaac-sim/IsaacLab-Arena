@@ -64,12 +64,13 @@ Arena takes a simple approach to scheduling experiments across a cluster.
 Submit an Experiment
 --------------------
 
-Submit an Experiment with ``osmo/submit_arena_experiment.py``. Point ``--experiment_cfg`` at an
-Experiment YAML file. The command uses an experiment file included in the Arena repository.
+Submit an Experiment with the ``osmo.submit_arena_experiment`` module. Run the commands on this
+page from the root of the Arena repository. Point ``--experiment_cfg`` at an Experiment YAML file.
+The command uses an experiment file included in the Arena repository.
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_2_tasks_pi0_and_cosmos.yaml \
      osmo.pool=isaac-dev-l40-03 \
      osmo.platform=ovx-l40 \
@@ -98,6 +99,10 @@ The submission script outputs:
   Workflow Overview  - https://us-west-2-aws.osmo.nvidia.com/workflows/robolab_2tasks_pi_and_cosmos_100ep-1
   Workflow Dashboard - https://ovx-l40-03.osmo.nvidia.com/dashboard/#/search?namespace=osmo-prod&q=92795d52950048e8
 
+The workflow ID is the ``osmo.workflow_name`` value followed by ``-`` and a number. OSMO increases
+the number with every workflow submitted under that name, by any user, so your ID will likely end
+in a different number. You need this ID to download the results.
+
 In the OSMO dashboard, you can view the workflow and its runs:
 
 .. figure:: ../../../images/teaser_page/multinode_evaluation/multinode_evaluation.png
@@ -119,11 +124,14 @@ To view the results, we first need to download the results.
 - click on the ``Logs`` button
 - scroll to the bottom of the logs and you will see the path to the upload bucket
   e.g. ``Uploaded swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_2tasks_pi_and_cosmos_100ep-1``
-- download the experiment data with
+- download the experiment data from that path:
 
 .. code-block:: bash
 
-   osmo data download swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_2tasks_pi_and_cosmos_100ep-1 <PATH_TO_DOWNLOAD_FOLDER>
+   osmo data download <UPLOADED_PATH> <PATH_TO_DOWNLOAD_FOLDER>
+
+``<UPLOADED_PATH>`` is your ``osmo.output_url`` with ``{{workflow_id}}`` replaced by the workflow ID
+printed at submission.
 
 To view the experiment results, double click on the ``index.html`` file in the downloaded folder.
 This will open the results in your browser.
@@ -166,7 +174,7 @@ To run ``pi0.5`` with the wrist camera extrinsics variations enabled run:
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0.yaml \
      osmo.pool=isaac-dev-l40-03 \
      osmo.platform=ovx-l40 \
@@ -176,13 +184,13 @@ To run ``pi0.5`` with the wrist camera extrinsics variations enabled run:
 
 Note that you should replace ``isaac-dev-l40-03`` with your cluster name and ``ovx-l40`` with the model of available compute nodes.
 
-Download the results as described above with a command of the form:
+Download the results as described above:
 
 .. code-block:: bash
 
-   osmo data download swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_20tasks_pi_extrinsics-1 <PATH_TO_DOWNLOAD_FOLDER>
+   osmo data download <UPLOADED_PATH> <PATH_TO_DOWNLOAD_FOLDER>
 
-Where ``robolab_20tasks_pi_extrinsics-1`` is the workflow name assigned by OSMO during submission.
+Here the workflow ID in ``<UPLOADED_PATH>`` starts with ``robolab_20tasks_pi_extrinsics-``.
 
 To analyze the results, for sensitivity to camera extrinsics variations, run:
 
@@ -226,7 +234,7 @@ to see which paths are declared below ``shared``.
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      --list_overrides
 
@@ -234,7 +242,7 @@ For example, to shorten every Run to four episodes, override the value declared 
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      experiment_cfg.shared.rollout_limit.num_episodes=4
 
@@ -245,7 +253,7 @@ To shorten only the banana in bowl ``pi0.5`` Run to four episodes:
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      experiment_cfg.runs.banana_in_bowl_pi0.rollout_limit.num_episodes=4
 
@@ -294,7 +302,7 @@ Add ``--dry_run`` to render the OSMO workflow YAML and print it instead of submi
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      osmo.workflow_name=alex_arena_20tasks_pi_cosmos_robolab_100ep \
      --dry_run
