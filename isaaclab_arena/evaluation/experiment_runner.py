@@ -109,8 +109,9 @@ def _export_selected_kpis(experiment_output_directory: Path, experiment_cfg: Are
     export_kpis(experiment_output_directory, experiment_cfg.kpi_exporters)
 
 
-def main():
-    args_cli, experiment_overrides = parse_experiment_runner_args()
+def main(argv: list[str] | None = None) -> None:
+    """Run an Arena Experiment from explicit arguments or the process command line."""
+    args_cli, experiment_overrides = parse_experiment_runner_args(argv)
     if args_cli.record_viewport_video:
         assert_viz_allows_viewport_recording(args_cli.visualizer)
 
