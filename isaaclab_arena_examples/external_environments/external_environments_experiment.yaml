@@ -1,0 +1,18 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# An Arena Experiment that evaluates the example environment in this directory, which is defined outside
+# isaaclab_arena_environments. environment.type selects it by the class path of its factory,
+# module_path.ClassName. Loading the Experiment imports the module and registers the factory.
+# The other environment values set fields of the factory's config.
+runs:
+  franka_table:
+    environment:
+      type: isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment
+      object: tomato_soup_can
+    policy:
+      type: zero_action
+    rollout_limit:
+      num_steps: 50

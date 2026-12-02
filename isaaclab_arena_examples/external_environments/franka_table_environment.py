@@ -5,15 +5,12 @@
 
 """Example of an environment defined outside Arena, with its own task, embodiment and episode recorder terms.
 
-Like the built-in environments, the environment is a config dataclass plus a factory with ``build(cfg)``. Load it
-with the ``--external_environment_class_path`` flag, which also registers it; the config fields become flags after the
-environment name::
+Like the built-in environments, the environment is a config dataclass plus a factory with ``build(cfg)``.
+``external_environments_experiment.yaml`` in this directory selects it by the class path of its factory and
+evaluates it::
 
-    python isaaclab_arena/evaluation/policy_runner.py \\
-        --policy_type zero_action --num_steps 50 \\
-        --external_environment_class_path \\
-        isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment \\
-        franka_table --object cracker_box
+    python isaaclab_arena/evaluation/experiment_runner.py \\
+        --experiment_config isaaclab_arena_examples/external_environments/external_environments_experiment.yaml
 """
 
 from __future__ import annotations
