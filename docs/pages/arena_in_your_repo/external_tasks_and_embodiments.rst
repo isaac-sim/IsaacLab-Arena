@@ -96,12 +96,7 @@ import.
 Registering Your Package as an Arena Plugin
 -------------------------------------------
 
-A registration decorator runs only when its module is imported. Arena's runners and tools,
-such as ``experiment_runner.py``, do not import your package. Without a plugin, an environment
-YAML that names ``franka_ik_soft`` fails with ``Unknown asset registry_name``, and an Experiment
-cannot select an environment that your package registers.
-
-To make your components available to every Arena runner and tool, declare the modules that
+To make your custom components available to every Arena runner and tool, declare the modules that
 register them as entry points in the ``isaaclab_arena.plugins`` group of your package's
 ``pyproject.toml``:
 
@@ -110,17 +105,27 @@ register them as entry points in the ``isaaclab_arena.plugins`` group of your pa
    [project.entry-points."isaaclab_arena.plugins"]
    my_package_task = "my_package.isaaclab_arena_environments.my_environment_with_task"
 
-Then reinstall the package, for example with ``uv pip install --editable my_package``, so that
-its entry points are recorded. A directory on ``PYTHONPATH`` has no package metadata, so it
-cannot declare plugins.
+After editing ``pyproject.toml``, reinstall your package (for example, with
+``uv pip install --editable my_package``) so that its entry points are recorded. A directory that
+is only on ``PYTHONPATH`` has no package metadata, so it cannot declare plugins.
 
-Arena loads every installed plugin the first time it looks up a registered component, after
-its own components. An entry point names either a module, which Arena imports, or a
-``module:function``, which Arena imports and calls with no arguments.
+Registration decorators such as ``@register_asset`` run only when their module is imported. Arena's
+runners and tools (``experiment_runner.py``, ``policy_runner.py``, ``environment_runner.py``, and
+the review GUI) never import your package on their own. Without a plugin, an environment YAML naming
+``franka_ik_soft`` fails with ``Unknown asset registry_name``, and an Experiment cannot select an
+environment that your package registers.
+
+Arena loads every installed plugin once per process, the first time it looks up a registered
+component, such as an asset, task, relation, policy, or environment. It loads plugins in entry-point
+name order after its own built-in components. Each entry point must name either a module, which
+Arena imports, or a ``module:function``, which Arena imports and calls with no arguments. Anything
+else is rejected.
+
+Keep these rules in mind when writing a plugin:
 
 * Plugins can load before Isaac Sim starts, so a plugin module must import without a running
-  simulation app, as Arena's own asset modules do.
-* If a plugin registers a name that is already taken, the first registration is kept and a
-  warning is printed.
-* A plugin that fails to load stops Arena with an error that names the plugin. Fix or
-  uninstall its package.
+  simulation app, just like Arena's own asset modules.
+* If a plugin registers a name that is already taken, Arena keeps the first registration and prints
+  a warning.
+* If a plugin fails to load, Arena stops with an error whose note names the plugin. To fix this,
+  repair or uninstall the broken package.
