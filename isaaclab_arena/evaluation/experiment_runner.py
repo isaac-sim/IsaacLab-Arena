@@ -20,7 +20,7 @@ from isaaclab_arena.evaluation.legacy_experiment_runner import (
 )
 from isaaclab_arena.hydra.typed_experiment_yaml_search import typed_experiment_requires_cameras
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
-from isaaclab_arena.video.video_recording import timestamped_run_dir
+from isaaclab_arena.video.video_recording import assert_viz_allows_viewport_recording, timestamped_run_dir
 from isaaclab_arena_benchmarking.benchmarks.registry import export_kpis
 
 if TYPE_CHECKING:
@@ -121,6 +121,8 @@ def _export_selected_kpis(experiment_output_directory: Path, experiment_cfg: Are
 
 def main():
     args_cli, experiment_overrides = parse_experiment_runner_args()
+    if args_cli.record_viewport_video:
+        assert_viz_allows_viewport_recording(args_cli.visualizer)
     experiment_config_path = validate_experiment_config_path(args_cli.experiment_config)
     legacy_experiment_config = load_legacy_json_experiment_config(
         experiment_config_path,
@@ -128,8 +130,11 @@ def main():
     )
 
     # AppLauncher must enable camera support before SimulationApp starts. Check if this is required.
-    if args_cli.record_camera_video or _experiment_requires_cameras(
-        experiment_config_path, legacy_experiment_config, experiment_overrides
+    # Viewport recording needs the renderer that camera support loads.
+    if (
+        args_cli.record_camera_video
+        or args_cli.record_viewport_video
+        or _experiment_requires_cameras(experiment_config_path, legacy_experiment_config, experiment_overrides)
     ):
         args_cli.enable_cameras = True
 

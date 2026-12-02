@@ -5,12 +5,14 @@
 
 import copy
 import json
+import numpy as np
 import os
 import subprocess
 import yaml
 from pathlib import Path
 from types import SimpleNamespace
 
+import imageio.v2 as imageio
 import pytest
 
 from isaaclab_arena.evaluation.arena_experiment_result import ARENA_EXPERIMENT_RESULT_FILENAME
@@ -287,6 +289,68 @@ runs:
         experiment_kpis = json.loads((tmp_path / "output" / kpis_filename).read_text(encoding="utf-8"))
         assert_influxdb_kpi_records_are_valid(experiment_kpis)
         assert {record["timestamp_ns"] for record in experiment_kpis} == {run_result["end_timestamp_ns"]}
+
+
+@pytest.mark.with_subprocess
+def test_experiment_runner_records_one_viewport_video_per_rebuild(tmp_path):
+    """Record each rebuild's viewport to its own file, from a headless Kit visualizer."""
+    experiment_config_path = tmp_path / "experiment.yaml"
+    experiment_config_path.write_text(
+        """
+runs:
+  viewport:
+    environment:
+      type: cube_goal_pose
+    policy:
+      type: zero_action
+    rollout_limit:
+      num_steps: 3
+    num_rebuilds: 2
+""",
+        encoding="utf-8",
+    )
+
+    run_experiment_runner(
+        str(experiment_config_path),
+        extra_args=["--experiment_output_directory", str(tmp_path / "output"), "--record_viewport_video"],
+    )
+
+    video_paths = sorted((tmp_path / "output").rglob("*.mp4"))
+    assert [path.name for path in video_paths] == ["viewport-rebuild0_0000.mp4", "viewport-rebuild1_0000.mp4"]
+    # The recorder also writes a clip whose frames are all black, so check each rebuild's last frame was drawn.
+    for video_path in video_paths:
+        with imageio.get_reader(str(video_path)) as reader:
+            frame_means = [np.asarray(frame).mean() for frame in reader]
+        assert frame_means[-1] > 10, f"{video_path.name} is black"
+
+
+def test_experiment_runner_rejects_viewport_recording_with_viz_none_before_simulation_starts(monkeypatch, tmp_path):
+    """--viz none disables every visualizer, so viewport recording fails before Isaac Sim starts."""
+    from isaaclab_arena.evaluation import experiment_runner
+
+    class SimulationStarted(Exception):
+        pass
+
+    def fail_when_simulation_starts(_args_cli):
+        raise SimulationStarted
+
+    experiment_config_path = tmp_path / "experiment.yaml"
+    experiment_config_path.write_text("runs: {}\n", encoding="utf-8")
+    monkeypatch.setattr(experiment_runner, "SimulationAppContext", fail_when_simulation_starts)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "experiment_runner.py",
+            "--experiment_config",
+            str(experiment_config_path),
+            "--viz",
+            "none",
+            "--record_viewport_video",
+        ],
+    )
+
+    with pytest.raises(AssertionError, match="--viz none disables all visualizers"):
+        experiment_runner.main()
 
 
 @pytest.mark.with_subprocess
