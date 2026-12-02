@@ -9,6 +9,7 @@ from isaaclab_arena.assets.registries import EnvironmentRegistry
 from isaaclab_arena.cli.isaaclab_arena_cli import (
     add_isaac_lab_cli_args,
     add_isaaclab_arena_cli_args,
+    add_removed_external_environment_class_path_arg,
     arena_env_builder_cfg_from_argparse,
 )
 from isaaclab_arena_environments.cli import (
@@ -113,6 +114,7 @@ def environment_registration_callback() -> list[str]:
         default=None,
         help="Arena teleoperation device to configure without selecting Isaac Lab's legacy teleoperation stack.",
     )
+    add_removed_external_environment_class_path_arg(parser)
     initial_args = parser.parse_known_args()[0]
     environment_name = initial_args.task
     _remove_rl_discovery_placeholder(environment_name)
