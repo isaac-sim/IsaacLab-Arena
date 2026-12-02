@@ -99,6 +99,10 @@ The submission script outputs:
   Workflow Overview  - https://us-west-2-aws.osmo.nvidia.com/workflows/robolab_2tasks_pi_and_cosmos_100ep-1
   Workflow Dashboard - https://ovx-l40-03.osmo.nvidia.com/dashboard/#/search?namespace=osmo-prod&q=92795d52950048e8
 
+The workflow ID is the ``osmo.workflow_name`` value followed by ``-`` and a number. OSMO increases
+the number with every workflow submitted under that name, by any user, so your ID will likely end
+in a different number. You need this ID to download the results.
+
 In the OSMO dashboard, you can view the workflow and its runs:
 
 .. figure:: ../../../images/teaser_page/multinode_evaluation/multinode_evaluation.png
@@ -120,11 +124,14 @@ To view the results, we first need to download the results.
 - click on the ``Logs`` button
 - scroll to the bottom of the logs and you will see the path to the upload bucket
   e.g. ``Uploaded swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_2tasks_pi_and_cosmos_100ep-1``
-- download the experiment data with
+- download the experiment data from that path:
 
 .. code-block:: bash
 
-   osmo data download swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_2tasks_pi_and_cosmos_100ep-1 <PATH_TO_DOWNLOAD_FOLDER>
+   osmo data download <UPLOADED_PATH> <PATH_TO_DOWNLOAD_FOLDER>
+
+``<UPLOADED_PATH>`` is your ``osmo.output_url`` with ``{{workflow_id}}`` replaced by the workflow ID
+printed at submission.
 
 To view the experiment results, double click on the ``index.html`` file in the downloaded folder.
 This will open the results in your browser.
@@ -177,13 +184,13 @@ To run ``pi0.5`` with the wrist camera extrinsics variations enabled run:
 
 Note that you should replace ``isaac-dev-l40-03`` with your cluster name and ``ovx-l40`` with the model of available compute nodes.
 
-Download the results as described above with a command of the form:
+Download the results as described above:
 
 .. code-block:: bash
 
-   osmo data download swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_20tasks_pi_extrinsics-1 <PATH_TO_DOWNLOAD_FOLDER>
+   osmo data download <UPLOADED_PATH> <PATH_TO_DOWNLOAD_FOLDER>
 
-Where ``robolab_20tasks_pi_extrinsics-1`` is the workflow name assigned by OSMO during submission.
+Here the workflow ID in ``<UPLOADED_PATH>`` starts with ``robolab_20tasks_pi_extrinsics-``.
 
 To analyze the results, for sensitivity to camera extrinsics variations, run:
 
