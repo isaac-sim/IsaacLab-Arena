@@ -12,32 +12,29 @@ For feature proposals, design review, pull-request readiness, and expectations f
 See [Coordinate-frame naming](AGENTS.md#coordinate-frame-naming) in `AGENTS.md`.
 
 
-### Isaac Lab dependency versions
+### Updating Isaac Lab dependencies
 
-Arena inherits third-party versions from the pinned Lab lock for Linux x86_64 and Python 3.12.
-The generated part of `tool.uv.constraint-dependencies` in `pyproject.toml` is the baseline;
-`uv.lock` is the final resolution used by both native uv and Docker. Lab's own lockfile does not
-automatically constrain a parent uv project.
+When updating the Lab submodule, review its lockfile changes alongside Arena's `uv.lock`.
+Update Arena's requirements where its code needs a newer API, then regenerate its lock with uv.
+Do not hand-edit the lockfile or automatically copy all Lab pins: some differences are intentional.
 
-After updating Lab or an intentional Arena dependency exception, run:
+Run the version check in both the native environment and the Docker environment:
 
 ```bash
-uv run --no-project tools/sync_lab_dependencies.py --write
-uv lock
-uv sync --extra dev
-.venv/bin/python tools/sync_lab_dependencies.py --check-installed --extra dev
+# Native, after uv sync:
+.venv/bin/python tools/check_dependency_versions.py
+# Inside the Arena container:
+isaaclab.sh -p tools/check_dependency_versions.py
 ```
 
-Do not edit the generated constraints by hand. Put intentional differences in the authored
-`constraint-dependencies` or `override-dependencies` lists, with a comment explaining why Arena
-needs them. The generator omits those package names from the inherited pins; other incompatible
-requirements fail resolution instead of silently selecting different versions.
+The check reports differences for shared registry packages. It fails for Hydra, OmegaConf, NumPy,
+PyTorch, torchvision, Warp, and Newton, or when one of these required packages is missing.
+An intentional critical-package difference can be permitted with `--allow-difference PACKAGE` in
+the relevant CI invocation; document its reason there. Packages installed only for one profile
+are not required to exist in the other.
 
-CI checks that the generated baseline matches the Lab lock and that installed versions match
-Arena's final lock. Docker retains Lab's editable source packages, but its final sync applies the
-complete Arena dependency resolution. Only the Isaac Sim packages supplied by the base image are
-explicitly excluded from its installed-version check. Editable local packages are not checked as
-third-party distributions.
+Native CI also runs the Experiment override smoke tests when configuration code changes, so a
+Docker-only API cannot be introduced unnoticed merely because dependency files were unchanged.
 
 
 #### Signing Your Work
