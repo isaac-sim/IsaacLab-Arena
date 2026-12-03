@@ -31,6 +31,14 @@ class BernoulliSampler(SamplerBase):
         assert 0.0 <= probability <= 1.0, f"probability must be in [0, 1]; got {probability}."
         self.probability = probability
 
+    def validate_samples(self, samples: list[bool]) -> None:
+        """Check that every sample is a boolean.
+
+        Args:
+            samples: Values to check.
+        """
+        assert all(isinstance(value, bool) for value in samples), "Bernoulli samples must be booleans."
+
     def sample(self, num_samples: int, env_ids: torch.Tensor | None = None) -> list[bool]:
         """Draw ``num_samples`` independent booleans, ``True`` with probability ``self.probability``.
 
@@ -47,9 +55,7 @@ class BernoulliSampler(SamplerBase):
         if replay_samples is None:
             result = (torch.rand(num_samples, generator=self._generator) < self.probability).tolist()
         else:
-            assert all(
-                isinstance(value, bool) for value in replay_samples
-            ), "Bernoulli replay samples must be booleans."
+            self.validate_samples(replay_samples)
             result = replay_samples
         self._notify(result, env_ids)
         return result

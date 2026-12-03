@@ -57,7 +57,17 @@ def _test_hydra_override_applies_build_time_variation(simulation_app):
         ],
     )
 
-    # Build the environment cfg.
+    # The same override preparation used by replay preflight must not sample or mutate the asset.
+    original_radius = sphere.object_cfg.spawn.radius
+    variations = builder.get_variations_with_overrides()
+    variation = sphere.get_variation("test_build_time")
+    assert variation in variations[TEST_ASSET_NAME]
+    assert variation.enabled
+    assert variation.cfg.sampler_cfg.low == [TEST_OVERRIDE_RADIUS]
+    assert variation.cfg.sampler_cfg.high == [TEST_OVERRIDE_RADIUS]
+    assert sphere.object_cfg.spawn.radius == original_radius
+
+    # Building after preflight applies the same overrides and realizes the variation.
     builder.build_env_cfg()
 
     # Check the effect of the override.
@@ -111,6 +121,18 @@ def test_hydra_override_enables_runtime_variation_in_events_cfg():
 
 class _MockHost:
     name = TEST_ASSET_NAME
+
+
+@pytest.mark.parametrize("prefix", ["+", "++"])
+@pytest.mark.parametrize("from_mapping", [False, True])
+def test_variation_overrides_cannot_add_fields(prefix, from_mapping):
+    variations = {TEST_ASSET_NAME: [TestBuildTimeVariation(_MockHost())]}
+    path = f"{prefix}{TEST_ASSET_NAME}.test_build_time.no_such_field"
+    overrides = variations_hydra.overrides_from_dict({path: True}) if from_mapping else [f"{path}=true"]
+
+    with pytest.raises(AssertionError, match="Variation overrides cannot add fields") as exc_info:
+        variations_hydra.apply_overrides(variations, overrides)
+    assert overrides[0] in str(exc_info.value)
 
 
 def test_unknown_variation_override_raises_with_available_paths():

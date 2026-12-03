@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import torch
 from abc import abstractmethod
+from typing import Any
 
 from isaaclab.utils.configclass import configclass
 
@@ -32,6 +33,18 @@ class ContinuousSampler(SamplerBase):
     ``(num_samples, *shape_per_sample)``.
     """
 
+    def validate_samples(self, samples: list[Any] | torch.Tensor) -> None:
+        """Check that numeric samples fit the configured per-sample shape.
+
+        Args:
+            samples: Numeric values, one entry per sample.
+        """
+        self._samples_to_tensor(samples)
+
+    def _samples_to_tensor(self, samples: list[Any] | torch.Tensor) -> torch.Tensor:
+        """Convert values to a float32 tensor with the configured per-sample shape."""
+        return torch.as_tensor(samples, dtype=torch.float32).reshape(len(samples), *self.shape_per_sample)
+
     def sample(self, num_samples: int, env_ids: torch.Tensor | None = None) -> torch.Tensor:
         """Draw ``num_samples`` values from this distribution.
 
@@ -49,7 +62,8 @@ class ContinuousSampler(SamplerBase):
         if replay_samples is None:
             result = self._sample(num_samples)
         else:
-            result = torch.as_tensor(replay_samples, dtype=torch.float32).reshape(num_samples, *self.shape_per_sample)
+            self.validate_samples(replay_samples)
+            result = self._samples_to_tensor(replay_samples)
         self._notify(result, env_ids)
         return result
 

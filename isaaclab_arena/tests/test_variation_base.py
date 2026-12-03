@@ -136,7 +136,7 @@ def test_apply_cfg_preserves_replay_sampler():
     variation.set_replay_sampler(lambda _count, _env_ids: [[0.25], [0.75]])
 
     variation.apply_cfg(
-        _CustomVariationCfg(sampler_cfg=UniformSamplerCfg(low=[5.0], high=[10.0])),
+        _CustomVariationCfg(sampler_cfg=UniformSamplerCfg(low=[0.0], high=[2.0])),
     )
 
     assert variation.sampler is not None
