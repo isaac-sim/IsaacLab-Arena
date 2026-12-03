@@ -355,8 +355,9 @@ def object_is_above_height(
 
     object_z = env.arena_world.get_position_w(object_name)[:, 2]
     if use_settled_state:
-        # NOTE(alexmillane, 2026.11.26): The initial rest pose is only recorded once this function is called.
-        # In a composite task, this may occur well after the first sub-task.
+        # TODO(alexmillane, 2026.12.03): Settle the scene before the episode starts and read the start pose here,
+        # instead of recording it inside this check. Until then, the initial rest pose is only recorded once
+        # this function is called. In a composite task, this may occur well after the first sub-task.
         record_object_initial_rest_pose(env, object_name)
         settled_pos, has_settled = get_object_initial_rest_state(env, object_name)
         result = has_settled & (object_z > (settled_pos[:, 2] + distance))
