@@ -56,7 +56,7 @@ aggregated over all Runs of the Experiment. Each key below ``runs`` is a Run nam
 .. code-block:: yaml
 
    name: my_experiment
-   kpi_exporters: [success_rate, timing]
+   kpi_exporters: [success_rate, timing, resource_usage]
    shared:
      environment:
        type: pick_and_place_maple_table

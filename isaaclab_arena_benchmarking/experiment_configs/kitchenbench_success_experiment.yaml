@@ -5,7 +5,7 @@
 
 # Success rate of pi05 on 5 varied KitchenBench tasks: open a fixture and place objects, in different kitchen layouts.
 # Each task is expected to have a success rate above 0 with pi05.
-kpi_exporters: [success_rate, timing]
+kpi_exporters: [success_rate, timing, resource_usage]
 
 shared:
   environment:

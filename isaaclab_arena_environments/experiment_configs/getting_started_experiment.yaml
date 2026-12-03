@@ -12,7 +12,7 @@
 # A value written directly in a Run still takes priority.
 
 # KPI exporters (see isaaclab_arena_benchmarking/benchmarks) that write this Experiment's KPI records.
-kpi_exporters: [success_rate, timing]
+kpi_exporters: [success_rate, timing, resource_usage]
 
 shared:
   environment:

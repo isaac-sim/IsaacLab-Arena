@@ -95,14 +95,14 @@ def test_benchmark_experiment_exports_kpis(entry):
     experiment_cfg = _compose_benchmark_submission(entry).experiment_cfg
 
     if entry["name"].startswith("placement-success-"):
-        expected_exporters = ["placement_success", "timing"]
+        expected_exporters = ["placement_success", "timing", "resource_usage"]
     elif entry["name"].startswith(("perf-newton-", "perf-physx-")):
-        expected_exporters = ["timing"]
+        expected_exporters = ["timing", "resource_usage"]
     elif entry["name"].startswith("perf-"):
         # These configs do not list kpi_exporters, so they get the default.
         expected_exporters = ["timing", "resource_usage"]
     else:
-        expected_exporters = ["success_rate", "timing"]
+        expected_exporters = ["success_rate", "timing", "resource_usage"]
     assert experiment_cfg.kpi_exporters == expected_exporters, f"benchmark {entry['name']!r}"
 
 
