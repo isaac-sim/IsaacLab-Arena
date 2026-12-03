@@ -110,8 +110,14 @@ The Experiment Runner logs in to OSMO with the GENERIC credential ``osmo-token``
 
 To use a credential with another name, add ``experiment_runner.osmo_token_credential=<name>``.
 
-A server workflow keeps running until its own ``osmo.exec_timeout`` when its Run never starts or
-ends without its exit handler, for example when the Experiment workflow is cancelled while queued
-or the Runner task is killed. Cancel it with ``osmo workflow cancel <WORKFLOW_ID>``. When the
-Experiment workflow submission fails, the command prints this for each server workflow it
-already submitted.
+A server workflow keeps running until its own ``osmo.exec_timeout`` when its Experiment Runner
+cannot cancel it:
+
+- The Experiment workflow is cancelled while queued, so the Run never starts.
+- The Experiment Runner task is killed before its exit handler runs.
+- The Experiment Runner cannot log in to OSMO because the ``osmo-token`` credential is empty or not
+  valid base64. The Run is recorded as failed, but the exit handler cannot authenticate to cancel
+  the server workflow. The task log names the server workflow and the cancel command.
+
+Cancel it with ``osmo workflow cancel <WORKFLOW_ID>``. When the Experiment workflow submission
+fails, the command prints this for each server workflow it already submitted.

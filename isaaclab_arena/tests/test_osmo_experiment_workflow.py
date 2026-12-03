@@ -1003,7 +1003,10 @@ def test_tunnelled_experiment_runner_without_time_budget_runs_unbounded():
 
 @pytest.mark.parametrize("osmo_login_yaml_b64", ["", "not base64!"])
 def test_tunnelled_experiment_runner_records_a_failed_run_when_the_osmo_login_fails(tmp_path, osmo_login_yaml_b64):
-    """A failed OSMO login fails the Run without starting the Experiment Runner, writes the result and cancels."""
+    """A failed OSMO login fails the Run without starting the Experiment Runner, writes the result and cancels.
+
+    The cancel needs the login, so the task also prints the command that cancels the server workflow by hand.
+    """
     stub_bin_directory = tmp_path / "bin"
     stub_bin_directory.mkdir()
     command_log_path = tmp_path / "commands.log"
@@ -1025,7 +1028,14 @@ def test_tunnelled_experiment_runner_records_a_failed_run_when_the_osmo_login_fa
         "OSMO_LOGIN_YAML_B64": osmo_login_yaml_b64,
     }
 
-    subprocess.run(["bash", str(entry_script_path)], env=subprocess_environment, check=True, timeout=60)
+    entry_script_result = subprocess.run(
+        ["bash", str(entry_script_path)],
+        env=subprocess_environment,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
 
     run_execution_report, _, _ = load_experiment_runner_result(output_directory, "baseline")
     assert run_execution_report.status is RunStatus.FAILED
@@ -1034,6 +1044,7 @@ def test_tunnelled_experiment_runner_records_a_failed_run_when_the_osmo_login_fa
     assert "isaaclab.sh" not in command_log
     assert "osmo workflow cancel server-workflow-7" in command_log
     assert "pkill -f workflow port-forward" in command_log
+    assert "Cancel it with: osmo workflow cancel server-workflow-7" in entry_script_result.stderr
 
 
 def test_experiment_runner_timeout_ends_before_osmo_exec_timeout():

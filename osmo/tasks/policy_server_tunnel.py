@@ -32,8 +32,8 @@ class PolicyServerTunnel:
 
     The task logs in to OSMO with a ``login.yaml`` from a GENERIC credential, which carries a refresh token, keeps
     ``osmo workflow port-forward`` running in the background, and reaches the server at ``TUNNEL_HOST``. When the
-    task exits, it cancels the server workflow. A hard-killed task (OOM kill, node loss) skips that, and the server
-    workflow then runs until its own exec timeout.
+    task exits, it cancels the server workflow. A hard-killed task (OOM kill, node loss) skips that, and a task whose
+    OSMO login failed cannot authenticate the cancel; the server workflow then runs until its own exec timeout.
     """
 
     server_workflow_id: str
@@ -63,7 +63,8 @@ class PolicyServerTunnel:
     def create_start_function(self) -> str:
         """Return the bash function that logs in to OSMO, starts the tunnel, and waits for its local port.
 
-        The function fails when the OSMO login cannot be written. It returns once the local port accepts
+        The function fails when the OSMO login cannot be written. The exit trap then cannot cancel the server
+        workflow, so the function prints the command that does. It returns once the local port accepts
         connections, after ``TUNNEL_WAIT_ATTEMPTS`` checks, or at the deadline given as its optional first argument
         (seconds since the epoch). The tunnel keeps retrying in the background after the wait ends.
         """
@@ -76,6 +77,11 @@ class PolicyServerTunnel:
             "--port",
             str(POLICY_SERVER_PORT),
         ])
+        manual_cancel_hint_line = (
+            f'    echo "Without an OSMO login, this task cannot cancel policy server workflow {self.server_workflow_id}'
+            " when it exits, so that workflow runs until its exec timeout. Cancel it with: osmo workflow cancel"
+            f' {self.server_workflow_id}" >&2'
+        )
         return "\n".join([
             f"{START_TUNNEL_FUNCTION_NAME}() {{",
             '  local deadline_seconds="${1:-}"',
@@ -84,10 +90,17 @@ class PolicyServerTunnel:
                 f'    echo "{OSMO_LOGIN_YAML_ENV_VAR} is empty: the OSMO credential of this task has no'
                 f' {OSMO_LOGIN_YAML_CREDENTIAL_FIELD}" >&2'
             ),
+            manual_cancel_hint_line,
             "    return 1",
             "  fi",
-            '  mkdir -p "$HOME/.config/osmo" || return',
-            f'  printf \'%s\' "${OSMO_LOGIN_YAML_ENV_VAR}" | base64 -d > "$HOME/.config/osmo/login.yaml" || return',
+            (
+                '  if ! { mkdir -p "$HOME/.config/osmo" &&'
+                f' printf \'%s\' "${OSMO_LOGIN_YAML_ENV_VAR}" | base64 -d > "$HOME/.config/osmo/login.yaml"; }}; then'
+            ),
+            f'    echo "Could not write the OSMO login from {OSMO_LOGIN_YAML_ENV_VAR}" >&2',
+            manual_cancel_hint_line,
+            "    return 1",
+            "  fi",
             "  # Restart the port-forward when it drops, for example during a long rollout.",
             "  (",
             "    while true; do",
