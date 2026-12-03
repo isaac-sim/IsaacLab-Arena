@@ -63,10 +63,8 @@ class PolicyServerWorkflowCfg:
 class PolicyServerWorkflow(Workflow):
     """OSMO workflow that runs the policy server of one Run of an Experiment workflow."""
 
-    constructs_groups_directly = True
-
     def __init__(self, workflow_cfg: WorkflowCfg, server_task: PolicyServerTask) -> None:
-        super().__init__(workflow_cfg=workflow_cfg, task_cfg=server_task.task_cfg)
+        super().__init__(workflow_cfg=workflow_cfg)
         self.server_task = server_task
 
     def _get_group_dicts(self) -> list[dict[str, Any]]:

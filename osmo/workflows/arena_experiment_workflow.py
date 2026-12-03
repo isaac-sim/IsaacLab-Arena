@@ -34,15 +34,12 @@ class ArenaExperimentWorkflow(Workflow):
     Runner task tunnels to the server workflow that ``submit_arena_experiment`` submitted first.
     """
 
-    constructs_groups_directly = True
-    task_cfg_type = ExperimentRunnerTaskCfg
     experiment_output_resource_name = "experiment-output"
 
     def __init__(
         self,
         workflow_cfg: WorkflowCfg,
         experiment_cfg: ArenaExperimentCfg,
-        group_name: str = "arena",
         task_cfg: ExperimentRunnerTaskCfg | None = None,
         policy_server_tunnels_by_run_name: Mapping[str, PolicyServerTunnel] | None = None,
     ) -> None:
@@ -51,19 +48,15 @@ class ArenaExperimentWorkflow(Workflow):
         Args:
             workflow_cfg: OSMO scheduling, resource, and timeout configuration.
             experiment_cfg: Experiment whose Runs this workflow executes.
-            group_name: Unused; the workflow names its own groups.
             task_cfg: Configuration of every Experiment Runner task. None uses the defaults.
             policy_server_tunnels_by_run_name: Tunnel to the submitted server workflow of each Run whose policy
                 server runs in its own workflow.
         """
         assert isinstance(experiment_cfg, ArenaExperimentCfg)
+        super().__init__(workflow_cfg=workflow_cfg)
         self.experiment_cfg = deepcopy(experiment_cfg)
+        self.task_cfg = task_cfg or ExperimentRunnerTaskCfg()
         self.policy_server_tunnels_by_run_name = dict(policy_server_tunnels_by_run_name or {})
-        super().__init__(
-            workflow_cfg=workflow_cfg,
-            task_cfg=task_cfg or ExperimentRunnerTaskCfg(),
-            group_name=group_name,
-        )
 
     def _get_group_dicts(self) -> list[dict[str, Any]]:
         """Create one independently scheduled group per Run, then collect their outputs into one Experiment output."""

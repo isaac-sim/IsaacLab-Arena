@@ -31,7 +31,7 @@ class CosmosServerTaskCfg(TaskCfg):
 
 @register_server_task
 class CosmosServerTask(PolicyServerTask):
-    """OSMO task that serves a Cosmos policy for an eval/policy-runner task to connect to."""
+    """OSMO task that serves a Cosmos policy for an Experiment Runner task to connect to."""
 
     policy_type = CosmosRemotePolicy
     task_cfg_type = CosmosServerTaskCfg
