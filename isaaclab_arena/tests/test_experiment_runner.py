@@ -651,6 +651,30 @@ def test_experiment_runner_graph_spec_camera_run_and_camera_less_run(tmp_path):
     ).exists()
 
 
+@pytest.mark.with_subprocess
+def test_experiment_runner_fails_a_run_with_an_unknown_variation(tmp_path):
+    """Fail a Run that sets a variation its environment lacks, and list the environment's variation paths."""
+    with pytest.raises(subprocess.CalledProcessError) as failed_experiment_runner:
+        run_experiment_runner(
+            None,
+            extra_args=[
+                "runs.unknown_variation.environment.type=pick_and_place_maple_table",
+                "runs.unknown_variation.environment.embodiment=droid_abs_joint_pos",
+                "runs.unknown_variation.policy.type=zero_action",
+                f"runs.unknown_variation.rollout_limit.num_steps={NUM_STEPS}",
+                "runs.unknown_variation.variations.light.nonexistent_variation.enabled=true",
+                "--experiment_output_directory",
+                str(tmp_path / "output"),
+            ],
+            capture_output=True,
+        )
+
+    output = failed_experiment_runner.value.stdout + failed_experiment_runner.value.stderr
+    assert "Run 'unknown_variation' failed with error: Unknown Hydra variation override" in output
+    assert "light.hdr_image" in output
+    assert "droid_abs_joint_pos.camera_extrinsics_wrist_camera" in output
+
+
 def _test_run_variation_lands_in_events_cfg(simulation_app):
     """Enable a wrist camera extrinsics variation and check that it shows up as an event term in the cfg."""
     from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
