@@ -35,8 +35,6 @@ class ArenaExperimentWorkflow(Workflow):
     Runner task tunnels to the server workflow that ``submit_arena_experiment`` submitted first.
     """
 
-    constructs_groups_directly = True
-    task_cfg_type = ExperimentRunnerTaskCfg
     experiment_output_resource_name = "experiment-output"
 
     def __init__(
@@ -59,7 +57,9 @@ class ArenaExperimentWorkflow(Workflow):
                 server runs in its own workflow.
         """
         assert isinstance(experiment_cfg, ArenaExperimentCfg)
+        super().__init__(workflow_cfg=workflow_cfg)
         self.experiment_cfg = deepcopy(experiment_cfg)
+        self.task_cfg = task_cfg or ExperimentRunnerTaskCfg()
         self.policy_servers = dict(policy_servers or {})
         self.policy_server_tunnels_by_run_name = dict(policy_server_tunnels_by_run_name or {})
         policy_names_with_servers = sorted(ServerTaskRegistry().get_server_types_by_policy_name())
@@ -67,10 +67,6 @@ class ArenaExperimentWorkflow(Workflow):
         assert not policy_names_without_servers, (
             f"policy_servers names policies without a policy server: {policy_names_without_servers}."
             f" Policies with a policy server: {policy_names_with_servers}"
-        )
-        super().__init__(
-            workflow_cfg=workflow_cfg,
-            task_cfg=task_cfg or ExperimentRunnerTaskCfg(),
         )
 
     def _get_group_dicts(self) -> list[dict[str, Any]]:

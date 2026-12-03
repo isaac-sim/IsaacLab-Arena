@@ -3,13 +3,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Workflow classes for Isaac Lab Arena OSMO workflows.
+"""Base class and configuration for Isaac Lab Arena OSMO workflows.
 
-A ``Workflow`` renders and submits one OSMO workflow; a ``CompositeWorkflow`` submits an
-ordered sequence of them; both share the ``SubmittableWorkflow`` contract the submit script
-drives. Workflows and their tasks declare parameters as config dataclasses (WorkflowCfg plus
-a per-workflow task config). Only the top-level submit script turns those configs into CLI
-flags; in-program callers construct the config objects directly.
+A ``Workflow`` renders one OSMO workflow from its groups and the ``WorkflowCfg`` settings, and submits it with
+``osmo workflow submit``.
 """
 
 from __future__ import annotations
@@ -24,7 +21,6 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from osmo.tasks.base_task import BaseTask, TaskCfg
 from osmo.workflows.utils.yaml_utils import block_literal_str  # noqa: F401  (registers representer)
 from osmo.workflows.workflow_constants import DATASET_SWIFT_URL, DEFAULT_WORKFLOW_LABELS
 
@@ -132,82 +128,11 @@ class WorkflowSubmissionResult:
     """OSMO workflow overview URL parsed from the submit output; None on a dry-run or parse failure."""
 
 
-class SubmittableWorkflow(ABC):
-    """A configurable unit of work that can be submitted to OSMO.
-
-    Implementations are either a single OSMO workflow (``Workflow``) or a composite that
-    submits several in sequence (``CompositeWorkflow``). The top-level submit script needs
-    only this contract: the two config dataclass types to build a CLI from, a constructor
-    that takes the parsed configs, and ``submit_workflow``.
-    """
-
-    task_cfg_type: type[TaskCfg] = TaskCfg
-    """Config dataclass type for this workflow's lead task. Subclasses set this."""
-
-    workflow_cfg_type: type[WorkflowCfg] = WorkflowCfg
-    """Workflow config dataclass type; subclasses override it to change resource defaults."""
-
-    def __init__(self, workflow_cfg: WorkflowCfg, task_cfg: TaskCfg) -> None:
-        self.workflow_cfg = workflow_cfg
-        self.task_cfg = task_cfg
-
-    @abstractmethod
-    def submit_workflow(self, timeout_s: float | None = None) -> WorkflowSubmissionResult:
-        """Submit to OSMO (or print the rendered spec on a dry-run) and return the outcome.
-
-        Args:
-            timeout_s: Wall-clock limit in seconds for each ``osmo workflow submit`` call; None waits
-                indefinitely. When exceeded, the ``subprocess.TimeoutExpired`` from the call propagates.
-                Unrelated to the workflow's own OSMO exec and queue timeouts.
-
-        Returns:
-            The submission outcome.
-        """
-
-
-class Workflow(SubmittableWorkflow):
+class Workflow(ABC):
     """Builds, renders, and submits a single Arena OSMO workflow."""
 
-    task_cls_list: list[type[BaseTask]] = []
-    """Task classes that make up a static workflow, in group order."""
-
-    task_names: list[str] = []
-    """OSMO names for the task instances, in the same order as ``task_cls_list``."""
-
-    constructs_groups_directly: bool = False
-    """Whether the workflow creates groups without the static task declarations above."""
-
-    lead_list: list[bool] | None = None
-    """Per-task lead flags; ``None`` lets a single-task workflow default its task to lead."""
-
-    def __init__(
-        self,
-        workflow_cfg: WorkflowCfg,
-        task_cfg: TaskCfg,
-        group_name: str = "arena",
-    ) -> None:
-        super().__init__(workflow_cfg=workflow_cfg, task_cfg=task_cfg)
-        if self.task_cls_list:
-            assert len(self.task_names) == len(self.task_cls_list), "Each task class requires one explicit task name"
-            assert all(
-                isinstance(task_name, str) and task_name for task_name in self.task_names
-            ), "Task names must be non-empty strings"
-            assert len(set(self.task_names)) == len(self.task_names), "Task names must be unique within a group"
-            # Single-task workflows may leave lead_list unset; that task defaults to lead.
-            self.lead_flags = self.lead_list if self.lead_list is not None else [True]
-            self._assert_single_lead_task(self.lead_flags)
-        else:
-            # Workflows with custom group construction create and name their tasks directly.
-            assert (
-                self.constructs_groups_directly
-            ), "Workflow subclasses must declare tasks or set constructs_groups_directly=True"
-            self.lead_flags = []
-        self.group_name = group_name
-
-    def _assert_single_lead_task(self, lead_flags: list[bool]) -> None:
-        """Assert the lead flags cover every task with exactly one designated lead."""
-        assert len(lead_flags) == len(self.task_cls_list), "Each task requires one lead flag"
-        assert sum(lead_flags) == 1, "Exactly one task must be designated as lead (lead=True)"
+    def __init__(self, workflow_cfg: WorkflowCfg) -> None:
+        self.workflow_cfg = workflow_cfg
 
     def generate_workflow(self) -> dict[str, Any]:
         """Create and return the workflow dictionary."""
@@ -228,12 +153,9 @@ class Workflow(SubmittableWorkflow):
             workflow["labels"] = parse_labels(self.workflow_cfg.labels)
         return {"version": 2, "workflow": workflow}
 
+    @abstractmethod
     def _get_group_dicts(self) -> list[dict[str, Any]]:
         """Create the OSMO groups in this workflow."""
-        return [{
-            "name": self.group_name,
-            "tasks": [task.create_task_dict() for task in self._get_tasks()],
-        }]
 
     def _create_resources_dict(self) -> dict[str, dict[str, Any]]:
         """Create the named OSMO task resources used by this workflow."""
@@ -267,15 +189,6 @@ class Workflow(SubmittableWorkflow):
             return WorkflowSubmissionResult(returncode=0)
 
         return self._submit_rendered_workflow(rendered=rendered, timeout_s=timeout_s)
-
-    def _get_tasks(self) -> list[BaseTask]:
-        """Instantiate task objects for this workflow."""
-        assert self.task_cls_list, "Static workflows must declare task_cls_list"
-        tasks = []
-        for task_cls, task_name, lead in zip(self.task_cls_list, self.task_names, self.lead_flags):
-            assert issubclass(task_cls, BaseTask)
-            tasks.append(task_cls(task_name=task_name, task_cfg=self.task_cfg, lead=lead))
-        return tasks
 
     def _submit_rendered_workflow(self, rendered: str, timeout_s: float | None = None) -> WorkflowSubmissionResult:
         """Run ``osmo workflow submit`` on the rendered YAML and return the parsed outcome.
@@ -323,32 +236,3 @@ class Workflow(SubmittableWorkflow):
             "platform": self.workflow_cfg.platform,
             "storage": self.workflow_cfg.storage,
         }
-
-
-class CompositeWorkflow(SubmittableWorkflow):
-    """A workflow that submits an ordered sequence of sub-workflows instead of one group.
-
-    Use this when the work cannot live in a single OSMO workflow — for example tasks that
-    must run in different pools, which OSMO cannot gang-schedule into one group. Subclasses
-    implement ``_submit_steps`` to submit each sub-workflow and thread results (such as a
-    workflow ID a later step needs) between them.
-
-    ``_submit_steps`` is responsible for honoring ``workflow_cfg.dry_run`` — each sub-workflow
-    already does (it prints its spec instead of submitting), and a dry-run must still exercise
-    the step sequencing, so the base intentionally does not short-circuit it.
-    """
-
-    def submit_workflow(self, timeout_s: float | None = None) -> WorkflowSubmissionResult:
-        return self._submit_steps(timeout_s=timeout_s)
-
-    @abstractmethod
-    def _submit_steps(self, timeout_s: float | None = None) -> WorkflowSubmissionResult:
-        """Submit the sub-workflows in order; return the result representing the composite.
-
-        Args:
-            timeout_s: Wall-clock limit in seconds for each sub-workflow's ``osmo workflow submit``;
-                None waits indefinitely.
-
-        Returns:
-            The result representing the composite.
-        """
