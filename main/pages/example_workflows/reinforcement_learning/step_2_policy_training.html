@@ -654,25 +654,25 @@ agent.save_interval<span class="o">=</span><span class="m">500</span>
 </section>
 <section id="resuming-from-a-checkpoint">
 <h2>Resuming from a Checkpoint<a class="headerlink" href="#resuming-from-a-checkpoint" title="Link to this heading">#</a></h2>
-<p>To resume training from a previously saved checkpoint, use the <code class="docutils literal notranslate"><span class="pre">--resume</span></code> flag
-together with <code class="docutils literal notranslate"><span class="pre">--load_run</span></code> (run folder name) and <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code> (model filename).
-Both arguments are optional — when omitted, the most recent run and latest checkpoint
-are used automatically.</p>
+<p>To resume training, use <code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">latest</span></code> to load the latest checkpoint from the
+most recent compatible run of the same task in the experiment’s log directory.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/scripts/train.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--rl_library<span class="w"> </span>rsl_rl<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>lift_object<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--rl_training_mode<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_envs<span class="w"> </span><span class="m">4096</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--max_iterations<span class="w"> </span><span class="m">4000</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--resume<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--load_run<span class="w"> </span>&lt;timestamp&gt;<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--checkpoint<span class="w"> </span>model_1999.pt
+<span class="w">  </span>--max_iterations<span class="w"> </span><span class="m">2000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--checkpoint<span class="w"> </span>latest
 </pre></div>
 </div>
-<p>Replace <code class="docutils literal notranslate"><span class="pre">&lt;timestamp&gt;</span></code> with the run folder name under <code class="docutils literal notranslate"><span class="pre">logs/rsl_rl/generic_experiment/</span></code>.
-If <code class="docutils literal notranslate"><span class="pre">--load_run</span></code> is omitted, the latest run is selected. If <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code> is omitted,
-the latest checkpoint in that run is loaded.</p>
+<p>To load a specific checkpoint, replace <code class="docutils literal notranslate"><span class="pre">latest</span></code> with its absolute path or a path
+relative to your current directory, such as
+<code class="docutils literal notranslate"><span class="pre">logs/rsl_rl/generic_experiment/&lt;timestamp&gt;/model_1999.pt</span></code>.
+Replace <code class="docutils literal notranslate"><span class="pre">&lt;timestamp&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">model_1999.pt</span></code> with the desired run folder and checkpoint filename.</p>
+<p>The trainer restores the policy, optimizer state, and iteration counter by default.
+<code class="docutils literal notranslate"><span class="pre">--max_iterations</span></code> specifies how many additional iterations to run after loading
+the checkpoint.</p>
 </section>
 <section id="monitoring-training">
 <h2>Monitoring Training<a class="headerlink" href="#monitoring-training" title="Link to this heading">#</a></h2>
