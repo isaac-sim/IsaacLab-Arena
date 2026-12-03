@@ -38,7 +38,7 @@ inside the Base Docker container (``/workspaces/isaaclab_arena``).
 Preview the Environment
 -----------------------
 
-Use a zero-action policy to inspect either backend:
+Use a zero-action policy to inspect either backend. Each command runs one Run named ``preview``:
 
 .. tab-set::
 
@@ -47,28 +47,26 @@ Use a zero-action policy to inspect either backend:
 
       .. code-block:: bash
 
-         python isaaclab_arena/evaluation/policy_runner.py \
-           --policy_type zero_action \
-           --num_steps 1000 \
-           --num_envs 1 \
+         python isaaclab_arena/evaluation/experiment_runner.py \
            --viz kit \
-           droid_deformable_pick_and_place \
-           --pick_object deformable_cube_newton
+           runs.preview.environment.type=droid_deformable_pick_and_place \
+           runs.preview.environment.pick_object=deformable_cube_newton \
+           runs.preview.policy.type=zero_action \
+           runs.preview.rollout_limit.num_steps=1000
 
    .. tab-item:: PhysX
 
       .. code-block:: bash
 
-         python isaaclab_arena/evaluation/policy_runner.py \
-           --policy_type zero_action \
-           --num_steps 1000 \
-           --num_envs 1 \
+         python isaaclab_arena/evaluation/experiment_runner.py \
            --viz kit \
-           droid_deformable_pick_and_place \
-           --pick_object deformable_cube_physx
+           runs.preview.environment.type=droid_deformable_pick_and_place \
+           runs.preview.environment.pick_object=deformable_cube_physx \
+           runs.preview.policy.type=zero_action \
+           runs.preview.rollout_limit.num_steps=1000
 
-The preview exits after 1,000 steps. Increase ``--num_steps`` for a longer preview, or press
-``Ctrl+C`` in the terminal to stop it.
+The preview exits after 1,000 steps. Increase ``runs.preview.rollout_limit.num_steps`` for a
+longer preview, or press ``Ctrl+C`` in the terminal to stop it.
 
 .. note::
    The default embodiment, ``droid_abs_joint_pos``, takes absolute joint positions. A zero action
@@ -185,14 +183,14 @@ Then evaluate four parallel environments for 16 completed episodes:
 
       .. code-block:: bash
 
-         python isaaclab_arena/evaluation/policy_runner.py \
-           --policy_type isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy \
-           --num_episodes 16 \
-           --num_envs 4 \
+         python isaaclab_arena/evaluation/experiment_runner.py \
            --viz kit \
-           --enable_cameras \
-           droid_deformable_pick_and_place \
-           --pick_object deformable_cube_newton
+           runs.openpi.environment.type=droid_deformable_pick_and_place \
+           runs.openpi.environment.pick_object=deformable_cube_newton \
+           runs.openpi.environment.enable_cameras=true \
+           runs.openpi.environment_builder.num_envs=4 \
+           runs.openpi.policy.type=isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy \
+           runs.openpi.rollout_limit.num_episodes=16
 
       A local 16-episode OpenPI ``pi05`` validation run succeeded in 9 episodes (56.25%).
       This small stochastic run validates the workflow.
@@ -201,14 +199,14 @@ Then evaluate four parallel environments for 16 completed episodes:
 
       .. code-block:: bash
 
-         python isaaclab_arena/evaluation/policy_runner.py \
-           --policy_type isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy \
-           --num_episodes 16 \
-           --num_envs 4 \
+         python isaaclab_arena/evaluation/experiment_runner.py \
            --viz kit \
-           --enable_cameras \
-           droid_deformable_pick_and_place \
-           --pick_object deformable_cube_physx
+           runs.openpi.environment.type=droid_deformable_pick_and_place \
+           runs.openpi.environment.pick_object=deformable_cube_physx \
+           runs.openpi.environment.enable_cameras=true \
+           runs.openpi.environment_builder.num_envs=4 \
+           runs.openpi.policy.type=isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy \
+           runs.openpi.rollout_limit.num_episodes=16
 
       A local 16-episode OpenPI ``pi05`` validation run succeeded in 15 episodes (93.75%).
       This small stochastic run validates the workflow.
