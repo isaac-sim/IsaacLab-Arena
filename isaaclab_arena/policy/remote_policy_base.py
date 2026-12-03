@@ -112,7 +112,7 @@ class RemoteChunkReplayPolicy:
     def get_action(self, env: gym.Env, observation: dict[str, Any]) -> torch.Tensor:
         assert self.task_description, (
             f"{type(self).__name__} requires a non-empty language instruction"
-            " (set via --language_instruction or on the task definition)."
+            " (set environment_builder.language_instruction in the Run, or give the task a task description)."
         )
 
         num_envs = env.unwrapped.num_envs
