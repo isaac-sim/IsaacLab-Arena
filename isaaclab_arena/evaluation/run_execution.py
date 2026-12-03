@@ -313,13 +313,11 @@ def _resolve_rollout_limit(
 
 
 def _validate_replay_files(cfg: ArenaRunCfg) -> None:
-    """Check every replay file against the Run's variations before building any simulation environments."""
+    """Check multiple distinct replay files before building any simulation environments."""
     replay_paths = cfg.recorded_variation_samples_paths
-    if replay_paths is None:
-        replay_path = cfg.environment_builder.recorded_variation_samples_path
-        if replay_path is None:
-            return
-        replay_paths = [replay_path]
+    # The first rebuild already validates a single replay file before building the environment.
+    if replay_paths is None or len(set(replay_paths)) < 2:
+        return
 
     # Variation classes import Isaac Lab modules, so defer this until SimulationApp is running.
     from isaaclab_arena.variations.recorded_variation_replay import load_validated_variation_record

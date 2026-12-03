@@ -367,8 +367,9 @@ def test_replay_validation_checks_all_runtime_values(tmp_path, sampler_cfg, valu
     variation.apply_cfg(VariationBaseCfg(enabled=True, sampler_cfg=sampler_cfg))
     path = _write_jsonl(tmp_path, [{"variations": {"asset.value": value}} for value in values])
 
-    with pytest.raises(error_type, match=message or None):
+    with pytest.raises(error_type, match=message or None) as exc_info:
         load_validated_variation_record(path, {"asset": [variation]})
+    assert exc_info.value.__notes__ == ["Recorded values of variation 'asset.value'"]
 
 
 def test_replay_validation_does_not_modify_live_sampler():
@@ -395,8 +396,9 @@ def test_replay_validation_checks_build_time_bounds(tmp_path):
     variation = _BuildTimeTestVariation("value", live_value=0.0)
     path = _write_jsonl(tmp_path, [{"variations": {"asset.value": [0.1]}}])
 
-    with pytest.raises(AssertionError, match="within the configured bounds"):
+    with pytest.raises(AssertionError, match="within the configured bounds") as exc_info:
         load_validated_variation_record(path, {"asset": [variation]})
+    assert exc_info.value.__notes__ == ["Recorded values of variation 'asset.value'"]
 
 
 @pytest.mark.parametrize("hdr_names", [[], ["studio"]])

@@ -360,6 +360,9 @@ Custom variations and samplers
 required. Custom samplers must draw from the generator set through ``set_generator()``, so that the
 same seed gives the same values (#1467).
 
+``ChoiceSampler`` takes its choices in the constructor or ``ChoiceSamplerCfg.choices`` instead of as a
+``sample()`` argument. Custom samplers used in variation replay must implement ``validate_samples()``.
+
 Custom placement validators subclass ``PrePhysicsPlacementValidator`` and implement
 ``_validate_batch(batch, collision_objects, rejections)``. In v0.3 they subclassed
 ``PlacementValidator`` and implemented ``validate_batch()``. ``PlacementValidator`` is now in
@@ -509,6 +512,8 @@ and shared rollout limits described below when migrating.
 - **Physics presets:** ``environment_builder.presets`` is now validated against the ``PhysicsBackend``
   enum names. Replace ``presets: newton`` with ``presets: NEWTON``, and ``presets: physx`` with
   ``presets: PHYSX``.
+- **Variation choices:** move ``hdr_names`` into ``sampler_cfg.choices`` in YAML, CLI overrides, and
+  Python configs. See :doc:`../concepts/variations/variations`.
 
 - **Experiment name:** every Experiment has a ``name``. It is taken from the top-level ``name:`` key, or
   from the file stem when the key is missing. Override it with ``name=<x>`` (#1585).
@@ -524,9 +529,6 @@ and shared rollout limits described below when migrating.
   ``record_trajectories`` and ``recorded_variation_samples_path`` (#1254, #1394, #1511).
 - **Asset selection:** a rigid object's asset can vary per rebuild through the ``asset_selection``
   variation (#1458).
-- **Variation choices:** move ``registry_names`` (asset selection) and ``hdr_names`` (HDR selection)
-  into ``sampler_cfg.choices`` in YAML, CLI overrides, and Python configs. See
-  :doc:`../concepts/variations/variations`.
 - **Seeding:** variations are now seeded from the Run's ``environment_builder.seed`` (default ``42``)
   and the variation key; each rebuild adds its index to the seed. The Experiment Runner does not read
   ``--seed``. The same seed gives the same variation values, but they differ from the values v0.3

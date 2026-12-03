@@ -95,12 +95,16 @@ def _validate_variation_replay(
                 variation_key not in variation_record.build_time_samples
             ), f"Run-time variation {variation_key!r} cannot appear in build-time samples."
 
-        if variation_key in variation_record.build_time_samples:
-            variation.validate_replay_samples([variation_record.build_time_samples[variation_key]])
-        elif appears_at_runtime:
-            variation.validate_replay_samples(
-                [record.runtime_samples[variation_key] for record in variation_record.episode_records]
-            )
+        try:
+            if variation_key in variation_record.build_time_samples:
+                variation.validate_replay_samples([variation_record.build_time_samples[variation_key]])
+            elif appears_at_runtime:
+                variation.validate_replay_samples(
+                    [record.runtime_samples[variation_key] for record in variation_record.episode_records]
+                )
+        except Exception as error:
+            error.add_note(f"Recorded values of variation {variation_key!r}")
+            raise
 
 
 def _bind_variation_replay_samplers(

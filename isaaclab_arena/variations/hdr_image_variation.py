@@ -55,6 +55,7 @@ class HDRImageVariation(BuildTimeVariationBase):
         self._light = light
 
     def validate_replay_samples(self, samples: list[Any]) -> None:
+        """Expand empty sampler choices to all registered HDRs, then validate recorded names."""
         self._set_registered_hdr_choices()
         super().validate_replay_samples(samples)
 

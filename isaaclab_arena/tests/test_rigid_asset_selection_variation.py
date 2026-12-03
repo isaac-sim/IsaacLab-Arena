@@ -339,7 +339,7 @@ def test_in_order_selection_takes_repeated_names_in_list_order(placeholder_rigid
     assert built_registry_names == rigid_object.selected_registry_names
 
 
-def test_asset_selection_rejects_empty_registry_names_and_bounding_box_override(placeholder_rigid_objects):
+def test_asset_selection_rejects_empty_choices_and_bounding_box_override(placeholder_rigid_objects):
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
     from isaaclab_arena.variations.rigid_asset_selection_variation import (
         AssetSelectionSamplerCfg,

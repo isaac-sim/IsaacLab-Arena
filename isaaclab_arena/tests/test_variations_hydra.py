@@ -123,6 +123,18 @@ class _MockHost:
     name = TEST_ASSET_NAME
 
 
+@pytest.mark.parametrize("prefix", ["+", "++"])
+@pytest.mark.parametrize("from_mapping", [False, True])
+def test_variation_overrides_cannot_add_fields(prefix, from_mapping):
+    variations = {TEST_ASSET_NAME: [TestBuildTimeVariation(_MockHost())]}
+    path = f"{prefix}{TEST_ASSET_NAME}.test_build_time.no_such_field"
+    overrides = variations_hydra.overrides_from_dict({path: True}) if from_mapping else [f"{path}=true"]
+
+    with pytest.raises(AssertionError, match="Variation overrides cannot add fields") as exc_info:
+        variations_hydra.apply_overrides(variations, overrides)
+    assert overrides[0] in str(exc_info.value)
+
+
 def test_unknown_variation_override_raises_with_available_paths():
     variations = {TEST_ASSET_NAME: [TestBuildTimeVariation(_MockHost())]}
     with pytest.raises(ValueError, match="Unknown Hydra variation override") as exc_info:

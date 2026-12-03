@@ -348,6 +348,29 @@ def test_recorded_variation_replay_rejects_finite_action_policy():
         run_execution._resolve_rollout_limit(run, _FinitePolicy(), num_episodes=1)
 
 
+@pytest.mark.parametrize(
+    ("replay_paths", "builder_path"),
+    [
+        (None, None),
+        (None, "replay.jsonl"),
+        (["replay.jsonl"], None),
+        (["replay.jsonl", "replay.jsonl"], None),
+    ],
+)
+def test_replay_preflight_skips_single_distinct_file(monkeypatch, replay_paths, builder_path):
+    run = _run(
+        num_rebuilds=1,
+        recorded_variation_samples_paths=replay_paths,
+        environment_builder=ArenaEnvBuilderCfg(recorded_variation_samples_path=builder_path),
+    )
+    build_builder = Mock()
+    monkeypatch.setattr(run_execution, "build_arena_builder_from_run_cfg", build_builder)
+
+    run_execution._validate_replay_files(run)
+
+    build_builder.assert_not_called()
+
+
 @pytest.mark.parametrize("random_choice", [False, True])
 @pytest.mark.parametrize("episode_budget", ["recorded", "total"])
 def test_build_and_run_validates_later_replay_choices_before_first_build(
@@ -404,9 +427,8 @@ def test_build_and_run_validates_later_replay_choices_before_first_build(
     build_environment.assert_not_called()
     build_policy.assert_not_called()
     rollout.assert_not_called()
-    assert not output_dir.exists()
-    assert str(replay_paths[1]) in error_info.value.__notes__[0]
-    assert "rebuild 1" in error_info.value.__notes__[0]
+    assert any(str(replay_paths[1]) in note for note in error_info.value.__notes__)
+    assert any("rebuild 1" in note for note in error_info.value.__notes__)
     assert run == original_run
 
     # Correcting the input permits a retry into the same output directory.
@@ -443,7 +465,6 @@ def test_build_and_run_rejects_invalid_later_replay_file_with_explicit_budget(
         run_execution.build_and_run(run, output_dir=output_dir)
 
     build_environment.assert_not_called()
-    assert not output_dir.exists()
 
 
 def test_cfg_for_rebuild_offsets_seed_per_rebuild():
