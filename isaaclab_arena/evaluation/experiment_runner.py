@@ -18,7 +18,10 @@ from isaaclab_arena.evaluation.legacy_experiment_runner import (
     load_legacy_json_experiment_config,
     run_legacy_json_in_chunks,
 )
-from isaaclab_arena.hydra.typed_experiment_yaml_search import typed_experiment_requires_cameras
+from isaaclab_arena.hydra.typed_experiment_yaml_search import (
+    find_environment_field_values,
+    typed_experiment_requires_cameras,
+)
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
 from isaaclab_arena.video.video_recording import assert_viz_allows_viewport_recording, timestamped_run_dir
 from isaaclab_arena_benchmarking.benchmarks.registry import export_kpis
@@ -50,6 +53,39 @@ def _experiment_requires_cameras(
     if legacy_experiment_config is not None:
         return legacy_json_experiment_requires_cameras(legacy_experiment_config)
     return typed_experiment_requires_cameras(experiment_config_path, experiment_overrides)
+
+
+def _camera_video_overrides(experiment_config_path: Path, experiment_overrides: list[str]) -> list[str]:
+    """Return overrides that set ``environment.enable_cameras: true`` on each YAML Run that leaves it unset.
+
+    Camera video records each Run's ``camera_obs`` observations, which exist only when the Run's environment spawns
+    its cameras, so recording spawns them as ``policy_runner.py`` does. A Run that sets the value to anything other
+    than true fails before Isaac Sim starts, because recording would override that choice.
+
+    Args:
+        experiment_config_path: Path to a typed YAML Experiment.
+        experiment_overrides: Hydra overrides given for the Experiment.
+
+    Returns:
+        One ``runs.<name>.environment.enable_cameras=true`` override for each Run that leaves the value unset.
+    """
+    camera_values_by_run_name = find_environment_field_values(
+        experiment_config_path, "enable_cameras", experiment_overrides, default=None
+    )
+    run_names_with_cameras_unset = []
+    run_names_with_cameras_off = []
+    for run_name, enable_cameras in camera_values_by_run_name.items():
+        if enable_cameras is None:
+            run_names_with_cameras_unset.append(run_name)
+        # Only a boolean true counts as on: a string such as "off" becomes False in the typed config.
+        elif enable_cameras is not True:
+            run_names_with_cameras_off.append(run_name)
+    assert not run_names_with_cameras_off, (
+        f"--record_camera_video records the camera observations of each Run, but Runs {run_names_with_cameras_off}"
+        " turn their cameras off with environment.enable_cameras. Run without --record_camera_video, or remove"
+        " that setting from these Runs."
+    )
+    return [f"runs.{run_name}.environment.enable_cameras=true" for run_name in run_names_with_cameras_unset]
 
 
 def _assert_camera_support_enabled(experiment_cfg: ArenaExperimentCfg, enable_cameras: bool) -> None:
@@ -128,6 +164,12 @@ def main():
         experiment_config_path,
         experiment_overrides,
     )
+    # Legacy JSON Experiments take no overrides, so their jobs keep their own enable_cameras values.
+    if args_cli.record_camera_video and legacy_experiment_config is None:
+        experiment_overrides = [
+            *experiment_overrides,
+            *_camera_video_overrides(experiment_config_path, experiment_overrides),
+        ]
 
     # AppLauncher must enable camera support before SimulationApp starts. Check if this is required.
     # Viewport recording needs the renderer that camera support loads.
