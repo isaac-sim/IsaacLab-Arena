@@ -529,6 +529,26 @@ def test_experiment_runner_starts_camera_video_when_shared_values_enable_cameras
         experiment_runner.main()
 
 
+def test_experiment_runner_lists_variations_with_camera_video_for_a_run_without_cameras(monkeypatch):
+    """--list_variations records no video, so --record_camera_video does not stop it for a Run without cameras."""
+    from isaaclab_arena.evaluation import experiment_runner
+
+    monkeypatch.setattr(experiment_runner, "SimulationAppContext", _fail_when_simulation_starts)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "experiment_runner.py",
+            "--record_camera_video",
+            "--list_variations",
+            "runs.without_cameras.environment.type=cube_goal_pose",
+            "runs.without_cameras.policy.type=zero_action",
+        ],
+    )
+
+    with pytest.raises(_SimulationStarted):
+        experiment_runner.main()
+
+
 @pytest.mark.with_subprocess
 def test_experiment_runner_replays_recorded_variation_samples(tmp_path):
     """Record and replay variation samples through the typed Experiment Runner CLI."""
