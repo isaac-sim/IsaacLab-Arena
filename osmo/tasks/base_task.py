@@ -47,7 +47,9 @@ class BaseTask(ABC):
             "name": self.task_name,
             "args": ["/tmp/entry.sh"],
             "command": ["bash"],
-            "credentials": self._get_credentials(),
+            # Arena's assets load from public S3 without a login. OSMO rejects a submission that names a
+            # credential the user has not created, so tasks name none.
+            "credentials": {},
             "downloadType": "download",
             "environment": self._get_environment(),
             "files": self._get_files_to_create(),
@@ -73,14 +75,6 @@ class BaseTask(ABC):
             "REQUESTS_CA_BUNDLE": "/etc/ssl/certs/ca-certificates.crt",
             "PYTHONUNBUFFERED": "1",
         }
-
-    def _get_credentials(self) -> dict[str, dict[str, str]]:
-        """Return OSMO credential mappings for the task, keyed by credential name.
-
-        Arena's assets load from public S3 without a login, so tasks name no credential by default.
-        OSMO rejects a submission that names a credential the user has not created.
-        """
-        return {}
 
     @staticmethod
     def host_token(task_name: str) -> str:
