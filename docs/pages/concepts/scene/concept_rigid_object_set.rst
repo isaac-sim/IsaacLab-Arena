@@ -122,9 +122,8 @@ spawned fruit differs.
 A few things to know:
 
 - **Set ``num_envs`` first.** Arena needs the environment count before it can
-  assign members. A Run sets it with ``environment_builder.num_envs``, and the
-  Environment Runner takes ``--num_envs``. Use more than one to see different
-  members side by side.
+  assign members. A Run sets it with ``environment_builder.num_envs``. Use more
+  than one to see different members side by side.
 - **Tasks take the set directly.** Anything that accepts an ``Object`` works;
   Arena resolves the active member through the shared prim path.
 
