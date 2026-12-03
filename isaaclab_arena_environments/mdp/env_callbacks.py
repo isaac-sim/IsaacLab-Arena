@@ -45,9 +45,10 @@ def assembly_env_cfg_callback(env_cfg: IsaacLabArenaManagerBasedRLEnvCfg) -> Isa
     from isaaclab.sim.spawners.materials import RigidBodyMaterialCfg
     from isaaclab_physx.physics.physx_manager_cfg import PhysxCfg
 
-    assert env_cfg.sim.physics is None or isinstance(
-        env_cfg.sim.physics, PhysxCfg
-    ), "Assembly environments require PhysX; use '--presets physx' or omit '--presets'."
+    assert env_cfg.sim.physics is None or isinstance(env_cfg.sim.physics, PhysxCfg), (
+        "Assembly environments require PhysX. Set the physics preset to physx or leave it unset (--presets, or "
+        "environment_builder.presets in a Run)."
+    )
 
     # Simulation settings optimized for assembly tasks
     env_cfg.sim = SimulationCfg(
