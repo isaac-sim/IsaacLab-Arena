@@ -22,3 +22,37 @@ returned every time. ``registry_name`` is an optional category filter.
 
 A Lightwheel asset found in the SDK cache (``~/.cache/lightwheel_sdk``) is used without calling the
 Lightwheel servers.
+
+
+Command line
+------------
+
+Breaking changes
+^^^^^^^^^^^^^^^^
+
+External environments
+~~~~~~~~~~~~~~~~~~~~~
+
+``--external_environment_class_path`` was removed. Install the package that defines the environment
+as an :ref:`Arena plugin <arena-plugins>` instead, and select the environment by its name, like a
+built-in one. The factory must register itself with ``@register_environment``:
+
+.. code-block:: toml
+
+   [project.entry-points."isaaclab_arena.plugins"]
+   my_package_franka_table = "my_package.isaaclab_arena_environments.franka_table_environment"
+
+.. code-block:: bash
+
+   # Before
+   python isaaclab_arena/evaluation/policy_runner.py --policy_type zero_action \
+     --external_environment_class_path my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment \
+     franka_table --object tomato_soup_can
+
+   # After
+   python isaaclab_arena/evaluation/policy_runner.py --policy_type zero_action \
+     franka_table --object tomato_soup_can
+
+Isaac Lab scripts that pass ``--task`` to Arena's registration callback drop the flag the same way.
+Arena reads plugins from installed package metadata, so a module that is only on ``PYTHONPATH``
+must now be installed as a package.

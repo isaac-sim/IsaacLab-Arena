@@ -35,8 +35,8 @@ def get_isaaclab_arena_cli_parser() -> argparse.ArgumentParser:
     AppLauncher.add_app_launcher_args(parser)
     add_isaac_lab_cli_args(parser)
     add_isaaclab_arena_cli_args(parser)
-    add_external_environments_cli_args(parser)
     add_env_graph_spec_cli_args(parser)
+    add_removed_external_environment_class_path_arg(parser)
     return parser
 
 
@@ -148,14 +148,26 @@ def add_env_graph_spec_cli_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_external_environments_cli_args(parser: argparse.ArgumentParser) -> None:
-    """Add external environments specific command line arguments to the given parser."""
-    external_environments_group = parser.add_argument_group(
-        "External Environments Arguments", "Arguments specific to external environments"
-    )
-    external_environments_group.add_argument(
+class _RemovedExternalEnvironmentClassPathAction(argparse.Action):
+    """Stops parsing with a pointer to Arena plugins when ``--external_environment_class_path`` is passed."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        parser.error(
+            f"{option_string} was removed. Install the package that defines the environment as an Arena plugin"
+            " (an isaaclab_arena.plugins entry point) and pass the environment by its name. The v0.5 migration"
+            " guide shows how."
+        )
+
+
+def add_removed_external_environment_class_path_arg(parser: argparse.ArgumentParser) -> None:
+    """Add the removed ``--external_environment_class_path`` flag, hidden from help.
+
+    Passing the flag stops with a pointer to Arena plugins, instead of failing on the class path as an unknown
+    environment name.
+    """
+    # TODO(xyao, 2026-12-02): Delete one release after v0.5, when commands no longer pass the flag.
+    parser.add_argument(
         "--external_environment_class_path",
-        type=str,
-        default=None,
-        help="Module path and class name of an external environment factory, as module_path.ClassName.",
+        action=_RemovedExternalEnvironmentClassPathAction,
+        help=argparse.SUPPRESS,
     )

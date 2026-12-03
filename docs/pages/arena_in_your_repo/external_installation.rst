@@ -63,6 +63,10 @@ the OpenPI policy client, and ``--extra dev`` adds Arena's development tools.
 Install your package with ``install_package.sh`` rather than ``uv pip install``. A plain install
 ignores the versions Arena pins and can break Arena's scripts.
 
+Before you build the image, declare the modules that register your environments and assets as
+:ref:`Arena plugins <arena-plugins>` in your package's ``pyproject.toml``. Arena's runners then find
+them by name.
+
 
 Build and Run
 -------------
@@ -87,7 +91,6 @@ zero-action policy:
      --viz none \
      --policy_type zero_action \
      --num_steps 50 \
-     --external_environment_class_path my_package.isaaclab_arena_environments.my_environment.ExternalFrankaTableEnvironment \
      franka_table \
      --object tomato_soup_can
 

@@ -6,15 +6,12 @@
 """Example of an environment defined outside Arena, with its own task, embodiment and episode recorder terms.
 
 Like the built-in environments, the environment is a config dataclass plus a factory with ``build(cfg)``. The task,
-embodiment and environment register themselves when the module is imported. When a package declares this module as an
-``isaaclab_arena.plugins`` entry point, every runner finds the environment by its name, ``franka_table``. Otherwise,
-load it with the ``--external_environment_class_path`` flag; the config fields become flags after the environment
-name::
+embodiment and environment register themselves when the module is imported. Declare this module as an
+``isaaclab_arena.plugins`` entry point of an installed package, and every runner finds the environment by its name,
+``franka_table``; the config fields become flags after the environment name::
 
     python isaaclab_arena/evaluation/policy_runner.py \\
         --policy_type zero_action --num_steps 50 \\
-        --external_environment_class_path \\
-        isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment \\
         franka_table --object cracker_box
 """
 
