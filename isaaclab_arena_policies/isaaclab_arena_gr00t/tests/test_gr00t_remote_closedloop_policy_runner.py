@@ -3,10 +3,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Smoke tests with a live GR00T remote closed-loop server.
+"""Smoke tests of the Experiment Runner with a live GR00T remote closed-loop server.
 
-These tests check runner integration with the remote policy server. CI starts a
-GR00T sidecar service, waits until it answers ping, then runs these tests
+CI starts a GR00T sidecar service, waits until it answers ping, then runs these tests
 against that service. Any runner, env, camera, RPC, observation conversion, or
 action conversion exception should surface as a nonzero subprocess exit.
 """
@@ -16,8 +15,7 @@ import yaml
 
 import pytest
 
-from isaaclab_arena.tests.utils.constants import TestConstants
-from isaaclab_arena.tests.utils.subprocess import run_subprocess
+from isaaclab_arena.tests.test_experiment_runner import read_run_statuses, run_experiment_runner
 
 pytestmark = [
     pytest.mark.with_cameras,
@@ -36,9 +34,6 @@ ENVIRONMENT = "galileo_g1_locomanip_pick_and_place"
 OBJECT_NAME = "brown_box"
 EMBODIMENT = "g1_wbc_joint"
 NUM_STEPS = 17
-SINGLE_ENV_COUNT = 1
-MULTI_ENV_COUNT = 3
-EXPERIMENT_RUNNER_NUM_STEPS = 2
 
 
 def _get_gr00t_remote_server() -> tuple[str, int, int]:
@@ -52,43 +47,18 @@ def _get_gr00t_remote_server() -> tuple[str, int, int]:
     return remote_host, remote_port, timeout_sec
 
 
-def _run_policy_runner(remote_host: str, remote_port: int, timeout_sec: int, num_envs: int) -> None:
-    args = [
-        TestConstants.python_path,
-        f"{TestConstants.evaluation_dir}/policy_runner.py",
-        "--policy_type",
-        POLICY_TYPE,
-        "--policy_config_yaml_path",
-        POLICY_CONFIG,
-        "--remote_host",
-        remote_host,
-        "--remote_port",
-        str(remote_port),
-        "--num_steps",
-        str(NUM_STEPS),
-        "--num_envs",
-        str(num_envs),
-        "--enable_cameras",
-        ENVIRONMENT,
-        "--object",
-        OBJECT_NAME,
-        "--embodiment",
-        EMBODIMENT,
-    ]
-
-    run_subprocess(args, timeout_sec=timeout_sec)
-
-
-def _write_experiment_config(tmp_path, remote_host: str, remote_port: int) -> str:
+def _write_experiment_config(tmp_path, remote_host: str, remote_port: int, run_name: str, num_envs: int) -> str:
+    """Write an Experiment with one Run of the GR00T remote closed-loop policy and return its path."""
     experiment_config = {
         "runs": {
-            "g1_locomanip_gr00t_remote_closedloop": {
+            run_name: {
                 "environment": {
                     "type": ENVIRONMENT,
                     "enable_cameras": True,
                     "object": OBJECT_NAME,
                     "embodiment": EMBODIMENT,
                 },
+                "environment_builder": {"num_envs": num_envs},
                 "policy": {
                     "type": POLICY_TYPE,
                     "policy_config_yaml_path": POLICY_CONFIG,
@@ -96,7 +66,7 @@ def _write_experiment_config(tmp_path, remote_host: str, remote_port: int) -> st
                     "remote_host": remote_host,
                     "remote_port": remote_port,
                 },
-                "rollout_limit": {"num_steps": EXPERIMENT_RUNNER_NUM_STEPS},
+                "rollout_limit": {"num_steps": NUM_STEPS},
             },
         },
     }
@@ -105,30 +75,18 @@ def _write_experiment_config(tmp_path, remote_host: str, remote_port: int) -> st
     return str(config_path)
 
 
-def test_policy_runner_with_gr00t_remote_closedloop_policy_single_env():
-    """Run a short single-env closed-loop rollout against the live GR00T server."""
+# Each environment count runs in its own Experiment Runner process, so each has the full GR00T_REMOTE_E2E_TIMEOUT.
+@pytest.mark.parametrize(("run_name", "num_envs"), [("single_env", 1), ("multi_env", 3)])
+def test_experiment_runner_with_gr00t_remote_closedloop_policy(tmp_path, run_name, num_envs):
+    """Run a short closed-loop rollout against the live GR00T server."""
     remote_host, remote_port, timeout_sec = _get_gr00t_remote_server()
-    _run_policy_runner(remote_host, remote_port, timeout_sec, num_envs=SINGLE_ENV_COUNT)
-
-
-def test_policy_runner_with_gr00t_remote_closedloop_policy_multi_env():
-    """Run a short multi-env closed-loop rollout against the live GR00T server."""
-    remote_host, remote_port, timeout_sec = _get_gr00t_remote_server()
-    _run_policy_runner(remote_host, remote_port, timeout_sec, num_envs=MULTI_ENV_COUNT)
-
-
-def test_experiment_runner_with_gr00t_remote_closedloop_policy(tmp_path):
-    """Run the Experiment Runner with the GR00T remote closed-loop policy."""
-    remote_host, remote_port, timeout_sec = _get_gr00t_remote_server()
-    config_path = _write_experiment_config(tmp_path, remote_host, remote_port)
+    config_path = _write_experiment_config(tmp_path, remote_host, remote_port, run_name, num_envs)
     experiment_output_directory = tmp_path / "output"
 
-    args = [
-        TestConstants.python_path,
-        f"{TestConstants.evaluation_dir}/experiment_runner.py",
-        "--experiment_config",
+    run_experiment_runner(
         config_path,
-        "--experiment_output_directory",
-        str(experiment_output_directory),
-    ]
-    run_subprocess(args, timeout_sec=timeout_sec)
+        extra_args=["--experiment_output_directory", str(experiment_output_directory)],
+        timeout_sec=timeout_sec,
+    )
+
+    assert read_run_statuses(experiment_output_directory) == {run_name: "completed"}
