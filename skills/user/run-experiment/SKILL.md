@@ -59,8 +59,10 @@ zero-action policy and requires no model or policy server.
 
 - Default to `--viz none` for unattended execution. Use `--viz kit` only when requested.
 - Record viewport or camera video only when requested. Camera recording enables camera support and
-  can materially increase GPU memory and output size. `--record_viewport_video` records from a
-  visualizer and fails under `--viz none`: omit `--viz` to record from a headless Kit visualizer.
+  can materially increase GPU memory and output size. `--record_camera_video` needs
+  `environment.enable_cameras: true` in every Run; the runner names the Runs without it and stops
+  before startup. `--record_viewport_video` records from a visualizer and fails under
+  `--viz none`: omit `--viz` to record from a headless Kit visualizer.
   Each rebuild writes `<run>/viewport-rebuild<i>_0000.mp4`.
 - Preserve the runner's default stop-on-first-error behavior. Add `--continue_on_error` only when
   the user wants the remaining Runs attempted after a failure.
@@ -80,7 +82,9 @@ zero-action policy and requires no model or policy server.
 ## Build the local command
 
 Pass `--experiment_config` explicitly when running an existing Experiment. Keep runner flags
-separate from trailing Hydra overrides.
+separate from trailing Hydra overrides. The runner rejects environment builder flags such as
+`--num_envs` and Policy Runner flags such as `--num_steps`, and names the override that replaces
+each; pass that override instead.
 
 Replace `<arena-python>` with the launcher for the route selected by `arena-runtime`:
 `env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y .venv/bin/python` from the repository root for native
