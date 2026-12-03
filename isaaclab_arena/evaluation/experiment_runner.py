@@ -41,28 +41,29 @@ def _experiment_requires_cameras(untyped_experiment: dict[str, Any]) -> bool:
 
 
 def _enable_cameras_for_camera_video(untyped_experiment: dict[str, Any]) -> None:
-    """Set ``environment.enable_cameras`` to true on each Run of the untyped Experiment that leaves it unset.
+    """Set ``environment.enable_cameras`` to true on every Run of the untyped Experiment.
 
     Camera video records each Run's ``camera_obs`` observations, which exist only when the Run's environment spawns
-    its cameras, so recording spawns them as ``policy_runner.py`` does. A Run that sets the value to anything other
-    than true fails before Isaac Sim starts, because recording would override that choice.
+    its cameras, so recording spawns them as ``policy_runner.py`` does, also in a Run that sets the value to false.
+    Prints the Runs whose cameras it turns on.
 
     Args:
         untyped_experiment: Experiment from ``read_untyped_experiment``, with the shared values merged into each Run.
             Its Runs are changed in place.
     """
-    run_names_with_cameras_off = []
+    # A false value is not always the author's choice: an Experiment written from a typed config, such as the one
+    # an OSMO task runs, spells out every default, including enable_cameras: false.
+    run_names_with_cameras_turned_on = []
     for run_name, run_values in untyped_experiment["runs"].items():
         environment_values = run_values["environment"]
-        # Only a boolean true counts as on: a string such as "off" becomes False in the typed config.
-        if environment_values.get("enable_cameras", True) is not True:
-            run_names_with_cameras_off.append(run_name)
-        environment_values["enable_cameras"] = True
-    assert not run_names_with_cameras_off, (
-        f"--record_camera_video records the camera observations of each Run, but Runs {run_names_with_cameras_off}"
-        " turn their cameras off with environment.enable_cameras. Run without --record_camera_video, or remove"
-        " that setting from these Runs."
-    )
+        if environment_values.get("enable_cameras") is not True:
+            run_names_with_cameras_turned_on.append(run_name)
+            environment_values["enable_cameras"] = True
+    if run_names_with_cameras_turned_on:
+        print(
+            f"[INFO] --record_camera_video turns on the cameras of Runs {run_names_with_cameras_turned_on}.",
+            flush=True,
+        )
 
 
 def _assert_camera_support_enabled(experiment_cfg: ArenaExperimentCfg, enable_cameras: bool) -> None:

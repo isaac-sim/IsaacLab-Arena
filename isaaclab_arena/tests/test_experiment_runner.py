@@ -398,11 +398,13 @@ runs:
   cameras_unset: {}
   cameras_on:
     environment: {enable_cameras: true}
+  cameras_off:
+    environment: {enable_cameras: false}
 """
 
 
-def test_experiment_runner_turns_on_each_runs_cameras_for_camera_video(monkeypatch, tmp_path):
-    """Camera video sets environment.enable_cameras on every Run before Isaac Sim starts."""
+def test_experiment_runner_turns_on_every_runs_cameras_for_camera_video(monkeypatch, tmp_path, capsys):
+    """Camera video sets environment.enable_cameras on every Run before Isaac Sim starts, also on one set to false."""
     from isaaclab_arena.evaluation import experiment_runner
 
     untyped_experiments = []
@@ -424,21 +426,8 @@ def test_experiment_runner_turns_on_each_runs_cameras_for_camera_video(monkeypat
         run_name: run_values["environment"]["enable_cameras"]
         for run_name, run_values in untyped_experiment["runs"].items()
     }
-    assert enable_cameras_by_run_name == {"cameras_unset": True, "cameras_on": True}
-
-
-@pytest.mark.parametrize("enable_cameras_value", ["false", "off"])
-def test_experiment_runner_rejects_camera_video_for_runs_with_cameras_off_before_simulation_starts(
-    monkeypatch, tmp_path, enable_cameras_value
-):
-    """Camera video fails before Isaac Sim starts and names each Run that sets enable_cameras to anything but true."""
-    with pytest.raises(AssertionError, match=r"Runs \['cameras_unset'\] turn their cameras off"):
-        _run_experiment_runner_main_until_simulation_starts(
-            monkeypatch,
-            tmp_path,
-            CAMERA_VIDEO_EXPERIMENT_YAML,
-            ["--record_camera_video", f"runs.cameras_unset.environment.enable_cameras={enable_cameras_value}"],
-        )
+    assert enable_cameras_by_run_name == {"cameras_unset": True, "cameras_on": True, "cameras_off": True}
+    assert "turns on the cameras of Runs ['cameras_unset', 'cameras_off']" in capsys.readouterr().out
 
 
 @pytest.mark.with_subprocess
