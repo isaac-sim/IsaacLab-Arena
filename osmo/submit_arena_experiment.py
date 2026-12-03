@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 import yaml
 from dataclasses import dataclass, field
@@ -23,10 +24,18 @@ from isaaclab_arena.hydra.typed_experiment_serializer import serialize_arena_exp
 from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 from isaaclab_arena.utils.hydra_overrides import assert_hydra_overrides
 from osmo.tasks.experiment_runner_task import ExperimentRunnerTaskCfg
+from osmo.tasks.policy_server_tunnel import PolicyServerTunnel
 from osmo.workflows.arena_experiment_workflow import ArenaExperimentWorkflow
+from osmo.workflows.policy_server_workflow import (
+    PolicyServerWorkflow,
+    PolicyServerWorkflowCfg,
+    create_policy_server_workflows,
+)
 from osmo.workflows.workflow import WorkflowCfg, WorkflowSubmissionResult
 
 SUBMISSION_CONFIG_NAME = "osmo_arena_experiment_submission"
+# A dry-run submits nothing, so each tunnel points at this placeholder followed by the Run name.
+DRY_RUN_POLICY_SERVER_WORKFLOW_ID_PREFIX = "dry-run-server-workflow-id"
 
 
 @dataclass
@@ -42,27 +51,95 @@ class ArenaExperimentSubmissionCfg:
     experiment_runner: ExperimentRunnerTaskCfg = field(default_factory=ExperimentRunnerTaskCfg)
     """Configuration for the task that executes ``experiment_runner.py``."""
 
+    policy_server_osmo: PolicyServerWorkflowCfg = field(default_factory=PolicyServerWorkflowCfg)
+    """Overrides for policy servers that run in their own OSMO workflow, such as DreamZero's."""
+
 
 def submit_arena_experiment(
     submission_cfg: ArenaExperimentSubmissionCfg,
     timeout_s: float | None = None,
 ) -> WorkflowSubmissionResult:
-    """Build and submit the OSMO workflow described by ``submission_cfg``.
+    """Build and submit the OSMO workflows described by ``submission_cfg``.
+
+    First submits one server workflow for each Run whose policy server runs in its own workflow, such as DreamZero's,
+    then the Experiment workflow, whose Experiment Runner tasks tunnel to those servers. When a later submission
+    fails or times out, prints the command that cancels each server workflow already submitted.
 
     Args:
         submission_cfg: Composed Experiment and OSMO configuration.
-        timeout_s: Wall-clock limit in seconds for ``osmo workflow submit``; None waits indefinitely.
+        timeout_s: Wall-clock limit in seconds for each ``osmo workflow submit``; None waits indefinitely.
             When exceeded, the ``subprocess.TimeoutExpired`` from the call propagates.
 
     Returns:
-        The submission outcome: process status, plus the OSMO workflow ID and overview URL when parsed.
+        The Experiment workflow's submission outcome: process status, plus the OSMO workflow ID and overview URL
+        when parsed. When a server workflow submission fails, its outcome instead.
     """
-    workflow = ArenaExperimentWorkflow(
-        workflow_cfg=submission_cfg.osmo,
-        experiment_cfg=submission_cfg.experiment_cfg,
-        task_cfg=submission_cfg.experiment_runner,
+    policy_server_workflows_by_run_name = create_policy_server_workflows(
+        submission_cfg.experiment_cfg, submission_cfg.osmo, submission_cfg.policy_server_osmo
     )
-    return workflow.submit_workflow(timeout_s=timeout_s)
+    policy_server_tunnels_by_run_name: dict[str, PolicyServerTunnel] = {}
+    experiment_workflow_submitted = False
+    try:
+        for run_name, policy_server_workflow in policy_server_workflows_by_run_name.items():
+            policy_server_result = _submit_policy_server_workflow(policy_server_workflow, timeout_s)
+            if policy_server_result.returncode != 0:
+                return policy_server_result
+            policy_server_tunnels_by_run_name[run_name] = PolicyServerTunnel(
+                server_workflow_id=_policy_server_workflow_id(run_name, policy_server_workflow, policy_server_result),
+                server_task_name=policy_server_workflow.server_task.task_name,
+            )
+        experiment_workflow = ArenaExperimentWorkflow(
+            workflow_cfg=submission_cfg.osmo,
+            experiment_cfg=submission_cfg.experiment_cfg,
+            task_cfg=submission_cfg.experiment_runner,
+            policy_server_tunnels_by_run_name=policy_server_tunnels_by_run_name,
+        )
+        experiment_result = experiment_workflow.submit_workflow(timeout_s=timeout_s)
+        experiment_workflow_submitted = experiment_result.returncode == 0
+        return experiment_result
+    finally:
+        if not experiment_workflow_submitted and not submission_cfg.osmo.dry_run:
+            _print_policy_server_cancel_commands(policy_server_tunnels_by_run_name)
+
+
+def _submit_policy_server_workflow(
+    policy_server_workflow: PolicyServerWorkflow, timeout_s: float | None
+) -> WorkflowSubmissionResult:
+    """Submit one policy server workflow, and on a timeout name the workflow that may exist anyway."""
+    try:
+        return policy_server_workflow.submit_workflow(timeout_s=timeout_s)
+    except subprocess.TimeoutExpired:
+        print(
+            f"Submitting policy server workflow '{policy_server_workflow.workflow_cfg.workflow_name}' timed out. It may"
+            " have been submitted anyway; check `osmo workflow list` and cancel it."
+        )
+        raise
+
+
+def _policy_server_workflow_id(
+    run_name: str, policy_server_workflow: PolicyServerWorkflow, policy_server_result: WorkflowSubmissionResult
+) -> str:
+    """Return the submitted server workflow's ID, or a placeholder on a dry-run."""
+    if policy_server_workflow.workflow_cfg.dry_run:
+        return f"{DRY_RUN_POLICY_SERVER_WORKFLOW_ID_PREFIX}-{run_name}"
+    assert policy_server_result.workflow_id, (
+        f"Could not parse the ID of policy server workflow '{policy_server_workflow.workflow_cfg.workflow_name}' from"
+        " the submit output. It may have been submitted anyway; check `osmo workflow list` and cancel it."
+    )
+    print(f"Policy server workflow of Run '{run_name}': {policy_server_result.workflow_id}")
+    return policy_server_result.workflow_id
+
+
+def _print_policy_server_cancel_commands(policy_server_tunnels_by_run_name: dict[str, PolicyServerTunnel]) -> None:
+    """Print the command that cancels each submitted server workflow, which no Experiment Runner will cancel."""
+    if not policy_server_tunnels_by_run_name:
+        return
+    print(
+        "The Experiment workflow was not submitted, or its submission timed out. Cancel the policy server workflows"
+        " submitted for it:"
+    )
+    for run_name, policy_server_tunnel in policy_server_tunnels_by_run_name.items():
+        print(f"  osmo workflow cancel {policy_server_tunnel.server_workflow_id}  # Run '{run_name}'")
 
 
 def submit_arena_experiment_from_file(
@@ -156,6 +233,9 @@ def submission_cfg_to_str(submission_cfg: ArenaExperimentSubmissionCfg) -> str:
         "experiment_runner": OmegaConf.to_container(
             OmegaConf.structured(submission_cfg.experiment_runner), resolve=True, enum_to_str=True
         ),
+        "policy_server_osmo": OmegaConf.to_container(
+            OmegaConf.structured(submission_cfg.policy_server_osmo), resolve=True, enum_to_str=True
+        ),
         "experiment_cfg": yaml.safe_load(serialize_arena_experiment_to_yaml(submission_cfg.experiment_cfg)),
     }
     return yaml.safe_dump(submission_values, sort_keys=False)
@@ -200,7 +280,7 @@ Hydra override precedence:
     parser.add_argument(
         "--dry_run",
         action="store_true",
-        help="render the workflow YAML and print it instead of submitting to OSMO",
+        help="render each workflow YAML and print it instead of submitting to OSMO",
     )
     parser.add_argument(
         "--list_overrides",
@@ -212,7 +292,7 @@ Hydra override precedence:
 
 
 def main(cli_args: list[str] | None = None) -> int:
-    """Load the Experiment, apply overrides, and submit its OSMO workflow."""
+    """Load the Experiment, apply overrides, and submit its OSMO workflows."""
     parser = _create_argument_parser()
     args, overrides = parser.parse_known_args(cli_args)
     assert_hydra_overrides(overrides, parser)
