@@ -44,10 +44,10 @@ generator, seeded from the Run's ``environment_builder.seed`` (see
 .. _asset-selection-variation:
 
 In-order asset selection (``RigidAssetSelectionVariation`` in :ref:`available-variations`) is the
-exception: rebuild k spawns the k-th name of its ``registry_names``, so set ``num_rebuilds`` to the
+exception: rebuild k spawns the k-th name of its ``sampler_cfg.choices``, so set ``num_rebuilds`` to the
 length of the list to spawn each name once. To give each name its own episode count, list the
 counts in the same order in ``rollout_limit.num_episodes_per_rebuild``; for example,
-``registry_names: [cracker_box, sugar_box]`` with ``num_rebuilds: 2`` and
+``sampler_cfg.choices: [cracker_box, sugar_box]`` with ``num_rebuilds: 2`` and
 ``num_episodes_per_rebuild: [20, 5]`` runs 20 episodes with the cracker box and 5 with the sugar box.
 
 A :doc:`RigidObjectSet <../scene/concept_rigid_object_set>` fits neither row: it assigns one member
@@ -96,7 +96,7 @@ include the Run's own ``variations`` entries, so a variation that the Run enable
      asset_selection (RigidAssetSelectionVariation, build-time)
        Enable: pick_up_object.asset_selection.enabled=true  (default: False)
        Fields:
-         pick_up_object.asset_selection.registry_names = []
+         pick_up_object.asset_selection.sampler_cfg.choices = []
          pick_up_object.asset_selection.sampler_cfg.random_choice = False
 
    ...
@@ -130,11 +130,11 @@ The same run with tunable variation control parameters spelled out as command-li
    python isaaclab_arena/evaluation/experiment_runner.py \
      --viz kit \
      --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_variations_experiment.yaml \
-     "runs.variations_demo.variations.light.hdr_image.hdr_names=[home_office_robolab,billiard_hall_robolab,garage_robolab]" \
+     "runs.variations_demo.variations.light.hdr_image.sampler_cfg.choices=[home_office_robolab,billiard_hall_robolab,garage_robolab]" \
      "runs.variations_demo.variations.droid_rel_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.low=[-0.01,-0.01,-0.01]" \
      "runs.variations_demo.variations.droid_rel_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.high=[0.01,0.01,0.01]"
 
-The ``hdr_names`` list restricts HDR sampling to the three named maps instead of the full
+The ``sampler_cfg.choices`` list restricts HDR sampling to the three named maps instead of the full
 registered set. The ``sampler_cfg.low`` / ``sampler_cfg.high`` vectors widen the camera extrinsics
 jitter range to ±10 mm per axis.
 
@@ -171,9 +171,11 @@ variations are sampled once and applied to asset configs before the environment 
      - Description
    * - ``RigidAssetSelectionVariation``
      - build-time
-     - Picks the registered asset a rigid object spawns from a list of names. Rebuild k spawns the
-       k-th name, or a random one with ``sampler_cfg.random_choice: true``. Episode rows record the
-       name. See the ``swap_objects`` Run of the :ref:`first Arena Experiment <first-arena-experiment>`.
+     - Picks the asset a rigid object spawns from a non-empty ``sampler_cfg.choices`` list.
+       The variation checks that names identify registered rigid objects; the sampler checks
+       recorded values against the choices. Rebuild k spawns the k-th name, or a random one with
+       ``sampler_cfg.random_choice: true``. Episode rows record the name. See the ``swap_objects``
+       Run of the :ref:`first Arena Experiment <first-arena-experiment>`.
    * - ``CameraExtrinsicsVariation``
      - run-time
      - Adds a small sampled offset to a camera's nominal local position on every reset.
@@ -185,7 +187,9 @@ variations are sampled once and applied to asset configs before the environment 
      - Perturbs a pinhole camera's focal lengths and principal point on every reset.
    * - ``HDRImageVariation``
      - build-time
-     - Samples a single HDR and attaches it to a dome light.
+     - Samples an HDR from ``sampler_cfg.choices`` and attaches it to a dome light. Empty choices
+       use all registered HDRs. The variation checks HDR registration; the sampler checks recorded
+       values against the choices.
    * - ``LightColorTemperatureVariation``
      - build-time
      - Samples a white-point color temperature (Kelvin) and applies it to a light.

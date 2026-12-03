@@ -906,6 +906,8 @@ or <code class="docutils literal notranslate"><span class="pre">RobotiqGripper</
 <code class="docutils literal notranslate"><span class="pre">variation_key</span></code> and <code class="docutils literal notranslate"><span class="pre">rebuild_index</span></code>, which the builder passes by keyword. A <code class="docutils literal notranslate"><span class="pre">sampler</span></code> is
 required. Custom samplers must draw from the generator set through <code class="docutils literal notranslate"><span class="pre">set_generator()</span></code>, so that the
 same seed gives the same values (#1467).</p>
+<p><code class="docutils literal notranslate"><span class="pre">ChoiceSampler</span></code> takes its choices in the constructor or <code class="docutils literal notranslate"><span class="pre">ChoiceSamplerCfg.choices</span></code> instead of as a
+<code class="docutils literal notranslate"><span class="pre">sample()</span></code> argument. Custom samplers used in variation replay must implement <code class="docutils literal notranslate"><span class="pre">validate_samples()</span></code>.</p>
 <p>Custom placement validators subclass <code class="docutils literal notranslate"><span class="pre">PrePhysicsPlacementValidator</span></code> and implement
 <code class="docutils literal notranslate"><span class="pre">_validate_batch(batch,</span> <span class="pre">collision_objects,</span> <span class="pre">rejections)</span></code>. In v0.3 they subclassed
 <code class="docutils literal notranslate"><span class="pre">PlacementValidator</span></code> and implemented <code class="docutils literal notranslate"><span class="pre">validate_batch()</span></code>. <code class="docutils literal notranslate"><span class="pre">PlacementValidator</span></code> is now in
@@ -1057,12 +1059,14 @@ parallel environments could finish more episodes than requested (#1371).</p></li
 </section>
 <section id="experiment-definitions">
 <h2>Experiment Definitions<a class="headerlink" href="#experiment-definitions" title="Link to this heading">#</a></h2>
-<p>Most v0.3 Experiment Definitions still load. The exception is a lowercase <code class="docutils literal notranslate"><span class="pre">presets</span></code> value. The other
-changes are additions and one change to how shared settings merge.</p>
+<p>Most v0.3 Experiment Definitions still load. Check the physics preset names, variation choice fields,
+and shared rollout limits described below when migrating.</p>
 <ul class="simple">
 <li><p><strong>Physics presets:</strong> <code class="docutils literal notranslate"><span class="pre">environment_builder.presets</span></code> is now validated against the <code class="docutils literal notranslate"><span class="pre">PhysicsBackend</span></code>
 enum names. Replace <code class="docutils literal notranslate"><span class="pre">presets:</span> <span class="pre">newton</span></code> with <code class="docutils literal notranslate"><span class="pre">presets:</span> <span class="pre">NEWTON</span></code>, and <code class="docutils literal notranslate"><span class="pre">presets:</span> <span class="pre">physx</span></code> with
 <code class="docutils literal notranslate"><span class="pre">presets:</span> <span class="pre">PHYSX</span></code>.</p></li>
+<li><p><strong>Variation choices:</strong> move <code class="docutils literal notranslate"><span class="pre">hdr_names</span></code> into <code class="docutils literal notranslate"><span class="pre">sampler_cfg.choices</span></code> in YAML, CLI overrides, and
+Python configs. See <a class="reference internal" href="../concepts/variations/variations.html"><span class="doc">Variations</span></a>.</p></li>
 <li><p><strong>Experiment name:</strong> every Experiment has a <code class="docutils literal notranslate"><span class="pre">name</span></code>. It is taken from the top-level <code class="docutils literal notranslate"><span class="pre">name:</span></code> key, or
 from the file stem when the key is missing. Override it with <code class="docutils literal notranslate"><span class="pre">name=&lt;x&gt;</span></code> (#1585).</p></li>
 <li><p><strong>KPI exporters:</strong> the optional top-level <code class="docutils literal notranslate"><span class="pre">kpi_exporters</span></code> list selects the KPI files written after
@@ -1092,7 +1096,7 @@ produced (#1467).</p></li>
 <span class="w">      </span><span class="nt">num_episodes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
 <span class="w">    </span><span class="nt">variations</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">pick_up_object.asset_selection.enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<span class="w">      </span><span class="nt">pick_up_object.asset_selection.registry_names</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">mustard_bottle_hot3d_robolab</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">rubiks_cube_hot3d_robolab</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">pick_up_object.asset_selection.sampler_cfg.choices</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">mustard_bottle_hot3d_robolab</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">rubiks_cube_hot3d_robolab</span><span class="p p-Indicator">]</span>
 </pre></div>
 </div>
 </section>

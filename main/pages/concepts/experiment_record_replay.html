@@ -605,6 +605,10 @@ sampled live. A <strong>complete replay</strong> records every enabled variation
 <ul class="simple">
 <li><p>The Experiment Definition must enable every recorded variation. Unknown keys
 and build-time/run-time lifecycle mismatches are rejected.</p></li>
+<li><p>Recorded values must satisfy the configured sampler: categorical values must
+belong to its choices, uniform samples must fall within the inclusive
+<code class="docutils literal notranslate"><span class="pre">low</span></code>/<code class="docutils literal notranslate"><span class="pre">high</span></code> bounds in every dimension, and Bernoulli samples must be
+booleans. Continuous samples must also fit the configured per-sample shape.</p></li>
 <li><p>A run-time variation must appear in every row or no rows.</p></li>
 <li><p>A recorded build-time variation must appear in every row with one constant
 value.</p></li>
@@ -691,7 +695,8 @@ JSONL per rebuild:</p>
 </pre></div>
 </div>
 <p>The list length determines <code class="docutils literal notranslate"><span class="pre">num_rebuilds</span></code>. Rebuild <code class="docutils literal notranslate"><span class="pre">i</span></code> receives path
-<code class="docutils literal notranslate"><span class="pre">i</span></code> and starts its own scheduler at source row 0.</p>
+<code class="docutils literal notranslate"><span class="pre">i</span></code> and starts its own scheduler at source row 0.
+Variation values in all replay files are validated before the first rebuild starts.</p>
 <p>Without <code class="docutils literal notranslate"><span class="pre">rollout_limit.num_episodes</span></code>, each rebuild consumes every row in its
 file. An explicit limit is one total budget, split evenly across rebuilds with
 the remainder assigned to earlier rebuilds. File lengths and

@@ -625,10 +625,10 @@ reset without rebuilding the scene. Both kinds draw their values from the variat
 generator, seeded from the Run’s <code class="docutils literal notranslate"><span class="pre">environment_builder.seed</span></code> (see
 <a class="reference internal" href="../environment/env_builder.html"><span class="doc">Environment Builder</span></a>).</p>
 <p id="asset-selection-variation">In-order asset selection (<code class="docutils literal notranslate"><span class="pre">RigidAssetSelectionVariation</span></code> in <a class="reference internal" href="#available-variations"><span class="std std-ref">Available variations</span></a>) is the
-exception: rebuild k spawns the k-th name of its <code class="docutils literal notranslate"><span class="pre">registry_names</span></code>, so set <code class="docutils literal notranslate"><span class="pre">num_rebuilds</span></code> to the
+exception: rebuild k spawns the k-th name of its <code class="docutils literal notranslate"><span class="pre">sampler_cfg.choices</span></code>, so set <code class="docutils literal notranslate"><span class="pre">num_rebuilds</span></code> to the
 length of the list to spawn each name once. To give each name its own episode count, list the
 counts in the same order in <code class="docutils literal notranslate"><span class="pre">rollout_limit.num_episodes_per_rebuild</span></code>; for example,
-<code class="docutils literal notranslate"><span class="pre">registry_names:</span> <span class="pre">[cracker_box,</span> <span class="pre">sugar_box]</span></code> with <code class="docutils literal notranslate"><span class="pre">num_rebuilds:</span> <span class="pre">2</span></code> and
+<code class="docutils literal notranslate"><span class="pre">sampler_cfg.choices:</span> <span class="pre">[cracker_box,</span> <span class="pre">sugar_box]</span></code> with <code class="docutils literal notranslate"><span class="pre">num_rebuilds:</span> <span class="pre">2</span></code> and
 <code class="docutils literal notranslate"><span class="pre">num_episodes_per_rebuild:</span> <span class="pre">[20,</span> <span class="pre">5]</span></code> runs 20 episodes with the cracker box and 5 with the sugar box.</p>
 <p>A <a class="reference internal" href="../scene/concept_rigid_object_set.html"><span class="doc">RigidObjectSet</span></a> fits neither row: it assigns one member
 to each parallel environment when the environment is built and keeps it for every episode of that
@@ -668,7 +668,7 @@ Asset: pick_up_object
   asset_selection (RigidAssetSelectionVariation, build-time)
     Enable: pick_up_object.asset_selection.enabled=true  (default: False)
     Fields:
-      pick_up_object.asset_selection.registry_names = []
+      pick_up_object.asset_selection.sampler_cfg.choices = []
       pick_up_object.asset_selection.sampler_cfg.random_choice = False
 
 ...
@@ -710,12 +710,12 @@ and wrist-camera extrinsics variations with default control parameters:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/droid_pnp_variations_experiment.yaml<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="s2">&quot;runs.variations_demo.variations.light.hdr_image.hdr_names=[home_office_robolab,billiard_hall_robolab,garage_robolab]&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">&quot;runs.variations_demo.variations.light.hdr_image.sampler_cfg.choices=[home_office_robolab,billiard_hall_robolab,garage_robolab]&quot;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span><span class="s2">&quot;runs.variations_demo.variations.droid_rel_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.low=[-0.01,-0.01,-0.01]&quot;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span><span class="s2">&quot;runs.variations_demo.variations.droid_rel_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.high=[0.01,0.01,0.01]&quot;</span>
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">hdr_names</span></code> list restricts HDR sampling to the three named maps instead of the full
+<p>The <code class="docutils literal notranslate"><span class="pre">sampler_cfg.choices</span></code> list restricts HDR sampling to the three named maps instead of the full
 registered set. The <code class="docutils literal notranslate"><span class="pre">sampler_cfg.low</span></code> / <code class="docutils literal notranslate"><span class="pre">sampler_cfg.high</span></code> vectors widen the camera extrinsics
 jitter range to ±10 mm per axis.</p>
 <p>A command-line override can’t change an entry that the YAML writes as a dotted key, such as
@@ -751,9 +751,11 @@ variations are sampled once and applied to asset configs before the environment 
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">RigidAssetSelectionVariation</span></code></p></td>
 <td><p>build-time</p></td>
-<td><p>Picks the registered asset a rigid object spawns from a list of names. Rebuild k spawns the
-k-th name, or a random one with <code class="docutils literal notranslate"><span class="pre">sampler_cfg.random_choice:</span> <span class="pre">true</span></code>. Episode rows record the
-name. See the <code class="docutils literal notranslate"><span class="pre">swap_objects</span></code> Run of the <a class="reference internal" href="../../quickstart/arena_experiment.html#first-arena-experiment"><span class="std std-ref">first Arena Experiment</span></a>.</p></td>
+<td><p>Picks the asset a rigid object spawns from a non-empty <code class="docutils literal notranslate"><span class="pre">sampler_cfg.choices</span></code> list.
+The variation checks that names identify registered rigid objects; the sampler checks
+recorded values against the choices. Rebuild k spawns the k-th name, or a random one with
+<code class="docutils literal notranslate"><span class="pre">sampler_cfg.random_choice:</span> <span class="pre">true</span></code>. Episode rows record the name. See the <code class="docutils literal notranslate"><span class="pre">swap_objects</span></code>
+Run of the <a class="reference internal" href="../../quickstart/arena_experiment.html#first-arena-experiment"><span class="std std-ref">first Arena Experiment</span></a>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CameraExtrinsicsVariation</span></code></p></td>
 <td><p>run-time</p></td>
@@ -769,7 +771,9 @@ name. See the <code class="docutils literal notranslate"><span class="pre">swap_
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HDRImageVariation</span></code></p></td>
 <td><p>build-time</p></td>
-<td><p>Samples a single HDR and attaches it to a dome light.</p></td>
+<td><p>Samples an HDR from <code class="docutils literal notranslate"><span class="pre">sampler_cfg.choices</span></code> and attaches it to a dome light. Empty choices
+use all registered HDRs. The variation checks HDR registration; the sampler checks recorded
+values against the choices.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LightColorTemperatureVariation</span></code></p></td>
 <td><p>build-time</p></td>
