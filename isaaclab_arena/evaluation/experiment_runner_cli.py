@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 
 from isaaclab.app import AppLauncher
@@ -27,47 +28,77 @@ def _environment_builder_field_hint(field_assignment: str) -> str:
     )
 
 
-_REMOVED_FLAG_REPLACEMENTS: dict[str, str] = {
-    "--num_envs": _environment_builder_field_hint("num_envs=<count>"),
-    "--env_spacing": _environment_builder_field_hint("env_spacing=<meters>"),
-    "--seed": _environment_builder_field_hint("seed=<seed>"),
-    "--placement_seed": _environment_builder_field_hint("placement_seed=<seed>"),
-    "--no_solve_relations": _environment_builder_field_hint("solve_relations=false"),
-    "--resolve_on_reset": _environment_builder_field_hint("resolve_on_reset=true"),
-    "--no-resolve_on_reset": _environment_builder_field_hint("resolve_on_reset=false"),
-    "--disable_fabric": _environment_builder_field_hint("disable_fabric=true"),
-    "--mimic": _environment_builder_field_hint("mimic=true"),
-    "--presets": _environment_builder_field_hint("presets=<physx|newton>"),
-    "--camera_renderer": _environment_builder_field_hint("camera_renderer=<isaac_rtx|newton_warp>"),
-    "--language_instruction": _environment_builder_field_hint("language_instruction=<instruction>"),
-    "--policy_type": "set runs.<name>.policy.type=<registered policy name or policy class path>",
-    "--num_steps": "set runs.<name>.rollout_limit.num_steps=<steps>",
-    "--num_episodes": "set runs.<name>.rollout_limit.num_episodes=<episodes>",
-    "--env_spec": (
-        "set runs.<name>.environment.type=<path>.yaml, and runs.<name>.environment.<flag>=<value> for each"
-        " override flag that the YAML declares"
+@dataclass(frozen=True)
+class _RemovedFlag:
+    """A flag that the Experiment Runner rejects, with the text that names its replacement."""
+
+    takes_value: bool
+    """Whether the flag takes a value, as in ``--num_envs 8``."""
+
+    replacement: str
+    """Text that names the override or feature that replaces the flag."""
+
+
+_REMOVED_FLAGS: dict[str, _RemovedFlag] = {
+    "--num_envs": _RemovedFlag(takes_value=True, replacement=_environment_builder_field_hint("num_envs=<count>")),
+    "--env_spacing": _RemovedFlag(
+        takes_value=True, replacement=_environment_builder_field_hint("env_spacing=<meters>")
     ),
-    "--distributed": (
-        "not supported. Evaluate more environments in one process with environment_builder.num_envs, or run the"
-        " Runs in parallel on OSMO"
+    "--seed": _RemovedFlag(takes_value=True, replacement=_environment_builder_field_hint("seed=<seed>")),
+    "--placement_seed": _RemovedFlag(
+        takes_value=True, replacement=_environment_builder_field_hint("placement_seed=<seed>")
     ),
-    "--external_environment_class_path": (
-        "register the environment with an Arena plugin (an isaaclab_arena.plugins entry point), then set"
-        " runs.<name>.environment.type=<environment name>"
+    "--no_solve_relations": _RemovedFlag(
+        takes_value=False, replacement=_environment_builder_field_hint("solve_relations=false")
+    ),
+    "--resolve_on_reset": _RemovedFlag(
+        takes_value=False, replacement=_environment_builder_field_hint("resolve_on_reset=true")
+    ),
+    "--no-resolve_on_reset": _RemovedFlag(
+        takes_value=False, replacement=_environment_builder_field_hint("resolve_on_reset=false")
+    ),
+    "--disable_fabric": _RemovedFlag(
+        takes_value=False, replacement=_environment_builder_field_hint("disable_fabric=true")
+    ),
+    "--mimic": _RemovedFlag(takes_value=False, replacement=_environment_builder_field_hint("mimic=true")),
+    "--presets": _RemovedFlag(takes_value=True, replacement=_environment_builder_field_hint("presets=<physx|newton>")),
+    "--camera_renderer": _RemovedFlag(
+        takes_value=True, replacement=_environment_builder_field_hint("camera_renderer=<isaac_rtx|newton_warp>")
+    ),
+    "--language_instruction": _RemovedFlag(
+        takes_value=True, replacement=_environment_builder_field_hint("language_instruction=<instruction>")
+    ),
+    "--policy_type": _RemovedFlag(
+        takes_value=True, replacement="set runs.<name>.policy.type=<registered policy name or policy class path>"
+    ),
+    "--num_steps": _RemovedFlag(takes_value=True, replacement="set runs.<name>.rollout_limit.num_steps=<steps>"),
+    "--num_episodes": _RemovedFlag(
+        takes_value=True, replacement="set runs.<name>.rollout_limit.num_episodes=<episodes>"
+    ),
+    "--env_spec": _RemovedFlag(
+        takes_value=True,
+        replacement=(
+            "set runs.<name>.environment.type=<path>.yaml, and runs.<name>.environment.<flag>=<value> for each"
+            " override flag that the YAML declares"
+        ),
+    ),
+    "--distributed": _RemovedFlag(
+        takes_value=False,
+        replacement=(
+            "not supported. Evaluate more environments in one process with environment_builder.num_envs, or run"
+            " the Runs in parallel on OSMO"
+        ),
+    ),
+    "--external_environment_class_path": _RemovedFlag(
+        takes_value=True,
+        replacement=(
+            "register the environment with an Arena plugin (an isaaclab_arena.plugins entry point), then set"
+            " runs.<name>.environment.type=<environment name>"
+        ),
     ),
 }
-"""Flags of policy_runner.py and of the shared Arena parser that the Experiment Runner rejects, each mapped to the
-text that names its replacement."""
-
-_REMOVED_FLAGS_WITHOUT_VALUE = frozenset({
-    "--no_solve_relations",
-    "--resolve_on_reset",
-    "--no-resolve_on_reset",
-    "--disable_fabric",
-    "--mimic",
-    "--distributed",
-})
-"""Flags of _REMOVED_FLAG_REPLACEMENTS that take no value. Each other removed flag takes one, as in ``--num_envs 8``."""
+"""Flags of policy_runner.py that the Experiment Runner rejects, and the removed ``--external_environment_class_path``,
+each with whether it takes a value and the text that names its replacement."""
 
 
 def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
@@ -180,24 +211,19 @@ def _split_removed_flags(arguments: list[str]) -> tuple[list[str], list[str]]:
     """
     removed_flags: list[str] = []
     other_arguments: list[str] = []
-    argument_index = 0
-    while argument_index < len(arguments):
-        argument = arguments[argument_index]
-        argument_index += 1
+    previous_removed_flag_takes_value = False
+    for argument in arguments:
+        is_value_of_previous_removed_flag = previous_removed_flag_takes_value and not argument.startswith("--")
+        previous_removed_flag_takes_value = False
+        if is_value_of_previous_removed_flag:
+            continue
         flag, equals_sign, _ = argument.partition("=")
-        if flag not in _REMOVED_FLAG_REPLACEMENTS:
+        if flag not in _REMOVED_FLAGS:
             other_arguments.append(argument)
             continue
         if flag not in removed_flags:
             removed_flags.append(flag)
-        value_follows_flag = (
-            flag not in _REMOVED_FLAGS_WITHOUT_VALUE
-            and not equals_sign
-            and argument_index < len(arguments)
-            and not arguments[argument_index].startswith("--")
-        )
-        if value_follows_flag:
-            argument_index += 1
+        previous_removed_flag_takes_value = _REMOVED_FLAGS[flag].takes_value and not equals_sign
     return removed_flags, other_arguments
 
 
@@ -214,7 +240,7 @@ def _reject_unrecognized_arguments(arguments: list[str], parser: argparse.Argume
     unrecognized_arguments = find_non_hydra_overrides(other_arguments)
     error_sections = []
     if removed_flags:
-        replacement_lines = [f"  {flag}: {_REMOVED_FLAG_REPLACEMENTS[flag]}" for flag in removed_flags]
+        replacement_lines = [f"  {flag}: {_REMOVED_FLAGS[flag].replacement}" for flag in removed_flags]
         error_sections.append("The Experiment Runner does not take these flags:\n" + "\n".join(replacement_lines))
     if unrecognized_arguments:
         error_sections.append(f"Unrecognized arguments: {' '.join(unrecognized_arguments)}")

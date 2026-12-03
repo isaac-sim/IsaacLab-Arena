@@ -200,6 +200,22 @@ def test_experiment_runner_reports_removed_flags_and_other_unrecognized_argument
     assert error_lines[removed_flags_line_index + 3] == "Unrecognized arguments: stray --headles"
 
 
+def test_removed_flags_take_a_value_when_the_shared_arena_parser_flags_do():
+    """Each removed flag that the shared Arena parser defines takes a value exactly when the parser's flag does."""
+    from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
+    from isaaclab_arena.evaluation.experiment_runner_cli import _REMOVED_FLAGS
+
+    shared_flag_takes_value: dict[str, bool] = {}
+    for action in get_isaaclab_arena_cli_parser()._actions:
+        for flag in action.option_strings:
+            shared_flag_takes_value[flag] = action.nargs != 0
+    removed_shared_flags = sorted(_REMOVED_FLAGS.keys() & shared_flag_takes_value.keys())
+
+    assert {"--num_envs", "--mimic", "--no-resolve_on_reset", "--env_spec"} <= set(removed_shared_flags)
+    removed_flag_takes_value = {flag: _REMOVED_FLAGS[flag].takes_value for flag in removed_shared_flags}
+    assert removed_flag_takes_value == {flag: shared_flag_takes_value[flag] for flag in removed_shared_flags}
+
+
 def test_experiment_runner_help_lists_no_environment_builder_flags():
     """List the runner's own flags and the AppLauncher flags, but none of the shared Arena parser's builder flags."""
     result = _run_experiment_runner_that_exits_before_startup(["--help"])
