@@ -223,6 +223,10 @@ Override rules
 * A mapping value replaces the whole mapping. Use it to switch a Run to another type, for example
   ``'runs.x.policy={type:replay,replay_file_path:demo.hdf5}'``. Quote it, because the shell expands
   braces.
+* Environment builder settings are Run fields below ``environment_builder``, for example
+  ``shared.environment_builder.num_envs=8`` or ``runs.<name>.environment_builder.seed=7``. The
+  Experiment Runner rejects flags such as ``--num_envs`` and ``--seed`` and names the override
+  that replaces each.
 
 For remote policies, configure the policy client inside its Run like any other policy. Start the
 policy server separately for local execution. OSMO can co-schedule a server for supported policy
