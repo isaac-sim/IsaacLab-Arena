@@ -38,9 +38,9 @@ class DreamZeroRemotePolicyConfig(PolicyCfg):
     """Embodiment adapter key for the obs/action wire format (see _EMBODIMENT_ADAPTER_LOADERS)."""
 
     initial_connect_wait_s: int = 120
-    """Deadline for the first server connection; retries every 15s until it. Raise it (the
-    OSMO runner task uses 30 min) when the server may still be loading its checkpoint or is
-    reached through a tunnel that accepts TCP before the server is up."""
+    """Deadline for the first server connection; retries every 15s until it. Raise it when the
+    server may still be loading its checkpoint or is reached through a tunnel that accepts TCP
+    before the server is up. An OSMO submission raises it to at least one hour."""
 
     def __post_init__(self) -> None:
         assert self.open_loop_horizon > 0, "open_loop_horizon must be positive"

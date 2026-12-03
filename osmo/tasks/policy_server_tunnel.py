@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from osmo.workflows.utils.workflow_id import is_valid_workflow_id
 from osmo.workflows.workflow_constants import POLICY_SERVER_PORT
 
+# Host the Experiment Runner task reaches a tunnelled policy server at.
+TUNNEL_HOST = "localhost"
 # Environment variable that holds the base64-encoded OSMO login.yaml inside the task.
 OSMO_LOGIN_YAML_ENV_VAR = "OSMO_LOGIN_YAML_B64"
 # Field of the GENERIC OSMO credential that holds the base64-encoded login.yaml.
@@ -29,9 +31,9 @@ class PolicyServerTunnel:
     """Port-forward tunnel from an Experiment Runner task to a policy server task in another OSMO workflow.
 
     The task logs in to OSMO with a ``login.yaml`` from a GENERIC credential, which carries a refresh token, keeps
-    ``osmo workflow port-forward`` running in the background, and reaches the server at ``localhost``. When the task
-    exits, it cancels the server workflow. A hard-killed task (OOM kill, node loss) skips that, and a task whose OSMO
-    login failed cannot authenticate the cancel; the server workflow then runs until its own exec timeout.
+    ``osmo workflow port-forward`` running in the background, and reaches the server at ``TUNNEL_HOST``. When the
+    task exits, it cancels the server workflow. A hard-killed task (OOM kill, node loss) skips that, and a task whose
+    OSMO login failed cannot authenticate the cancel; the server workflow then runs until its own exec timeout.
     """
 
     server_workflow_id: str
@@ -113,7 +115,7 @@ class PolicyServerTunnel:
             "  # The local port accepts connections before the server is reachable through it, so the policy's",
             "  # initial connection still waits for the server.",
             f"  for _ in $(seq 1 {TUNNEL_WAIT_ATTEMPTS}); do",
-            f"    if (exec 3<>/dev/tcp/localhost/{POLICY_SERVER_PORT}) 2>/dev/null; then return 0; fi",
+            f"    if (exec 3<>/dev/tcp/{TUNNEL_HOST}/{POLICY_SERVER_PORT}) 2>/dev/null; then return 0; fi",
             '    if [ -n "$deadline_seconds" ] && (( $(date +%s) >= deadline_seconds )); then break; fi',
             f'    echo "Waiting for the tunnel to policy server workflow {self.server_workflow_id} ..."',
             f"    sleep {TUNNEL_WAIT_INTERVAL_SECONDS}",
