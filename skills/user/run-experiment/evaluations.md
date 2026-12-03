@@ -51,6 +51,7 @@ Expected behavior:
 Known failure modes:
 
 - Applies the environment count to every Run through `shared`.
+- Passes `--num_envs 8`, which the runner rejects.
 - Deletes an existing output directory or mixes exact and timestamped output options.
 - Silently treats a nonempty requested exact directory as an output base without agreement.
 - Confuses one Run with one simulated environment.
