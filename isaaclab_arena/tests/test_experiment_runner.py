@@ -605,10 +605,18 @@ runs:
       enable_cameras: true
     policy:
       type: zero_action
+  cameras_off:
+    environment:
+      type: pick_and_place_maple_table
+      enable_cameras: false
+    policy:
+      type: zero_action
 """
 
 
-def test_camera_video_overrides_turn_on_each_unset_runs_cameras(tmp_path):
+@pytest.mark.parametrize("cameras_off_override", [[], ["runs.cameras_off.environment.enable_cameras=off"]])
+def test_camera_video_overrides_turn_on_every_runs_cameras(tmp_path, capsys, cameras_off_override):
+    """Camera video turns on the cameras of every Run, also of one that sets enable_cameras to false."""
     from isaaclab_arena.evaluation import experiment_runner
     from isaaclab_arena.hydra.typed_experiment_loader import load_arena_experiment_from_yaml
     from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
@@ -617,50 +625,20 @@ def test_camera_video_overrides_turn_on_each_unset_runs_cameras(tmp_path):
     experiment_config_path = tmp_path / "experiment.yaml"
     experiment_config_path.write_text(CAMERA_VIDEO_EXPERIMENT_YAML, encoding="utf-8")
 
-    camera_video_overrides = experiment_runner._camera_video_overrides(experiment_config_path, [])
+    camera_video_overrides = experiment_runner._camera_video_overrides(experiment_config_path, cameras_off_override)
     experiment_cfg = load_arena_experiment_from_yaml(
         experiment_config_path,
         environment_cfg_types={"pick_and_place_maple_table": PickAndPlaceMapleTableEnvironmentCfg},
         policy_cfg_type_resolver=lambda name: {"zero_action": ZeroActionPolicyCfg}[name],
-        overrides=camera_video_overrides,
+        overrides=[*cameras_off_override, *camera_video_overrides],
     )
 
-    assert camera_video_overrides == ["runs.cameras_unset.environment.enable_cameras=true"]
+    assert camera_video_overrides == [
+        "runs.cameras_unset.environment.enable_cameras=true",
+        "runs.cameras_off.environment.enable_cameras=true",
+    ]
     assert all(run_cfg.environment.enable_cameras is True for run_cfg in experiment_cfg.runs.values())
-
-
-@pytest.mark.parametrize("enable_cameras", ["false", "off"])
-def test_experiment_runner_rejects_camera_video_for_runs_with_cameras_off_before_simulation_starts(
-    monkeypatch, tmp_path, enable_cameras
-):
-    from isaaclab_arena.evaluation import experiment_runner
-
-    class SimulationStarted(Exception):
-        pass
-
-    def fail_when_simulation_starts(_args_cli):
-        raise SimulationStarted
-
-    experiment_config_path = tmp_path / "experiment.yaml"
-    experiment_config_path.write_text(CAMERA_VIDEO_EXPERIMENT_YAML, encoding="utf-8")
-    monkeypatch.setattr(experiment_runner, "SimulationAppContext", fail_when_simulation_starts)
-    monkeypatch.setattr(
-        "sys.argv",
-        [
-            "experiment_runner.py",
-            "--experiment_config",
-            str(experiment_config_path),
-            "--output_base_dir",
-            str(tmp_path / "outputs"),
-            "--viz",
-            "none",
-            "--record_camera_video",
-            f"runs.cameras_unset.environment.enable_cameras={enable_cameras}",
-        ],
-    )
-
-    with pytest.raises(AssertionError, match=r"Runs \['cameras_unset'\] turn their cameras off"):
-        experiment_runner.main()
+    assert "turns on the cameras of Runs ['cameras_unset', 'cameras_off']" in capsys.readouterr().out
 
 
 def test_graph_spec_run_spawns_cameras_turned_on_by_an_override(monkeypatch):

@@ -45,8 +45,7 @@ def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
         default=False,
         help=(
             "Record one mp4 per (env, RGB camera, episode) from obs['camera_obs'] for each Run. Turns on the"
-            " cameras of each Run of a YAML Experiment; a Run that sets environment.enable_cameras: false fails"
-            " before startup."
+            " cameras of every Run of a YAML Experiment, also one that sets environment.enable_cameras: false."
         ),
     )
     # Keep existing Experiment Runner commands backward compatible:
