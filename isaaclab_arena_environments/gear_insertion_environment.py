@@ -78,6 +78,8 @@ class GearInsertionEnvironment(ArenaEnvironmentFactory[GearInsertionEnvironmentC
 
     def build(self, cfg: GearInsertionEnvironmentCfg) -> IsaacLabArenaEnvironment:
         """Build the environment from registered Arena components."""
+        from isaaclab.sim import PreviewSurfaceCfg
+
         from isaaclab_arena.assets.object_reference import ObjectReference
         from isaaclab_arena.assets.object_type import ObjectType
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
@@ -89,6 +91,7 @@ class GearInsertionEnvironment(ArenaEnvironmentFactory[GearInsertionEnvironmentC
         from isaaclab_arena.tasks.gear_insertion_task import GearInsertionTask
         from isaaclab_arena.utils.physics_backend import PhysicsBackend
         from isaaclab_arena.utils.pose import Pose
+        from isaaclab_arena.variations.light_direction_variation import quat_xyzw_from_azimuth_elevation
         from isaaclab_arena_environments.mdp.gear_insertion import gear_insertion_newton_env_cfg_callback
 
         background = self.asset_registry.get_asset_by_name("maple_table_robolab")()
@@ -102,6 +105,7 @@ class GearInsertionEnvironment(ArenaEnvironmentFactory[GearInsertionEnvironmentC
         table_reference.add_relation(IsAnchor())
 
         gear_base = self.asset_registry.get_asset_by_name("gear_insertion_base")()
+        gear_base.object_cfg.spawn.visual_material = PreviewSurfaceCfg(diffuse_color=(0.025, 0.20, 0.24))
         gear_base.add_relation(On(table_reference, clearance_m=0.0))
 
         medium_gear = self.asset_registry.get_asset_by_name("gear_insertion_medium_gear")()
@@ -122,10 +126,12 @@ class GearInsertionEnvironment(ArenaEnvironmentFactory[GearInsertionEnvironmentC
         )
 
         light = self.asset_registry.get_asset_by_name("light")()
-        light.set_intensity(1800.0)
+        light.set_intensity(1000.0)
         if cfg.hdr is not None:
             light.add_hdr(self.hdr_registry.get_hdr_by_name(cfg.hdr)())
         directional_light = self.asset_registry.get_asset_by_name("directional_light")()
+        # Cast shadows across the peg row so the teleoperator can more easily judge height during insertion.
+        directional_light.set_orientation(quat_xyzw_from_azimuth_elevation(-math.pi / 2, math.radians(60)))
 
         embodiment = self.asset_registry.get_asset_by_name(cfg.embodiment)(enable_cameras=cfg.enable_cameras)
         embodiment.set_joint_initial_pos(DROID_GEAR_APPROACH_JOINT_POSITIONS)
