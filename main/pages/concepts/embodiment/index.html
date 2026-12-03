@@ -721,8 +721,9 @@ friction to <code class="docutils literal notranslate"><span class="pre">1.2</sp
 <input checked="checked" id="sd-tab-item-0" name="sd-tab-set-0" type="radio">
 <label class="sd-tab-label" for="sd-tab-item-0">
 env.yaml</label><div class="sd-tab-content docutils">
-<p>Import <code class="docutils literal notranslate"><span class="pre">my_project.robots</span></code> in your runner before loading the environment graph so its
-registration runs. Add this embodiment block to your environment YAML:</p>
+<p>Install <code class="docutils literal notranslate"><span class="pre">my_project</span></code> as an <a class="reference internal" href="../../arena_in_your_repo/external_tasks_and_embodiments.html#arena-plugins"><span class="std std-ref">Arena plugin</span></a> with <code class="docutils literal notranslate"><span class="pre">my_project.robots</span></code>
+as its entry point, so Arena registers <code class="docutils literal notranslate"><span class="pre">contact_franka</span></code> before it loads the graph. Add
+this embodiment block to your environment YAML:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">embodiment</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">robot</span>
 <span class="w">  </span><span class="nt">registry_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">contact_franka</span>

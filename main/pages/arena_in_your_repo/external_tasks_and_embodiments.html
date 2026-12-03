@@ -589,13 +589,16 @@ episode recorder terms. This page explains them. All three are defined in the sa
 every episode that runs a fixed number of steps as a success, so it only shows how a task is defined.
 <code class="docutils literal notranslate"><span class="pre">get_termination_cfg()</span></code> sets its success check and its time limit. The factory passes the task to
 <code class="docutils literal notranslate"><span class="pre">IsaacLabArenaEnvironment</span></code>, as <a class="reference internal" href="#putting-it-all-together"><span class="std std-ref">Putting It All Together</span></a> shows.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">SuccessAfterNStepsTask</span><span class="p">(</span><span class="n">TaskBase</span><span class="p">):</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@register_task</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SuccessAfterNStepsTask</span><span class="p">(</span><span class="n">TaskBase</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Minimal task: the episode succeeds after a fixed number of steps.&quot;&quot;&quot;</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_steps_for_success</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50</span><span class="p">,</span> <span class="n">episode_length_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10.0</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">num_steps_for_success</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50</span><span class="p">,</span> <span class="n">episode_length_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10.0</span><span class="p">,</span> <span class="n">task_description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
             <span class="n">episode_length_s</span><span class="o">=</span><span class="n">episode_length_s</span><span class="p">,</span>
-            <span class="n">task_description</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;Succeed after </span><span class="si">{</span><span class="n">num_steps_for_success</span><span class="si">}</span><span class="s2"> steps&quot;</span><span class="p">,</span>
+            <span class="n">task_description</span><span class="o">=</span><span class="n">task_description</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">&quot;Succeed after </span><span class="si">{</span><span class="n">num_steps_for_success</span><span class="si">}</span><span class="s2"> steps&quot;</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">num_steps_for_success</span> <span class="o">=</span> <span class="n">num_steps_for_success</span>
 
@@ -627,6 +630,10 @@ every episode that runs a fixed number of steps as a success, so it only shows h
         <span class="k">return</span> <span class="n">ViewerCfg</span><span class="p">(</span><span class="n">eye</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mf">1.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.5</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">),</span> <span class="n">lookat</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">))</span>
 </pre></div>
 </div>
+<p>When the module is imported, <code class="docutils literal notranslate"><span class="pre">&#64;register_task</span></code> adds the class to the <code class="docutils literal notranslate"><span class="pre">TaskRegistry</span></code> under its class
+name. An environment YAML can then name it as a subtask <code class="docutils literal notranslate"><span class="pre">kind</span></code>, as <a class="reference internal" href="#external-environment-yaml"><span class="std std-ref">The Same Environment in YAML</span></a>
+shows. The YAML passes its task <code class="docutils literal notranslate"><span class="pre">description</span></code> to the constructor as <code class="docutils literal notranslate"><span class="pre">task_description</span></code>, so a task
+used from YAML must accept that argument.</p>
 </section>
 <section id="defining-a-custom-embodiment">
 <h2>Defining a Custom Embodiment<a class="headerlink" href="#defining-a-custom-embodiment" title="Link to this heading">#</a></h2>
@@ -674,6 +681,38 @@ that builds up during the episode.</p></li>
 <p>Each episode’s line in the episode results holds both values under these names, for example
 <code class="docutils literal notranslate"><span class="pre">&quot;object_final_height&quot;:</span> <span class="pre">0.12,</span> <span class="pre">&quot;object_peak_speed&quot;:</span> <span class="pre">0.83</span></code>.</p>
 </section>
+<section id="registering-your-package-as-an-arena-plugin">
+<span id="arena-plugins"></span><h2>Registering Your Package as an Arena Plugin<a class="headerlink" href="#registering-your-package-as-an-arena-plugin" title="Link to this heading">#</a></h2>
+<p>To make your custom components available to every Arena runner and tool, declare the modules that
+register them as entry points in the <code class="docutils literal notranslate"><span class="pre">isaaclab_arena.plugins</span></code> group of your package’s
+<code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[project.entry-points.</span><span class="s2">&quot;isaaclab_arena.plugins&quot;</span><span class="k">]</span>
+<span class="n">my_package_franka_table</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_package.isaaclab_arena_environments.franka_table_environment&quot;</span>
+</pre></div>
+</div>
+<p>Declare the entry points before you install the package with <code class="docutils literal notranslate"><span class="pre">install_package.sh</span></code>, as shown in
+<a class="reference internal" href="external_installation.html"><span class="doc">Installing IsaacLab-Arena in Your Repository</span></a>. Arena reads plugins from the metadata that the install writes, so
+putting your source folder on <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code> is not enough. If you change the entry points later,
+rebuild the image.</p>
+<p>Registration decorators such as <code class="docutils literal notranslate"><span class="pre">&#64;register_asset</span></code> run only when their module is imported. Arena’s
+runners and tools (<code class="docutils literal notranslate"><span class="pre">experiment_runner.py</span></code>, <code class="docutils literal notranslate"><span class="pre">policy_runner.py</span></code>, <code class="docutils literal notranslate"><span class="pre">environment_runner.py</span></code>, and
+the review GUI) never import your package on their own. Without a plugin, an environment YAML naming
+<code class="docutils literal notranslate"><span class="pre">franka_ik_soft</span></code> fails with <code class="docutils literal notranslate"><span class="pre">Unknown</span> <span class="pre">asset</span> <span class="pre">registry_name</span></code>, and an Experiment cannot select an
+environment that your package registers.</p>
+<p>Arena loads every installed plugin once per process, the first time it looks up a registered
+component, such as an asset, task, relation, policy, or environment. It imports the plugin modules
+in entry-point name order, after its own built-in components. Each entry point must name a module;
+an entry point that names a function or another module attribute is rejected.</p>
+<p>Keep these rules in mind when writing a plugin:</p>
+<ul class="simple">
+<li><p>Plugins can load before Isaac Sim starts, so a plugin module must import without a running
+simulation app, just like Arena’s own asset modules.</p></li>
+<li><p>If a plugin registers a name that is already taken, Arena keeps the first registration and prints
+a warning.</p></li>
+<li><p>If a plugin fails to load, Arena stops with an error whose note names the plugin. To fix this,
+repair or uninstall the broken package.</p></li>
+</ul>
+</section>
 <section id="putting-it-all-together">
 <span id="id1"></span><h2>Putting It All Together<a class="headerlink" href="#putting-it-all-together" title="Link to this heading">#</a></h2>
 <p>The factory’s <code class="docutils literal notranslate"><span class="pre">build(cfg)</span></code> gets the embodiment by its name, <code class="docutils literal notranslate"><span class="pre">&quot;franka_ik_soft&quot;</span></code>, and ends by passing
@@ -700,7 +739,68 @@ the task and the two episode recorder terms to <code class="docutils literal not
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>Run it as shown on the <a class="reference internal" href="external_environments.html"><span class="doc">previous page</span></a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">&#64;register_environment</span></code> registers the factory under its <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">franka_table</span></code>. With your
+package installed as a plugin, an Experiment selects the environment by that name, and the config
+fields set its values. For example, to run it with a zero-action policy, without an Experiment file:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.environment.type<span class="o">=</span>franka_table<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.environment.object<span class="o">=</span>tomato_soup_can<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.policy.type<span class="o">=</span>zero_action<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.rollout_limit.num_steps<span class="o">=</span><span class="m">50</span>
+</pre></div>
+</div>
+</section>
+<section id="the-same-environment-in-yaml">
+<span id="external-environment-yaml"></span><h2>The Same Environment in YAML<a class="headerlink" href="#the-same-environment-in-yaml" title="Link to this heading">#</a></h2>
+<p>An environment YAML names the plugin’s components like built-in ones. This YAML,
+<code class="docutils literal notranslate"><span class="pre">isaaclab_arena_examples/external_environments/franka_table.yaml</span></code>, describes the same scene and
+task. It has no episode recorder terms, because they have no YAML form:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">env_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">franka_table</span>
+<span class="nt">embodiment</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">robot</span>
+<span class="w">  </span><span class="nt">registry_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">franka_ik_soft</span>
+<span class="nt">background</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">maple_table_robolab</span>
+<span class="w">  </span><span class="nt">registry_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">maple_table_robolab</span>
+<span class="nt">objects</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pick_up_object</span>
+<span class="w">  </span><span class="nt">registry_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cracker_box</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">light</span>
+<span class="w">  </span><span class="nt">registry_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">light</span>
+<span class="nt">object_references</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">table</span>
+<span class="w">  </span><span class="nt">parent_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">maple_table_robolab</span>
+<span class="w">  </span><span class="nt">prim_path</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;{ENV_REGEX_NS}/maple_table_robolab/table&#39;</span>
+<span class="w">  </span><span class="nt">object_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rigid</span>
+<span class="nt">relations</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">is_anchor</span>
+<span class="w">  </span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">table</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;on&#39;</span>
+<span class="w">  </span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pick_up_object</span>
+<span class="w">  </span><span class="nt">reference</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">table</span>
+<span class="nt">task</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">composition</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">atomic</span>
+<span class="w">  </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Succeed after 50 steps</span>
+<span class="w">  </span><span class="nt">subtasks</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SuccessAfterNStepsTask</span>
+<span class="w">    </span><span class="nt">params</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">num_steps_for_success</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">50</span>
+<span class="w">      </span><span class="nt">episode_length_s</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10.0</span>
+<span class="nt">cli_override_specs</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">arg</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">object</span>
+<span class="w">  </span><span class="nt">target_node_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pick_up_object</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">cli_override_specs</span></code> declares an <code class="docutils literal notranslate"><span class="pre">object</span></code> value that replaces the object’s <code class="docutils literal notranslate"><span class="pre">registry_name</span></code>,
+like the <code class="docutils literal notranslate"><span class="pre">object</span></code> field of the Python config. An Experiment selects the YAML by its path, relative
+to the working directory. For a copy at <code class="docutils literal notranslate"><span class="pre">my_package/franka_table.yaml</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table_yaml.environment.type<span class="o">=</span>my_package/franka_table.yaml<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table_yaml.environment.object<span class="o">=</span>tomato_soup_can<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table_yaml.policy.type<span class="o">=</span>zero_action<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table_yaml.rollout_limit.num_steps<span class="o">=</span><span class="m">50</span>
+</pre></div>
+</div>
 </section>
 </section>
 
@@ -756,7 +856,9 @@ the task and the two episode recorder terms to <code class="docutils literal not
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#defining-a-custom-task">Defining a Custom Task</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#defining-a-custom-embodiment">Defining a Custom Embodiment</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#recording-a-custom-value-per-episode">Recording a Custom Value per Episode</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#registering-your-package-as-an-arena-plugin">Registering Your Package as an Arena Plugin</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#putting-it-all-together">Putting It All Together</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-same-environment-in-yaml">The Same Environment in YAML</a></li>
 </ul>
   </nav></div>
 

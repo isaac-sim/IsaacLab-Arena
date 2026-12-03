@@ -618,6 +618,8 @@ and object type, and decorate it with <code class="docutils literal notranslate"
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">obj</span> <span class="o">=</span> <span class="n">asset_registry</span><span class="o">.</span><span class="n">get_asset_by_name</span><span class="p">(</span><span class="s2">&quot;my_object&quot;</span><span class="p">)()</span>
 </pre></div>
 </div>
+<p>To use an asset from your own package in Arena’s runners and environment YAML, install the
+package as an <a class="reference internal" href="../../arena_in_your_repo/external_tasks_and_embodiments.html#arena-plugins"><span class="std std-ref">Arena plugin</span></a>.</p>
 <p>Assets can also be tagged to make them discoverable by category:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># All graspable objects</span>
 <span class="n">objects</span> <span class="o">=</span> <span class="n">asset_registry</span><span class="o">.</span><span class="n">get_assets_by_tag</span><span class="p">(</span><span class="s2">&quot;graspable&quot;</span><span class="p">)</span>

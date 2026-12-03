@@ -595,6 +595,7 @@ table. Copy it into your package, for example as
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Registered name of the object placed on the table.&quot;&quot;&quot;</span>
 
 
+<span class="nd">@register_environment</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ExternalFrankaTableEnvironment</span><span class="p">(</span><span class="n">ArenaEnvironmentFactory</span><span class="p">[</span><span class="n">ExternalFrankaTableEnvironmentCfg</span><span class="p">]):</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;franka_table&quot;</span>
@@ -663,6 +664,9 @@ its config fields as flags. For example, with a zero-action policy:</p>
 class <code class="docutils literal notranslate"><span class="pre">ExternalFrankaTableEnvironment</span></code> in <code class="docutils literal notranslate"><span class="pre">my_package/isaaclab_arena_environments/franka_table_environment.py</span></code>, it
 is <code class="docutils literal notranslate"><span class="pre">my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment</span></code>. Python must be
 able to import the module, for example because your package is installed or on <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">&#64;register_environment</span></code> registers the factory under its <code class="docutils literal notranslate"><span class="pre">name</span></code> when the module is imported. If you
+install your package as an <a class="reference internal" href="external_tasks_and_embodiments.html#arena-plugins"><span class="std std-ref">Arena plugin</span></a>, every runner and Experiment finds
+<code class="docutils literal notranslate"><span class="pre">franka_table</span></code> by name, without <code class="docutils literal notranslate"><span class="pre">--external_environment_class_path</span></code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The example lives in the Arena source tree but is not a built-in environment, so it needs
