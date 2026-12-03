@@ -79,18 +79,17 @@ Keep using this terminal so ``DATASET_DIR`` remains set.
 Step 1: Launch the Environment
 ------------------------------
 
-Run a zero-action policy to preview the scene:
+Preview the scene with a zero-action policy. The command runs one Run named ``preview``:
 
 .. code-block:: bash
 
-   python isaaclab_arena/evaluation/policy_runner.py \
-     --policy_type zero_action \
-     --num_episodes 1 \
-     --num_envs 1 \
+   python isaaclab_arena/evaluation/experiment_runner.py \
      --device cuda:0 \
      --viz kit \
-     --enable_cameras \
-     gear_insertion
+     runs.preview.environment.type=gear_insertion \
+     runs.preview.environment.enable_cameras=true \
+     runs.preview.policy.type=zero_action \
+     runs.preview.rollout_limit.num_episodes=1
 
 You should see the DROID robot, the gear, and the peg assembly on the table. The simulation
 steps with zero actions so you can inspect the scene. Newton is selected automatically.
