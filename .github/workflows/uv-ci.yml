@@ -134,6 +134,8 @@ jobs:
         name: Validate uv lock
         run: |
           uv python install 3.12
+          uv run --no-project tools/sync_lab_dependencies.py --check
+          uv run --no-project --with packaging==26.0 python -m unittest discover -s tools -p test_sync_lab_dependencies.py
           uv lock --check --no-python-downloads
 
       # Out-of-source packaging check: validates the lockfile via the
@@ -150,6 +152,9 @@ jobs:
       # In-source full environment: sync the locked deps and run the sim suite.
       - name: Sync the locked environment
         run: uv sync --group gr00t-client --extra dev
+
+      - name: Check installed dependency versions
+        run: .venv/bin/python tools/sync_lab_dependencies.py --check-installed --extra dev
 
       - name: Run in-process Newton tests without cameras
         shell: bash

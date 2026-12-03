@@ -57,8 +57,9 @@ RUN --mount=type=bind,source=docker/setup/install_isaaclab.sh,target=/tmp/instal
 ################################
 FROM isaaclab AS arena-deps
 COPY ./submodules/Isaac-GR00T ${WORKDIR}/submodules/Isaac-GR00T
-RUN --mount=type=bind,source=pyproject.toml,target=/tmp/arena-project/pyproject.toml \
-    --mount=type=bind,source=uv.lock,target=/tmp/arena-project/uv.lock \
+RUN --mount=type=bind,source=pyproject.toml,target=${WORKDIR}/pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=${WORKDIR}/uv.lock \
+    --mount=type=bind,source=tools/sync_lab_dependencies.py,target=/tmp/sync_lab_dependencies.py \
     --mount=type=bind,source=docker/setup/install_arena_deps.sh,target=/tmp/install_arena_deps.sh \
     --mount=type=bind,source=docker/setup/repair_venv_permissions.sh,target=/tmp/repair_venv_permissions.sh \
     bash /tmp/install_arena_deps.sh
@@ -86,6 +87,7 @@ COPY --parents \
     isaaclab_arena_examples \
     osmo \
     ${WORKDIR}/
+COPY tools/sync_lab_dependencies.py ${WORKDIR}/tools/
 RUN --mount=type=bind,source=docker/setup/repair_venv_permissions.sh,target=/tmp/repair_venv_permissions.sh \
     uv pip install --no-deps --no-build-isolation --editable "${WORKDIR}" && \
     bash /tmp/repair_venv_permissions.sh

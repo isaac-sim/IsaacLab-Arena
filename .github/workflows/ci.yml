@@ -287,6 +287,7 @@ jobs:
           # Test the checkout against the dependencies baked into this run's image.
           uv pip install --no-deps --no-build-isolation --editable .
           [ -e ./submodules/IsaacLab/_isaac_sim ] || ln -s /isaac-sim ./submodules/IsaacLab/_isaac_sim
+          isaaclab.sh -p tools/sync_lab_dependencies.py --check-installed --extra dev --extra docs --provided-prefix isaacsim
 
       - name: Setup caches
         uses: ./.github/actions/setup-caches

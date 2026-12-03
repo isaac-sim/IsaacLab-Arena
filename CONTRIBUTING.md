@@ -12,6 +12,34 @@ For feature proposals, design review, pull-request readiness, and expectations f
 See [Coordinate-frame naming](AGENTS.md#coordinate-frame-naming) in `AGENTS.md`.
 
 
+### Isaac Lab dependency versions
+
+Arena inherits third-party versions from the pinned Lab lock for Linux x86_64 and Python 3.12.
+The generated part of `tool.uv.constraint-dependencies` in `pyproject.toml` is the baseline;
+`uv.lock` is the final resolution used by both native uv and Docker. Lab's own lockfile does not
+automatically constrain a parent uv project.
+
+After updating Lab or an intentional Arena dependency exception, run:
+
+```bash
+uv run --no-project tools/sync_lab_dependencies.py --write
+uv lock
+uv sync --extra dev
+.venv/bin/python tools/sync_lab_dependencies.py --check-installed --extra dev
+```
+
+Do not edit the generated constraints by hand. Put intentional differences in the authored
+`constraint-dependencies` or `override-dependencies` lists, with a comment explaining why Arena
+needs them. The generator omits those package names from the inherited pins; other incompatible
+requirements fail resolution instead of silently selecting different versions.
+
+CI checks that the generated baseline matches the Lab lock and that installed versions match
+Arena's final lock. Docker retains Lab's editable source packages, but its final sync applies the
+complete Arena dependency resolution. Only the Isaac Sim packages supplied by the base image are
+explicitly excluded from its installed-version check. Editable local packages are not checked as
+third-party distributions.
+
+
 #### Signing Your Work
 
 * We require that all contributors "sign-off" on their commits.
