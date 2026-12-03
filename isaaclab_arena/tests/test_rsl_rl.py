@@ -67,17 +67,28 @@ def run_rl_train(
 
 def evaluate_with_experiment_runner(
     checkpoint_path: str,
-    example_environment: str,
+    environment_type: str,
     embodiment: str,
     object_name: str,
     experiment_directory: Path,
 ) -> dict[str, str]:
-    """Evaluate an RSL-RL checkpoint in one Experiment Runner Run and return each Run's status."""
+    """Evaluate an RSL-RL checkpoint in one Experiment Runner Run.
+
+    Args:
+        checkpoint_path: Path to the RSL-RL checkpoint the Run's policy loads.
+        environment_type: Registered environment name, set as the Run's ``environment.type``.
+        embodiment: Registered embodiment name, set as the Run's ``environment.embodiment``.
+        object_name: Registered object name, set as the Run's ``environment.object``.
+        experiment_directory: Directory for the Experiment YAML file and the Experiment output.
+
+    Returns:
+        Each Run's status, keyed by Run name.
+    """
     # Write the Run to a YAML file, so the checkpoint path needs no quoting as an override value.
     experiment_config = {
         "runs": {
             EVALUATION_RUN_NAME: {
-                "environment": {"type": example_environment, "embodiment": embodiment, "object": object_name},
+                "environment": {"type": environment_type, "embodiment": embodiment, "object": object_name},
                 "policy": {"type": "rsl_rl", "checkpoint_path": checkpoint_path},
                 "rollout_limit": {"num_steps": NUM_STEPS},
             },
@@ -106,7 +117,7 @@ def test_rl_train_and_eval_lift_object(monkeypatch, tmp_path):
     )
     run_statuses = evaluate_with_experiment_runner(
         checkpoint_path=checkpoint_path,
-        example_environment="lift_object",
+        environment_type="lift_object",
         embodiment="franka_ik",
         object_name="dex_cube",
         experiment_directory=tmp_path,
