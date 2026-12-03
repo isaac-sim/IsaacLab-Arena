@@ -4,9 +4,9 @@ Python Environment Catalog
 Python registered environments are small compositions of the building blocks
 introduced in :doc:`../concepts/environment/index` — **Scene**,
 **Embodiment**, and **Task** — wrapped in an ``ArenaEnvironmentFactory``
-subclass and registered with the global ``EnvironmentRegistry``. The
-registered ``Task ID`` is passed as the positional ``example_environment``
-argument to scripts such as ``isaaclab_arena/evaluation/policy_runner.py``.
+subclass and registered with the global ``EnvironmentRegistry``. A Run in an
+:doc:`Arena Experiment <../concepts/concept_arena_experiments>` selects one of
+these environments by setting ``environment.type`` to its ``Task ID``.
 
 The metadata below follows the same structure as the **Key Specifications**
 tables in the :doc:`imitation_learning/index` and
@@ -15,6 +15,35 @@ tables in the :doc:`imitation_learning/index` and
 .. contents::
    :local:
    :depth: 1
+
+
+Run an Environment in an Experiment
+-----------------------------------
+
+This command runs ``kitchen_pick_and_place`` with the zero-action policy in a Run named
+``kitchen``:
+
+.. code-block:: bash
+
+   python isaaclab_arena/evaluation/experiment_runner.py \
+     --viz kit \
+     runs.kitchen.environment.type=kitchen_pick_and_place \
+     runs.kitchen.environment.object=tomato_soup_can \
+     runs.kitchen.policy.type=zero_action \
+     runs.kitchen.rollout_limit.num_steps=100
+
+The Run selects the environment by its ``Task ID`` in ``environment.type``. The other keys below
+``environment`` set fields of that environment's configuration. The **CLI Args** rows in the
+tables below list command-line flags for scripts that take the ``Task ID`` as a positional
+argument, such as ``isaaclab_arena/scripts/environment_runner.py``. In a Run, set the matching
+field below ``environment`` instead. For example, ``--object tomato_soup_can`` becomes
+``runs.kitchen.environment.object=tomato_soup_can``, and a flag that takes several values becomes
+a list, such as ``runs.kitchen.environment.object_set=[cracker_box,sugar_box]``. One flag has no
+matching field: ``--teleop_device`` of ``pick_and_place_maple_table``, so a Run cannot set it.
+
+To run several environments in one Experiment, add a Run for each, either with more ``runs.<name>``
+overrides or in an Experiment YAML file. See
+:doc:`Arena Experiments <../concepts/concept_arena_experiments>` for the file format.
 
 
 Pick & Place
@@ -469,8 +498,18 @@ gr1_table_multi_object_no_collision
 
 **Task Description:** Sandbox scene for testing the relation solver: an office
 table with multiple objects placed via ``On(table)`` plus the built-in
-no-overlap solver. No success task — useful for ``policy_runner`` smoke tests
-with ``zero_action`` or any policy.
+no-overlap solver. It has no success task, so it is useful for smoke tests with
+``zero_action`` or any policy. This Experiment runs it in 16 environments:
+
+.. code-block:: bash
+
+   python isaaclab_arena/evaluation/experiment_runner.py \
+     --viz kit \
+     --experiment_config isaaclab_arena_environments/experiment_configs/gr1_table_multi_object_no_collision_experiment.yaml
+
+The environment configuration has its own ``num_envs`` field, which selects
+tiled cameras when it is greater than 1. In a Run, set ``environment.num_envs``
+to the same value as ``environment_builder.num_envs``.
 
 .. list-table::
    :widths: 30 70
