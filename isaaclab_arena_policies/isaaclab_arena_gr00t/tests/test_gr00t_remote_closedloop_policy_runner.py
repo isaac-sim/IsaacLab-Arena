@@ -3,9 +3,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Smoke test of the Experiment Runner with a live GR00T remote closed-loop server.
+"""Smoke tests of the Experiment Runner with a live GR00T remote closed-loop server.
 
-CI starts a GR00T sidecar service, waits until it answers ping, then runs this test
+CI starts a GR00T sidecar service, waits until it answers ping, then runs these tests
 against that service. Any runner, env, camera, RPC, observation conversion, or
 action conversion exception should surface as a nonzero subprocess exit.
 """
@@ -34,7 +34,6 @@ ENVIRONMENT = "galileo_g1_locomanip_pick_and_place"
 OBJECT_NAME = "brown_box"
 EMBODIMENT = "g1_wbc_joint"
 NUM_STEPS = 17
-NUM_ENVS_BY_RUN_NAME = {"single_env": 1, "multi_env": 3}
 
 
 def _get_gr00t_remote_server() -> tuple[str, int, int]:
@@ -48,39 +47,40 @@ def _get_gr00t_remote_server() -> tuple[str, int, int]:
     return remote_host, remote_port, timeout_sec
 
 
-def _write_experiment_config(tmp_path, remote_host: str, remote_port: int) -> str:
-    """Write an Experiment with one Run per environment count in NUM_ENVS_BY_RUN_NAME and return its path."""
-    runs = {}
-    for run_name, num_envs in NUM_ENVS_BY_RUN_NAME.items():
-        runs[run_name] = {"environment_builder": {"num_envs": num_envs}}
+def _write_experiment_config(tmp_path, remote_host: str, remote_port: int, run_name: str, num_envs: int) -> str:
+    """Write an Experiment with one Run of the GR00T remote closed-loop policy and return its path."""
     experiment_config = {
-        "shared": {
-            "environment": {
-                "type": ENVIRONMENT,
-                "enable_cameras": True,
-                "object": OBJECT_NAME,
-                "embodiment": EMBODIMENT,
+        "runs": {
+            run_name: {
+                "environment": {
+                    "type": ENVIRONMENT,
+                    "enable_cameras": True,
+                    "object": OBJECT_NAME,
+                    "embodiment": EMBODIMENT,
+                },
+                "environment_builder": {"num_envs": num_envs},
+                "policy": {
+                    "type": POLICY_TYPE,
+                    "policy_config_yaml_path": POLICY_CONFIG,
+                    "policy_device": "cuda",
+                    "remote_host": remote_host,
+                    "remote_port": remote_port,
+                },
+                "rollout_limit": {"num_steps": NUM_STEPS},
             },
-            "policy": {
-                "type": POLICY_TYPE,
-                "policy_config_yaml_path": POLICY_CONFIG,
-                "policy_device": "cuda",
-                "remote_host": remote_host,
-                "remote_port": remote_port,
-            },
-            "rollout_limit": {"num_steps": NUM_STEPS},
         },
-        "runs": runs,
     }
     config_path = tmp_path / "test_gr00t_remote_closedloop_experiment_runner.yaml"
     config_path.write_text(yaml.safe_dump(experiment_config, sort_keys=False), encoding="utf-8")
     return str(config_path)
 
 
-def test_experiment_runner_with_gr00t_remote_closedloop_policy(tmp_path):
-    """Run single-env and multi-env rollouts of the GR00T remote closed-loop policy in one Experiment."""
+# Each environment count runs in its own Experiment Runner process, so each has the full GR00T_REMOTE_E2E_TIMEOUT.
+@pytest.mark.parametrize(("run_name", "num_envs"), [("single_env", 1), ("multi_env", 3)])
+def test_experiment_runner_with_gr00t_remote_closedloop_policy(tmp_path, run_name, num_envs):
+    """Run a short closed-loop rollout against the live GR00T server."""
     remote_host, remote_port, timeout_sec = _get_gr00t_remote_server()
-    config_path = _write_experiment_config(tmp_path, remote_host, remote_port)
+    config_path = _write_experiment_config(tmp_path, remote_host, remote_port, run_name, num_envs)
     experiment_output_directory = tmp_path / "output"
 
     run_experiment_runner(
@@ -89,5 +89,4 @@ def test_experiment_runner_with_gr00t_remote_closedloop_policy(tmp_path):
         timeout_sec=timeout_sec,
     )
 
-    run_statuses = read_run_statuses(experiment_output_directory)
-    assert run_statuses == {run_name: "completed" for run_name in NUM_ENVS_BY_RUN_NAME}
+    assert read_run_statuses(experiment_output_directory) == {run_name: "completed"}
