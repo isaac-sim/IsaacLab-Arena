@@ -8,9 +8,10 @@ DreamZero is a World Action Model with a checkpoint fine-tuned on DROID
 .. note::
 
    DreamZero inference requires an H100-class GPU. This guide starts the server
-   on an OSMO cluster and runs Arena locally. Before continuing, follow the
-   :ref:`OSMO setup instructions <osmo-setup>` and identify an H100-capable
-   pool. Replace ``isaac-dev-h100-01`` below with the name of that pool.
+   on an OSMO cluster and runs Arena locally. `Evaluate on OSMO`_ runs both on OSMO.
+   Before continuing, follow the :ref:`OSMO setup instructions <osmo-setup>` and
+   identify an H100-capable pool. Replace ``isaac-dev-h100-01`` below with the name
+   of that pool.
 
 The setup uses two terminals: the **DreamZero server** (terminal 1, hosts the model remotely on OSMO)
 and the **Arena Experiment Runner** (terminal 2, runs the simulation and exchanges observations
@@ -68,3 +69,49 @@ start the rollout:
 
 The runner reads the other values from YAML and records the Run under the name
 ``droid_pnp_dreamzero``. Run headless by omitting ``--viz kit``.
+
+Evaluate on OSMO
+----------------
+
+To run the whole evaluation on OSMO, submit the same Experiment from the root of the Arena
+repository:
+
+.. code-block:: bash
+
+   python -m osmo.submit_arena_experiment \
+     --experiment_cfg isaaclab_arena_environments/experiment_configs/droid_pnp_dreamzero_experiment.yaml \
+     osmo.workflow_name=droid_pnp_dreamzero \
+     osmo.pool=isaac-dev-l40-03 \
+     osmo.platform=ovx-l40 \
+     policy_server_osmo.pool=isaac-dev-h100-01
+
+The DreamZero server needs an H100 GPU, and the simulation needs an RTX GPU such as an L40.
+No pool offers both, so the command submits two workflows:
+
+- ``droid_pnp_dreamzero-server-0`` runs the DreamZero server in the H100 pool set by
+  ``policy_server_osmo.pool``.
+- ``droid_pnp_dreamzero`` runs the Experiment Runner in the RTX pool set by ``osmo.pool``. The
+  Experiment Runner reaches the server through ``osmo workflow port-forward`` and cancels the
+  server workflow when the Run ends.
+
+Replace the pool and platform names with those of your cluster. Each DreamZero Run gets its own
+server workflow, named ``<osmo.workflow_name>-server-<run index>``. Change the server's resources
+with ``policy_server_osmo.platform``, ``policy_server_osmo.cpus``, ``policy_server_osmo.memory``,
+``policy_server_osmo.storage`` and ``policy_server_osmo.image``.
+
+The Experiment Runner logs in to OSMO with the GENERIC credential ``osmo-token``. Its
+``login_yaml_b64`` field holds your OSMO ``login.yaml``, base64-encoded. Create it once:
+
+.. code-block:: bash
+
+   base64 -w0 ~/.config/osmo/login.yaml > login_yaml_b64.txt
+   osmo credential set osmo-token --type GENERIC --payload-file login_yaml_b64=login_yaml_b64.txt
+   rm login_yaml_b64.txt
+
+To use a credential with another name, add ``experiment_runner.osmo_token_credential=<name>``.
+
+A server workflow keeps running until its own ``osmo.exec_timeout`` when its Run never starts or
+ends without its exit handler, for example when the Experiment workflow is cancelled while queued
+or the Runner task is killed. Cancel it with ``osmo workflow cancel <WORKFLOW_ID>``. When the
+Experiment workflow submission fails, the command prints this for each server workflow it
+already submitted.

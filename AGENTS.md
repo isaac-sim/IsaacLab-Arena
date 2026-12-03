@@ -39,7 +39,7 @@ Lint and format tooling (`pre-commit` and the hooks it runs — black, flake8, i
 - `isaaclab_arena_embodiments/` and `isaaclab_arena_policies/` are plain folders, so import names are unchanged
 - `docker/` — container build and run scripts
 - `submodules/` — vendored dependencies (IsaacLab, Isaac-GR00T, …)
-- `osmo/` — OSMO policy-runner workflow
+- `osmo/` — OSMO submission of Experiments (`python -m osmo.submit_arena_experiment`)
 - `docs/` — Sphinx documentation
 
 ## Coding style

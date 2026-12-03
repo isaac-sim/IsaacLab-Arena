@@ -56,7 +56,9 @@ Arena takes a simple approach to scheduling experiments across a cluster.
   until resources are available.
 - **Policy servers.** Each ``run`` using a server-backed remote policy starts its own policy
   server and an experiment runner that uses it. For these ``run`` entries, executing everything
-  in parallel requires ``2 × number of Runs`` GPUs.
+  in parallel requires ``2 × number of Runs`` GPUs. A server that needs another pool than the
+  simulation, such as :doc:`DreamZero's <../../development_team_internal/dreamzero>` H100 server,
+  runs in a workflow of its own, submitted before the Experiment workflow.
 - **One collected output.** A final task collects the per- ``run`` results and uploads them to
   an output bucket.
 
@@ -65,8 +67,10 @@ Submit an Experiment
 --------------------
 
 Submit an Experiment with the ``osmo.submit_arena_experiment`` module. Run the commands on this
-page from the root of the Arena repository. Point ``--experiment_cfg`` at an Experiment YAML file.
-The command uses an experiment file included in the Arena repository.
+page from the root of the Arena repository. Point ``--experiment_cfg`` at an Experiment YAML file,
+or leave it out and define the Runs with ``experiment_cfg.runs.<name>.*`` overrides, as shown in
+:ref:`experiment-without-file`. The command below uses an experiment file included in the Arena
+repository.
 
 .. code-block:: bash
 
@@ -89,6 +93,10 @@ Replace ``osmo.pool=isaac-dev-l40-03`` with your cluster name,
 ``osmo.platform=ovx-l40`` with the model of available compute nodes,
 and ``osmo.output_url`` with the Swift path where the results are published to (keep
 ``{{workflow_id}}`` for a unique path per submission).
+
+The submission builds the typed Runs on your machine, and OSMO runs them in the
+``experiment_runner.image`` container. An environment from an :ref:`Arena plugin <arena-plugins>`
+must therefore be installed both locally and in that image.
 
 The submission script outputs:
 
@@ -285,7 +293,7 @@ common ones are:
      - ``15``
      - CPU cores requested per Run.
    * - ``osmo.memory``
-     - ``128Gi``
+     - ``120Gi``
      - Memory requested per Run.
    * - ``osmo.storage``
      - ``200Gi``
@@ -315,11 +323,17 @@ Overrides prefixed with ``experiment_runner.`` configure the task that runs each
      - ``false``
      - Record a viewport video of each Run.
 
+Overrides prefixed with ``policy_server_osmo.`` (``pool``, ``platform``, ``cpus``, ``memory``,
+``storage`` and ``image``) set the workflow of a policy server that runs in its own workflow. Unset
+fields keep the server type's defaults. :doc:`DreamZero <../../development_team_internal/dreamzero>`
+shows an example.
+
 
 Preview before submitting
 -------------------------
 
-Add ``--dry_run`` to render the OSMO workflow YAML and print it instead of submitting it.
+Add ``--dry_run`` to render the OSMO workflow YAML and print it instead of submitting it. An
+Experiment with a server in its own workflow prints that server workflow first.
 
 .. code-block:: bash
 
