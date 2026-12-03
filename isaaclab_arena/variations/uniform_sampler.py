@@ -8,6 +8,7 @@ from __future__ import annotations
 import torch
 from collections.abc import Sequence
 from dataclasses import field
+from typing import Any
 
 from isaaclab.utils.configclass import configclass
 
@@ -49,6 +50,19 @@ class UniformSampler(ContinuousSampler):
     @property
     def shape_per_sample(self) -> torch.Size:
         return self.low.shape
+
+    def validate_samples(self, samples: list[Any] | torch.Tensor) -> None:
+        """Check numeric sample shapes and inclusive bounds in every dimension.
+
+        Args:
+            samples: Numeric values, one entry per sample.
+        """
+        values = self._samples_to_tensor(samples)
+        low = self.low.to(values.device)
+        high = self.high.to(values.device)
+        assert torch.all(
+            (values >= low) & (values <= high)
+        ), f"Uniform samples must be within the configured bounds: low={self.low.tolist()}, high={self.high.tolist()}."
 
     def _sample(self, num_samples: int) -> torch.Tensor:
         shape = (num_samples, *self.shape_per_sample)

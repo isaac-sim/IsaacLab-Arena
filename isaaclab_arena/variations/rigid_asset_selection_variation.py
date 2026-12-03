@@ -27,21 +27,21 @@ if TYPE_CHECKING:
 class AssetSelectionSamplerCfg(SamplerBaseCfg):
     """Config for the sampler that selects a registry name in each build."""
 
+    choices: list[str] = field(default_factory=list)
+    """Registry names of rigid objects, in order. Required when the variation is enabled. A name listed more
+    than once is selected more often."""
+
     random_choice: bool = False
     """False takes the names in list order, one per rebuild, starting over after the last name. True draws a name at
     random, seeded by the build seed and the variation key."""
 
     def build(self) -> SamplerBase:
-        return ChoiceSampler() if self.random_choice else SequentialSampler()
+        return ChoiceSampler(self.choices) if self.random_choice else SequentialSampler(self.choices)
 
 
 @configclass
 class RigidAssetSelectionVariationCfg(VariationBaseCfg):
     """Configuration for RigidAssetSelectionVariation."""
-
-    registry_names: list[str] = field(default_factory=list)
-    """Registry names of the rigid objects to choose from, in this order. Required when enabled. A name listed more
-    than once is selected more often."""
 
     sampler_cfg: AssetSelectionSamplerCfg = field(default_factory=AssetSelectionSamplerCfg)
     """Sampler that selects the registry name in each build."""
@@ -82,10 +82,10 @@ class RigidAssetSelectionVariation(BuildTimeVariationBase):
         super().configure_at_build_time(seed, variation_key, rebuild_index)
 
     def _realize_at_build_time(self) -> None:
-        registry_names = list(self.cfg.registry_names)
+        registry_names = self.sampler.choices
         assert registry_names, (
-            f"'{self._variation_key}' is enabled but its registry_names is empty. List the registered rigid objects"
-            f" to choose from, for example '{self._variation_key}.registry_names=[cracker_box,sugar_box]'."
+            f"'{self._variation_key}' is enabled but its sampler_cfg.choices is empty. List the registered rigid"
+            f" objects to choose from, for example '{self._variation_key}.sampler_cfg.choices=[cracker_box,sugar_box]'."
         )
         # Checked at build time because bounding_box can be set after the Object is created.
         assert self._rigid_object.bounding_box is None, (
@@ -100,9 +100,9 @@ class RigidAssetSelectionVariation(BuildTimeVariationBase):
         # The sampler reports the name to the variation recorder and returns the recorded name during replay.
         if isinstance(self.sampler, SequentialSampler):
             # Rebuild k starts at the k-th name, so the rebuilds of a Run take the names in list order.
-            selected_registry_name = self.sampler.sample(1, registry_names, start_index=self._rebuild_index)[0]
+            selected_registry_name = self.sampler.sample(1, start_index=self._rebuild_index)[0]
         else:
-            selected_registry_name = self.sampler.sample(1, registry_names)[0]
+            selected_registry_name = self.sampler.sample(1)[0]
         self._rigid_object.set_spawned_asset(selected_registry_name, _build_rigid_object(selected_registry_name))
 
 

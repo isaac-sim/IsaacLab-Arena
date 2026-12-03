@@ -85,7 +85,7 @@ def test_getting_started_experiment_composes_typed_runs():
     assert runs["swap_objects"].num_rebuilds == 3
     assert runs["swap_objects"].variations == {
         "pick_up_object.asset_selection.enabled": True,
-        "pick_up_object.asset_selection.registry_names": [
+        "pick_up_object.asset_selection.sampler_cfg.choices": [
             "mustard_bottle_hot3d_robolab",
             "orange_01_fruits_veggies_robolab",
             "rubiks_cube_hot3d_robolab",

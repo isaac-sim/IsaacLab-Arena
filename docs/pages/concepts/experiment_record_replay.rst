@@ -32,6 +32,10 @@ Replay follows these rules:
 
 * The Experiment Definition must enable every recorded variation. Unknown keys
   and build-time/run-time lifecycle mismatches are rejected.
+* Recorded values must satisfy the configured sampler: categorical values must
+  belong to its choices, uniform samples must fall within the inclusive
+  ``low``/``high`` bounds in every dimension, and Bernoulli samples must be
+  booleans. Continuous samples must also fit the configured per-sample shape.
 * A run-time variation must appear in every row or no rows.
 * A recorded build-time variation must appear in every row with one constant
   value.
@@ -118,6 +122,7 @@ JSONL per rebuild:
 
 The list length determines ``num_rebuilds``. Rebuild ``i`` receives path
 ``i`` and starts its own scheduler at source row 0.
+Variation values in all replay files are validated before the first rebuild starts.
 
 Without ``rollout_limit.num_episodes``, each rebuild consumes every row in its
 file. An explicit limit is one total budget, split evenly across rebuilds with
