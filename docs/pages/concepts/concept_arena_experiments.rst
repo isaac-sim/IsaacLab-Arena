@@ -14,7 +14,8 @@ for managed execution.
    A Run can reuse either form of :doc:`Environment Definition
    <environment/environment_definition>`:
 
-   * a registered Python environment, selected by name in ``environment.type``; or
+   * a registered Python environment, selected by name in ``environment.type``, including one that
+     an installed :ref:`Arena plugin <arena-plugins>` registers; or
    * an existing ``ArenaEnvGraphSpec`` YAML file, selected by its path in ``environment.type``.
 
    Different Runs in the same Experiment can use different forms.
@@ -253,10 +254,10 @@ Choosing a runner
 
 .. note::
 
-   Use the **Experiment Runner** for policy evaluations defined in YAML. Use the **Environment
-   Runner** (``isaaclab_arena/scripts/environment_runner.py``) to inspect and physically manipulate
-   an environment without a policy. The **Policy Runner** is currently needed only for policy
-   evaluation of an external environment loaded with ``--external_environment_class_path``.
+   Use the **Experiment Runner** for policy evaluations, defined in YAML or on the command line. It
+   also runs environments that an installed :ref:`Arena plugin <arena-plugins>` registers. Use the
+   **Environment Runner** (``isaaclab_arena/scripts/environment_runner.py``) to inspect and
+   physically manipulate an environment without a policy.
 
 
 Related concepts

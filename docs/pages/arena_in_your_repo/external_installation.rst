@@ -19,15 +19,31 @@ A typical external repository looks like this:
 
    my_project/
    ├── submodules/
-   │   └── IsaacLab-Arena/          ← unmodified Arena submodule
+   │   └── IsaacLab-Arena/                  ← unmodified Arena submodule
    ├── my_package/
    │   ├── pyproject.toml
-   │   ├── isaaclab_arena_environments/
-   │   │   ├── __init__.py
-   │   │   └── my_environment.py    ← custom environment class
+   │   └── my_package/
+   │       ├── __init__.py
+   │       └── franka_table_environment.py  ← custom environment
    ├── docker/
    │   └── Dockerfile
    └── .gitmodules
+
+``my_package/pyproject.toml`` declares the module that registers your environment as an
+:ref:`Arena plugin <arena-plugins>`, so that Arena's runners find it:
+
+.. code-block:: toml
+
+   [build-system]
+   requires = ["setuptools"]
+   build-backend = "setuptools.build_meta"
+
+   [project]
+   name = "my_package"
+   version = "0.1.0"
+
+   [project.entry-points."isaaclab_arena.plugins"]
+   my_package = "my_package.franka_table_environment"
 
 Add the submodule with:
 
@@ -83,13 +99,14 @@ zero-action policy:
      --workdir /opt/arena \
      --entrypoint /workspace/isaaclab/isaaclab.sh \
      my_project \
-     -p isaaclab_arena/evaluation/policy_runner.py \
-     --viz none \
-     --policy_type zero_action \
-     --num_steps 50 \
-     --external_environment_class_path my_package.isaaclab_arena_environments.my_environment.ExternalFrankaTableEnvironment \
-     franka_table \
-     --object tomato_soup_can
+     -p isaaclab_arena/evaluation/experiment_runner.py \
+     runs.franka_table.environment.type=franka_table \
+     runs.franka_table.environment.object=tomato_soup_can \
+     runs.franka_table.policy.type=zero_action \
+     runs.franka_table.rollout_limit.num_steps=50
+
+The results go to ``outputs/<timestamp>`` in the working directory, and ``--rm`` deletes them with
+the container. To keep them, mount a host folder with ``-v`` and pass it to ``--output_base_dir``.
 
 For an interactive shell, where ``python`` runs the launcher:
 
