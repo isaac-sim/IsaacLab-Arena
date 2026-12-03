@@ -581,7 +581,7 @@
   <section id="predicates-and-subtask-progress-tracking">
 <h1>Predicates and Subtask Progress Tracking<a class="headerlink" href="#predicates-and-subtask-progress-tracking" title="Link to this heading">#</a></h1>
 <p>Arena defines task success through <code class="docutils literal notranslate"><span class="pre">CompletionCriteria</span></code> objects. These criteria sets organize
-Boolean predicates into required milestones, such as settling, lifting, and placing an object.
+Boolean predicates into required milestones, such as lifting and then placing an object.
 Their scores also describe partial progress when an episode ends before the task is complete.</p>
 <p>Every task returns a <code class="docutils literal notranslate"><span class="pre">TaskTerminationCfg</span></code> from <code class="docutils literal notranslate"><span class="pre">get_termination_cfg()</span></code>. This configuration
 declares its <code class="docutils literal notranslate"><span class="pre">success</span></code> criteria, named <code class="docutils literal notranslate"><span class="pre">failures</span></code>, and <code class="docutils literal notranslate"><span class="pre">timeout_s</span></code> in one place. The
@@ -589,25 +589,24 @@ environment builder creates one success termination that advances the criteria s
 success when all required criteria sets are complete.</p>
 <section id="predicates">
 <h2>Predicates<a class="headerlink" href="#predicates" title="Link to this heading">#</a></h2>
-<p>A predicate represents a boolean condition in a task, such as an object settling,
-being lifted, or reaching its destination. In Arena, a predicate is a callable that receives
+<p>A predicate represents a boolean condition in a task, such as an object being lifted, or reaching its destination. In Arena, a predicate is a callable that receives
 the manager-based environment (and optionally additional configuration arguments) and returns one Boolean per parallel environment.</p>
 <section id="included-predicates">
 <h3>Included predicates<a class="headerlink" href="#included-predicates" title="Link to this heading">#</a></h3>
 <p>Arena comes with an existing collection of predicates under <code class="docutils literal notranslate"><span class="pre">isaaclab_arena.tasks.predicates</span></code>, including:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">objects_below_velocity_thresholds</span></code> — all selected objects are below linear and angular velocity thresholds.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">objects_settled</span></code> — the same rest check, also recording each object’s first resting pose.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">object_is_above_height</span></code> — an object is above a fixed height or its recorded resting height.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">object_is_above_height</span></code> — an object is above a fixed height or its first resting height in the episode.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">object_moving</span></code> — an object exceeds a linear velocity threshold.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">objects_in_proximity</span></code> — two objects are within configured axis-aligned distances.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">object_on_destination</span></code> — destination-footprint, upward-support, and velocity checks for a placement goal.</p></li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p><code class="docutils literal notranslate"><span class="pre">objects_settled</span></code> records each object’s first resting pose. Later predicates can use that
-environment-specific pose as a reference, which is more robust than assuming every object starts at
-the same world height. Arena clears the recorded poses for the environments being reset.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">use_settled_state=True</span></code>, <code class="docutils literal notranslate"><span class="pre">object_is_above_height</span></code> records the object’s first resting pose and
+measures the lift from it. That environment-specific reference is more robust than assuming every object
+starts at the same world height. The check stays False until the object has come to rest, and Arena clears
+the recorded poses for the environments being reset.</p>
 </div>
 </section>
 <section id="defining-a-custom-predicate">
@@ -635,14 +634,13 @@ A custom predicate must:</p>
 <h2>Defining completion criteria<a class="headerlink" href="#defining-completion-criteria" title="Link to this heading">#</a></h2>
 <p>Add <code class="docutils literal notranslate"><span class="pre">CompletionCriteria</span></code> entries to <code class="docutils literal notranslate"><span class="pre">TaskTerminationCfg.success</span></code>. Provide exactly one of
 <code class="docutils literal notranslate"><span class="pre">predicate_sequence</span></code> for a list of predicates or <code class="docutils literal notranslate"><span class="pre">predicate_sequences</span></code> for a dictionary of named lists.</p>
-<p><code class="docutils literal notranslate"><span class="pre">PickAndPlaceTask</span></code> requires the object to settle, be lifted, and be placed, in that order:</p>
+<p><code class="docutils literal notranslate"><span class="pre">PickAndPlaceTask</span></code> requires the object to be lifted and then placed:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab.envs</span><span class="w"> </span><span class="kn">import</span> <span class="n">mdp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab.managers</span><span class="w"> </span><span class="kn">import</span> <span class="n">SceneEntityCfg</span><span class="p">,</span> <span class="n">TerminationTermCfg</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.progress_tracking.completion_criteria</span><span class="w"> </span><span class="kn">import</span> <span class="n">CompletionCriteria</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.tasks.predicates.object_settling</span><span class="w"> </span><span class="kn">import</span> <span class="n">objects_settled</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.tasks.predicates.spatial</span><span class="w"> </span><span class="kn">import</span> <span class="n">object_is_above_height</span><span class="p">,</span> <span class="n">object_on_destination</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.tasks.predicates.temporal</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrueForConsecutiveStepsCfg</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.tasks.task_termination_cfg</span><span class="w"> </span><span class="kn">import</span> <span class="n">TaskTerminationCfg</span>
@@ -653,10 +651,6 @@ A custom predicate must:</p>
             <span class="n">CompletionCriteria</span><span class="p">(</span>
                 <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pick_and_place&quot;</span><span class="p">,</span>
                 <span class="n">predicate_sequence</span><span class="o">=</span><span class="p">[</span>
-                    <span class="n">partial</span><span class="p">(</span>
-                        <span class="n">objects_settled</span><span class="p">,</span>
-                        <span class="n">object_names</span><span class="o">=</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">pick_up_object</span><span class="o">.</span><span class="n">name</span><span class="p">],</span>
-                    <span class="p">),</span>
                     <span class="n">partial</span><span class="p">(</span>
                         <span class="n">object_is_above_height</span><span class="p">,</span>
                         <span class="n">object_name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">pick_up_object</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
@@ -973,11 +967,11 @@ and produce no progress fields.</p>
 <p>For example, one entry of the JSONL record may look like this (placement predicate name shortened):</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;progress&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nt">&quot;overall_score&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.67</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;overall_score&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">&quot;all_complete&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">&quot;criteria_by_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">&quot;pick_and_place&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="nt">&quot;score&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.67</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;score&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">&quot;is_complete&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">&quot;completed_sequences&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">&quot;total_sequences&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
@@ -988,28 +982,20 @@ and produce no progress fields.</p>
 <span class="w">    </span><span class="p">},</span>
 <span class="w">    </span><span class="nt">&quot;events&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">      </span><span class="p">{</span>
-<span class="w">        </span><span class="nt">&quot;step&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;criteria_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pick_and_place&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;sequence_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;default_sequence&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;predicate_index&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;predicate_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;objects_settled&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;score_delta&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.33</span>
-<span class="w">      </span><span class="p">},</span>
-<span class="w">      </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">&quot;step&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">18</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">&quot;criteria_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pick_and_place&quot;</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">&quot;sequence_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;default_sequence&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;predicate_index&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;predicate_index&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">&quot;predicate_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;object_is_above_height(object_name=&#39;can&#39;, use_settled_state=True)&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;score_delta&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.33</span>
+<span class="w">        </span><span class="nt">&quot;score_delta&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.5</span>
 <span class="w">      </span><span class="p">}</span>
 <span class="w">    </span><span class="p">]</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </pre></div>
 </div>
-<p>The object has settled and been lifted: two of three predicates are complete, giving a score of <code class="docutils literal notranslate"><span class="pre">0.67</span></code>.
-Placement is still required. The two events record when settling and lifting completed.</p>
+<p>The object has been lifted: one of two predicates is complete, giving a score of <code class="docutils literal notranslate"><span class="pre">0.5</span></code>.
+Placement is still required. The event records when lifting completed.</p>
 <p>The recording schema uses the same criteria and sequence names as the runtime API. Older
 recordings that use <code class="docutils literal notranslate"><span class="pre">objectives</span></code>, <code class="docutils literal notranslate"><span class="pre">objective</span></code>, or <code class="docutils literal notranslate"><span class="pre">group</span></code> fields require conversion or
 regeneration before they can be read by the current report tools.</p>
