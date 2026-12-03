@@ -9,7 +9,7 @@ import argparse
 import importlib
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.assets.registries import EnvironmentRegistry
+from isaaclab_arena.assets.registries import EnvironmentRegistry, ensure_assets_registered
 from isaaclab_arena.cli.dataclass_cli import add_dataclass_cli_args, dataclass_from_cli
 from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
 from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
@@ -27,9 +27,12 @@ def ensure_environments_registered():
 
     Importing the package fires the ``@register_environment`` decorator on each
     environment module, which handles registration.  The import is cached by
-    Python, so subsequent calls are free.
+    Python, so subsequent calls are free. The installed Arena plugins load too,
+    so the environments they register are found.
     """
     import isaaclab_arena_environments  # noqa: F401
+
+    ensure_assets_registered()
 
 
 # Legacy argparse compatibility

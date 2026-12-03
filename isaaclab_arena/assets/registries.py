@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import importlib.metadata
 import random
 from typing import TYPE_CHECKING, Any
 
@@ -378,7 +379,10 @@ _registration_in_progress = False
 
 
 def ensure_assets_registered():
-    """Ensure all assets are registered. Call this before accessing the registry."""
+    """Ensure all assets are registered. Call this before accessing the registry.
+
+    Registers Arena's own components first, then loads the installed Arena plugins.
+    """
     global _assets_registered, _registration_in_progress
     if _assets_registered or _registration_in_progress:
         return
@@ -397,6 +401,29 @@ def ensure_assets_registered():
         import isaaclab_arena.relations.relations  # noqa: F401
         import isaaclab_arena.tasks.task_library  # noqa: F401
 
+        _load_arena_plugins()
         _assets_registered = True
     finally:
         _registration_in_progress = False
+
+
+ARENA_PLUGIN_ENTRY_POINT_GROUP = "isaaclab_arena.plugins"
+"""Entry-point group through which an installed package registers its own Arena components."""
+
+
+def _load_arena_plugins() -> None:
+    """Import the module of every installed ``isaaclab_arena.plugins`` entry point, in name order.
+
+    Importing a module runs its registration decorators. An entry point that names an attribute, such as
+    ``module:function``, is rejected. Errors propagate with a note naming the plugin.
+    """
+    entry_points = sorted(
+        importlib.metadata.entry_points(group=ARENA_PLUGIN_ENTRY_POINT_GROUP), key=lambda entry_point: entry_point.name
+    )
+    for entry_point in entry_points:
+        try:
+            assert entry_point.attr is None, "an Arena plugin entry point must name a module, not a module attribute"
+            entry_point.load()
+        except Exception as exc:
+            exc.add_note(f"Raised while loading Arena plugin '{entry_point.name} = {entry_point.value}'.")
+            raise

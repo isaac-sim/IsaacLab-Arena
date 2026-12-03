@@ -144,8 +144,9 @@ friction to ``1.2`` for this environment:
 
    .. tab-item:: env.yaml
 
-      Import ``my_project.robots`` in your runner before loading the environment graph so its
-      registration runs. Add this embodiment block to your environment YAML:
+      Install ``my_project`` as an :ref:`Arena plugin <arena-plugins>` with ``my_project.robots``
+      as its entry point, so Arena registers ``contact_franka`` before it loads the graph. Add
+      this embodiment block to your environment YAML:
 
       .. code-block:: yaml
 
