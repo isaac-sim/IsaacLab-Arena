@@ -42,13 +42,22 @@ def _extract_asset_usd_path(asset_cls: type, **params: Any) -> str | None:
     return str(usd_path) if usd_path else None
 
 
+_PLUGIN_REGISTRATION_HINT = (
+    "Check the spelling. For a component from an external package, install that package with an"
+    " isaaclab_arena.plugins entry point for its registration module."
+)
+"""Hint for an error that names an unregistered asset, task, or relation."""
+
+
 def _assert_registered_asset_name(registry_name: str, object_type: ObjectType | None = None) -> str:
     """Return ``registry_name`` after checking it names a registered asset of ``object_type``(if provided).
     Args:
         registry_name: Registered asset name to check.
         object_type: Object type the asset must declare. ``None`` accepts any asset.
     """
-    assert AssetRegistry().is_registered(registry_name), f"Unknown asset registry_name '{registry_name}'"
+    assert AssetRegistry().is_registered(
+        registry_name
+    ), f"Unknown asset registry_name '{registry_name}'. {_PLUGIN_REGISTRATION_HINT}"
     if object_type is not None:
         declared_type = getattr(AssetRegistry().get_asset_by_name(registry_name), "object_type", None)
         assert (
@@ -199,7 +208,7 @@ class TaskSpec(BaseModel):
     @field_validator("kind")
     @classmethod
     def _validate_registered_task_type(cls, value: str) -> str:
-        assert TaskRegistry().is_registered(value), f"Unknown task kind '{value}'"
+        assert TaskRegistry().is_registered(value), f"Unknown task kind '{value}'. {_PLUGIN_REGISTRATION_HINT}"
         return value
 
 
@@ -290,7 +299,7 @@ class SpatialRelationSpec(BaseModel):
     @model_validator(mode="after")
     def _validate_kind_and_arity(self) -> SpatialRelationSpec:
         registry = ObjectRelationLibraryRegistry()
-        assert registry.is_registered(self.kind), f"Unknown relation kind '{self.kind}'"
+        assert registry.is_registered(self.kind), f"Unknown relation kind '{self.kind}'. {_PLUGIN_REGISTRATION_HINT}"
         relation_cls = registry.get_object_relation_by_name(self.kind)
         if relation_cls.is_unary():
             assert self.reference is None, f"Relation kind '{self.kind}' must not define relation.reference"

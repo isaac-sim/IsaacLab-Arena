@@ -1,0 +1,42 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# The environment of franka_table_environment.py as an environment YAML, without its episode recorder terms.
+# franka_ik_soft and SuccessAfterNStepsTask are registered by franka_table_environment.py, so this file loads
+# only when that module is installed as an Arena plugin.
+env_name: franka_table
+embodiment:
+  id: robot
+  registry_name: franka_ik_soft
+background:
+  id: maple_table_robolab
+  registry_name: maple_table_robolab
+objects:
+- id: pick_up_object
+  registry_name: cracker_box
+- id: light
+  registry_name: light
+object_references:
+- id: table
+  parent_id: maple_table_robolab
+  prim_path: '{ENV_REGEX_NS}/maple_table_robolab/table'
+  object_type: rigid
+relations:
+- kind: is_anchor
+  subject: table
+- kind: 'on'
+  subject: pick_up_object
+  reference: table
+task:
+  composition: atomic
+  description: Succeed after 50 steps
+  subtasks:
+  - kind: SuccessAfterNStepsTask
+    params:
+      num_steps_for_success: 50
+      episode_length_s: 10.0
+cli_override_specs:
+- arg: object
+  target_node_id: pick_up_object

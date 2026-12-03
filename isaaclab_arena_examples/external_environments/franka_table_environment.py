@@ -5,9 +5,11 @@
 
 """Example of an environment defined outside Arena, with its own task, embodiment and episode recorder terms.
 
-Like the built-in environments, the environment is a config dataclass plus a factory with ``build(cfg)``. Load it
-with the ``--external_environment_class_path`` flag, which also registers it; the config fields become flags after the
-environment name::
+Like the built-in environments, the environment is a config dataclass plus a factory with ``build(cfg)``. The task,
+embodiment and environment register themselves when the module is imported. When a package declares this module as an
+``isaaclab_arena.plugins`` entry point, every runner finds the environment by its name, ``franka_table``. Otherwise,
+load it with the ``--external_environment_class_path`` flag; the config fields become flags after the environment
+name::
 
     python isaaclab_arena/evaluation/policy_runner.py \\
         --policy_type zero_action --num_steps 50 \\
@@ -23,7 +25,7 @@ from typing import TYPE_CHECKING
 
 from isaaclab.envs.common import ViewerCfg
 
-from isaaclab_arena.assets.register import register_asset
+from isaaclab_arena.assets.register import register_asset, register_environment, register_task
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.franka.franka import FrankaIKEmbodiment
 from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg, ArenaEnvironmentFactory
@@ -41,13 +43,16 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------------
 
 
+@register_task
 class SuccessAfterNStepsTask(TaskBase):
     """Minimal task: the episode succeeds after a fixed number of steps."""
 
-    def __init__(self, num_steps_for_success: int = 50, episode_length_s: float = 10.0):
+    def __init__(
+        self, num_steps_for_success: int = 50, episode_length_s: float = 10.0, task_description: str | None = None
+    ):
         super().__init__(
             episode_length_s=episode_length_s,
-            task_description=f"Succeed after {num_steps_for_success} steps",
+            task_description=task_description or f"Succeed after {num_steps_for_success} steps",
         )
         self.num_steps_for_success = num_steps_for_success
 
@@ -126,6 +131,7 @@ class ExternalFrankaTableEnvironmentCfg(ArenaEnvironmentCfg):
     """Registered name of the object placed on the table."""
 
 
+@register_environment
 class ExternalFrankaTableEnvironment(ArenaEnvironmentFactory[ExternalFrankaTableEnvironmentCfg]):
 
     name: str = "franka_table"
