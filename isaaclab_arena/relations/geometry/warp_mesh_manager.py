@@ -24,8 +24,11 @@ if TYPE_CHECKING:
 
 
 def _mesh_content_hash(mesh: trimesh.Trimesh) -> int:
-    """Content-based hash for a trimesh. Safe across GC cycles unlike id()."""
-    return hash((mesh.vertices.tobytes(), mesh.faces.tobytes()))
+    """Content-based hash for a trimesh. Safe across GC cycles unlike id().
+
+    Trimesh caches the hash and recomputes it only after the vertex or face arrays change.
+    """
+    return hash(mesh)
 
 
 def _get_single_usd_spawn(obj: CollisionObject) -> tuple[str, tuple[float, float, float]] | None:
