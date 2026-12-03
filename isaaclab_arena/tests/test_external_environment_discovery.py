@@ -3,149 +3,123 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for externally packaged Arena environment discovery."""
+"""Test installed Arena plugins through Lab discovery and training in fresh processes."""
 
-from __future__ import annotations
-
-import gymnasium as gym
-from dataclasses import dataclass
+import os
+import subprocess
+from pathlib import Path
 
 import pytest
 
-from isaaclab_arena.assets.registries import EnvironmentRegistry
-from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg, ArenaEnvironmentFactory
+from isaaclab_arena.tests.utils.constants import TestConstants
 
+_REGISTER_ENVIRONMENT = """
+from dataclasses import dataclass
+from isaaclab_arena.assets.register import register_environment
+from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentFactory
+from isaaclab_arena_environments.lift_object_environment import LiftObjectEnvironmentCfg
 
 @dataclass
-class _ExternalEnvironmentCfg(ArenaEnvironmentCfg):
-    object: str = "cracker_box"
+class ExternalEnvironmentCfg(LiftObjectEnvironmentCfg):
+    pass
 
-
-class _ExternalEnvironment(ArenaEnvironmentFactory[_ExternalEnvironmentCfg]):
-    name = "external_environment_discovery_test"
-
-    def build(self, cfg):
-        raise NotImplementedError
-
-
-class _ConflictingExternalEnvironment(ArenaEnvironmentFactory[_ExternalEnvironmentCfg]):
-    name = _ExternalEnvironment.name
+@register_environment
+class ExternalEnvironment(ArenaEnvironmentFactory[ExternalEnvironmentCfg]):
+    name = "external_plugin_lift"
 
     def build(self, cfg):
-        raise NotImplementedError
+        from isaaclab_arena_environments.lift_object_environment import LiftObjectEnvironment
+        env = LiftObjectEnvironment().build(cfg)
+        env.name = self.name
+        return env
+"""
 
 
-class _FakeEntryPoint:
-    def __init__(self, name, loaded_value):
-        self.name = name
-        self._loaded_value = loaded_value
-
-    def load(self):
-        return self._loaded_value
-
-
-@pytest.fixture
-def clean_external_environment_registration():
-    registry = EnvironmentRegistry()
-    yield
-    registry._components.pop(_ExternalEnvironment.name, None)
-    registry._factory_types_by_cfg_type.pop(_ExternalEnvironmentCfg, None)
-    gym.registry.pop(_ExternalEnvironment.name, None)
-
-
-def _publish_external_environment(monkeypatch):
-    from isaaclab_arena.environments import environment_discovery
-
-    entry_point = _FakeEntryPoint(_ExternalEnvironment.name, _ExternalEnvironment)
-    monkeypatch.setattr(environment_discovery.importlib.metadata, "entry_points", lambda **_kwargs: [entry_point])
-
-
-def test_external_environment_entry_point_registers_factory_once(monkeypatch, clean_external_environment_registration):
-    from isaaclab_arena.environments.environment_discovery import load_external_environment_entry_points
-
-    _publish_external_environment(monkeypatch)
-
-    load_external_environment_entry_points()
-    load_external_environment_entry_points()
-
-    registry = EnvironmentRegistry()
-    assert registry.get_component_by_name(_ExternalEnvironment.name) is _ExternalEnvironment
-    assert registry._factory_types_by_cfg_type[_ExternalEnvironmentCfg] is _ExternalEnvironment
-
-
-def test_registered_entry_point_remains_compatible_with_class_path(
-    monkeypatch, clean_external_environment_registration
-):
-    from isaaclab_arena.environments.environment_discovery import load_external_environment_entry_points
-    from isaaclab_arena_environments import cli
-
-    _publish_external_environment(monkeypatch)
-    load_external_environment_entry_points()
-    monkeypatch.setattr(
-        cli,
-        "import_class_from_path",
-        lambda _path: _ExternalEnvironment,
+def _install_environment_plugin(tmp_path: Path, entry_point: str, module_source: str) -> dict[str, str]:
+    """Write installed plugin metadata and return its subprocess environment."""
+    (tmp_path / "external_test_environments.py").write_text(module_source, encoding="utf-8")
+    dist_info = tmp_path / "external_test_environments-0.1.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: external-test-environments\nVersion: 0.1\n", encoding="utf-8"
     )
-
-    factory_type = cli.import_external_environment_factory("unused.Test")
-
-    assert factory_type is _ExternalEnvironment
-
-
-def test_external_environment_entry_point_rejects_invalid_factory(monkeypatch, clean_external_environment_registration):
-    from isaaclab_arena.environments import environment_discovery
-
-    entry_point = _FakeEntryPoint("not_an_environment", object)
-    monkeypatch.setattr(environment_discovery.importlib.metadata, "entry_points", lambda **_kwargs: [entry_point])
-
-    with pytest.raises(TypeError, match="ArenaEnvironmentFactory"):
-        environment_discovery.load_external_environment_entry_points()
+    (dist_info / "entry_points.txt").write_text(
+        f"[isaaclab_arena.plugins]\nexternal_test_environments = {entry_point}\n", encoding="utf-8"
+    )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(tmp_path), env.get("PYTHONPATH")]))
+    return env
 
 
-def test_external_environment_entry_point_rejects_duplicate_names(monkeypatch, clean_external_environment_registration):
-    from isaaclab_arena.environments import environment_discovery
+def test_external_plugin_environment_discovery(tmp_path):
+    source = "registration_calls = 0\n" + _REGISTER_ENVIRONMENT + "\nregistration_calls += 1\n"
+    entry_point = "external_test_environments"
+    env = _install_environment_plugin(tmp_path, entry_point, source)
+    script = """
+import gymnasium as gym
+import sys
+from isaaclab.cli import load_external_tasks
+from isaaclab_tasks.utils.task_registration import TASK_REGISTRATION_CALLBACK_KEY
+from isaaclab_arena.assets.registries import EnvironmentRegistry
+from isaaclab_arena.evaluation.arena_experiment_config_loader import _registered_environment_cfg_types
+from isaaclab_arena_environments.cli import ensure_environments_registered, import_external_environment_factory
 
-    entry_points = [
-        _FakeEntryPoint(_ExternalEnvironment.name, _ExternalEnvironment),
-        _FakeEntryPoint(_ExternalEnvironment.name, _ExternalEnvironment),
-    ]
-    monkeypatch.setattr(environment_discovery.importlib.metadata, "entry_points", lambda **_kwargs: entry_points)
-
-    with pytest.raises(RuntimeError, match="Multiple Arena environment entry points"):
-        environment_discovery.load_external_environment_entry_points()
-
-
-def test_external_environment_entry_point_rejects_registry_collision(
-    monkeypatch, clean_external_environment_registration
-):
-    from isaaclab_arena.environments import environment_discovery
-
-    EnvironmentRegistry().register(_ConflictingExternalEnvironment, _ExternalEnvironment.name)
-    _publish_external_environment(monkeypatch)
-
-    with pytest.raises(RuntimeError, match="already registered"):
-        environment_discovery.load_external_environment_entry_points()
-
-
-def test_external_environment_is_available_to_gym_discovery(monkeypatch, clean_external_environment_registration):
-    from isaaclab_tasks.utils.task_registration import TASK_REGISTRATION_CALLBACK_KEY
-
-    from isaaclab_arena.environments.isaaclab_interop import register_arena_tasks_for_discovery
-
-    _publish_external_environment(monkeypatch)
-
-    register_arena_tasks_for_discovery()
-
-    spec = gym.spec(_ExternalEnvironment.name)
-    assert spec.kwargs[TASK_REGISTRATION_CALLBACK_KEY].endswith(".environment_registration_callback")
+EnvironmentRegistry().register(object, "already_registered_local")
+load_external_tasks()
+load_external_tasks()
+assert gym.spec("already_registered_local").kwargs["_arena_rl_discovery_placeholder"]
+assert "pxr.Usd" not in sys.modules
+assert "external_test_environments" not in sys.modules
+ensure_environments_registered()
+import external_test_environments as plugin
+assert plugin.registration_calls == 1
+factory = EnvironmentRegistry().get_component_by_name("external_plugin_lift")
+cfg_type = _registered_environment_cfg_types()[factory.name]
+assert cfg_type.__name__ == "ExternalEnvironmentCfg"
+assert cfg_type().object == "dex_cube"
+spec = gym.spec(factory.name)
+assert spec.kwargs[TASK_REGISTRATION_CALLBACK_KEY].endswith(".environment_registration_callback")
+assert spec.kwargs["default_agent"] == "rsl_rl"
+assert spec.kwargs["_arena_rl_discovery_placeholder"]
+assert import_external_environment_factory("external_test_environments.ExternalEnvironment") is factory
+"""
+    result = subprocess.run(
+        [TestConstants.python_path, "-c", script], env=env, capture_output=True, text=True, timeout=120
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_external_environment_is_available_to_typed_experiments(monkeypatch, clean_external_environment_registration):
-    import isaaclab_arena.assets.registries as registries
-    from isaaclab_arena.evaluation.arena_experiment_config_loader import _registered_environment_cfg_types
-
-    _publish_external_environment(monkeypatch)
-    monkeypatch.setattr(registries, "ensure_assets_registered", lambda: None)
-    environment_cfg_types = _registered_environment_cfg_types()
-
-    assert environment_cfg_types[_ExternalEnvironment.name] is _ExternalEnvironmentCfg
+@pytest.mark.with_subprocess
+def test_external_plugin_environment_trains_through_lab_cli(tmp_path):
+    env = _install_environment_plugin(tmp_path, "external_test_environments", _REGISTER_ENVIRONMENT)
+    log_dir = tmp_path / "training"
+    result = subprocess.run(
+        [
+            TestConstants.python_path,
+            "-c",
+            "from isaaclab.cli import train; train()",
+            "--rl_library",
+            "rsl_rl",
+            "--task",
+            "external_plugin_lift",
+            "--num_envs",
+            "2",
+            "--device",
+            "cpu",
+            "--viz",
+            "none",
+            "--max_iterations",
+            "1",
+            "--rl_training_mode",
+            "agent.num_steps_per_env=4",
+            "agent.algorithm.num_mini_batches=1",
+            "agent.algorithm.num_learning_epochs=1",
+            f"agent.experiment_name={log_dir}",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert list(log_dir.glob("*/model_*.pt")), result.stdout + result.stderr

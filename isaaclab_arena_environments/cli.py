@@ -25,9 +25,6 @@ if TYPE_CHECKING:
 def ensure_environments_registered():
     """Register first-party and externally packaged Arena environments."""
     import isaaclab_arena_environments  # noqa: F401
-    from isaaclab_arena.environments.environment_discovery import load_external_environment_entry_points
-
-    load_external_environment_entry_points()
 
     ensure_assets_registered()
 

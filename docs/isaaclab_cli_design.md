@@ -45,15 +45,27 @@ Arena publishes lightweight task registrations through Lab's existing entry-poin
 arena = "isaaclab_arena.environments.isaaclab_task_registration"
 ```
 
-External packages publish typed environment factories:
+External packages use Arena's shared plugin registration:
 
 ```toml
-[project.entry-points."isaaclab_arena.environments"]
-my_environment = "my_package.environments:MyEnvironment"
+[project.entry-points."isaaclab_arena.plugins"]
+my_package_environments = "my_package.environments"
 ```
 
-The entry-point name must match the factory's `name`. Install the package in the same Python
-environment as Arena. Arena registers Gym placeholders containing `task_registration_callback`.
+The plugin module registers its factories with `@register_environment`. Entry points must name
+modules, not functions or other module attributes. One plugin can register
+multiple environments, assets, and tasks; its entry-point name need not match an environment's
+`name`. Install the package in the same Python environment as Arena.
+
+Lab loads Arena's `isaaclab.tasks` entry point, which loads the installed Arena plugins and
+registers Gym placeholders containing `task_registration_callback` for their environments.
+When plugins are installed, discovery runs in a short-lived subprocess and returns only
+environment names. This keeps standalone USD imports from the shared asset catalog out of
+the process that will launch Kit. The selected callback loads the plugins in that process
+after simulation startup. Plugin registration must therefore be repeatable across processes;
+it should declare components, not download assets or start simulation.
+This adds one catalog-import process per Lab CLI invocation with installed plugins. Built-in
+tasks take the in-process path when no plugins are installed.
 Lab invokes the selected callback before reading the full environment configuration. Arena
 constructs the environment and returns arguments remaining for Lab/Hydra. An explicit
 `--external_callback` takes precedence.
@@ -64,6 +76,6 @@ constructs the environment and returns arguments remaining for Lab/Hydra. An exp
 - Automatic registration in other RL backends, `teleop run`, zero/random agents, and export paths.
 - Complete forwarding of builder overrides and recorded-variation replay through the legacy
   argparse adapter.
-- Fresh-install, outside-repository validation of training and recording/replay workflows;
-  focused unit tests establish discovery and argument handling only.
+- Fresh-install, outside-repository validation of recording/replay workflows. The regression
+  test covers plugin discovery through one short RSL-RL training iteration and checkpoint creation.
 - An explicit `callback(argv)` contract to replace temporary `sys.argv` changes in a follow-up.

@@ -75,11 +75,10 @@ def test_arena_task_discovery_is_idempotent_and_preserves_native_tasks(monkeypat
     gym.registry.pop(arena_task, None)
     gym.registry.pop(native_task, None)
     gym.register(native_task, entry_point=lambda: None, kwargs={"native": True})
-    monkeypatch.setattr(isaaclab_interop, "ensure_environments_registered", lambda: None)
     monkeypatch.setattr(
-        isaaclab_interop.EnvironmentRegistry,
-        "get_all_keys",
-        lambda _registry: [arena_task, native_task],
+        isaaclab_interop,
+        "_get_arena_environment_names",
+        lambda: [arena_task, native_task],
     )
     try:
         isaaclab_interop.register_arena_tasks_for_discovery()

@@ -4,8 +4,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import argparse
+import importlib.metadata
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 
-from isaaclab_arena.assets.registries import EnvironmentRegistry
+from isaaclab_arena.assets.registries import ARENA_PLUGIN_ENTRY_POINT_GROUP, EnvironmentRegistry
 from isaaclab_arena.cli.isaaclab_arena_cli import (
     add_external_environments_cli_args,
     add_isaac_lab_cli_args,
@@ -54,10 +60,28 @@ def register_rl_discovery_placeholder(environment_name: str) -> None:
 
 def register_arena_tasks_for_discovery() -> None:
     """Register lightweight Gym placeholders for every installed Arena environment."""
-    ensure_environments_registered()
-    environment_registry = EnvironmentRegistry()
-    for environment_name in environment_registry.get_all_keys():
+    for environment_name in _get_arena_environment_names():
         register_rl_discovery_placeholder(environment_name)
+
+
+def _get_arena_environment_names() -> list[str]:
+    """Read plugin task names without importing their simulation dependencies into this process."""
+    # First-party factories defer runtime imports until build(). Plugins can also register
+    # assets, so loading them through the shared catalog can import standalone USD. Isolate
+    # that discovery from Kit's USD; the callback loads the catalog again after app startup.
+    import isaaclab_arena_environments  # noqa: F401
+
+    environment_names = EnvironmentRegistry().get_all_keys()
+    if not importlib.metadata.entry_points(group=ARENA_PLUGIN_ENTRY_POINT_GROUP):
+        return environment_names
+    with tempfile.TemporaryDirectory(prefix="arena-task-discovery-") as directory:
+        report_path = Path(directory) / "environments.json"
+        subprocess.run(
+            [sys.executable, "-m", "isaaclab_arena.environments.isaaclab_task_registration", str(report_path)],
+            check=True,
+        )
+        plugin_environment_names = json.loads(report_path.read_text(encoding="utf-8"))
+        return list(dict.fromkeys([*environment_names, *plugin_environment_names]))
 
 
 def _remove_rl_discovery_placeholder(environment_name: str) -> None:

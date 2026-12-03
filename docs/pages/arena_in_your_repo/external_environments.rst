@@ -42,6 +42,11 @@ able to import the module, for example because your package is installed or on `
 install your package as an :ref:`Arena plugin <arena-plugins>`, every runner and Experiment finds
 ``franka_table`` by name, without ``--external_environment_class_path``.
 
+Isaac Lab also discovers plugin environments through ``--task`` for ``train``, ``play``,
+``teleop record``, and ``teleop replay``, without ``--external_callback``. Training and playback
+require an environment with an RL task and policy configuration; the example above only
+demonstrates a step-count success condition.
+
 .. note::
 
     The example lives in the Arena source tree but is not a built-in environment, so it needs

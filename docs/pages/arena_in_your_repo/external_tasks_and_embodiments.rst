@@ -87,6 +87,12 @@ component, such as an asset, task, relation, policy, or environment. It imports 
 in entry-point name order, after its own built-in components. Each entry point must name a module;
 an entry point that names a function or another module attribute is rejected.
 
+Lab's ``isaaclab.tasks`` discovery uses the same plugins to make their environments available
+through ``--task`` in supported Lab workflows. No separate environment entry point is needed.
+For Lab discovery, a short-lived subprocess reads the environment names before simulation
+starts. The simulation process imports the plugins after startup. Registration should declare
+components without downloading assets or starting simulation, since it runs in both processes.
+
 Keep these rules in mind when writing a plugin:
 
 * Plugins can load before Isaac Sim starts, so a plugin module must import without a running
