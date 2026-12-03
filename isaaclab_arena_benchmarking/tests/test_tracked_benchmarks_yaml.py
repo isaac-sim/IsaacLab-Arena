@@ -98,6 +98,9 @@ def test_benchmark_experiment_exports_kpis(entry):
         expected_exporters = ["placement_success", "timing", "resource_usage"]
     elif entry["name"].startswith(("perf-newton-", "perf-physx-")):
         expected_exporters = ["timing", "resource_usage"]
+    elif entry["name"].endswith("-pi05-16envs"):
+        # The policy Run exports its success rate.
+        expected_exporters = ["success_rate", "timing", "resource_usage"]
     elif entry["name"].startswith("perf-"):
         # These configs do not list kpi_exporters, so they get the default.
         expected_exporters = ["timing", "resource_usage"]
