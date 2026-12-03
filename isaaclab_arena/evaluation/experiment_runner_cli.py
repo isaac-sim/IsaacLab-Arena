@@ -13,10 +13,13 @@ from isaaclab_arena.utils.hydra_overrides import assert_hydra_overrides
 _DEFAULT_EXPERIMENT_OUTPUT_BASE_DIRECTORY = "outputs"
 
 
-def _set_environment_builder_field(field_assignment: str) -> str:
-    """Return the replacement that sets an ``environment_builder`` field for every Run or for one Run.
+def _environment_builder_field_hint(field_assignment: str) -> str:
+    """Return the hint that names the overrides setting an ``environment_builder`` field for every Run or one Run.
 
-    A Run's own value beats a shared one, so the replacement also names the override for one Run.
+    A Run's own value beats a shared one, so the hint also names the override for one Run.
+
+    Args:
+        field_assignment: The field and its value, such as ``"num_envs=<count>"``.
     """
     return (
         f"set shared.environment_builder.{field_assignment} for every Run that does not set it, or"
@@ -25,18 +28,18 @@ def _set_environment_builder_field(field_assignment: str) -> str:
 
 
 _REMOVED_FLAG_REPLACEMENTS: dict[str, str] = {
-    "--num_envs": _set_environment_builder_field("num_envs=<count>"),
-    "--env_spacing": _set_environment_builder_field("env_spacing=<meters>"),
-    "--seed": _set_environment_builder_field("seed=<seed>"),
-    "--placement_seed": _set_environment_builder_field("placement_seed=<seed>"),
-    "--no_solve_relations": _set_environment_builder_field("solve_relations=false"),
-    "--resolve_on_reset": _set_environment_builder_field("resolve_on_reset=true"),
-    "--no-resolve_on_reset": _set_environment_builder_field("resolve_on_reset=false"),
-    "--disable_fabric": _set_environment_builder_field("disable_fabric=true"),
-    "--mimic": _set_environment_builder_field("mimic=true"),
-    "--presets": _set_environment_builder_field("presets=<physx|newton>"),
-    "--camera_renderer": _set_environment_builder_field("camera_renderer=<isaac_rtx|newton_warp>"),
-    "--language_instruction": _set_environment_builder_field("language_instruction=<instruction>"),
+    "--num_envs": _environment_builder_field_hint("num_envs=<count>"),
+    "--env_spacing": _environment_builder_field_hint("env_spacing=<meters>"),
+    "--seed": _environment_builder_field_hint("seed=<seed>"),
+    "--placement_seed": _environment_builder_field_hint("placement_seed=<seed>"),
+    "--no_solve_relations": _environment_builder_field_hint("solve_relations=false"),
+    "--resolve_on_reset": _environment_builder_field_hint("resolve_on_reset=true"),
+    "--no-resolve_on_reset": _environment_builder_field_hint("resolve_on_reset=false"),
+    "--disable_fabric": _environment_builder_field_hint("disable_fabric=true"),
+    "--mimic": _environment_builder_field_hint("mimic=true"),
+    "--presets": _environment_builder_field_hint("presets=<physx|newton>"),
+    "--camera_renderer": _environment_builder_field_hint("camera_renderer=<isaac_rtx|newton_warp>"),
+    "--language_instruction": _environment_builder_field_hint("language_instruction=<instruction>"),
     "--policy_type": "set runs.<name>.policy.type=<registered policy name or policy class path>",
     "--num_steps": "set runs.<name>.rollout_limit.num_steps=<steps>",
     "--num_episodes": "set runs.<name>.rollout_limit.num_episodes=<episodes>",
