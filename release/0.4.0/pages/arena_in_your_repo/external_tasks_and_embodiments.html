@@ -622,6 +622,10 @@ This task can be passed to the <code class="docutils literal notranslate"><span 
 methods are omitted here. See the
 <a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_examples/external_environments/advanced.py">complete example</a>
 for their definitions.</p>
+<p>To name the task as a subtask <code class="docutils literal notranslate"><span class="pre">kind</span></code> in an environment YAML, decorate the class with
+<code class="docutils literal notranslate"><span class="pre">&#64;register_task</span></code>, which adds it to the <code class="docutils literal notranslate"><span class="pre">TaskRegistry</span></code> under its class name, and install your
+package as an <a class="reference internal" href="#arena-plugins"><span class="std std-ref">Arena plugin</span></a>. The YAML passes its task <code class="docutils literal notranslate"><span class="pre">description</span></code> to the
+constructor as <code class="docutils literal notranslate"><span class="pre">task_description</span></code>, so the task must also accept that argument.</p>
 </section>
 <section id="defining-a-custom-embodiment">
 <h2>Defining a Custom Embodiment<a class="headerlink" href="#defining-a-custom-embodiment" title="Link to this heading">#</a></h2>
@@ -650,6 +654,38 @@ arm:</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">&#64;register_asset</span></code> decorator registers the class with the
 <code class="docutils literal notranslate"><span class="pre">AssetRegistry</span></code> under its <code class="docutils literal notranslate"><span class="pre">registry_name</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;franka_ik_soft&quot;</span></code>, so it can be fetched
 the same way as any built-in embodiment (see <a class="reference internal" href="#putting-it-all-together"><span class="std std-ref">Putting It All Together</span></a> below for an example).</p>
+</section>
+<section id="registering-your-package-as-an-arena-plugin">
+<span id="arena-plugins"></span><h2>Registering Your Package as an Arena Plugin<a class="headerlink" href="#registering-your-package-as-an-arena-plugin" title="Link to this heading">#</a></h2>
+<p>To make your custom components available to every Arena runner and tool, declare the modules that
+register them as entry points in the <code class="docutils literal notranslate"><span class="pre">isaaclab_arena.plugins</span></code> group of your package’s
+<code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[project.entry-points.</span><span class="s2">&quot;isaaclab_arena.plugins&quot;</span><span class="k">]</span>
+<span class="n">my_package_task</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_package.isaaclab_arena_environments.my_environment_with_task&quot;</span>
+</pre></div>
+</div>
+<p>Declare the entry points before you install the package with <code class="docutils literal notranslate"><span class="pre">install_package.sh</span></code>, as shown in
+<a class="reference internal" href="external_installation.html"><span class="doc">Installing IsaacLab-Arena in Your Repository</span></a>. Arena reads plugins from the metadata that the install writes, so
+putting your source folder on <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code> is not enough. If you change the entry points later,
+rebuild the image.</p>
+<p>Registration decorators such as <code class="docutils literal notranslate"><span class="pre">&#64;register_asset</span></code> run only when their module is imported. Arena’s
+runners and tools (<code class="docutils literal notranslate"><span class="pre">experiment_runner.py</span></code>, <code class="docutils literal notranslate"><span class="pre">policy_runner.py</span></code>, <code class="docutils literal notranslate"><span class="pre">environment_runner.py</span></code>, and
+the review GUI) never import your package on their own. Without a plugin, an environment YAML naming
+<code class="docutils literal notranslate"><span class="pre">franka_ik_soft</span></code> fails with <code class="docutils literal notranslate"><span class="pre">Unknown</span> <span class="pre">asset</span> <span class="pre">registry_name</span></code>, and an Experiment cannot select an
+environment that your package registers.</p>
+<p>Arena loads every installed plugin once per process, the first time it looks up a registered
+component, such as an asset, task, relation, policy, or environment. It imports the plugin modules
+in entry-point name order, after its own built-in components. Each entry point must name a module;
+an entry point that names a function or another module attribute is rejected.</p>
+<p>Keep these rules in mind when writing a plugin:</p>
+<ul class="simple">
+<li><p>Plugins can load before Isaac Sim starts, so a plugin module must import without a running
+simulation app, just like Arena’s own asset modules.</p></li>
+<li><p>If a plugin registers a name that is already taken, Arena keeps the first registration and prints
+a warning.</p></li>
+<li><p>If a plugin fails to load, Arena stops with an error whose note names the plugin. To fix this,
+repair or uninstall the broken package.</p></li>
+</ul>
 </section>
 <section id="putting-it-all-together">
 <span id="id1"></span><h2>Putting It All Together<a class="headerlink" href="#putting-it-all-together" title="Link to this heading">#</a></h2>
@@ -785,6 +821,7 @@ This is done to demonstrate how this would be done in an external codebase.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#defining-a-custom-task">Defining a Custom Task</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#defining-a-custom-embodiment">Defining a Custom Embodiment</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#registering-your-package-as-an-arena-plugin">Registering Your Package as an Arena Plugin</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#putting-it-all-together">Putting It All Together</a></li>
 </ul>
   </nav></div>

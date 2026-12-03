@@ -314,9 +314,9 @@ limits.
    * - Failure
      - Action
    * - Unknown registry entry or unavailable asset
-     - Import the external package's registration modules before loading its
-       environment. Check the registry name, asset path and asset access from
-       the runtime that runs the recorder.
+     - Install the external package as an :ref:`Arena plugin <arena-plugins>`
+       in the runtime that runs the recorder. Check the registry name, asset path
+       and asset access from that runtime.
    * - Support can move during settling
      - Use static or kinematic collision geometry. ``IsAnchor`` fixes a support
        during placement only; a support placed through relations must be a

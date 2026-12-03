@@ -839,6 +839,9 @@ with no code change. Below, <code class="docutils literal notranslate"><span cla
 </div>
 <p>Graph specs may also declare <code class="docutils literal notranslate"><span class="pre">default_physics_backend</span></code> and <code class="docutils literal notranslate"><span class="pre">env_cfg_override</span></code>;
 see <a class="reference internal" href="env_cfg_override.html"><span class="doc">Graph YAML env_cfg_override</span></a> and <a class="reference internal" href="physics_backend_selection.html"><span class="doc">Physics backend selection</span></a>.</p>
+<p><strong>Assets from your own package.</strong> A spec can name only registered assets, tasks, and relations.
+To name ones that your own package registers, install the package as an
+<a class="reference internal" href="../../arena_in_your_repo/external_tasks_and_embodiments.html#arena-plugins"><span class="std std-ref">Arena plugin</span></a>. The YAML needs no extra keys.</p>
 </section>
 <section id="same-key-different-behavior">
 <h3>Same key, different behavior<a class="headerlink" href="#same-key-different-behavior" title="Link to this heading">#</a></h3>
