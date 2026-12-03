@@ -563,9 +563,6 @@ def test_builder_env_cfg_override_merges_experiment_defaults_and_round_trips(tmp
 
 
 def _test_builder_env_cfg_override_applies_after_environment_callback(simulation_app, environment_type):
-    import sys
-    from unittest.mock import patch
-
     from isaaclab.envs.mdp import time_out
 
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
@@ -595,12 +592,7 @@ def _test_builder_env_cfg_override_applies_after_environment_callback(simulation
     )
     # Placement replay and variations are exercised elsewhere; this checks final config construction.
     run.variations = {}
-    argv = ["experiment_runner.py"]
-    if environment_type == "graph":
-        argv.extend(["--env_spec", run.environment.env_spec_path])
-    # Isolate the graph parser from pytest's arguments without invoking an exit path.
-    with patch.object(sys, "argv", argv):
-        builder = build_arena_builder_from_run_cfg(run)
+    builder = build_arena_builder_from_run_cfg(run)
     env_cfg, _ = builder.build_env_cfg()
     assert env_cfg.episode_length_s == 1.0
     assert env_cfg.sim.physics.max_position_iteration_count == 16
