@@ -178,6 +178,28 @@ def test_experiment_runner_rejects_removed_flags_with_their_replacement(
     assert expected_replacement_line in result.stderr
 
 
+def test_experiment_runner_reports_removed_flags_and_other_unrecognized_arguments_in_one_error():
+    """List the other unrecognized arguments after the removed flags, without the values of the removed flags."""
+    result = _run_experiment_runner_that_exits_before_startup([
+        "--num_envs",
+        "8",
+        "--mimic",
+        "stray",
+        "--headles",
+        "runs.smoke.environment.type=cube_goal_pose",
+        "runs.smoke.policy.type=zero_action",
+    ])
+
+    assert result.returncode == 2
+    error_lines = result.stderr.splitlines()
+    removed_flags_line_index = error_lines.index(
+        "experiment_runner.py: error: The Experiment Runner does not take these flags:"
+    )
+    assert error_lines[removed_flags_line_index + 1].startswith("  --num_envs: set shared.environment_builder.num_envs")
+    assert error_lines[removed_flags_line_index + 2].startswith("  --mimic: set shared.environment_builder.mimic=true")
+    assert error_lines[removed_flags_line_index + 3] == "Unrecognized arguments: stray --headles"
+
+
 def test_experiment_runner_help_lists_no_environment_builder_flags():
     """List the runner's own flags and the AppLauncher flags, but none of the shared Arena parser's builder flags."""
     result = _run_experiment_runner_that_exits_before_startup(["--help"])

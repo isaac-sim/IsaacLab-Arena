@@ -8,7 +8,7 @@ from pathlib import Path
 
 from isaaclab.app import AppLauncher
 
-from isaaclab_arena.utils.hydra_overrides import assert_hydra_overrides
+from isaaclab_arena.utils.hydra_overrides import find_non_hydra_overrides
 
 _DEFAULT_EXPERIMENT_OUTPUT_BASE_DIRECTORY = "outputs"
 
@@ -58,6 +58,16 @@ _REMOVED_FLAG_REPLACEMENTS: dict[str, str] = {
 }
 """Flags of policy_runner.py and of the shared Arena parser that the Experiment Runner rejects, each mapped to the
 text that names its replacement."""
+
+_REMOVED_FLAGS_WITHOUT_VALUE = frozenset({
+    "--no_solve_relations",
+    "--resolve_on_reset",
+    "--no-resolve_on_reset",
+    "--disable_fabric",
+    "--mimic",
+    "--distributed",
+})
+"""Flags of _REMOVED_FLAG_REPLACEMENTS that take no value. Each other removed flag takes one, as in ``--num_envs 8``."""
 
 
 def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
@@ -157,21 +167,59 @@ def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _reject_removed_flags(arguments: list[str], parser: argparse.ArgumentParser) -> None:
-    """Exit with a parser error that names the replacement of each removed flag in ``arguments``.
+def _split_removed_flags(arguments: list[str]) -> tuple[list[str], list[str]]:
+    """Separate the removed flags from the other arguments the parser did not recognize.
+
+    The value of a removed flag, such as ``8`` in ``--num_envs 8``, goes with the flag.
+
+    Args:
+        arguments: Arguments the parser did not recognize, such as ``["--num_envs", "8", "runs.a.policy.type=x"]``.
+
+    Returns:
+        The removed flags without their values, each once in order of first use, and the other arguments.
+    """
+    removed_flags: list[str] = []
+    other_arguments: list[str] = []
+    argument_index = 0
+    while argument_index < len(arguments):
+        argument = arguments[argument_index]
+        argument_index += 1
+        flag, equals_sign, _ = argument.partition("=")
+        if flag not in _REMOVED_FLAG_REPLACEMENTS:
+            other_arguments.append(argument)
+            continue
+        if flag not in removed_flags:
+            removed_flags.append(flag)
+        value_follows_flag = (
+            flag not in _REMOVED_FLAGS_WITHOUT_VALUE
+            and not equals_sign
+            and argument_index < len(arguments)
+            and not arguments[argument_index].startswith("--")
+        )
+        if value_follows_flag:
+            argument_index += 1
+    return removed_flags, other_arguments
+
+
+def _reject_unrecognized_arguments(arguments: list[str], parser: argparse.ArgumentParser) -> None:
+    """Exit with one parser error when any of the arguments is not a Hydra override.
+
+    The error names the replacement of each removed flag, then lists the other arguments that are not Hydra overrides.
 
     Args:
         arguments: Arguments the parser did not recognize, such as ``["--num_envs", "8"]`` or ``["--num_envs=8"]``.
         parser: The parser the arguments came from; used to format the error.
     """
-    removed_flags = []
-    for argument in arguments:
-        flag = argument.split("=", 1)[0]
-        if flag in _REMOVED_FLAG_REPLACEMENTS and flag not in removed_flags:
-            removed_flags.append(flag)
+    removed_flags, other_arguments = _split_removed_flags(arguments)
+    unrecognized_arguments = find_non_hydra_overrides(other_arguments)
+    error_sections = []
     if removed_flags:
         replacement_lines = [f"  {flag}: {_REMOVED_FLAG_REPLACEMENTS[flag]}" for flag in removed_flags]
-        parser.error("The Experiment Runner does not take these flags:\n" + "\n".join(replacement_lines))
+        error_sections.append("The Experiment Runner does not take these flags:\n" + "\n".join(replacement_lines))
+    if unrecognized_arguments:
+        error_sections.append(f"Unrecognized arguments: {' '.join(unrecognized_arguments)}")
+    if error_sections:
+        parser.error("\n".join(error_sections))
 
 
 def parse_experiment_runner_args(argv: list[str] | None = None) -> tuple[argparse.Namespace, list[str]]:
@@ -190,6 +238,5 @@ def parse_experiment_runner_args(argv: list[str] | None = None) -> tuple[argpars
     AppLauncher.add_app_launcher_args(parser)
     add_experiment_runner_arguments(parser)
     args_cli, experiment_overrides = parser.parse_known_args(argv)
-    _reject_removed_flags(experiment_overrides, parser)
-    assert_hydra_overrides(experiment_overrides, parser)
+    _reject_unrecognized_arguments(experiment_overrides, parser)
     return args_cli, experiment_overrides
