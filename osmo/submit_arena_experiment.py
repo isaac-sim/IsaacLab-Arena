@@ -34,8 +34,9 @@ from osmo.workflows.policy_server_workflow import (
 from osmo.workflows.workflow import WorkflowCfg, WorkflowSubmissionResult
 
 SUBMISSION_CONFIG_NAME = "osmo_arena_experiment_submission"
-# A dry-run submits nothing, so each tunnel points at this placeholder followed by the Run name.
-DRY_RUN_POLICY_SERVER_WORKFLOW_ID_PREFIX = "dry-run-server-workflow-id"
+# Before the server workflows are submitted, and on a dry-run, which submits nothing, each tunnel points at this
+# placeholder followed by the Run index. Unlike a Run name, the index is always a valid workflow ID.
+PLACEHOLDER_POLICY_SERVER_WORKFLOW_ID_PREFIX = "dry-run-server-workflow-id"
 
 
 @dataclass
@@ -62,8 +63,9 @@ def submit_arena_experiment(
     """Build and submit the OSMO workflows described by ``submission_cfg``.
 
     First submits one server workflow for each Run whose policy server runs in its own workflow, such as DreamZero's,
-    then the Experiment workflow, whose Experiment Runner tasks tunnel to those servers. When a later submission
-    fails or times out, prints the command that cancels each server workflow already submitted.
+    then the Experiment workflow, whose Experiment Runner tasks tunnel to those servers. The Experiment workflow is
+    rendered once before any submission, so a setting it rejects leaves no server workflow queued. When a later
+    submission fails or times out, prints the command that cancels each server workflow already submitted.
 
     Args:
         submission_cfg: Composed Experiment and OSMO configuration.
@@ -77,6 +79,12 @@ def submit_arena_experiment(
     policy_server_workflows_by_run_name = create_policy_server_workflows(
         submission_cfg.experiment_cfg, submission_cfg.osmo, submission_cfg.policy_server_osmo
     )
+    placeholder_policy_server_tunnels_by_run_name = _create_placeholder_policy_server_tunnels(
+        submission_cfg.experiment_cfg, policy_server_workflows_by_run_name
+    )
+    # Fails before any submission on a setting the Experiment workflow rejects, such as a short osmo.exec_timeout.
+    _create_experiment_workflow(submission_cfg, placeholder_policy_server_tunnels_by_run_name).render_yaml()
+
     policy_server_tunnels_by_run_name: dict[str, PolicyServerTunnel] = {}
     experiment_workflow_submitted = False
     try:
@@ -84,22 +92,50 @@ def submit_arena_experiment(
             policy_server_result = _submit_policy_server_workflow(policy_server_workflow, timeout_s)
             if policy_server_result.returncode != 0:
                 return policy_server_result
-            policy_server_tunnels_by_run_name[run_name] = PolicyServerTunnel(
-                server_workflow_id=_policy_server_workflow_id(run_name, policy_server_workflow, policy_server_result),
-                server_task_name=policy_server_workflow.server_task.task_name,
-            )
-        experiment_workflow = ArenaExperimentWorkflow(
-            workflow_cfg=submission_cfg.osmo,
-            experiment_cfg=submission_cfg.experiment_cfg,
-            task_cfg=submission_cfg.experiment_runner,
-            policy_server_tunnels_by_run_name=policy_server_tunnels_by_run_name,
-        )
+            if submission_cfg.osmo.dry_run:
+                policy_server_tunnels_by_run_name[run_name] = placeholder_policy_server_tunnels_by_run_name[run_name]
+            else:
+                policy_server_tunnels_by_run_name[run_name] = PolicyServerTunnel(
+                    server_workflow_id=_submitted_policy_server_workflow_id(
+                        run_name, policy_server_workflow, policy_server_result
+                    ),
+                    server_task_name=policy_server_workflow.server_task.task_name,
+                )
+        experiment_workflow = _create_experiment_workflow(submission_cfg, policy_server_tunnels_by_run_name)
         experiment_result = experiment_workflow.submit_workflow(timeout_s=timeout_s)
         experiment_workflow_submitted = experiment_result.returncode == 0
         return experiment_result
     finally:
         if not experiment_workflow_submitted and not submission_cfg.osmo.dry_run:
             _print_policy_server_cancel_commands(policy_server_tunnels_by_run_name)
+
+
+def _create_experiment_workflow(
+    submission_cfg: ArenaExperimentSubmissionCfg, policy_server_tunnels_by_run_name: dict[str, PolicyServerTunnel]
+) -> ArenaExperimentWorkflow:
+    """Create the Experiment workflow whose Runs tunnel to the given policy server workflows."""
+    return ArenaExperimentWorkflow(
+        workflow_cfg=submission_cfg.osmo,
+        experiment_cfg=submission_cfg.experiment_cfg,
+        task_cfg=submission_cfg.experiment_runner,
+        policy_server_tunnels_by_run_name=policy_server_tunnels_by_run_name,
+    )
+
+
+def _create_placeholder_policy_server_tunnels(
+    experiment_cfg: ArenaExperimentCfg, policy_server_workflows_by_run_name: dict[str, PolicyServerWorkflow]
+) -> dict[str, PolicyServerTunnel]:
+    """Return a tunnel to a placeholder workflow ID for each Run with a server workflow, by Run name."""
+    placeholder_policy_server_tunnels_by_run_name: dict[str, PolicyServerTunnel] = {}
+    for run_index, run_name in enumerate(experiment_cfg.runs):
+        policy_server_workflow = policy_server_workflows_by_run_name.get(run_name)
+        if policy_server_workflow is None:
+            continue
+        placeholder_policy_server_tunnels_by_run_name[run_name] = PolicyServerTunnel(
+            server_workflow_id=f"{PLACEHOLDER_POLICY_SERVER_WORKFLOW_ID_PREFIX}-{run_index}",
+            server_task_name=policy_server_workflow.server_task.task_name,
+        )
+    return placeholder_policy_server_tunnels_by_run_name
 
 
 def _submit_policy_server_workflow(
@@ -116,12 +152,10 @@ def _submit_policy_server_workflow(
         raise
 
 
-def _policy_server_workflow_id(
+def _submitted_policy_server_workflow_id(
     run_name: str, policy_server_workflow: PolicyServerWorkflow, policy_server_result: WorkflowSubmissionResult
 ) -> str:
-    """Return the submitted server workflow's ID, or a placeholder on a dry-run."""
-    if policy_server_workflow.workflow_cfg.dry_run:
-        return f"{DRY_RUN_POLICY_SERVER_WORKFLOW_ID_PREFIX}-{run_name}"
+    """Return the ID of a server workflow that was submitted to OSMO."""
     assert policy_server_result.workflow_id, (
         f"Could not parse the ID of policy server workflow '{policy_server_workflow.workflow_cfg.workflow_name}' from"
         " the submit output. It may have been submitted anyway; check `osmo workflow list` and cancel it."

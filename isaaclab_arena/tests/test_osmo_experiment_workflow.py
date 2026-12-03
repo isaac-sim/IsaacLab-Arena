@@ -182,6 +182,25 @@ def _dreamzero_experiment_cfg() -> ArenaExperimentCfg:
     )
 
 
+def _local_and_dreamzero_experiment_cfg(dreamzero_run_name: str) -> ArenaExperimentCfg:
+    """Return an Experiment with a zero-action Run, then a DreamZero Run named ``dreamzero_run_name``."""
+    return ArenaExperimentCfg(
+        runs={
+            "local": ArenaRunCfg(
+                name="local",
+                environment=PickAndPlaceMapleTableEnvironmentCfg(),
+                policy=ZeroActionPolicyCfg(),
+            ),
+            dreamzero_run_name: ArenaRunCfg(
+                name=dreamzero_run_name,
+                environment=PickAndPlaceMapleTableEnvironmentCfg(),
+                policy=DreamZeroRemotePolicyConfig(),
+            ),
+        },
+        name=EXPERIMENT_NAME,
+    )
+
+
 def _fake_osmo_submit_stdout(workflow_id: str) -> str:
     return FAKE_OSMO_SUBMIT_STDOUT.replace("arena-kpi-run-7", workflow_id)
 
@@ -1593,13 +1612,56 @@ def test_dreamzero_dry_run_renders_a_server_workflow_and_a_tunnelled_experiment_
     (experiment_runner_task,) = _workflow_tasks(experiment_workflow)
     assert experiment_runner_task["credentials"]["osmo-token"] == {"OSMO_LOGIN_YAML_B64": "login_yaml_b64"}
     run_script = _task_file(experiment_runner_task, "/tmp/entry.sh")["contents"]
-    placeholder_server_workflow_id = f"dry-run-server-workflow-id-{DREAMZERO_RUN_NAME}"
+    placeholder_server_workflow_id = "dry-run-server-workflow-id-0"
     assert f"osmo workflow port-forward {placeholder_server_workflow_id} policy-server --port 8000" in run_script
     assert f"osmo workflow cancel {placeholder_server_workflow_id} " in run_script
     served_policy = _embedded_experiment(experiment_runner_task)["runs"][DREAMZERO_RUN_NAME]["policy"]
     assert served_policy["remote_host"] == "localhost"
     assert served_policy["remote_port"] == POLICY_SERVER_PORT
     assert served_policy["initial_connect_wait_s"] == 3600
+
+
+def test_dry_run_names_the_placeholder_server_workflow_id_after_the_run_index(capsys):
+    """A Run name may hold characters that a workflow ID cannot, so the placeholder ID uses the Run index."""
+    submission_cfg = ArenaExperimentSubmissionCfg(
+        experiment_cfg=_local_and_dreamzero_experiment_cfg("dreamzero run"), osmo=WorkflowCfg(dry_run=True)
+    )
+
+    assert submit_arena_experiment(submission_cfg).returncode == 0
+
+    _, experiment_workflow = _rendered_workflows(capsys.readouterr().out)
+    (dreamzero_experiment_runner_task,) = _workflow_tasks(experiment_workflow, group_index=1)
+    run_script = _task_file(dreamzero_experiment_runner_task, "/tmp/entry.sh")["contents"]
+    assert "osmo workflow port-forward dry-run-server-workflow-id-1 policy-server --port 8000" in run_script
+
+
+@pytest.mark.parametrize(
+    ("dreamzero_run_name", "exec_timeout", "expected_error"),
+    [
+        pytest.param("dreamzero", "30m", "must exceed", id="short_exec_timeout"),
+        pytest.param("dreamzero/first", "1d", "must be one safe path component", id="unsafe_run_name"),
+    ],
+)
+def test_experiment_workflow_rejection_submits_no_server_workflow(
+    monkeypatch, dreamzero_run_name, exec_timeout, expected_error
+):
+    """A setting that the Experiment workflow rejects stops the submission before any server workflow is queued."""
+    submitted_commands = []
+
+    def fake_submit(command, **kwargs):
+        submitted_commands.append(command)
+        return SimpleNamespace(returncode=0, stdout=_fake_osmo_submit_stdout(f"submitted-{len(submitted_commands)}"))
+
+    _patch_osmo_workflow_submit(monkeypatch, fake_submit)
+    submission_cfg = ArenaExperimentSubmissionCfg(
+        experiment_cfg=_local_and_dreamzero_experiment_cfg(dreamzero_run_name),
+        osmo=WorkflowCfg(exec_timeout=exec_timeout),
+    )
+
+    with pytest.raises(AssertionError, match=expected_error):
+        submit_arena_experiment(submission_cfg)
+
+    assert submitted_commands == []
 
 
 def test_policy_server_overrides_and_experiment_settings_reach_each_server_workflow(monkeypatch):
