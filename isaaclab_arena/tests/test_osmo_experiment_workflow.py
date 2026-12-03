@@ -56,6 +56,7 @@ from osmo.tasks.flux_server_task import FluxServerTask, FluxServerTaskCfg
 from osmo.tasks.gr00t_server_task import Gr00tServerTask, Gr00tServerTaskCfg
 from osmo.tasks.pi0_server_task import Pi0ServerTask, Pi0ServerTaskCfg
 from osmo.tasks.policy_server_task import PolicyServerSubmissionCfg
+from osmo.tasks.policy_server_tunnel import PolicyServerTunnel
 from osmo.workflows.arena_experiment_workflow import EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS, ArenaExperimentWorkflow
 from osmo.workflows.dreamzero_split_workflows import DreamZeroEvaluationTaskCfg, DreamZeroEvaluationWorkflow
 from osmo.workflows.workflow import WorkflowCfg, osmo_duration_to_seconds
@@ -332,6 +333,11 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert experiment_runner_command.endswith("exit 0\n")
     assert "policy_runner.py" not in experiment_runner_command
     assert "runs." not in experiment_runner_command
+    # A co-scheduled server is reached directly, so the task neither tunnels nor needs the OSMO login.
+    assert "port-forward" not in experiment_runner_command
+    assert "trap " not in experiment_runner_command
+    for run_group in groups[:3]:
+        assert run_group["tasks"][0]["credentials"] == {}
 
     assert first_tasks[0]["outputs"] == []
     assert second_tasks[0]["outputs"] == []
@@ -819,6 +825,116 @@ def test_experiment_runner_without_timeout_runs_unbounded():
 
     assert "timeout" not in experiment_runner_command
     assert "if isaaclab.sh -p" in experiment_runner_command
+
+
+def _tunnelled_experiment_runner_task(
+    timeout_seconds: int | None = 3600, server_task_name: str = "policy-server"
+) -> ExperimentRunnerTask:
+    return ExperimentRunnerTask(
+        task_cfg=ExperimentRunnerTaskCfg(),
+        experiment_cfg=_zero_action_experiment_cfg(),
+        lead=True,
+        task_name="experiment-runner",
+        timeout_seconds=timeout_seconds,
+        policy_server_tunnel=PolicyServerTunnel(
+            server_workflow_id="server-workflow-7", server_task_name=server_task_name
+        ),
+    )
+
+
+def test_tunnelled_experiment_runner_logs_in_tunnels_and_cancels_the_server_workflow():
+    """Render the OSMO login credential, the port-forward to the server task, and the cancel on exit."""
+    task_dict = _tunnelled_experiment_runner_task().create_task_dict()
+    run_script = _task_file(task_dict, "/tmp/entry.sh")["contents"]
+
+    assert task_dict["credentials"]["osmo-token"] == {"OSMO_LOGIN_YAML_B64": "login_yaml_b64"}
+    assert "osmo workflow port-forward server-workflow-7 policy-server --port 8000 || true" in run_script
+    assert run_script.startswith("# Record the application result without failing the OSMO task")
+    assert "trap 'timeout 60 osmo workflow cancel server-workflow-7 " in run_script
+    assert "if run_experiment_runner_through_tunnel; then" in run_script
+    assert "set -e" not in run_script
+    assert run_script.endswith("exit 0\n")
+
+
+def test_tunnelled_experiment_runner_quotes_the_server_task_name():
+    """Quote the server task name in the port-forward command."""
+    run_script = _tunnelled_experiment_runner_task(server_task_name="custom-server; false")._get_run_script()
+
+    assert "port-forward server-workflow-7 'custom-server; false' --port" in run_script
+
+
+def test_policy_server_tunnel_rejects_an_unsafe_server_workflow_id():
+    """Reject a workflow ID that could end the quoting of the exit trap or inject a command."""
+    with pytest.raises(AssertionError, match="Invalid OSMO workflow ID"):
+        PolicyServerTunnel(server_workflow_id="id'; rm -rf /", server_task_name="policy-server")
+
+
+def test_tunnelled_experiment_runner_counts_the_tunnel_wait_against_its_time_budget():
+    """Start the budget before the tunnel wait and give the Experiment Runner only the remaining time."""
+    run_script = _tunnelled_experiment_runner_task(timeout_seconds=3600)._get_run_script()
+
+    deadline_line = "experiment_runner_deadline_seconds=$(( $(date +%s) + 3600 ))"
+    assert deadline_line in run_script
+    assert run_script.index(deadline_line) < run_script.index(
+        'start_policy_server_tunnel "$experiment_runner_deadline_seconds"'
+    )
+    assert 'timeout --kill-after=60 "$experiment_runner_remaining_seconds" isaaclab.sh -p' in run_script
+    assert "return 124" in run_script
+
+
+def test_tunnelled_experiment_runner_without_time_budget_runs_unbounded():
+    """Without a time budget, the tunnel wait has no deadline and the Experiment Runner no timeout."""
+    run_script = _tunnelled_experiment_runner_task(timeout_seconds=None)._get_run_script()
+
+    assert "experiment_runner_deadline_seconds" not in run_script
+    assert "timeout --kill-after" not in run_script
+    assert "  start_policy_server_tunnel || return\n  isaaclab.sh -p" in run_script
+
+
+@pytest.mark.parametrize("osmo_login_yaml_b64", ["", "not base64!"])
+def test_tunnelled_experiment_runner_records_a_failed_run_when_the_osmo_login_fails(tmp_path, osmo_login_yaml_b64):
+    """A failed OSMO login fails the Run without starting the Experiment Runner, writes the result and cancels.
+
+    The cancel needs the login, so the task also prints the command that cancels the server workflow by hand.
+    """
+    stub_bin_directory = tmp_path / "bin"
+    stub_bin_directory.mkdir()
+    command_log_path = tmp_path / "commands.log"
+    # The pkill stub keeps the exit trap away from port-forward processes outside this test.
+    for stub_name in ("osmo", "isaaclab.sh", "pkill"):
+        stub_path = stub_bin_directory / stub_name
+        stub_path.write_text(f'#!/bin/bash\necho "{stub_name} $*" >> {command_log_path}\nexit 0\n')
+        stub_path.chmod(0o755)
+    output_directory = tmp_path / "output"
+    output_directory.mkdir()
+    # OSMO runs the script from a file, so its text is not on the command line the exit trap's pkill matches.
+    entry_script_path = tmp_path / "entry.sh"
+    entry_script_path.write_text(
+        _tunnelled_experiment_runner_task()._get_run_script().replace(OSMO_TASK_OUTPUT_DIR, str(output_directory))
+    )
+    subprocess_environment = {
+        "PATH": f"{stub_bin_directory}:{os.environ['PATH']}",
+        "HOME": str(tmp_path / "home"),
+        "OSMO_LOGIN_YAML_B64": osmo_login_yaml_b64,
+    }
+
+    entry_script_result = subprocess.run(
+        ["bash", str(entry_script_path)],
+        env=subprocess_environment,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    run_execution_report, _, _ = load_experiment_runner_result(output_directory, "baseline")
+    assert run_execution_report.status is RunStatus.FAILED
+    assert run_execution_report.process_exit_code == 1
+    command_log = command_log_path.read_text()
+    assert "isaaclab.sh" not in command_log
+    assert "osmo workflow cancel server-workflow-7" in command_log
+    assert "pkill -f workflow port-forward" in command_log
+    assert "Cancel it with: osmo workflow cancel server-workflow-7" in entry_script_result.stderr
 
 
 def test_experiment_runner_timeout_ends_before_osmo_exec_timeout():
