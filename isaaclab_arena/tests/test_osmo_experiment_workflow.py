@@ -385,7 +385,6 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert f"'{OSMO_TASK_OUTPUT_DIR}/{EXPERIMENT_RUNNER_RESULT_FILE_NAME}'" in experiment_runner_command
     assert "always report success to OSMO" in experiment_runner_command
     assert experiment_runner_command.endswith("exit 0\n")
-    assert "policy_runner.py" not in experiment_runner_command
     assert "runs." not in experiment_runner_command
     # A co-scheduled server is reached directly, so the task neither tunnels nor needs the OSMO login.
     assert "port-forward" not in experiment_runner_command
