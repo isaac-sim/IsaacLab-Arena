@@ -3,18 +3,22 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Round-trip tests for RSL-RL: train a policy then evaluate it with the policy runner."""
+"""Round-trip tests for RSL-RL: train a policy then evaluate it with the Experiment Runner."""
 
 import glob
 import os
 import time
+import yaml
+from pathlib import Path
 
 import pytest
 
+from isaaclab_arena.tests.test_experiment_runner import read_run_statuses, run_experiment_runner
 from isaaclab_arena.tests.utils.constants import TestConstants
 from isaaclab_arena.tests.utils.subprocess import run_subprocess
 
 NUM_STEPS = 2
+EVALUATION_RUN_NAME = "rsl_rl_evaluation"
 
 
 def run_rl_train(
@@ -61,28 +65,48 @@ def run_rl_train(
     return max(checkpoints, key=os.path.getmtime)
 
 
-def run_policy_runner(checkpoint_path: str, example_environment: str, embodiment: str, object_name: str) -> None:
-    args = [
-        TestConstants.python_path,
-        f"{TestConstants.evaluation_dir}/policy_runner.py",
-        "--policy_type",
-        "rsl_rl",
-        "--checkpoint_path",
-        checkpoint_path,
-        "--num_steps",
-        str(NUM_STEPS),
-        example_environment,
-        "--embodiment",
-        embodiment,
-        "--object",
-        object_name,
-    ]
-    run_subprocess(args)
+def evaluate_with_experiment_runner(
+    checkpoint_path: str,
+    environment_type: str,
+    embodiment: str,
+    object_name: str,
+    experiment_directory: Path,
+) -> dict[str, str]:
+    """Evaluate an RSL-RL checkpoint in one Experiment Runner Run.
+
+    Args:
+        checkpoint_path: Path to the RSL-RL checkpoint the Run's policy loads.
+        environment_type: Registered environment name, set as the Run's ``environment.type``.
+        embodiment: Registered embodiment name, set as the Run's ``environment.embodiment``.
+        object_name: Registered object name, set as the Run's ``environment.object``.
+        experiment_directory: Directory for the Experiment YAML file and the Experiment output.
+
+    Returns:
+        Each Run's status, keyed by Run name.
+    """
+    # Write the Run to a YAML file, so the checkpoint path needs no quoting as an override value.
+    experiment_config = {
+        "runs": {
+            EVALUATION_RUN_NAME: {
+                "environment": {"type": environment_type, "embodiment": embodiment, "object": object_name},
+                "policy": {"type": "rsl_rl", "checkpoint_path": checkpoint_path},
+                "rollout_limit": {"num_steps": NUM_STEPS},
+            },
+        }
+    }
+    experiment_config_path = experiment_directory / "rsl_rl_evaluation.yaml"
+    experiment_config_path.write_text(yaml.safe_dump(experiment_config, sort_keys=False), encoding="utf-8")
+    experiment_output_directory = experiment_directory / "output"
+    run_experiment_runner(
+        str(experiment_config_path),
+        extra_args=["--experiment_output_directory", str(experiment_output_directory)],
+    )
+    return read_run_statuses(experiment_output_directory)
 
 
 # TODO(xinjie.yao, 2026.04.01): Add a test case for num_episodes once it's enabled
 @pytest.mark.with_subprocess
-def test_rl_train_and_eval_lift_object(monkeypatch):
+def test_rl_train_and_eval_lift_object(monkeypatch, tmp_path):
     # Kit forks during startup; avoid OpenBLAS worker teardown racing with those forks.
     monkeypatch.setenv("OPENBLAS_NUM_THREADS", "1")
 
@@ -91,9 +115,11 @@ def test_rl_train_and_eval_lift_object(monkeypatch):
         embodiment="franka_ik",
         object_name="dex_cube",
     )
-    run_policy_runner(
+    run_statuses = evaluate_with_experiment_runner(
         checkpoint_path=checkpoint_path,
-        example_environment="lift_object",
+        environment_type="lift_object",
         embodiment="franka_ik",
         object_name="dex_cube",
+        experiment_directory=tmp_path,
     )
+    assert run_statuses == {EVALUATION_RUN_NAME: "completed"}
