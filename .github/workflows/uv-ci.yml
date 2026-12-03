@@ -46,6 +46,13 @@ jobs:
               - 'submodules/IsaacLab/**'
               - 'submodules/Isaac-GR00T'
               - 'submodules/Isaac-GR00T/**'
+              - 'isaaclab_arena/hydra/**'
+              - 'isaaclab_arena/evaluation/arena_experiment_config_loader.py'
+              - 'isaaclab_arena/evaluation/experiment_runner*.py'
+              - 'isaaclab_arena/tests/test_untyped_experiment.py'
+              - 'isaaclab_arena/tests/test_experiment_hydra.py'
+              - 'tools/check_dependency_versions.py'
+              - 'tools/test_check_dependency_versions.py'
 
   uv_test:
     name: Run tests (native uv, source)
@@ -53,7 +60,7 @@ jobs:
     timeout-minutes: 120
     needs: [uv_changes]
     # Runs nightly, on push to main, and on manual dispatch; on pull requests
-    # only when the PR touches the uv-managed dependency files or this workflow.
+    # when dependency metadata, Experiment configuration code/tests, or this workflow changes.
     # The !cancelled() guard keeps the job alive when uv_changes is skipped on
     # non-PR events.
     if: >-
@@ -134,6 +141,7 @@ jobs:
         name: Validate uv lock
         run: |
           uv python install 3.12
+          uv run --no-project --with packaging==26.0 python -m unittest discover -s tools -p test_check_dependency_versions.py
           uv lock --check --no-python-downloads
 
       # Out-of-source packaging check: validates the lockfile via the
@@ -150,6 +158,11 @@ jobs:
       # In-source full environment: sync the locked deps and run the sim suite.
       - name: Sync the locked environment
         run: uv sync --group gr00t-client --extra dev
+
+      - name: Check dependency versions and native Experiment overrides
+        run: |
+          .venv/bin/python tools/check_dependency_versions.py
+          .venv/bin/python -m pytest -q isaaclab_arena/tests/test_untyped_experiment.py
 
       - name: Run in-process Newton tests without cameras
         shell: bash
