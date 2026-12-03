@@ -617,7 +617,10 @@ runs:
 
 @pytest.mark.with_subprocess
 def test_experiment_runner_runs_with_different_env_counts(tmp_path):
-    """Run two Runs with different num_envs in one Experiment Runner process."""
+    """Run two Runs with different num_envs in one Experiment Runner process.
+
+    Each Run also adds a different extra object to the GR1 environment.
+    """
     experiment_config_path = tmp_path / "experiment.yaml"
     experiment_config_path.write_text(
         f"""
@@ -626,6 +629,7 @@ runs:
     environment:
       type: gr1_open_microwave
       embodiment: gr1_joint
+      object: cracker_box
     policy:
       type: zero_action
     rollout_limit:
@@ -634,6 +638,7 @@ runs:
     environment:
       type: gr1_open_microwave
       embodiment: gr1_pink
+      object: tomato_soup_can
     environment_builder:
       num_envs: 2
     policy:
@@ -652,6 +657,36 @@ runs:
 
     run_statuses = read_run_statuses(experiment_output_directory)
     assert run_statuses == {"single_env_joint": "completed", "multi_env_pink": "completed"}
+
+
+@pytest.mark.with_subprocess
+def test_experiment_runner_replays_a_recorded_episode(tmp_path):
+    """Replay a recorded GR1 episode for its full length.
+
+    The Run sets no rollout limit, so the replay policy's episode length sets the number of steps.
+    """
+    run_name = "replay_gr1_open_microwave"
+    experiment_config = {
+        "runs": {
+            run_name: {
+                "environment": {"type": "gr1_open_microwave", "embodiment": "gr1_pink"},
+                "policy": {
+                    "type": "replay",
+                    "replay_file_path": f"{TestConstants.test_data_dir}/test_demo_gr1_open_microwave.hdf5",
+                },
+            },
+        }
+    }
+    experiment_config_path = tmp_path / "replay_experiment.yaml"
+    experiment_config_path.write_text(yaml.safe_dump(experiment_config, sort_keys=False), encoding="utf-8")
+    experiment_output_directory = tmp_path / "output"
+
+    run_experiment_runner(
+        str(experiment_config_path),
+        extra_args=["--experiment_output_directory", str(experiment_output_directory)],
+    )
+
+    assert read_run_statuses(experiment_output_directory) == {run_name: "completed"}
 
 
 @pytest.mark.with_subprocess
