@@ -64,10 +64,8 @@ For example, to train with relu activation and a higher learning rate:
 Resuming from a Checkpoint
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-To resume training from a previously saved checkpoint, use the ``--resume`` flag
-together with ``--load_run`` (run folder name) and ``--checkpoint`` (model filename).
-Both arguments are optional — when omitted, the most recent run and latest checkpoint
-are used automatically.
+To resume training, use ``--checkpoint latest`` to load the latest checkpoint from the
+most recent compatible run of the same task in the experiment's log directory.
 
 .. code-block:: bash
 
@@ -77,14 +75,17 @@ are used automatically.
      --task lift_object \
      --rl_training_mode \
      --num_envs 4096 \
-     --max_iterations 4000 \
-     --resume \
-     --load_run <timestamp> \
-     --checkpoint model_1999.pt
+     --max_iterations 2000 \
+     --checkpoint latest
 
-Replace ``<timestamp>`` with the run folder name under ``logs/rsl_rl/generic_experiment/``.
-If ``--load_run`` is omitted, the latest run is selected. If ``--checkpoint`` is omitted,
-the latest checkpoint in that run is loaded.
+To load a specific checkpoint, replace ``latest`` with its absolute path or a path
+relative to your current directory, such as
+``logs/rsl_rl/generic_experiment/<timestamp>/model_1999.pt``.
+Replace ``<timestamp>`` and ``model_1999.pt`` with the desired run folder and checkpoint filename.
+
+The trainer restores the policy, optimizer state, and iteration counter by default.
+``--max_iterations`` specifies how many additional iterations to run after loading
+the checkpoint.
 
 
 Monitoring Training
