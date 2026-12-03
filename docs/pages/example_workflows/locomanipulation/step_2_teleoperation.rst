@@ -30,7 +30,7 @@ Step 1: Start Arena Teleop
 
 #. :runtime_setup_tabs:
 
-#. Run Isaac Lab's teleop script with Arena's environment registration callback. The script
+#. Run Isaac Lab's teleop script with the Arena environment selected by ``--task``. The script
    launches the CloudXR runtime automatically:
 
    .. code-block:: bash
@@ -39,7 +39,6 @@ Step 1: Start Arena Teleop
         --viz kit \
         --device cpu \
         --xr \
-        --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
         --task galileo_g1_locomanip_pick_and_place \
         --arena_teleop_device openxr
 

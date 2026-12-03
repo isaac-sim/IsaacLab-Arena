@@ -4,7 +4,7 @@ orphan: true
 
 # Arena task discovery for Isaac Lab workflows
 
-This implementation uses Isaac Lab commit `d29733378` for task-owned registration callbacks.
+This implementation uses Isaac Lab's task-owned registration callbacks in Gym metadata.
 
 ## Motivation
 
@@ -14,7 +14,7 @@ Use Lab's existing task discovery to select Arena environments by name.
 
 ## Goals
 
-- Run Arena environments through RSL-RL train/play and demo record/replay without specifying
+- Run Arena environments through RSL-RL train/play and teleop run/record/replay without specifying
   `--external_callback`.
 - Discover environment factories installed from external packages.
 - Preserve explicit callbacks, direct scripts, and typed environment configuration.
@@ -31,6 +31,7 @@ Use Lab's existing task discovery to select Arena environments by name.
 ```bash
 uv run isaaclab train --rl_library rsl_rl --task <environment>
 uv run isaaclab play --rl_library rsl_rl --task <environment>
+uv run isaaclab teleop run --task <environment>
 uv run isaaclab teleop record --task <environment>
 uv run isaaclab teleop replay --task <environment> --dataset_file demos.hdf5
 ```
@@ -66,14 +67,14 @@ after simulation startup. Plugin registration must therefore be repeatable acros
 it should declare components, not download assets or start simulation.
 This adds one catalog-import process per Lab CLI invocation with installed plugins. Built-in
 tasks take the in-process path when no plugins are installed.
-Lab invokes the selected callback before reading the full environment configuration. Arena
+Lab invokes the selected callback before preset parsing and task configuration lookup. Arena
 constructs the environment and returns arguments remaining for Lab/Hydra. An explicit
 `--external_callback` takes precedence.
 
 ## What are missing
 
 - A released Lab dependency contract for task-owned registration callbacks.
-- Automatic registration in other RL backends, `teleop run`, zero/random agents, and export paths.
+- Automatic registration in other RL backends, zero/random agents, and export paths.
 - Complete forwarding of builder overrides and recorded-variation replay through the legacy
   argparse adapter.
 - Fresh-install, outside-repository validation of recording/replay workflows. The regression

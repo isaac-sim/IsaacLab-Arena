@@ -43,9 +43,9 @@ install your package as an :ref:`Arena plugin <arena-plugins>`, every runner and
 ``franka_table`` by name, without ``--external_environment_class_path``.
 
 Isaac Lab also discovers plugin environments through ``--task`` for ``train``, ``play``,
-``teleop record``, and ``teleop replay``, without ``--external_callback``. Training and playback
-require an environment with an RL task and policy configuration; the example above only
-demonstrates a step-count success condition.
+``teleop run``, ``teleop record``, and ``teleop replay``, without ``--external_callback``.
+Training and playback require an environment with an RL task and policy configuration;
+the example above only demonstrates a step-count success condition.
 
 .. note::
 

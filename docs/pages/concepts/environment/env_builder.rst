@@ -147,8 +147,9 @@ Passing ``--mimic`` at the command line compiles a
 The mimic environment is used for demonstration generation and includes
 subtask configurations from the task. Recorders are excluded in mimic mode.
 
-Isaac Lab's ``train``, ``play``, ``teleop record``, and ``teleop replay`` commands discover
-Arena's task-registration callback automatically. The explicit ``--external_callback`` option
+Isaac Lab's ``train``, ``play``, ``teleop run``, ``teleop record``, and ``teleop replay`` commands
+discover Arena's task-registration callback automatically from ``--task``. This also applies when
+running ``teleop_se3_agent.py`` directly. The explicit ``--external_callback`` option
 remains available for scripts that do not use task-owned registration metadata and for
 unregistered third-party environments.
 
