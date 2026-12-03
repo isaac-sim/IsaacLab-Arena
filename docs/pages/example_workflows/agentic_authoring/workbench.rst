@@ -1,14 +1,7 @@
 Author a Workbench Environment with a Coding Agent
 ==================================================
 
-This workflow uses a coding agent to author a reviewable environment graph and
-run the result. Codex edits environment YAML files, reuses existing Arena
-features, and runs task and environment validation.
-
-The workflow:
-
-* Previews a checked-in agent-authored environment and its force-based demonstration.
-* Prompts Codex to author a related workbench cleanup task.
+This workflow uses a coding agent to author and validate a workbench cleanup task.
 
 Prerequisites
 -------------

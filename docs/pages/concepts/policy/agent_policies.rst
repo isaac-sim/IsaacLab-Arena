@@ -78,6 +78,8 @@ If your endpoint or model uses other formats, extend the code:
   wrapper, change ``InferenceBackend`` in
   `backend.py <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena/inference/backend.py>`__.
 * For a different command layout, write a new action adapter, as described below.
+
+
 .. _vlm-grasp-point-observations:
 
 Grasp and contact point observations

@@ -527,6 +527,7 @@ class VLMChunkPolicy(VLMPolicy, PolicyBase[VLMChunkPolicyCfg]):
 
     def reset(self, env_ids: torch.Tensor | None = None) -> None:
         """Discard pending commands for selected environments, or all environments."""
+        super().reset(env_ids)
         if env_ids is None:
             self._chunks.clear()
         else:
@@ -642,6 +643,7 @@ class VLMGoalPolicy(VLMPolicy, PolicyBase[VLMGoalPolicyCfg]):
 
     def reset(self, env_ids: torch.Tensor | None = None) -> None:
         """Discard pending and previous goals for selected environments, or all environments."""
+        super().reset(env_ids)
         if env_ids is None:
             self._current_goals.clear()
             self._previous_goals.clear()

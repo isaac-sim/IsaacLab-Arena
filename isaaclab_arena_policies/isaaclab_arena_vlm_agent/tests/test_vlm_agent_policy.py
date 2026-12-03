@@ -956,6 +956,8 @@ def test_config_wraps_grasp_points_and_preserves_injected_adapter(backend):
 
     config = VLMPolicyCfg(
         system_prompt="Act.",
+        endpoint="internal",
+        model="test-model",
         object_poses=["handle"],
         joint_positions=["cabinet"],
         grasp_points={"handle_tip": GraspPointCfg("handle", offset_O_m=(0.1, 0, 0))},
