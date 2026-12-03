@@ -85,7 +85,7 @@ def _test_get_arena_builder_from_cli_builds_env_from_graph_yaml(simulation_app):
 
     # --env_spec with no example-environment subcommand: parses (subcommand is
     # optional) and the runner builds the env from the graph spec instead of the registry.
-    sys.argv = ["policy_runner.py", "--env_spec", yaml_path]
+    sys.argv = ["environment_runner.py", "--env_spec", yaml_path]
     args = get_isaaclab_arena_environments_cli_parser().parse_args()
 
     builder = get_arena_builder_from_cli(args)
@@ -94,7 +94,7 @@ def _test_get_arena_builder_from_cli_builds_env_from_graph_yaml(simulation_app):
     # The flags the YAML declares under `cli_override_specs` are registered dynamically by the
     # environments parser (not hardcoded). Confirm --object parses through that real parser
     # path and that apply_cli_override_args swaps the declared target asset's registry_name.
-    sys.argv = ["policy_runner.py", "--env_spec", yaml_path, "--object", "dex_cube"]
+    sys.argv = ["environment_runner.py", "--env_spec", yaml_path, "--object", "dex_cube"]
     args = get_isaaclab_arena_environments_cli_parser().parse_args()
     assert args.object == "dex_cube"
     spec = ArenaEnvGraphSpec.from_yaml(yaml_path)
@@ -104,7 +104,7 @@ def _test_get_arena_builder_from_cli_builds_env_from_graph_yaml(simulation_app):
 
     # A non-existent --env_spec fails with a "not found" FileNotFoundError from the YAML
     # loader. The parser hits it while building, when it reads the graph's declared override flags.
-    sys.argv = ["policy_runner.py", "--env_spec", "/no/such/env_graph.yaml"]
+    sys.argv = ["environment_runner.py", "--env_spec", "/no/such/env_graph.yaml"]
     with pytest.raises(FileNotFoundError, match="not found"):
         get_isaaclab_arena_environments_cli_parser()
 
