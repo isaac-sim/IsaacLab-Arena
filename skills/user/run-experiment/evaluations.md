@@ -62,8 +62,6 @@ Query: "Run every configured Run even if one fails, and record camera videos."
 Expected behavior:
 
 - Adds `--continue_on_error` and `--record_camera_video` and explains the additional resource use.
-- When Runs do not set `environment.enable_cameras: true`, reports the error raised before startup and
-  asks before enabling their cameras.
 - Waits for all attempted Runs and reads each canonical Run status.
 - Reports failed Runs even if the overall process exits zero, plus the requested video artifacts.
 

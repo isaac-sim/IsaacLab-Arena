@@ -40,30 +40,28 @@ def _experiment_requires_cameras(untyped_experiment: dict[str, Any]) -> bool:
     )
 
 
-def _assert_runs_enable_cameras_for_camera_video(untyped_experiment: dict[str, Any]) -> None:
-    """Check that every Run of the untyped Experiment sets ``environment.enable_cameras`` to true.
+def _enable_cameras_for_camera_video(untyped_experiment: dict[str, Any]) -> None:
+    """Set ``environment.enable_cameras`` to true on each Run of the untyped Experiment that leaves it unset.
 
     Camera video records each Run's ``camera_obs`` observations, which exist only when the Run's environment spawns
-    its cameras. Typed configs are built only after Isaac Sim starts, so the Experiment must set the value even when
-    an environment config or a graph-spec embodiment enables cameras by default.
+    its cameras, so recording spawns them as ``policy_runner.py`` does. A Run that sets the value to anything other
+    than true fails before Isaac Sim starts, because recording would override that choice.
 
     Args:
         untyped_experiment: Experiment from ``read_untyped_experiment``, with the shared values merged into each Run.
+            Its Runs are changed in place.
     """
-    # Only a boolean true passes: a string such as "off" would become False in the typed config.
-    run_names_without_cameras = [
-        run_name
-        for run_name, run_values in untyped_experiment["runs"].items()
-        if run_values["environment"].get("enable_cameras") is not True
-    ]
-    enable_cameras_overrides = [
-        f"runs.{run_name}.environment.enable_cameras=true" for run_name in run_names_without_cameras
-    ]
-    assert not run_names_without_cameras, (
-        f"--record_camera_video records the camera observations of each Run, but Runs {run_names_without_cameras}"
-        " do not set environment.enable_cameras: true in the Experiment. To record the scene without the Runs'"
-        " cameras, use --record_viewport_video instead. Otherwise, set it in these Runs, for example with these"
-        f" overrides: {' '.join(enable_cameras_overrides)}"
+    run_names_with_cameras_off = []
+    for run_name, run_values in untyped_experiment["runs"].items():
+        environment_values = run_values["environment"]
+        # Only a boolean true counts as on: a string such as "off" becomes False in the typed config.
+        if environment_values.get("enable_cameras", True) is not True:
+            run_names_with_cameras_off.append(run_name)
+        environment_values["enable_cameras"] = True
+    assert not run_names_with_cameras_off, (
+        f"--record_camera_video records the camera observations of each Run, but Runs {run_names_with_cameras_off}"
+        " turn their cameras off with environment.enable_cameras. Run without --record_camera_video, or remove"
+        " that setting from these Runs."
     )
 
 
@@ -145,9 +143,8 @@ def main():
     # values fail before startup. The typed configs are built from the same values once the app runs. Viewport
     # recording needs the renderer that camera support loads.
     untyped_experiment = read_untyped_experiment(args_cli.experiment_config, experiment_overrides)
-    # Listing variations records nothing, so it does not need the Runs' cameras.
-    if args_cli.record_camera_video and not args_cli.list_variations:
-        _assert_runs_enable_cameras_for_camera_video(untyped_experiment)
+    if args_cli.record_camera_video:
+        _enable_cameras_for_camera_video(untyped_experiment)
     if (
         args_cli.record_camera_video
         or args_cli.record_viewport_video
