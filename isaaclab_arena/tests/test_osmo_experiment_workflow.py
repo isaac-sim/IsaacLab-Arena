@@ -1030,11 +1030,33 @@ def test_submission_overrides_osmo_resources(monkeypatch):
     assert submitted_resources["experiment-output"]["gpu"] == 0
 
 
-def test_cli_requires_experiment_cfg_path(capsys):
-    """Require the Experiment config path at the CLI boundary."""
-    with pytest.raises(SystemExit, match="2"):
-        main([])
-    assert "--experiment_cfg" in capsys.readouterr().err
+def test_cli_without_experiment_cfg_requires_a_run_override():
+    """Without an Experiment file, name the experiment_cfg.runs override that defines a Run."""
+    with pytest.raises(AssertionError, match=r"experiment_cfg\.runs\.<name>\.environment\.type=<type>"):
+        main(["--dry_run", "osmo.workflow_name=no-runs"])
+
+
+def test_cli_dry_run_renders_command_line_runs_without_an_experiment_file(capsys):
+    """Define a Run with experiment_cfg.runs overrides alone, as experiment_runner.py accepts runs.* overrides."""
+    return_code = main([
+        "--dry_run",
+        "experiment_cfg.runs.smoke.environment.type=cube_goal_pose",
+        "experiment_cfg.runs.smoke.policy.type=zero_action",
+        "experiment_cfg.runs.smoke.rollout_limit.num_steps=20",
+    ])
+
+    assert return_code == 0
+    workflow = _rendered_workflow(capsys.readouterr().out)
+    assert [group["name"] for group in _workflow_groups(workflow)] == ["arena-run-0", "arena-experiment-output"]
+    assert [task["name"] for task in _workflow_tasks(workflow)] == ["experiment-runner-0"]
+    embedded_experiment = _embedded_experiment(_workflow_tasks(workflow)[0])
+    assert list(embedded_experiment["runs"]) == ["smoke"]
+    smoke_run = embedded_experiment["runs"]["smoke"]
+    assert smoke_run["environment"]["type"] == "cube_goal_pose"
+    assert smoke_run["policy"]["type"] == "zero_action"
+    assert smoke_run["rollout_limit"]["num_steps"] == 20
+    # Without a file, the Experiment is named after the submission time.
+    assert embedded_experiment["name"].endswith("_experiment")
 
 
 def test_cli_help_explains_paths_and_override_names(capsys):
@@ -1049,6 +1071,7 @@ def test_cli_help_explains_paths_and_override_names(capsys):
     assert "typed defaults < Experiment YAML < CLI overrides" in help_text
     assert "osmo.workflow_name=my-evaluation" in help_text
     assert "experiment_cfg.runs.droid_pnp_srl_openpi_billiard_hall.rollout_limit.num_episodes=4" in help_text
+    assert "experiment_cfg.runs.smoke.environment.type=cube_goal_pose" in help_text
 
 
 def test_submission_rejects_legacy_json_experiment(tmp_path):

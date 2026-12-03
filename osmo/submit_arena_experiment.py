@@ -18,8 +18,9 @@ from hydra.core.config_store import ConfigStore
 from omegaconf import OmegaConf
 
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
-from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
+from isaaclab_arena.evaluation.arena_experiment_config_loader import build_arena_experiment_cfg
 from isaaclab_arena.hydra.typed_experiment_serializer import serialize_arena_experiment_to_yaml
+from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 from isaaclab_arena.utils.hydra_overrides import assert_hydra_overrides
 from osmo.tasks.experiment_runner_task import ExperimentRunnerTaskCfg
 from osmo.workflows.arena_experiment_workflow import ArenaExperimentWorkflow
@@ -86,25 +87,31 @@ def submit_arena_experiment_from_file(
 
 
 def build_arena_experiment_submission_cfg(
-    experiment_cfg_path: str | Path,
+    experiment_cfg_path: str | Path | None,
     overrides: list[str] | None = None,
 ) -> ArenaExperimentSubmissionCfg:
     """Load an Experiment and apply typed submission overrides.
 
     Args:
-        experiment_cfg_path: Arena Experiment configuration file.
+        experiment_cfg_path: Arena Experiment configuration file, or None to define the Runs with
+            ``experiment_cfg.runs.<name>.*`` overrides alone.
         overrides: Hydra field overrides rooted at the composed submission.
 
     Returns:
         The fully composed typed submission configuration.
     """
-    experiment_cfg_path = Path(experiment_cfg_path).expanduser()
     experiment_overrides, submission_overrides = _split_experiment_overrides(overrides or [])
-    experiment_cfg = load_arena_experiment_from_config_file(
-        experiment_cfg_path,
-        device="cuda:0",
-        overrides=experiment_overrides,
-    )
+    if experiment_cfg_path is None:
+        # Checked here so the example names the experiment_cfg. prefix that submission overrides need.
+        defines_a_run = any(override.lstrip("+~").startswith("runs.") for override in experiment_overrides)
+        assert defines_a_run, (
+            "Without --experiment_cfg, the overrides must define at least one Run, for example"
+            " experiment_cfg.runs.<name>.environment.type=<type>"
+        )
+    else:
+        experiment_cfg_path = Path(experiment_cfg_path).expanduser()
+    untyped_experiment = read_untyped_experiment(experiment_cfg_path, experiment_overrides)
+    experiment_cfg = build_arena_experiment_cfg(untyped_experiment, device="cuda:0")
     base_submission = ArenaExperimentSubmissionCfg(experiment_cfg=experiment_cfg)
 
     # The loader already applied the experiment_cfg.* overrides. Register the loaded Experiment as the root so
@@ -157,7 +164,7 @@ def submission_cfg_to_str(submission_cfg: ArenaExperimentSubmissionCfg) -> str:
 def _create_argument_parser() -> argparse.ArgumentParser:
     """Create the path-first submission command-line parser."""
     parser = argparse.ArgumentParser(
-        usage="%(prog)s [-h] --experiment_cfg PATH [--dry_run] [--list_overrides] [OVERRIDE ...]",
+        usage="%(prog)s [-h] [--experiment_cfg PATH] [--dry_run] [--list_overrides] [OVERRIDE ...]",
         description="Submit a typed Arena Experiment as an OSMO workflow.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=r"""
@@ -168,6 +175,13 @@ Example:
     osmo.workflow_name=my-evaluation \
     experiment_cfg.runs.droid_pnp_srl_openpi_billiard_hall.rollout_limit.num_episodes=4
 
+Without --experiment_cfg, the overrides define the Runs:
+
+  python -m osmo.submit_arena_experiment \
+    experiment_cfg.runs.smoke.environment.type=cube_goal_pose \
+    experiment_cfg.runs.smoke.policy.type=zero_action \
+    experiment_cfg.runs.smoke.rollout_limit.num_steps=20
+
 Hydra override precedence:
 
   typed defaults < Experiment YAML < CLI overrides
@@ -176,10 +190,12 @@ Hydra override precedence:
     parser.add_argument(
         "--experiment_cfg",
         dest="experiment_cfg_path",
-        required=True,
         type=Path,
         metavar="PATH",
-        help="path to a typed Arena Experiment YAML configuration",
+        help=(
+            "path to a typed Arena Experiment YAML configuration; without it, experiment_cfg.runs.<name>.*"
+            " overrides define the Runs"
+        ),
     )
     parser.add_argument(
         "--dry_run",
