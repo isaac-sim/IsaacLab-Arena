@@ -306,7 +306,8 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert "--output_base_dir" not in experiment_runner_command
     assert "--enable_cameras" in experiment_runner_command
     assert "--viz none" in experiment_runner_command
-    assert "--record_camera_video" in experiment_runner_command
+    # Camera video is opt-in, because it needs cameras in every Run.
+    assert "--record_camera_video" not in experiment_runner_command
     assert "--record_viewport_video" not in experiment_runner_command
     assert "--continue_on_error" not in experiment_runner_command
     assert "experiment_runner_process_exit_code=$?" in experiment_runner_command
@@ -706,6 +707,24 @@ def test_result_wrapper_preserves_experiment_video_options():
     assert "--viz" not in experiment_runner_command
     assert experiment_runner_command.startswith("# Record the application result without failing the OSMO task")
     assert experiment_runner_command.endswith("exit 0\n")
+
+
+def test_camera_video_override_passes_record_camera_video_to_every_run():
+    """``experiment_runner.record_camera_video=true`` makes every Run's Experiment Runner record camera video."""
+    submission_cfg = _compose_submission(
+        ["experiment_runner.record_camera_video=true"], experiment_cfg_path=GETTING_STARTED_EXPERIMENT_CFG_PATH
+    )
+    workflow = ArenaExperimentWorkflow(
+        workflow_cfg=submission_cfg.osmo,
+        experiment_cfg=submission_cfg.experiment_cfg,
+        task_cfg=submission_cfg.experiment_runner,
+    )
+
+    run_groups = _workflow_groups(workflow.generate_workflow())[:-1]
+
+    assert run_groups
+    for group in run_groups:
+        assert "--record_camera_video" in _task_file(group["tasks"][0], "/tmp/entry.sh")["contents"]
 
 
 def test_experiment_runner_task_does_not_pass_a_kpi_exporters_option():

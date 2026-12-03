@@ -295,6 +295,26 @@ common ones are:
      - Swift path for collected results.
        Use ``{{workflow_id}}`` for a unique path per workflow.
 
+Overrides prefixed with ``experiment_runner.`` configure the task that runs each Run:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 20 50
+
+   * - Override
+     - Default
+     - Meaning
+   * - ``experiment_runner.image``
+     - ``nvcr.io/nvstaging/isaac-amr/isaaclab_arena:latest``
+     - Container image that runs each Run. It must contain Arena and every environment the Runs use.
+   * - ``experiment_runner.record_camera_video``
+     - ``false``
+     - Record one video per camera and episode. Every Run must set ``environment.enable_cameras: true``;
+       otherwise the Run fails before the simulation starts.
+   * - ``experiment_runner.record_viewport_video``
+     - ``false``
+     - Record a viewport video of each Run.
+
 
 Preview before submitting
 -------------------------
