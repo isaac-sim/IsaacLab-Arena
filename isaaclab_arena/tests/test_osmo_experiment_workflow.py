@@ -1632,6 +1632,40 @@ def test_experiment_workflow_requires_a_tunnel_for_a_server_in_its_own_workflow(
         workflow.generate_workflow()
 
 
+def test_robolab_benchmark_experiment_has_a_pi0_and_a_gr00t_run_per_task(tmp_path):
+    """The robolab submit script builds one Experiment whose Runs compose as typed Runs."""
+    from isaaclab_arena_environments.robolab.run_benchmark.submit_osmo_workflows import (
+        GR00T_POLICY_CONFIG_YAML_PATH,
+        build_robolab_experiment,
+        get_robolab_task_paths,
+    )
+
+    (task_path,) = get_robolab_task_paths(1)
+    experiment_path = tmp_path / "robolab_experiment.yaml"
+    experiment_path.write_text(
+        yaml.safe_dump(
+            build_robolab_experiment([task_path], num_episodes=2, experiment_name="robolab-test"), sort_keys=False
+        ),
+        encoding="utf-8",
+    )
+
+    experiment_cfg = build_arena_experiment_submission_cfg(experiment_path).experiment_cfg
+
+    assert experiment_cfg.name == "robolab-test"
+    assert list(experiment_cfg.runs) == [f"{task_path.stem}_pi0", f"{task_path.stem}_gr00t"]
+    pi0_run, gr00t_run = experiment_cfg.runs.values()
+    assert isinstance(pi0_run.policy, Pi0RemotePolicyCfg)
+    assert isinstance(gr00t_run.policy, Gr00tRemoteClosedloopPolicyCfg)
+    assert gr00t_run.policy.policy_config_yaml_path == GR00T_POLICY_CONFIG_YAML_PATH
+    assert [run.environment_builder.num_envs for run in (pi0_run, gr00t_run)] == [10, 6]
+    for run in (pi0_run, gr00t_run):
+        assert run.environment.env_spec_path == f"isaaclab_arena_environments/robolab/tasks/{task_path.name}"
+        assert run.environment.per_run_overrides == {"enable_cameras": True}
+        assert run.rollout_limit.num_episodes == 2
+        assert run.variations["light"]["hdr_image"] == {"enabled": True, "hdr_names": ["home_office_robolab"]}
+        assert run.variations["droid_abs_joint_pos"]["camera_extrinsics_wrist_camera"]["enabled"] is True
+
+
 def test_co_scheduled_servers_render_one_workflow_without_tunnels(capsys):
     """pi0 and Cosmos servers stay in their Run groups, so a dry-run renders one workflow and no tunnel."""
     assert main(["--experiment_cfg", str(ROBOLAB_PI0_AND_COSMOS_EXPERIMENT_CFG_PATH), "--dry_run"]) == 0
