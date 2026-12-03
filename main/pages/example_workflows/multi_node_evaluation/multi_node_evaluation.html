@@ -780,8 +780,6 @@ to see which paths are declared below <code class="docutils literal notranslate"
 <span class="w">  </span>experiment_cfg.shared.rollout_limit.num_episodes<span class="o">=</span><span class="m">4</span>
 </pre></div>
 </div>
-<p>Do not add <code class="docutils literal notranslate"><span class="pre">+</span></code> to a shared override. If Hydra suggests <code class="docutils literal notranslate"><span class="pre">+shared.&lt;path&gt;=&lt;value&gt;</span></code>, use the missing
-<code class="docutils literal notranslate"><span class="pre">experiment_cfg.</span></code> prefix instead.</p>
 <p>To shorten only the banana in bowl <code class="docutils literal notranslate"><span class="pre">pi0.5</span></code> Run to four episodes:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>osmo.submit_arena_experiment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_cfg<span class="w"> </span>isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml<span class="w"> </span><span class="se">\</span>

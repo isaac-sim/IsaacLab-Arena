@@ -693,6 +693,9 @@ variation so per-environment intrinsics appear in rendered images (#1508, #1554,
 <p><strong>Limitations</strong></p>
 <ul class="simple">
 <li><p>Installation from a published Python package is not yet supported; use the native <code class="docutils literal notranslate"><span class="pre">uv</span></code> source workflow or Docker.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">--device</span> <span class="pre">cuda:N</span></code> (N &gt; 0), the cuRobo <code class="docutils literal notranslate"><span class="pre">ik_reachable</span></code> placement check runs on GPU 0 and
+can crash with CUDA errors. Select the GPU with <code class="docutils literal notranslate"><span class="pre">CUDA_VISIBLE_DEVICES</span></code> and keep
+<code class="docutils literal notranslate"><span class="pre">--device</span> <span class="pre">cuda:0</span></code>; see <a class="reference internal" href="../concepts/object_placement/validation.html#ik-reachable-check"><span class="std std-ref">IK Reachability (ik_reachable)</span></a>.</p></li>
 </ul>
 </section>
 <section id="v0-3-1">

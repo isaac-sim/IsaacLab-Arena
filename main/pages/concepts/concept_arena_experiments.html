@@ -765,13 +765,39 @@ Preview an OSMO workflow</label><div class="sd-tab-content docutils">
 <span class="w">  </span>experiment_cfg.shared.rollout_limit.num_steps<span class="o">=</span><span class="m">100</span>
 </pre></div>
 </div>
-<p>If Hydra suggests <code class="docutils literal notranslate"><span class="pre">+shared.&lt;path&gt;=&lt;value&gt;</span></code>, do not add <code class="docutils literal notranslate"><span class="pre">+</span></code>. Use
-<code class="docutils literal notranslate"><span class="pre">experiment_cfg.shared.&lt;path&gt;=&lt;value&gt;</span></code> instead.</p>
 </div>
 </div>
-<p>Both commands override the same <code class="docutils literal notranslate"><span class="pre">shared.rollout_limit.num_steps</span></code> field declared in the
-Experiment Definition. A value written inside an individual Run still takes priority over the
-shared override.</p>
+<p>Both commands set the same <code class="docutils literal notranslate"><span class="pre">shared.rollout_limit.num_steps</span></code> field. A value written inside an
+individual Run still takes priority over the shared override.</p>
+<section id="run-an-experiment-without-a-file">
+<span id="experiment-without-file"></span><h3>Run an Experiment without a file<a class="headerlink" href="#run-an-experiment-without-a-file" title="Link to this heading">#</a></h3>
+<p>Overrides change the Experiment the same way editing its YAML file would. Without
+<code class="docutils literal notranslate"><span class="pre">--experiment_config</span></code>, they start from an empty Experiment. OSMO submission always needs a file.
+This command runs one Run named <code class="docutils literal notranslate"><span class="pre">quick</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.quick.environment.type<span class="o">=</span>kitchen_pick_and_place<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.quick.environment.object<span class="o">=</span>mustard_bottle<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.quick.policy.type<span class="o">=</span>zero_action<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.quick.rollout_limit.num_steps<span class="o">=</span><span class="m">50</span>
+</pre></div>
+</div>
+<p>The Experiment is named <code class="docutils literal notranslate"><span class="pre">&lt;timestamp&gt;_experiment</span></code>, for example
+<code class="docutils literal notranslate"><span class="pre">2026-11-27_14-42-54_experiment</span></code>, unless you pass <code class="docutils literal notranslate"><span class="pre">name=&lt;name&gt;</span></code>.</p>
+</section>
+<section id="override-rules">
+<h3>Override rules<a class="headerlink" href="#override-rules" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">path=value</span></code> sets a value and <code class="docutils literal notranslate"><span class="pre">~path</span></code> removes one, for example <code class="docutils literal notranslate"><span class="pre">~runs.&lt;name&gt;</span></code> drops a Run.
+<code class="docutils literal notranslate"><span class="pre">+path=value</span></code> and <code class="docutils literal notranslate"><span class="pre">++path=value</span></code> mean the same as <code class="docutils literal notranslate"><span class="pre">path=value</span></code>.</p></li>
+<li><p>These Hydra forms are rejected: sweeps such as <code class="docutils literal notranslate"><span class="pre">path=1,2</span></code>, <code class="docutils literal notranslate"><span class="pre">~path=value</span></code>,
+<code class="docutils literal notranslate"><span class="pre">path&#64;package=value</span></code>, and <code class="docutils literal notranslate"><span class="pre">extend_list(...)</span></code>. Write a list as <code class="docutils literal notranslate"><span class="pre">path=[1,2]</span></code>.</p></li>
+<li><p>With a file, an override can set <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">kpi_exporters</span></code>, and any path below <code class="docutils literal notranslate"><span class="pre">shared</span></code> or
+below a Run the file declares. It cannot add a Run, and a misspelled Run name fails with the list
+of Runs in the file.</p></li>
+<li><p>A mapping value replaces the whole mapping. Use it to switch a Run to another type, for example
+<code class="docutils literal notranslate"><span class="pre">'runs.x.policy={type:replay,replay_file_path:demo.hdf5}'</span></code>. Quote it, because the shell expands
+braces.</p></li>
+</ul>
 <p>For remote policies, configure the policy client inside its Run like any other policy. Start the
 policy server separately for local execution. OSMO can co-schedule a server for supported policy
 types.</p>
@@ -779,13 +805,11 @@ types.</p>
 example.
 For OSMO setup and submission options, see <a class="reference internal" href="../example_workflows/multi_node_evaluation/multi_node_evaluation.html"><span class="doc">Multi-node Evaluation</span></a>.</p>
 </section>
+</section>
 <section id="reuse-values-with-shared">
 <h2>Reuse values with <code class="docutils literal notranslate"><span class="pre">shared</span></code><a class="headerlink" href="#reuse-values-with-shared" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">shared</span></code> removes repetition. Arena applies these values to every Run, then places each Run’s
 own values on top. A Run only needs to declare what is different.</p>
-<p>A Run that declares <code class="docutils literal notranslate"><span class="pre">rollout_limit</span></code> replaces the shared one as a whole, so a Run can switch from a shared <code class="docutils literal notranslate"><span class="pre">num_steps</span></code> to <code class="docutils literal notranslate"><span class="pre">num_episodes</span></code> or
-<code class="docutils literal notranslate"><span class="pre">num_episodes_per_rebuild</span></code> without clearing the shared field. A <code class="docutils literal notranslate"><span class="pre">runs.&lt;name&gt;.rollout_limit.*</span></code>
-CLI override is applied after this step, so it is still merged with the Run’s limit.</p>
 <p>Values are applied in this order, from lowest to highest priority:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>typed configuration defaults
               ↓
@@ -805,9 +829,6 @@ runs.&lt;name&gt;.* CLI overrides
 <li><p class="sd-card-text">A Run name starts with a letter or underscore. It can then contain letters, numbers,
 underscores, or hyphens.</p></li>
 <li><p class="sd-card-text">Each <code class="docutils literal notranslate"><span class="pre">kpi_exporters</span></code> name must be a registered KPI exporter and appear once.</p></li>
-<li><p class="sd-card-text">An override can change a field on a Run declared in the YAML, but it cannot add another Run.</p></li>
-<li><p class="sd-card-text">A shared override must point to a field already present below <code class="docutils literal notranslate"><span class="pre">shared</span></code> in the Experiment
-YAML. The Hydra operators <code class="docutils literal notranslate"><span class="pre">+</span></code>, <code class="docutils literal notranslate"><span class="pre">++</span></code>, and <code class="docutils literal notranslate"><span class="pre">~</span></code> are not supported for shared values.</p></li>
 </ul>
 </div>
 </details></section>
@@ -883,7 +904,11 @@ evaluation of an external environment loaded with <code class="docutils literal 
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-experiment-definition">The Experiment Definition</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#one-definition-two-execution-paths">One definition, two execution paths</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#one-definition-two-execution-paths">One definition, two execution paths</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#run-an-experiment-without-a-file">Run an Experiment without a file</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#override-rules">Override rules</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reuse-values-with-shared">Reuse values with <code class="docutils literal notranslate"><span class="pre">shared</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-a-runner">Choosing a runner</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-concepts">Related concepts</a></li>

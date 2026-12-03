@@ -743,6 +743,17 @@ automatically. See <a class="reference internal" href="#validation-toggle"><span
 such as <code class="docutils literal notranslate"><span class="pre">PickAndPlaceTask</span></code> stamp automatically. With no such relation, the
 check passes trivially. Grasp offset and IK tolerances are configurable; see
 <a class="reference internal" href="../environment/environment_definition.html"><span class="doc">Environment Definition</span></a>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>cuRobo launches its IK kernels on <code class="docutils literal notranslate"><span class="pre">cuda:0</span></code> whatever the <code class="docutils literal notranslate"><span class="pre">--device</span></code>. With
+<code class="docutils literal notranslate"><span class="pre">--device</span> <span class="pre">cuda:N</span></code> (N &gt; 0), the check runs on GPU 0 and, depending on the
+machine, can crash with CUDA illegal-memory-access or cuBLAS errors. To run
+on another GPU, select it with <code class="docutils literal notranslate"><span class="pre">CUDA_VISIBLE_DEVICES</span></code> and keep
+<code class="docutils literal notranslate"><span class="pre">--device</span> <span class="pre">cuda:0</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">CUDA_VISIBLE_DEVICES</span><span class="o">=</span><span class="m">2</span><span class="w"> </span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span>--device<span class="w"> </span>cuda:0<span class="w"> </span>...
+</pre></div>
+</div>
+</div>
 <figure class="align-center" id="id4">
 <a class="reference internal image-reference" href="../../../_images/reachability_rerun_viz.gif"><img alt="Rerun view of IK reachability with green and red robot collision spheres above target bounding boxes." src="../../../_images/reachability_rerun_viz.gif" style="width: 100%;" />
 </a>
