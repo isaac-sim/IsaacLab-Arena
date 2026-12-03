@@ -7,6 +7,7 @@ import copy
 import json
 import numpy as np
 import os
+import re
 import subprocess
 import yaml
 from pathlib import Path
@@ -127,6 +128,81 @@ def test_experiment_runner_rejects_timestamped_base_with_exact_output_directory(
 
     assert result.returncode != 0
     assert "argument --experiment_output_directory: not allowed with argument --output_base_dir" in result.stderr
+
+
+def _run_experiment_runner_that_exits_before_startup(arguments: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run experiment_runner.py with arguments that make it exit while parsing, before Isaac Sim starts."""
+    return subprocess.run(
+        [TestConstants.python_path, f"{TestConstants.evaluation_dir}/experiment_runner.py", *arguments],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+
+
+@pytest.mark.parametrize(
+    ("removed_flag_arguments", "expected_replacement_line"),
+    [
+        pytest.param(
+            ["--num_envs", "8"],
+            "--num_envs: set shared.environment_builder.num_envs=<count> for every Run that does not set it, or"
+            " runs.<name>.environment_builder.num_envs=<count>",
+            id="num_envs",
+        ),
+        pytest.param(
+            ["--policy_type", "x"],
+            "--policy_type: set runs.<name>.policy.type=<registered policy name or policy class path>",
+            id="policy_type",
+        ),
+        pytest.param(
+            ["--seed=3"],
+            "--seed: set shared.environment_builder.seed=<seed> for every Run that does not set it, or"
+            " runs.<name>.environment_builder.seed=<seed>",
+            id="seed_with_equals_sign",
+        ),
+    ],
+)
+def test_experiment_runner_rejects_removed_flags_with_their_replacement(
+    removed_flag_arguments, expected_replacement_line
+):
+    """Reject a policy_runner.py or environment builder flag and name the override that replaces it."""
+    result = _run_experiment_runner_that_exits_before_startup([
+        *removed_flag_arguments,
+        "runs.smoke.environment.type=cube_goal_pose",
+        "runs.smoke.policy.type=zero_action",
+    ])
+
+    assert result.returncode == 2
+    assert "The Experiment Runner does not take these flags:" in result.stderr
+    assert expected_replacement_line in result.stderr
+
+
+def test_experiment_runner_help_lists_no_environment_builder_flags():
+    """List the runner's own flags and the AppLauncher flags, but none of the shared Arena parser's builder flags."""
+    result = _run_experiment_runner_that_exits_before_startup(["--help"])
+
+    assert result.returncode == 0
+    help_flags = set(re.findall(r"(?<![\w-])--[\w-]+", result.stdout))
+    assert {"--enable_cameras", "--list_variations", "--experiment_config", "--viz", "--device", "--kit_args"} <= (
+        help_flags
+    )
+    environment_builder_flags = {
+        "--num_envs",
+        "--env_spacing",
+        "--seed",
+        "--placement_seed",
+        "--no_solve_relations",
+        "--resolve_on_reset",
+        "--no-resolve_on_reset",
+        "--disable_fabric",
+        "--mimic",
+        "--presets",
+        "--camera_renderer",
+        "--env_spec",
+        "--distributed",
+    }
+    assert help_flags.isdisjoint(environment_builder_flags)
 
 
 @pytest.mark.with_subprocess

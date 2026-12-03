@@ -6,14 +6,80 @@
 import argparse
 from pathlib import Path
 
-from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
+from isaaclab.app import AppLauncher
+
 from isaaclab_arena.utils.hydra_overrides import assert_hydra_overrides
 
 _DEFAULT_EXPERIMENT_OUTPUT_BASE_DIRECTORY = "outputs"
 
 
+def _set_environment_builder_field(field_assignment: str) -> str:
+    """Return the replacement that sets an ``environment_builder`` field for every Run or for one Run.
+
+    A Run's own value beats a shared one, so the replacement also names the override for one Run.
+    """
+    return (
+        f"set shared.environment_builder.{field_assignment} for every Run that does not set it, or"
+        f" runs.<name>.environment_builder.{field_assignment}"
+    )
+
+
+_REMOVED_FLAG_REPLACEMENTS: dict[str, str] = {
+    "--num_envs": _set_environment_builder_field("num_envs=<count>"),
+    "--env_spacing": _set_environment_builder_field("env_spacing=<meters>"),
+    "--seed": _set_environment_builder_field("seed=<seed>"),
+    "--placement_seed": _set_environment_builder_field("placement_seed=<seed>"),
+    "--no_solve_relations": _set_environment_builder_field("solve_relations=false"),
+    "--resolve_on_reset": _set_environment_builder_field("resolve_on_reset=true"),
+    "--no-resolve_on_reset": _set_environment_builder_field("resolve_on_reset=false"),
+    "--disable_fabric": _set_environment_builder_field("disable_fabric=true"),
+    "--mimic": _set_environment_builder_field("mimic=true"),
+    "--presets": _set_environment_builder_field("presets=<physx|newton>"),
+    "--camera_renderer": _set_environment_builder_field("camera_renderer=<isaac_rtx|newton_warp>"),
+    "--language_instruction": _set_environment_builder_field("language_instruction=<instruction>"),
+    "--policy_type": "set runs.<name>.policy.type=<registered policy name or policy class path>",
+    "--num_steps": "set runs.<name>.rollout_limit.num_steps=<steps>",
+    "--num_episodes": "set runs.<name>.rollout_limit.num_episodes=<episodes>",
+    "--env_spec": (
+        "set runs.<name>.environment.type=<path>.yaml, and runs.<name>.environment.<flag>=<value> for each"
+        " override flag that the YAML declares"
+    ),
+    "--distributed": (
+        "not supported. Evaluate more environments in one process with environment_builder.num_envs, or run the"
+        " Runs in parallel on OSMO"
+    ),
+    "--external_environment_class_path": (
+        "register the environment with an Arena plugin (an isaaclab_arena.plugins entry point), then set"
+        " runs.<name>.environment.type=<environment name>"
+    ),
+}
+"""Flags of policy_runner.py and of the shared Arena parser that the Experiment Runner rejects, each mapped to the
+text that names its replacement."""
+
+
 def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
     """Add Experiment Runner specific arguments to the parser."""
+    parser.add_argument(
+        "--enable_cameras",
+        action="store_true",
+        default=False,
+        help=(
+            "Start Isaac Sim with camera rendering. This adds no cameras to a Run: set"
+            " runs.<name>.environment.enable_cameras=true for that. Camera rendering starts without this flag when"
+            " a Run sets environment.enable_cameras or a video is recorded, so it is only needed for a Run whose"
+            " environment enables cameras by default."
+        ),
+    )
+    parser.add_argument(
+        "--list_variations",
+        action="store_true",
+        default=False,
+        help=(
+            "Print the variations of each Run's environment and exit without a rollout. Each Run still needs an"
+            " environment.type and a policy.type. Set a listed variation with"
+            " runs.<name>.variations.<path>=<value>."
+        ),
+    )
     parser.add_argument(
         "--experiment_config",
         type=str,
@@ -85,16 +151,39 @@ def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _reject_removed_flags(arguments: list[str], parser: argparse.ArgumentParser) -> None:
+    """Exit with a parser error that names the replacement of each removed flag in ``arguments``.
+
+    Args:
+        arguments: Arguments the parser did not recognize, such as ``["--num_envs", "8"]`` or ``["--num_envs=8"]``.
+        parser: The parser the arguments came from; used to format the error.
+    """
+    removed_flags = []
+    for argument in arguments:
+        flag = argument.split("=", 1)[0]
+        if flag in _REMOVED_FLAG_REPLACEMENTS and flag not in removed_flags:
+            removed_flags.append(flag)
+    if removed_flags:
+        replacement_lines = [f"  {flag}: {_REMOVED_FLAG_REPLACEMENTS[flag]}" for flag in removed_flags]
+        parser.error("The Experiment Runner does not take these flags:\n" + "\n".join(replacement_lines))
+
+
 def parse_experiment_runner_args(argv: list[str] | None = None) -> tuple[argparse.Namespace, list[str]]:
     """Parse experiment-runner arguments and return native Hydra override tokens separately.
 
     Args:
         argv: Arguments to parse, or None to read the process arguments.
     """
-    parser = get_isaaclab_arena_cli_parser()
+    parser = argparse.ArgumentParser(
+        description=(
+            "Run the Runs of an Arena Experiment, given as a YAML file with --experiment_config, as overrides such as"
+            " runs.<name>.environment.type=<type>, or both."
+        ),
+        allow_abbrev=False,
+    )
+    AppLauncher.add_app_launcher_args(parser)
     add_experiment_runner_arguments(parser)
-    parser.allow_abbrev = False
     args_cli, experiment_overrides = parser.parse_known_args(argv)
+    _reject_removed_flags(experiment_overrides, parser)
     assert_hydra_overrides(experiment_overrides, parser)
-    assert not args_cli.distributed, "Distributed evaluation is not supported yet"
     return args_cli, experiment_overrides
