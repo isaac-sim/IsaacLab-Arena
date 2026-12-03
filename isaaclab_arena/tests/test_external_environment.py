@@ -34,19 +34,29 @@ def example_plugin_python_path(tmp_path: Path) -> Path:
 
 _REGISTRY_LOOKUP_SCRIPT = """
 from isaaclab_arena.assets.registries import AssetRegistry, EnvironmentRegistry, TaskRegistry
-from isaaclab_arena_environments.cli import ensure_environments_registered
+from isaaclab_arena_environments.cli import (
+    _environment_cfg_from_cli,
+    ensure_environments_registered,
+    get_isaaclab_arena_environments_cli_parser,
+)
 
 ensure_environments_registered()
 environment_registry = EnvironmentRegistry()
-print("ENVIRONMENT=" + environment_registry.get_component_by_name("franka_table").__qualname__)
+environment_factory_type = environment_registry.get_component_by_name("franka_table")
+print("ENVIRONMENT=" + environment_factory_type.__qualname__)
 print("ENVIRONMENT_CFG=" + environment_registry.get_environment_cfg_types()["franka_table"].__qualname__)
 print("TASK=" + TaskRegistry().get_task_by_name("SuccessAfterNStepsTask").__module__)
 print("EMBODIMENT=" + AssetRegistry().get_asset_by_name("franka_ik_soft").__qualname__)
+
+# environment_runner.py selects an environment by its subcommand in this parser.
+args_cli = get_isaaclab_arena_environments_cli_parser().parse_args(["franka_table", "--object", "mug"])
+print("SUBCOMMAND=" + args_cli.example_environment)
+print("SUBCOMMAND_CFG=" + repr(_environment_cfg_from_cli(environment_factory_type, args_cli)))
 """
 
 
 def test_plugin_registers_the_example_environment_task_and_embodiment(example_plugin_python_path):
-    """Find the example's components by the names that runners and environment YAML use."""
+    """Find the example's components by the names that runners, environment YAML and environment subcommands use."""
     result = subprocess.run(
         [TestConstants.python_path, "-c", _REGISTRY_LOOKUP_SCRIPT],
         capture_output=True,
@@ -61,6 +71,8 @@ def test_plugin_registers_the_example_environment_task_and_embodiment(example_pl
     assert "ENVIRONMENT_CFG=ExternalFrankaTableEnvironmentCfg" in output_lines
     assert f"TASK={EXAMPLE_MODULE}" in output_lines
     assert "EMBODIMENT=SoftFrankaIKEmbodiment" in output_lines
+    assert "SUBCOMMAND=franka_table" in output_lines
+    assert "SUBCOMMAND_CFG=ExternalFrankaTableEnvironmentCfg(enable_cameras=False, object='mug')" in output_lines
 
 
 @pytest.mark.with_subprocess
