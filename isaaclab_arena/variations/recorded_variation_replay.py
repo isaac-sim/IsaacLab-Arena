@@ -58,16 +58,12 @@ def _validate_variation_replay(
     enabled: dict[str, VariationBase],
     variation_record: RebuildVariationRecord,
 ) -> None:
-    """Validate sample keys, lifecycle phases, per-record presence, and the values recorded placement depends on."""
+    """Validate sample keys, lifecycle phases, and the values recorded placement depends on."""
     validate_recorded_variation_sample_keys(variation_record, set(enabled))
     for variation_key, variation in enabled.items():
-        runtime_presence = [
+        appears_at_runtime = any(
             variation_key in episode_record.runtime_samples for episode_record in variation_record.episode_records
-        ]
-        appears_at_runtime = any(runtime_presence)
-        assert not appears_at_runtime or all(
-            runtime_presence
-        ), f"Run-time variation {variation_key!r} must be present in every source record or none."
+        )
         if isinstance(variation, BuildTimeVariationBase):
             assert not appears_at_runtime, f"Build-time variation {variation_key!r} cannot appear in run-time samples."
             if variation_record.has_placement_samples and variation.changes_object_geometry:
