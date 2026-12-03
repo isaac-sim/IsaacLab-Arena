@@ -10,8 +10,8 @@
 # For fully remote evaluations, submit the Experiment instead with
 # `python -m osmo.submit_arena_experiment --experiment_cfg
 # isaaclab_arena_environments/experiment_configs/droid_pnp_dreamzero_experiment.yaml`,
-# which submits a server workflow for each DreamZero Run and cancels it when
-# the Run ends.
+# which submits a server workflow for each DreamZero Run. That Run's
+# Experiment Runner task cancels the server workflow when the Run ends.
 
 workflow:
   name: dreamzero-inference-server

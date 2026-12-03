@@ -181,17 +181,18 @@ def submit_arena_experiment_from_file(
     overrides: list[str] | None = None,
     timeout_s: float | None = None,
 ) -> WorkflowSubmissionResult:
-    """Load an Experiment file, apply submission overrides, and submit it to OSMO.
+    """Load an Experiment file, apply submission overrides, and submit its OSMO workflows.
 
     Args:
         experiment_cfg_path: Arena Experiment configuration file.
         overrides: Hydra field overrides rooted at the composed submission, for example
             ``osmo.workflow_name=my-run`` or ``experiment_runner.image=<image>``.
-        timeout_s: Wall-clock limit in seconds for ``osmo workflow submit``; None waits indefinitely.
+        timeout_s: Wall-clock limit in seconds for each ``osmo workflow submit``; None waits indefinitely.
             When exceeded, the ``subprocess.TimeoutExpired`` from the call propagates.
 
     Returns:
-        The submission outcome: process status, plus the OSMO workflow ID and overview URL when parsed.
+        The Experiment workflow's submission outcome: process status, plus the OSMO workflow ID and overview URL
+        when parsed. When a server workflow submission fails, its outcome instead.
     """
     submission_cfg = build_arena_experiment_submission_cfg(experiment_cfg_path, overrides)
     return submit_arena_experiment(submission_cfg, timeout_s=timeout_s)

@@ -209,7 +209,10 @@ _run_subprocess = subprocess.run
 
 
 def _patch_osmo_workflow_submit(monkeypatch, fake_osmo_submit) -> None:
-    """Replace ``osmo workflow submit`` with ``fake_osmo_submit``; other commands, such as imports start, still run."""
+    """Fake ``osmo workflow submit`` with ``fake_osmo_submit`` and run every other command for real.
+
+    Other commands run during a submission, such as the ``uname -p`` that Warp runs when it initializes.
+    """
 
     def run_or_fake_osmo_submit(command, **kwargs):
         if list(command[:3]) == ["osmo", "workflow", "submit"]:
