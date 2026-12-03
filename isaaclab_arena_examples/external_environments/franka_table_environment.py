@@ -5,15 +5,17 @@
 
 """Example of an environment defined outside Arena, with its own task, embodiment and episode recorder terms.
 
-Like the built-in environments, the environment is a config dataclass plus a factory with ``build(cfg)``. Load it
-with the ``--external_environment_class_path`` flag, which also registers it; the config fields become flags after the
-environment name::
+Like the built-in environments, the environment is a config dataclass plus a factory with ``build(cfg)``. Importing
+this module registers the environment, the task and the embodiment. Arena imports it only when an installed package
+declares the module as an ``isaaclab_arena.plugins`` entry point. Then select the environment by its name::
 
-    python isaaclab_arena/evaluation/policy_runner.py \\
-        --policy_type zero_action --num_steps 50 \\
-        --external_environment_class_path \\
-        isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment \\
-        franka_table --object cracker_box
+    python isaaclab_arena/evaluation/experiment_runner.py \\
+        runs.franka_table.environment.type=franka_table \\
+        runs.franka_table.environment.object=cracker_box \\
+        runs.franka_table.policy.type=zero_action \\
+        runs.franka_table.rollout_limit.num_steps=50
+
+See docs/pages/arena_in_your_repo/external_environments.rst.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ from typing import TYPE_CHECKING
 
 from isaaclab.envs.common import ViewerCfg
 
-from isaaclab_arena.assets.register import register_asset
+from isaaclab_arena.assets.register import register_asset, register_environment, register_task
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.franka.franka import FrankaIKEmbodiment
 from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg, ArenaEnvironmentFactory
@@ -41,6 +43,7 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------------
 
 
+@register_task
 class SuccessAfterNStepsTask(TaskBase):
     """Minimal task: the episode succeeds after a fixed number of steps."""
 
@@ -126,6 +129,7 @@ class ExternalFrankaTableEnvironmentCfg(ArenaEnvironmentCfg):
     """Registered name of the object placed on the table."""
 
 
+@register_environment
 class ExternalFrankaTableEnvironment(ArenaEnvironmentFactory[ExternalFrankaTableEnvironmentCfg]):
 
     name: str = "franka_table"
