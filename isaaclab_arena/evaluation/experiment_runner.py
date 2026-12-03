@@ -33,10 +33,26 @@ def list_variations(experiment_cfg: ArenaExperimentCfg) -> None:
         print(arena_builder.get_variations_catalogue_as_string(), flush=True)
 
 
+def _run_enables_cameras(run_values: dict[str, Any]) -> bool:
+    """Return whether a Run of the untyped Experiment sets ``environment.enable_cameras``."""
+    return bool(run_values["environment"].get("enable_cameras", False))
+
+
 def _experiment_requires_cameras(untyped_experiment: dict[str, Any]) -> bool:
     """Return whether any Run of the untyped Experiment enables ``environment.enable_cameras``."""
-    return any(
-        run_values["environment"].get("enable_cameras", False) for run_values in untyped_experiment["runs"].values()
+    return any(_run_enables_cameras(run_values) for run_values in untyped_experiment["runs"].values())
+
+
+def _assert_runs_enable_cameras_for_camera_video(untyped_experiment: dict[str, Any]) -> None:
+    """Check that every Run of the untyped Experiment adds the cameras that camera video recording reads."""
+    # Checked before startup, so a Run whose environment enables cameras by default must still set the value.
+    run_names_without_cameras = [
+        run_name for run_name, run_values in untyped_experiment["runs"].items() if not _run_enables_cameras(run_values)
+    ]
+    assert not run_names_without_cameras, (
+        "--record_camera_video records each Run's camera observations, but these Runs do not enable environment"
+        f" cameras: {', '.join(run_names_without_cameras)}. Set environment.enable_cameras: true in these Runs,"
+        f" for example with runs.{run_names_without_cameras[0]}.environment.enable_cameras=true"
     )
 
 
@@ -118,6 +134,8 @@ def main():
     # values fail before startup. The typed configs are built from the same values once the app runs. Viewport
     # recording needs the renderer that camera support loads.
     untyped_experiment = read_untyped_experiment(args_cli.experiment_config, experiment_overrides)
+    if args_cli.record_camera_video:
+        _assert_runs_enable_cameras_for_camera_video(untyped_experiment)
     if (
         args_cli.record_camera_video
         or args_cli.record_viewport_video

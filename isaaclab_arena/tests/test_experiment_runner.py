@@ -421,19 +421,21 @@ runs:
         assert frame_means[-1] > 10, f"{video_path.name} is black"
 
 
+class _SimulationStarted(Exception):
+    """Raised by the SimulationAppContext stand-in when the Experiment Runner starts Isaac Sim."""
+
+
+def _fail_when_simulation_starts(_args_cli):
+    raise _SimulationStarted
+
+
 def test_experiment_runner_rejects_viewport_recording_with_viz_none_before_simulation_starts(monkeypatch, tmp_path):
     """--viz none disables every visualizer, so viewport recording fails before Isaac Sim starts."""
     from isaaclab_arena.evaluation import experiment_runner
 
-    class SimulationStarted(Exception):
-        pass
-
-    def fail_when_simulation_starts(_args_cli):
-        raise SimulationStarted
-
     experiment_config_path = tmp_path / "experiment.yaml"
     experiment_config_path.write_text("runs: {}\n", encoding="utf-8")
-    monkeypatch.setattr(experiment_runner, "SimulationAppContext", fail_when_simulation_starts)
+    monkeypatch.setattr(experiment_runner, "SimulationAppContext", _fail_when_simulation_starts)
     monkeypatch.setattr(
         "sys.argv",
         [
@@ -447,6 +449,61 @@ def test_experiment_runner_rejects_viewport_recording_with_viz_none_before_simul
     )
 
     with pytest.raises(AssertionError, match="--viz none disables all visualizers"):
+        experiment_runner.main()
+
+
+def test_experiment_runner_rejects_camera_video_for_a_run_without_cameras_before_simulation_starts(
+    monkeypatch, tmp_path
+):
+    """--record_camera_video names the Runs that add no cameras, before Isaac Sim starts."""
+    from isaaclab_arena.evaluation import experiment_runner
+
+    monkeypatch.setattr(experiment_runner, "SimulationAppContext", _fail_when_simulation_starts)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "experiment_runner.py",
+            "--record_camera_video",
+            "--output_base_dir",
+            str(tmp_path),
+            "runs.with_cameras.environment.type=cube_goal_pose",
+            "runs.with_cameras.environment.enable_cameras=true",
+            "runs.with_cameras.policy.type=zero_action",
+            "runs.without_cameras.environment.type=cube_goal_pose",
+            "runs.without_cameras.policy.type=zero_action",
+        ],
+    )
+
+    with pytest.raises(
+        AssertionError,
+        match=(
+            r"these Runs do not enable environment cameras: without_cameras\. .*"
+            r"runs\.without_cameras\.environment\.enable_cameras=true"
+        ),
+    ):
+        experiment_runner.main()
+    assert not any(tmp_path.iterdir())
+
+
+def test_experiment_runner_starts_camera_video_when_shared_values_enable_cameras(monkeypatch, tmp_path):
+    """A Run that inherits environment.enable_cameras from shared passes the camera video check."""
+    from isaaclab_arena.evaluation import experiment_runner
+
+    monkeypatch.setattr(experiment_runner, "SimulationAppContext", _fail_when_simulation_starts)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "experiment_runner.py",
+            "--record_camera_video",
+            "--output_base_dir",
+            str(tmp_path),
+            "shared.environment.enable_cameras=true",
+            "runs.with_shared_cameras.environment.type=cube_goal_pose",
+            "runs.with_shared_cameras.policy.type=zero_action",
+        ],
+    )
+
+    with pytest.raises(_SimulationStarted):
         experiment_runner.main()
 
 
