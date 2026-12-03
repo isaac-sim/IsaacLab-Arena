@@ -41,8 +41,9 @@ field below ``environment`` instead. For example, ``--object tomato_soup_can`` b
 a list, such as ``runs.kitchen.environment.object_set=[cracker_box,sugar_box]``. One flag has no
 matching field: ``--teleop_device`` of ``pick_and_place_maple_table``, so a Run cannot set it.
 
-To run several environments in one Experiment, add a Run for each, either with more ``runs.<name>``
-overrides or in an Experiment YAML file. See
+To run several environments in one Experiment, add a Run for each. Without
+``--experiment_config``, add more ``runs.<name>`` overrides. With an Experiment YAML file, put the
+Runs in the file, because overrides cannot add a Run to it. See
 :doc:`Arena Experiments <../concepts/concept_arena_experiments>` for the file format.
 
 

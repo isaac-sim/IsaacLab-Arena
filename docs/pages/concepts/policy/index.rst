@@ -95,7 +95,8 @@ path. The class path also imports the module that registers the policy. The rema
      device: cuda:0
 
 A command-line override sets one field in one Run, for example
-``runs.<name>.policy.device=cuda:1``. A field that the Run does not set keeps its default from
+``runs.<name>.policy.device=cuda:1`` for a policy config with a ``device`` field, such as
+``MyPolicyCfg``. A field that the Run does not set keeps its default from
 ``MyPolicyCfg``; the runner's ``--device`` flag does not change it. A field named ``num_envs`` is
 the exception: the runner always sets it to the Run's ``environment_builder.num_envs``.
 
