@@ -1,14 +1,14 @@
 ---
 name: run-experiment
-description: Runs existing Isaac Lab-Arena Experiment Definitions, or Experiments given on the command line, locally with experiment_runner.py in a ready native or Docker runtime, coordinates required local OpenPI or GR00T servers, applies local CLI overrides, and verifies generated result and report artifacts. Use for local named-Run or batch policy evaluations, variation listing, visualization or video, and result inspection. Do not use for installation or runtime preparation (setup-arena), pytest or regression checks (run-tests), interactive no-policy inspection (environment_runner.py), visual inspection of a scene or running simulation (inspect-sim-visually), direct Policy Runner workflows, or OSMO preview, submission, or management.
+description: Runs existing Isaac Lab-Arena Experiment Definitions, or Experiments given on the command line, locally with experiment_runner.py in a ready native or Docker runtime, coordinates required local OpenPI or GR00T servers, applies local CLI overrides, and verifies generated result and report artifacts. Use for local named-Run or batch policy evaluations, variation listing, visualization or video, and result inspection. Do not use for installation or runtime preparation (setup-arena), pytest or regression checks (run-tests), interactive no-policy inspection (environment_runner.py), visual inspection of a scene or running simulation (inspect-sim-visually), or OSMO preview, submission, or management.
 allowed-tools: Read Grep Glob Skill Bash(git rev-parse --show-toplevel) Bash(id --user --name) Bash(test -d *) Bash(test -f *) Bash(test -x .venv/bin/python) Bash(env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y .venv/bin/python isaaclab_arena/evaluation/experiment_runner.py *) Bash(docker ps *) Bash(docker exec *) Bash(xdg-open *)
 ---
 
 # Run Experiment
 
 Execute an existing Experiment Definition, or an Experiment given on the command line, locally and
-finish with evidence from its canonical artifacts. Keep runtime readiness, regression testing, direct Policy Runner workflows, and managed
-submission outside this skill.
+finish with evidence from its canonical artifacts. Keep runtime readiness, regression testing, and
+managed submission outside this skill.
 
 ## Read the checked-out documentation
 
@@ -100,6 +100,11 @@ shared.rollout_limit.num_episodes=4
 runs.parallel_envs.environment_builder.num_envs=8
 ```
 
+Environment builder settings such as `num_envs`, `seed`, and `presets` are fields below
+`environment_builder`: `runs.<name>.environment_builder.<field>` for one Run, or
+`shared.environment_builder.<field>` for every Run that does not set it. Environment cameras are an
+environment field: `runs.<name>.environment.enable_cameras=true`.
+
 For a quick run of a registered environment and policy that no Experiment file declares, omit
 `--experiment_config`. The overrides then start from an empty Experiment:
 
@@ -113,6 +118,12 @@ For a quick run of a registered environment and policy that no Experiment file d
 
 Read the override rules in `docs/pages/concepts/concept_arena_experiments.rst` before switching a
 `type` or assigning a mapping.
+
+An environment from another package loads through an Arena plugin (an `isaaclab_arena.plugins`
+entry point) and runs like any registered environment, once that package is installed in the
+selected runtime. If `environment.type` names an unknown environment, report whether the package is
+installed; do not install it here. Translate a request to run `policy_runner.py` into a
+command-line Run with the same environment, policy, and rollout limit.
 
 Do not prefix local overrides with `experiment_cfg.`; that prefix belongs to OSMO submission.
 Quote override tokens that contain shell-sensitive characters. Do not edit the source YAML when an
@@ -164,8 +175,6 @@ preserved partial artifacts or failures.
 - Use the Environment Runner for interactive inspection without a policy.
 - Use [inspect-sim-visually](../../developer/inspect-sim-visually/SKILL.md) when an agent needs to see a scene or
   running simulation.
-- Use the Policy Runner for an explicitly requested direct rollout outside an Experiment
-  Definition.
 - Use a separate OSMO submission skill for previews, cluster resources, submission, monitoring, or
   remote result download. An unqualified request to "run" an Experiment means local execution.
 - Use `serve-openpi-policy` automatically when a local OpenPI Experiment needs a compatible server.
