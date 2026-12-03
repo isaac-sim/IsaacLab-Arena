@@ -5,15 +5,21 @@
 
 import copy
 import json
+import numpy as np
 import os
 import subprocess
 import yaml
 from pathlib import Path
 from types import SimpleNamespace
 
+import imageio.v2 as imageio
 import pytest
 
-from isaaclab_arena.evaluation.arena_experiment_result import ARENA_EXPERIMENT_RESULT_FILENAME, ArenaExperimentResult
+from isaaclab_arena.evaluation.arena_experiment_result import (
+    ARENA_EXPERIMENT_RESULT_FILENAME,
+    ARENA_SINGLE_RUN_ENVIRONMENT_DEFINITION_FILENAME,
+    ArenaExperimentResult,
+)
 from isaaclab_arena.evaluation.experiment_runner_cli import parse_experiment_runner_args
 from isaaclab_arena.recording.episode_results import read_episode_records
 from isaaclab_arena.tests.utils.constants import TestConstants
@@ -139,7 +145,7 @@ def test_experiment_runner_rejects_unknown_non_hydra_arguments():
 
 
 def run_experiment_runner(
-    experiment_config_path: str,
+    experiment_config_path: str | None,
     headless: bool = HEADLESS,
     extra_args: list[str] | None = None,
     capture_output: bool = False,
@@ -151,7 +157,7 @@ def run_experiment_runner(
     unless extra_args contains --continue_on_error.
 
     Args:
-        experiment_config_path: Path to the Experiment configuration file.
+        experiment_config_path: Path to the Experiment configuration file, or None to omit --experiment_config.
         headless: Whether to run in headless mode.
         extra_args: Additional Experiment Runner arguments.
         capture_output: Whether to capture and return the subprocess output.
@@ -161,8 +167,9 @@ def run_experiment_runner(
         The completed subprocess when output is captured, otherwise None.
     """
     args = [TestConstants.python_path, f"{TestConstants.evaluation_dir}/experiment_runner.py"]
-    args.append("--experiment_config")
-    args.append(experiment_config_path)
+    if experiment_config_path is not None:
+        args.append("--experiment_config")
+        args.append(experiment_config_path)
     args.extend(extra_args or [])
     if not headless:
         args.append("--viz")
@@ -177,6 +184,25 @@ def read_run_statuses(experiment_output_directory: Path) -> dict[str, str]:
     return {run_name: run_data["status"] for run_name, run_data in experiment_result.runs.items()}
 
 
+@pytest.mark.with_subprocess
+def test_experiment_runner_runs_an_experiment_given_only_on_the_command_line(tmp_path):
+    """Run a cube_goal_pose Run with the zero-action policy given only as overrides, as the installation check does."""
+    experiment_output_directory = tmp_path / "command-line-experiment"
+
+    run_experiment_runner(
+        None,
+        extra_args=[
+            "runs.quick.environment.type=cube_goal_pose",
+            "runs.quick.policy.type=zero_action",
+            "runs.quick.rollout_limit.num_steps=2",
+            "--experiment_output_directory",
+            str(experiment_output_directory),
+        ],
+    )
+
+    assert read_run_statuses(experiment_output_directory) == {"quick": "completed"}
+
+
 def test_written_experiment_result_has_integer_end_timestamp_for_every_run(monkeypatch, tmp_path):
     from isaaclab_arena.evaluation import arena_experiment_result
     from isaaclab_arena.evaluation.arena_run import ArenaRunResult
@@ -187,7 +213,7 @@ def test_written_experiment_result_has_integer_end_timestamp_for_every_run(monke
         arena_experiment_result,
         "build_arena_run_result_metadata",
         lambda run_cfg: {
-            "environment": {"name": "env", "definition": "env"},
+            "environment": {"name": "env", "definition": "env", "tags": []},
             "policy_variant": "zero_action",
         },
     )
@@ -226,7 +252,7 @@ def test_experiment_runner_from_typed_yaml(tmp_path):
     experiment_config_path = tmp_path / "experiment.yaml"
     experiment_config_path.write_text(
         """
-kpi_exporters: [success_rate, timing]
+kpi_exporters: [success_rate, timing, resource_usage]
 runs:
   yaml_baseline:
     environment:
@@ -261,6 +287,7 @@ runs:
     assert run_result["environment"] == {
         "name": "pick_and_place_maple_table",
         "definition": "pick_and_place_maple_table",
+        "tags": [],
     }
     assert run_result["policy_variant"] == "zero_action"
     assert run_result["status"] == "completed"
@@ -274,14 +301,77 @@ runs:
         "end_timestamp_ns",
         "rebuilds",
     }
-    # The timing file exists only when a timer ran, so it is checked when present.
+    # The resource usage tracker always runs, so kpis_resource_usage.json is expected.
     kpis_filenames = {path.name for path in (tmp_path / "output").glob("kpis_*.json")}
     assert "kpis_success_rates.json" in kpis_filenames
-    assert kpis_filenames <= {"kpis_success_rates.json", "kpis_timing.json"}
+    assert "kpis_resource_usage.json" in kpis_filenames
+    assert kpis_filenames <= {"kpis_success_rates.json", "kpis_timing.json", "kpis_resource_usage.json"}
     for kpis_filename in kpis_filenames:
         experiment_kpis = json.loads((tmp_path / "output" / kpis_filename).read_text(encoding="utf-8"))
         assert_influxdb_kpi_records_are_valid(experiment_kpis)
         assert {record["timestamp_ns"] for record in experiment_kpis} == {run_result["end_timestamp_ns"]}
+
+
+@pytest.mark.with_subprocess
+def test_experiment_runner_records_one_viewport_video_per_rebuild(tmp_path):
+    """Record each rebuild's viewport to its own file, from a headless Kit visualizer."""
+    experiment_config_path = tmp_path / "experiment.yaml"
+    experiment_config_path.write_text(
+        """
+runs:
+  viewport:
+    environment:
+      type: cube_goal_pose
+    policy:
+      type: zero_action
+    rollout_limit:
+      num_steps: 3
+    num_rebuilds: 2
+""",
+        encoding="utf-8",
+    )
+
+    run_experiment_runner(
+        str(experiment_config_path),
+        extra_args=["--experiment_output_directory", str(tmp_path / "output"), "--record_viewport_video"],
+    )
+
+    video_paths = sorted((tmp_path / "output").rglob("*.mp4"))
+    assert [path.name for path in video_paths] == ["viewport-rebuild0_0000.mp4", "viewport-rebuild1_0000.mp4"]
+    # The recorder also writes a clip whose frames are all black, so check each rebuild's last frame was drawn.
+    for video_path in video_paths:
+        with imageio.get_reader(str(video_path)) as reader:
+            frame_means = [np.asarray(frame).mean() for frame in reader]
+        assert frame_means[-1] > 10, f"{video_path.name} is black"
+
+
+def test_experiment_runner_rejects_viewport_recording_with_viz_none_before_simulation_starts(monkeypatch, tmp_path):
+    """--viz none disables every visualizer, so viewport recording fails before Isaac Sim starts."""
+    from isaaclab_arena.evaluation import experiment_runner
+
+    class SimulationStarted(Exception):
+        pass
+
+    def fail_when_simulation_starts(_args_cli):
+        raise SimulationStarted
+
+    experiment_config_path = tmp_path / "experiment.yaml"
+    experiment_config_path.write_text("runs: {}\n", encoding="utf-8")
+    monkeypatch.setattr(experiment_runner, "SimulationAppContext", fail_when_simulation_starts)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "experiment_runner.py",
+            "--experiment_config",
+            str(experiment_config_path),
+            "--viz",
+            "none",
+            "--record_viewport_video",
+        ],
+    )
+
+    with pytest.raises(AssertionError, match="--viz none disables all visualizers"):
+        experiment_runner.main()
 
 
 @pytest.mark.with_subprocess
@@ -393,24 +483,6 @@ runs:
 
 
 @pytest.mark.with_subprocess
-def test_experiment_runner_runs_default_experiment(tmp_path, monkeypatch):
-    """Run experiment_runner.py without --experiment_config, as the installation check does."""
-    # The default Experiment path is relative to the repository root, where the documented command runs.
-    monkeypatch.chdir(TestConstants.repo_root)
-    experiment_output_directory = tmp_path / "output"
-
-    run_subprocess([
-        TestConstants.python_path,
-        f"{TestConstants.evaluation_dir}/experiment_runner.py",
-        "--experiment_output_directory",
-        str(experiment_output_directory),
-    ])
-
-    run_statuses = read_run_statuses(experiment_output_directory)
-    assert run_statuses == {"smoke_test": "completed"}
-
-
-@pytest.mark.with_subprocess
 def test_experiment_runner_runs_with_different_env_counts(tmp_path):
     """Run two Runs with different num_envs in one Experiment Runner process."""
     experiment_config_path = tmp_path / "experiment.yaml"
@@ -488,6 +560,19 @@ def test_experiment_runner_graph_spec_camera_run_and_camera_less_run(tmp_path):
         str(experiment_config_path),
         extra_args=["--experiment_output_directory", str(experiment_output_directory)],
     )
+
+    environment_definition_path = (
+        experiment_output_directory
+        / "maple_table_graph_spec_camera_variation"
+        / ARENA_SINGLE_RUN_ENVIRONMENT_DEFINITION_FILENAME
+    )
+    environment_definition = yaml.safe_load(environment_definition_path.read_text(encoding="utf-8"))
+    assert environment_definition["env_name"] == "pick_and_place_maple_table_default"
+    assert not (
+        experiment_output_directory
+        / "kitchen_pick_and_place_no_cameras"
+        / ARENA_SINGLE_RUN_ENVIRONMENT_DEFINITION_FILENAME
+    ).exists()
 
 
 def _test_run_variation_lands_in_events_cfg(simulation_app):

@@ -22,6 +22,16 @@ Isaac Lab Arena can be installed natively with `uv <https://docs.astral.sh/uv/>`
 the committed lockfile pins the complete environment. Isaac Lab is installed
 editable from the ``submodules/IsaacLab`` checkout.
 
+Install the prerequisites:
+
+- `uv <https://docs.astral.sh/uv/getting-started/installation/>`__ and Git.
+- CMake and a C++ toolchain. ``uv sync`` builds some dependencies from source, such as
+  ``egl-probe``, and fails with ``CMake must be installed`` without them. On Ubuntu:
+
+  .. code-block:: bash
+
+      sudo apt-get install -y build-essential cmake
+
 Clone the repository:
 
 :isaaclab_arena_git_clone_code_block:
@@ -46,21 +56,26 @@ Accept the Isaac Sim EULA so the first launch is non-interactive:
     export OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y
 
 Launch a short zero-action rollout as a visual validation that things are
-running. Without ``--experiment_config``, the Experiment Runner runs
-``isaaclab_arena_environments/experiment_configs/smoke_test_experiment.yaml``, which steps the
-``cube_goal_pose`` environment 20 times with the zero-action policy:
-
-.. code-block:: bash
-
-    python isaaclab_arena/evaluation/experiment_runner.py
-
-Optionally, watch the rollout in the GUI visualizer by adding ``--viz kit`` (and
-a few more steps so there is time to see it):
+running. This command runs one Run, ``smoke_test``, that steps the ``cube_goal_pose``
+environment 20 times with the zero-action policy:
 
 .. code-block:: bash
 
     python isaaclab_arena/evaluation/experiment_runner.py \
-      --viz kit runs.smoke_test.rollout_limit.num_steps=200
+      runs.smoke_test.environment.type=cube_goal_pose \
+      runs.smoke_test.policy.type=zero_action \
+      runs.smoke_test.rollout_limit.num_steps=20
+
+Optionally, watch the rollout in the GUI visualizer by adding ``--viz kit`` (and a few more
+steps so there is time to see it):
+
+.. code-block:: bash
+
+    python isaaclab_arena/evaluation/experiment_runner.py \
+      --viz kit \
+      runs.smoke_test.environment.type=cube_goal_pose \
+      runs.smoke_test.policy.type=zero_action \
+      runs.smoke_test.rollout_limit.num_steps=200
 
 Optionally verify the installation by running the test phases:
 
@@ -81,6 +96,10 @@ Installation via Docker
 Isaac Lab Arena supports installation from source inside a Docker container.
 Future versions of Isaac Lab Arena will support a larger range of
 installation options.
+
+.. note::
+   The Arena image is about 60 GB. Before the first build, make sure the drive that holds
+   Docker's data (``/var/lib/docker`` by default) has room for the image and the build cache.
 
 
 1. **Clone the repository and initialize submodules:**

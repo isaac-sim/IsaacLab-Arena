@@ -27,5 +27,5 @@ runs:
       num_episodes: 40
     variations:
       ranch_dressing_hope_robolab.asset_selection.enabled: true
-      ranch_dressing_hope_robolab.asset_selection.registry_names:
+      ranch_dressing_hope_robolab.asset_selection.sampler_cfg.choices:
         [ketchup_bottle_hope_robolab, ranch_dressing_hope_robolab, bbq_sauce_bottle_hope_robolab, mayonnaise_bottle_hope_robolab]

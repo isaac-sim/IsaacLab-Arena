@@ -20,7 +20,7 @@ runs:
     num_rebuilds: 1
     variations:
       light.hdr_image.enabled: true
-      light.hdr_image.hdr_names: [home_office_robolab, billiard_hall_robolab]
+      light.hdr_image.sampler_cfg.choices: [home_office_robolab, billiard_hall_robolab]
       pick_up_object.disappear.enabled: true
       pick_up_object.disappear.sampler_cfg.probability: 0.5
       droid_rel_joint_pos.camera_extrinsics_wrist_camera.enabled: true

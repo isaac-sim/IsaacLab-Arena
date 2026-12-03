@@ -360,6 +360,9 @@ Custom variations and samplers
 required. Custom samplers must draw from the generator set through ``set_generator()``, so that the
 same seed gives the same values (#1467).
 
+``ChoiceSampler`` takes its choices in the constructor or ``ChoiceSamplerCfg.choices`` instead of as a
+``sample()`` argument. Custom samplers used in variation replay must implement ``validate_samples()``.
+
 Custom placement validators subclass ``PrePhysicsPlacementValidator`` and implement
 ``_validate_batch(batch, collision_objects, rejections)``. In v0.3 they subclassed
 ``PlacementValidator`` and implemented ``validate_batch()``. ``PlacementValidator`` is now in
@@ -489,8 +492,8 @@ Select the RL library with ``--rl_library``. The other arguments are unchanged (
 Runner behavior
 ^^^^^^^^^^^^^^^
 
-- ``policy_runner.py --record_viewport_video`` no longer enables cameras. Pass ``--enable_cameras``
-  when the environment needs them.
+- ``policy_runner.py --record_viewport_video`` no longer enables the environment's cameras. Pass
+  ``--enable_cameras`` when the environment needs them.
 - ``--presets`` accepts only ``physx`` or ``newton``.
 - ``environment_runner.py`` requires PhysX and fails early under ``--presets newton``. It now keeps
   Fabric enabled, which keeps CPU PhysX scenes stable (#1385, #1554).
@@ -503,12 +506,14 @@ Runner behavior
 Experiment Definitions
 ----------------------
 
-Most v0.3 Experiment Definitions still load. The exception is a lowercase ``presets`` value. The other
-changes are additions and one change to how shared settings merge.
+Most v0.3 Experiment Definitions still load. Check the physics preset names, variation choice fields,
+and shared rollout limits described below when migrating.
 
 - **Physics presets:** ``environment_builder.presets`` is now validated against the ``PhysicsBackend``
   enum names. Replace ``presets: newton`` with ``presets: NEWTON``, and ``presets: physx`` with
   ``presets: PHYSX``.
+- **Variation choices:** move ``hdr_names`` into ``sampler_cfg.choices`` in YAML, CLI overrides, and
+  Python configs. See :doc:`../concepts/variations/variations`.
 
 - **Experiment name:** every Experiment has a ``name``. It is taken from the top-level ``name:`` key, or
   from the file stem when the key is missing. Override it with ``name=<x>`` (#1585).
@@ -541,7 +546,7 @@ changes are additions and one change to how shared settings merge.
          num_episodes: 3
        variations:
          pick_up_object.asset_selection.enabled: true
-         pick_up_object.asset_selection.registry_names: [mustard_bottle_hot3d_robolab, rubiks_cube_hot3d_robolab]
+         pick_up_object.asset_selection.sampler_cfg.choices: [mustard_bottle_hot3d_robolab, rubiks_cube_hot3d_robolab]
 
 
 Evaluation outputs
@@ -601,9 +606,11 @@ Recordings and videos
   directory. It no longer writes ``dataset_<run>.hdf5`` to ``/tmp/isaaclab/logs``, where Runs and
   concurrent jobs could overwrite each other (#1449).
 - **Camera videos:** ``--record_camera_video`` records only RGB cameras. File names are unchanged.
-- **Viewport videos:** the viewport video uses Gymnasium's default name, ``rl-video-step-0.mp4``,
-  instead of ``viewport-rebuild<i>-env0-viewport-episode-0.mp4``. Every rebuild writes to the same
-  file, so with ``num_rebuilds`` greater than 1 only the last rebuild's video is kept.
+- **Viewport videos:** ``--record_viewport_video`` records from a visualizer with Isaac Lab's
+  ``VideoRecorder``. Without ``--viz``, it records from a headless Kit visualizer; ``--viz none``
+  fails because it disables every visualizer. The Experiment Runner writes
+  ``viewport-rebuild<i>_0000.mp4`` for each rebuild, instead of
+  ``viewport-rebuild<i>-env0-viewport-episode-0.mp4``, and the policy runner writes ``viewport_0000.mp4``.
 
 Metric values
 ^^^^^^^^^^^^^

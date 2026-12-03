@@ -69,7 +69,11 @@ class DeformableCubePhysx(LibraryDeformableObject):
     tags = ["object", "deformable", "physx"]
     spawner_cfg = sim_utils.MeshCuboidCfg(
         size=(0.15, 0.04, 0.04),
-        deformable_props=PhysxDeformableBodyPropertiesCfg(linear_damping=0.0),
+        deformable_props=PhysxDeformableBodyPropertiesCfg(
+            linear_damping=0.0,
+            # Dampen residual contact oscillations so the cube can settle after release.
+            settling_damping=50.0,
+        ),
         collision_props=[PhysxCollisionCfg(rest_offset=0.0, contact_offset=0.0025)],
         visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.95, 0.85, 0.1)),
         physics_material=PhysxDeformableBodyMaterialCfg(
@@ -161,6 +165,8 @@ class DeformableTeddyBearPhysx(LibraryDeformableObject):
         usd_path=f"{ISAACLAB_NUCLEUS_DIR}/Objects/Teddy_Bear/teddy_bear.usd",
         scale=(0.01, 0.01, 0.01),
         deformable_props=PhysxDeformableBodyPropertiesCfg(),
+        # Material override to match Newton's visual mesh.
+        visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.45, 0.30, 0.15)),
         physics_material=PhysxDeformableBodyMaterialCfg(),
     )
 
@@ -175,5 +181,8 @@ class DeformableTeddyBearNewton(LibraryDeformableObject):
         usd_path=f"{ISAACLAB_NUCLEUS_DIR}/Objects/Teddy_Bear/teddy_bear.usd",
         scale=(0.01, 0.01, 0.01),
         deformable_props=NewtonDeformableBodyPropertiesCfg(),
+        # TODO(qianl, 2026-11-30): Remove material overrides once Lab preserves
+        # Newton's visual-mesh topology and UVs instead of replacing them with the tet surface.
+        visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.45, 0.30, 0.15)),
         physics_material=NewtonDeformableBodyMaterialCfg(),
     )

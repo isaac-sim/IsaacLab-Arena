@@ -123,6 +123,9 @@ Details below:
 **Limitations**
 
 - Installation from a published Python package is not yet supported; use the native ``uv`` source workflow or Docker.
+- With ``--device cuda:N`` (N > 0), the cuRobo ``ik_reachable`` placement check runs on GPU 0 and
+  can crash with CUDA errors. Select the GPU with ``CUDA_VISIBLE_DEVICES`` and keep
+  ``--device cuda:0``; see :ref:`ik-reachable-check`.
 
 
 v0.3.1

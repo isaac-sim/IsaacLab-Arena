@@ -6,26 +6,30 @@
 from __future__ import annotations
 
 import torch
-from collections.abc import Sequence
-from typing import Generic, TypeVar
+from dataclasses import field
+from typing import Any, TypeVar
 
 from isaaclab.utils.configclass import configclass
 
-from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
+from isaaclab_arena.variations.categorical_sampler import CategoricalSampler
+from isaaclab_arena.variations.sampler_base import SamplerBaseCfg
 
 T = TypeVar("T")
 
 
 @configclass
 class SequentialSamplerCfg(SamplerBaseCfg):
-    """Config for SequentialSampler (empty; ``choices`` is supplied per call)."""
+    """Config for SequentialSampler."""
+
+    choices: list[Any] = field(default_factory=list)
+    """Allowed values in order; repeated values retain their sampling weight."""
 
     def build(self) -> SequentialSampler:
-        return SequentialSampler()
+        return SequentialSampler(self.choices)
 
 
-class SequentialSampler(SamplerBase, Generic[T]):
-    """Sampler returning consecutive items of a per-call ``choices`` sequence, starting over after the last.
+class SequentialSampler(CategoricalSampler[T]):
+    """Sampler returning consecutive items of its configured ``choices`` sequence, starting over after the last.
 
     It draws no random numbers, so the generator does not change its items.
     """
@@ -33,7 +37,6 @@ class SequentialSampler(SamplerBase, Generic[T]):
     def sample(
         self,
         num_samples: int,
-        choices: Sequence[T],
         *,
         start_index: int,
         env_ids: torch.Tensor | None = None,
@@ -44,7 +47,6 @@ class SequentialSampler(SamplerBase, Generic[T]):
 
         Args:
             num_samples: Number of items to return, typically the number of environments they are for.
-            choices: Items to take in list order. Must be non-empty.
             start_index: Non-negative index of the first item. An index past the last item wraps around, so the
                 first item is ``choices[start_index % len(choices)]``.
             env_ids: The env ids the items correspond to, forwarded to sample listeners so
@@ -54,16 +56,13 @@ class SequentialSampler(SamplerBase, Generic[T]):
             A ``list`` of length ``num_samples`` of items from ``choices``.
         """
         assert num_samples >= 0, f"num_samples must be non-negative; got {num_samples}."
-        assert len(choices) >= 1, "SequentialSampler requires a non-empty 'choices' sequence."
+        assert len(self.choices) >= 1, "SequentialSampler requires a non-empty 'choices' sequence."
         assert start_index >= 0, f"start_index must be non-negative; got {start_index}."
         replay_samples = self._get_replay_samples(num_samples, env_ids)
         if replay_samples is not None:
-            values_outside_choices = [value for value in replay_samples if value not in choices]
-            assert (
-                not values_outside_choices
-            ), f"Sequential replay samples {values_outside_choices} must belong to 'choices': {list(choices)}."
+            self.validate_samples(replay_samples)
             result = replay_samples
         else:
-            result = [choices[(start_index + offset) % len(choices)] for offset in range(num_samples)]
+            result = [self.choices[(start_index + offset) % len(self.choices)] for offset in range(num_samples)]
         self._notify(result, env_ids)
         return result

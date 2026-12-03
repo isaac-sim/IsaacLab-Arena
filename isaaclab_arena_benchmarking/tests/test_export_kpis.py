@@ -58,7 +58,7 @@ def _write_experiment(output_dir: Path, run_statuses: dict[str, str]) -> Path:
         run_dir.mkdir(parents=True, exist_ok=True)
         (run_dir / "episode_results.jsonl").write_text(json.dumps(episodes[0]) + "\n", encoding="utf-8")
         result_runs[run_name] = {
-            "environment": {"name": f"{run_name}_env", "definition": "unused"},
+            "environment": {"name": f"{run_name}_env", "definition": "unused", "tags": []},
             "policy_variant": "pi05",
             "status": status,
             "start_timestamp_ns": START_TIMESTAMP_NS,
@@ -95,7 +95,7 @@ class _SecondFailingExporter(_FailingExporter):
 
 
 def test_registry_lists_the_default_exporters():
-    assert set(get_exporters_by_name()) == {"placement_success", "success_rate", "timing"}
+    assert set(get_exporters_by_name()) == {"placement_success", "resource_usage", "success_rate", "timing"}
 
 
 def test_registry_lists_the_exporters_in_a_fresh_process_without_importing_torch_or_isaaclab():
@@ -112,7 +112,10 @@ def test_registry_lists_the_exporters_in_a_fresh_process_without_importing_torch
         [sys.executable, "-c", code], capture_output=True, text=True, check=True, cwd=REPO_ROOT, timeout=120
     )
 
-    assert result.stdout.splitlines()[-2:] == ["['placement_success', 'success_rate', 'timing']", "[]"]
+    assert result.stdout.splitlines()[-2:] == [
+        "['placement_success', 'resource_usage', 'success_rate', 'timing']",
+        "[]",
+    ]
 
 
 def test_completed_experiment_writes_every_default_file(tmp_path: Path):
