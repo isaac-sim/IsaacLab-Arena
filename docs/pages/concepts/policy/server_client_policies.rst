@@ -108,7 +108,9 @@ Because the model sits behind a socket, scaling up is a deployment choice, not a
 Point ``remote_host`` at a larger GPU or another node, and raise ``num_envs`` to run more
 environments per client. On OSMO, each client policy is paired with a server task in
 ``osmo/tasks/``, so one workflow launches both. To serve a new model there, subclass
-``PolicyServerTask`` and register it with ``@register_server_task``.
+``PolicyServerTask`` and register it with ``@register_server_task``. A server that needs a
+different pool than Isaac Sim, such as DreamZero's H100 server, sets
+``separate_workflow_resources``: it then runs in its own workflow, and its Run tunnels to it.
 
 
 Next steps
