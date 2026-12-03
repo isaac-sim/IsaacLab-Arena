@@ -3,85 +3,119 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import sys
-from unittest.mock import patch
+"""Run the external environment example as an Arena plugin.
+
+Importing the example registers ``franka_table``. Only child processes import it, through a test plugin, so the
+registries of the pytest process hold Arena's own components only.
+"""
+
+import subprocess
+from pathlib import Path
 
 import pytest
 
+from isaaclab_arena.evaluation.arena_experiment_result import ArenaExperimentResult
+from isaaclab_arena.tests.utils.arena_plugins import environment_with_python_path, write_installed_plugin_metadata
 from isaaclab_arena.tests.utils.constants import TestConstants
-from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 from isaaclab_arena.tests.utils.subprocess import run_subprocess
 
-HEADLESS = True
 NUM_STEPS = 2
 
-EXTERNAL_ENV_IMPORT_PATH = (
-    "isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment"
-)
+EXAMPLE_MODULE = "isaaclab_arena_examples.external_environments.franka_table_environment"
 
 
-def _test_external_environment_registration_callback(_) -> bool:
-    """Verify the Isaac Lab callback registers an externally defined Arena environment."""
-    import gymnasium as gym
-
-    from isaaclab_arena.assets.registries import EnvironmentRegistry
-    from isaaclab_arena.environments.isaaclab_interop import environment_registration_callback
-
-    # Only --external_environment_class_path may import the module, or this test would pass without the flag.
-    assert not EnvironmentRegistry().is_registered("franka_table")
-    callback_args = [
-        "external_environment_interop_test",
-        "--task",
-        "franka_table",
-        "--external_environment_class_path",
-        EXTERNAL_ENV_IMPORT_PATH,
-        "--object",
-        "cracker_box",
-    ]
-    with patch.object(sys, "argv", callback_args):
-        remaining_args = environment_registration_callback()
-
-    assert remaining_args == []
-    assert gym.spec("franka_table").id == "franka_table"
-    return True
+@pytest.fixture
+def example_plugin_python_path(tmp_path: Path) -> Path:
+    """Directory that, on ``PYTHONPATH``, installs the external environment example as an Arena plugin."""
+    site_directory = tmp_path / "site"
+    write_installed_plugin_metadata(site_directory, {"franka_table_example": EXAMPLE_MODULE})
+    return site_directory
 
 
-def test_external_environment_registration_callback():
-    """Isaac Lab scripts can register external Arena environments through the callback."""
-    result = run_function_with_persistent_simulation_app(_test_external_environment_registration_callback)
-    assert result
+_REGISTRY_LOOKUP_SCRIPT = """
+from isaaclab_arena.assets.registries import AssetRegistry, EnvironmentRegistry, TaskRegistry
+from isaaclab_arena_environments.cli import ensure_environments_registered
+
+ensure_environments_registered()
+environment_registry = EnvironmentRegistry()
+print("ENVIRONMENT=" + environment_registry.get_component_by_name("franka_table").__qualname__)
+print("ENVIRONMENT_CFG=" + environment_registry.get_environment_cfg_types()["franka_table"].__qualname__)
+print("TASK=" + TaskRegistry().get_task_by_name("SuccessAfterNStepsTask").__module__)
+print("EMBODIMENT=" + AssetRegistry().get_asset_by_name("franka_ik_soft").__qualname__)
+"""
 
 
-def run_policy_runner_with_external_environment(
-    policy_type: str,
-    environment_import_path: str,
-    example_environment: str,
-    num_steps: int,
-    object_name: str | None = None,
-):
-    args = [TestConstants.python_path, f"{TestConstants.evaluation_dir}/policy_runner.py"]
-    args.append("--policy_type")
-    args.append(policy_type)
-    args.append("--num_steps")
-    args.append(str(num_steps))
-    if not HEADLESS:
-        args.append("--visualizer")
-        args.append("kit")
-    args.append("--external_environment_class_path")
-    args.append(environment_import_path)
-    args.append(example_environment)
-    if object_name is not None:
-        args.append("--object")
-        args.append(object_name)
-    run_subprocess(args)
+def test_plugin_registers_the_example_environment_task_and_embodiment(example_plugin_python_path):
+    """Find the example's components by the names that runners and environment YAML use."""
+    result = subprocess.run(
+        [TestConstants.python_path, "-c", _REGISTRY_LOOKUP_SCRIPT],
+        capture_output=True,
+        text=True,
+        timeout=600,
+        env=environment_with_python_path(example_plugin_python_path),
+    )
+
+    assert result.returncode == 0, f"looking up the plugin's components failed:\n{result.stderr}"
+    output_lines = result.stdout.splitlines()
+    assert "ENVIRONMENT=ExternalFrankaTableEnvironment" in output_lines
+    assert "ENVIRONMENT_CFG=ExternalFrankaTableEnvironmentCfg" in output_lines
+    assert f"TASK={EXAMPLE_MODULE}" in output_lines
+    assert "EMBODIMENT=SoftFrankaIKEmbodiment" in output_lines
 
 
 @pytest.mark.with_subprocess
-def test_external_environment_franka_table():
-    run_policy_runner_with_external_environment(
-        policy_type="zero_action",
-        environment_import_path=EXTERNAL_ENV_IMPORT_PATH,
-        example_environment="franka_table",
-        object_name="cracker_box",
-        num_steps=NUM_STEPS,
+def test_experiment_runner_runs_the_plugin_environment(tmp_path, example_plugin_python_path):
+    """Run franka_table from a command-line Run, which also checks that plugins load after Isaac Sim starts."""
+    experiment_output_directory = tmp_path / "output"
+
+    run_subprocess(
+        [
+            TestConstants.python_path,
+            f"{TestConstants.evaluation_dir}/experiment_runner.py",
+            "runs.franka_table.environment.type=franka_table",
+            "runs.franka_table.environment.object=cracker_box",
+            "runs.franka_table.policy.type=zero_action",
+            f"runs.franka_table.rollout_limit.num_steps={NUM_STEPS}",
+            "--experiment_output_directory",
+            str(experiment_output_directory),
+        ],
+        env=environment_with_python_path(example_plugin_python_path),
     )
+
+    experiment_result = ArenaExperimentResult.from_experiment_output(experiment_output_directory)
+    assert {run_name: run_data["status"] for run_name, run_data in experiment_result.runs.items()} == {
+        "franka_table": "completed"
+    }
+
+
+# The callback starts Isaac Sim itself when no app is running. SimulationAppContext starts it here instead, so that
+# it also shuts the app down at the end of the process.
+_REGISTRATION_CALLBACK_SCRIPT = """
+import sys
+
+from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
+from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
+
+with SimulationAppContext(get_isaaclab_arena_cli_parser().parse_args([])):
+    import gymnasium as gym
+
+    from isaaclab_arena.environments.isaaclab_interop import environment_registration_callback
+
+    sys.argv = ["external_environment_interop_test", "--task", "franka_table", "--object", "cracker_box"]
+    remaining_args = environment_registration_callback()
+
+    assert remaining_args == [], remaining_args
+    print("GYM_TASK=" + gym.spec("franka_table").id)
+"""
+
+
+@pytest.mark.with_subprocess
+def test_isaac_lab_registration_callback_registers_the_plugin_environment(example_plugin_python_path):
+    """Register franka_table with Isaac Lab through --task, as Isaac Lab scripts do with an external callback."""
+    result = run_subprocess(
+        [TestConstants.python_path, "-c", _REGISTRATION_CALLBACK_SCRIPT],
+        env=environment_with_python_path(example_plugin_python_path),
+        capture_output=True,
+    )
+
+    assert "GYM_TASK=franka_table" in result.stdout.splitlines()
