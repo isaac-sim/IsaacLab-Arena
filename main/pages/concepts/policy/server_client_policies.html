@@ -724,8 +724,8 @@ the OpenPI client only in its response key and adapter.</p>
 <span class="c1"># Cosmos serves over openpi&#39;s WebsocketPolicyServer, so this reuses the shared</span>
 <span class="c1"># openpi-protocol machinery (RemoteChunkReplayPolicy). It differs only in the response key</span>
 <span class="c1"># (the server returns the chunk under the singular &quot;action&quot;) and the DROID wire format</span>
-<span class="c1"># (see CosmosDroidAdapter); the open-loop horizon comes from the config rather than a</span>
-<span class="c1"># per-variant table because the released Cosmos policies are a single DROID family.</span>
+<span class="c1"># (see CosmosDroidAdapter). The open-loop horizon defaults per policy variant on the config</span>
+<span class="c1"># rather than per adapter, because all released Cosmos policies share the DROID adapter.</span>
 
 
 <span class="nd">@register_policy</span>
@@ -737,7 +737,7 @@ the OpenPI client only in its response key and adapter.</p>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">CosmosRemotePolicyCfg</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">adapter</span> <span class="o">=</span> <span class="n">_resolve_cosmos_embodiment_adapter</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">cosmos_embodiment_adapter</span><span class="p">)</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">adapter</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">open_loop_horizon</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">adapter</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">open_loop_horizon_or_variant_default</span><span class="p">())</span>
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">default_image_size</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">CosmosRemotePolicyCfg</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
