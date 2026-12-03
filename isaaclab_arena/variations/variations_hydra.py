@@ -116,6 +116,8 @@ def build_variations_cfg_with_overrides(
         The built ``VariationsCfg`` instance, including overridden values, or ``None`` when
         ``variations`` is empty.
     """
+    added_overrides = [override for override in hydra_overrides if override.startswith("+")]
+    assert not added_overrides, f"Variation overrides cannot add fields: {added_overrides}."
     variations_cfg_cls = _build_variations_cfg_type(variations)
     if variations_cfg_cls is None:
         return None

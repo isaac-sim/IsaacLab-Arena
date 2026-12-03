@@ -39,7 +39,7 @@ runs:
       num_episodes: 3
     variations:
       pick_up_object.asset_selection.enabled: true
-      pick_up_object.asset_selection.registry_names: [mustard_bottle_hot3d_robolab, orange_01_fruits_veggies_robolab, rubiks_cube_hot3d_robolab]
+      pick_up_object.asset_selection.sampler_cfg.choices: [mustard_bottle_hot3d_robolab, orange_01_fruits_veggies_robolab, rubiks_cube_hot3d_robolab]
 
   change_background_hdr:
     environment:

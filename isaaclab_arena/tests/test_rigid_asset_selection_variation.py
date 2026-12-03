@@ -105,11 +105,16 @@ def compose_pick_and_place_with_selection(
 
 def _test_selected_asset_is_spawned_placed_recorded_and_described(simulation_app):
     from isaaclab_arena.assets.registries import AssetRegistry
-    from isaaclab_arena.variations.rigid_asset_selection_variation import RigidAssetSelectionVariationCfg
+    from isaaclab_arena.variations.rigid_asset_selection_variation import (
+        AssetSelectionSamplerCfg,
+        RigidAssetSelectionVariationCfg,
+    )
 
     # In order, rebuild 1 takes the second name.
     pickup, env_cfg, env_kwargs = compose_pick_and_place_with_selection(
-        selection_cfg=RigidAssetSelectionVariationCfg(enabled=True, registry_names=["mustard_bottle", "sugar_box"]),
+        selection_cfg=RigidAssetSelectionVariationCfg(
+            enabled=True, sampler_cfg=AssetSelectionSamplerCfg(choices=["mustard_bottle", "sugar_box"])
+        ),
         rebuild_index=1,
         solve_relations=True,
     )
@@ -133,11 +138,16 @@ def _test_selected_asset_is_spawned_placed_recorded_and_described(simulation_app
 
 
 def _test_asset_selection_rejects_invalid_configuration(simulation_app, registry_names, message_pattern):
-    from isaaclab_arena.variations.rigid_asset_selection_variation import RigidAssetSelectionVariationCfg
+    from isaaclab_arena.variations.rigid_asset_selection_variation import (
+        AssetSelectionSamplerCfg,
+        RigidAssetSelectionVariationCfg,
+    )
 
     with pytest.raises(AssertionError, match=message_pattern):
         compose_pick_and_place_with_selection(
-            selection_cfg=RigidAssetSelectionVariationCfg(enabled=True, registry_names=registry_names)
+            selection_cfg=RigidAssetSelectionVariationCfg(
+                enabled=True, sampler_cfg=AssetSelectionSamplerCfg(choices=registry_names)
+            )
         )
     return True
 
@@ -173,12 +183,19 @@ def _test_scene_validates_the_selected_asset(simulation_app):
 
     from isaaclab_arena.assets.object_library import CrackerBox, GearInsertionMediumGear
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.variations.rigid_asset_selection_variation import RigidAssetSelectionVariationCfg
+    from isaaclab_arena.variations.rigid_asset_selection_variation import (
+        AssetSelectionSamplerCfg,
+        RigidAssetSelectionVariationCfg,
+    )
 
     def make_scene_with_selection(declared_asset_class, selected_registry_name):
         pickup = declared_asset_class(name="pickup")
         selection = pickup.get_variation("asset_selection")
-        selection.apply_cfg(RigidAssetSelectionVariationCfg(enabled=True, registry_names=[selected_registry_name]))
+        selection.apply_cfg(
+            RigidAssetSelectionVariationCfg(
+                enabled=True, sampler_cfg=AssetSelectionSamplerCfg(choices=[selected_registry_name])
+            )
+        )
         selection.configure_at_build_time(seed=0, variation_key=SELECTION_KEY)
         return Scene(assets=[pickup])
 
@@ -280,7 +297,7 @@ def test_random_choice_override_draws_seeded_names_and_swaps_the_sampler(placeho
         [
             f"{SELECTION_KEY}.enabled=true",
             f"{SELECTION_KEY}.sampler_cfg.random_choice=true",
-            f"{SELECTION_KEY}.registry_names=[mustard_bottle,sugar_box,tomato_soup_can]",
+            f"{SELECTION_KEY}.sampler_cfg.choices=[mustard_bottle,sugar_box,tomato_soup_can]",
         ],
     )
     # A draw from torch's global random state would differ between these two builds.
@@ -298,6 +315,7 @@ def test_random_choice_override_draws_seeded_names_and_swaps_the_sampler(placeho
 
 def test_in_order_selection_takes_repeated_names_in_list_order(placeholder_rigid_objects):
     from isaaclab_arena.variations.rigid_asset_selection_variation import (
+        AssetSelectionSamplerCfg,
         RigidAssetSelectionVariation,
         RigidAssetSelectionVariationCfg,
     )
@@ -305,7 +323,8 @@ def test_in_order_selection_takes_repeated_names_in_list_order(placeholder_rigid
     registry_names = ["mustard_bottle", "sugar_box", "mustard_bottle", "tomato_soup_can"]
     rigid_object = _RecordingRigidObject()
     variation = RigidAssetSelectionVariation(
-        rigid_object, RigidAssetSelectionVariationCfg(enabled=True, registry_names=registry_names)
+        rigid_object,
+        RigidAssetSelectionVariationCfg(enabled=True, sampler_cfg=AssetSelectionSamplerCfg(choices=registry_names)),
     )
 
     num_rebuilds = 6
@@ -320,15 +339,17 @@ def test_in_order_selection_takes_repeated_names_in_list_order(placeholder_rigid
     assert built_registry_names == rigid_object.selected_registry_names
 
 
-def test_asset_selection_rejects_empty_registry_names_and_bounding_box_override(placeholder_rigid_objects):
+def test_asset_selection_rejects_empty_choices_and_bounding_box_override(placeholder_rigid_objects):
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
     from isaaclab_arena.variations.rigid_asset_selection_variation import (
+        AssetSelectionSamplerCfg,
         RigidAssetSelectionVariation,
         RigidAssetSelectionVariationCfg,
     )
 
     selection_without_names = RigidAssetSelectionVariation(
-        _RecordingRigidObject(), RigidAssetSelectionVariationCfg(enabled=True, registry_names=[])
+        _RecordingRigidObject(),
+        RigidAssetSelectionVariationCfg(enabled=True, sampler_cfg=AssetSelectionSamplerCfg(choices=[])),
     )
     with pytest.raises(AssertionError, match="'pickup.asset_selection' is enabled but its"):
         selection_without_names.configure_at_build_time(seed=0, variation_key=SELECTION_KEY)
@@ -338,7 +359,8 @@ def test_asset_selection_rejects_empty_registry_names_and_bounding_box_override(
         min_point=(0.0, 0.0, 0.0), max_point=(0.1, 0.1, 0.1)
     )
     selection_with_bounding_box = RigidAssetSelectionVariation(
-        rigid_object_with_bounding_box, RigidAssetSelectionVariationCfg(enabled=True, registry_names=["sugar_box"])
+        rigid_object_with_bounding_box,
+        RigidAssetSelectionVariationCfg(enabled=True, sampler_cfg=AssetSelectionSamplerCfg(choices=["sugar_box"])),
     )
     with pytest.raises(AssertionError, match="'pickup' sets a bounding_box override"):
         selection_with_bounding_box.configure_at_build_time(seed=0, variation_key=SELECTION_KEY)
@@ -347,6 +369,7 @@ def test_asset_selection_rejects_empty_registry_names_and_bounding_box_override(
 def test_placement_replay_needs_recorded_asset_selection(placeholder_rigid_objects, tmp_path):
     from isaaclab_arena.variations.recorded_variation_replay import configure_recorded_variation_replay
     from isaaclab_arena.variations.rigid_asset_selection_variation import (
+        AssetSelectionSamplerCfg,
         RigidAssetSelectionVariation,
         RigidAssetSelectionVariationCfg,
     )
@@ -355,7 +378,10 @@ def test_placement_replay_needs_recorded_asset_selection(placeholder_rigid_objec
         """Return the names an in-order selection of mustard_bottle and sugar_box spawns while replaying ``record_row``."""
         rigid_object = _RecordingRigidObject()
         variation = RigidAssetSelectionVariation(
-            rigid_object, RigidAssetSelectionVariationCfg(enabled=True, registry_names=["mustard_bottle", "sugar_box"])
+            rigid_object,
+            RigidAssetSelectionVariationCfg(
+                enabled=True, sampler_cfg=AssetSelectionSamplerCfg(choices=["mustard_bottle", "sugar_box"])
+            ),
         )
         record_path = tmp_path / f"{record_name}.jsonl"
         record_path.write_text(json.dumps(record_row) + "\n")
@@ -373,3 +399,39 @@ def test_placement_replay_needs_recorded_asset_selection(placeholder_rigid_objec
     # In order, a live draw in the first rebuild would take "mustard_bottle".
     layout_row_with_selection = {**layout_row, "variations": {SELECTION_KEY: "sugar_box"}}
     assert replay(layout_row_with_selection, "layout_with_selection") == ["sugar_box"]
+
+
+@pytest.mark.parametrize("random_choice", [False, True])
+def test_choice_override_keeps_replay_and_listeners(placeholder_rigid_objects, random_choice):
+    from unittest.mock import Mock
+
+    from isaaclab_arena.variations.rigid_asset_selection_variation import (
+        AssetSelectionSamplerCfg,
+        RigidAssetSelectionVariation,
+        RigidAssetSelectionVariationCfg,
+    )
+    from isaaclab_arena.variations.variations_hydra import apply_overrides
+
+    rigid_object = _RecordingRigidObject()
+    variation = RigidAssetSelectionVariation(
+        rigid_object,
+        RigidAssetSelectionVariationCfg(enabled=True, sampler_cfg=AssetSelectionSamplerCfg(choices=["mustard_bottle"])),
+    )
+    listener = Mock()
+    replay_callback = Mock(return_value=["sugar_box"])
+    variation.add_sample_listener(listener)
+    variation.set_replay_sampler(replay_callback)
+    apply_overrides(
+        {"pickup": [variation]},
+        [
+            f"{SELECTION_KEY}.sampler_cfg.choices=[sugar_box]",
+            f"{SELECTION_KEY}.sampler_cfg.random_choice={str(random_choice).lower()}",
+        ],
+    )
+    assert variation.sampler.choices == ("sugar_box",)
+    with pytest.raises(AssertionError, match="must belong"):
+        variation.validate_replay_samples(["mustard_bottle"])
+    variation.configure_at_build_time(seed=7, variation_key=SELECTION_KEY)
+    assert rigid_object.selected_registry_names == ["sugar_box"]
+    replay_callback.assert_called_once_with(1, None)
+    listener.assert_called_once_with(["sugar_box"], None)

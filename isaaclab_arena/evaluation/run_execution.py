@@ -118,6 +118,7 @@ def build_and_run(
     placement_diagnostics_per_rebuild: list[PlacementDiagnostics] = []
     output_dir = str(output_dir)
     video_cfg = video_cfg or VideoRecordingCfg(video_base_dir=output_dir)
+    _validate_replay_files(cfg)
     episodes_per_rebuild = _episodes_per_rebuild(cfg)
 
     for rebuild_index, num_episodes in enumerate(episodes_per_rebuild):
@@ -304,6 +305,26 @@ def _resolve_rollout_limit(
         num_steps = policy.length()
         assert num_steps is not None and num_steps > 0, f"Policy for run '{cfg.name}' has no usable length"
     return num_steps, num_episodes
+
+
+def _validate_replay_files(cfg: ArenaRunCfg) -> None:
+    """Check multiple distinct replay files before building any simulation environments."""
+    replay_paths = cfg.recorded_variation_samples_paths
+    # The first rebuild already validates a single replay file before building the environment.
+    if replay_paths is None or len(set(replay_paths)) < 2:
+        return
+
+    # Variation classes import Isaac Lab modules, so defer this until SimulationApp is running.
+    from isaaclab_arena.variations.recorded_variation_replay import load_validated_variation_record
+
+    builder = build_arena_builder_from_run_cfg(_cfg_for_rebuild(cfg, 0))
+    variations = builder.get_variations_with_overrides()
+    for rebuild_index, replay_path in enumerate(replay_paths):
+        try:
+            load_validated_variation_record(replay_path, variations)
+        except Exception as error:
+            error.add_note(f"Run '{cfg.name}', replay file for rebuild {rebuild_index}: {replay_path}")
+            raise
 
 
 def _episodes_per_rebuild(cfg: ArenaRunCfg) -> list[int | None]:
