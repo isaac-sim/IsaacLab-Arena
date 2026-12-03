@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Load the Experiments shown on the concept pages with the overrides the pages document."""
+"""Load the Experiments shown in the documentation with the overrides the pages document."""
 
 from pathlib import Path
 
@@ -70,6 +70,21 @@ def test_mode_override_switches_to_heterogeneous_placement():
     assert homogeneous_run_cfg.environment.mode == "homogeneous"
     assert heterogeneous_run_cfg.environment.mode == "heterogeneous"
     assert heterogeneous_run_cfg.environment_builder.num_envs > 1
+
+
+def test_gr1_table_experiment_keeps_environment_and_builder_env_counts_equal():
+    config_path = _EXPERIMENT_CONFIG_DIRECTORY / "gr1_table_multi_object_no_collision_experiment.yaml"
+
+    homogeneous_run_cfg = _load_run(config_path, "multi_object_table")
+    heterogeneous_run_cfg = _load_run(
+        config_path, "multi_object_table", ["runs.multi_object_table.environment.mode=heterogeneous"]
+    )
+
+    assert homogeneous_run_cfg.environment.mode == "homogeneous"
+    assert heterogeneous_run_cfg.environment.mode == "heterogeneous"
+    for run_cfg in (homogeneous_run_cfg, heterogeneous_run_cfg):
+        assert run_cfg.environment.num_envs == run_cfg.environment_builder.num_envs
+        assert run_cfg.environment_builder.num_envs > 1
 
 
 def test_robot_placement_experiment_selects_a_graph_spec_file():

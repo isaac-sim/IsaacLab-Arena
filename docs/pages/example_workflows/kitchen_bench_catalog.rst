@@ -2,8 +2,7 @@ Kitchen Benchmark Catalog
 =========================
 
 The kitchen benchmark contains 67 DROID tasks defined as environment graph
-YAML specs under ``isaaclab_arena_environments/kitchen_bench/``. Pass a spec
-to ``policy_runner.py`` with ``--env_spec`` to run that environment.
+YAML specs under ``isaaclab_arena_environments/kitchen_bench/``.
 π0.5 (``pi05_droid_jointpos``, DROID adapter) was evaluated on 100 episodes per
 environment: the original 42 environments on October 28, 2026, the eight
 additional appliance environments on October 29–30, 2026, and the nine
@@ -56,6 +55,24 @@ layouts changed.
    * - **Total**
      - **67**
      - **38.6%**
+
+To run one of these environments, set ``environment.type`` in an
+:doc:`Arena Experiment <../concepts/concept_arena_experiments>` Run to the path
+of its spec. This command runs the open-fridge spec with the zero-action policy
+in a Run named ``kitchen_bench``:
+
+.. code-block:: bash
+
+   python isaaclab_arena/evaluation/experiment_runner.py \
+     --viz kit \
+     runs.kitchen_bench.environment.type=isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_open_fridge.yaml \
+     runs.kitchen_bench.policy.type=zero_action \
+     runs.kitchen_bench.rollout_limit.num_steps=100
+
+Replace the path with another spec from the table below to run that environment.
+The Experiments in ``isaaclab_arena_environments/kitchen_bench/experiment_configs/``
+evaluate π0.5 and Cosmos on several specs. They need running policy servers; see
+:doc:`../concepts/policy/server_client_policies`.
 
 Each row links to the source YAML and shows a Pi policy execution recorded from
 the maintained DROID external camera. Rows are grouped by task category.
