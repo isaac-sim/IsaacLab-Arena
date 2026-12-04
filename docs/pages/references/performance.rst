@@ -66,6 +66,9 @@ memory, Ubuntu 22.04.5, and NVIDIA driver 560.35.05.
      - 428.4 ms
      - 2,390.22 environment-steps/s
 
+The 1,024-environment run used a larger PhysX buffer than the default; see
+:ref:`performance-tested-revisions`.
+
 
 .. _performance-distributed-runs:
 
@@ -146,6 +149,8 @@ Rollout benchmark scope
 * Full OSMO submission time is not used for the distributed speedup because container-image cache
   state differed between submissions.
 
+.. _performance-tested-revisions:
+
 Tested revisions
 ----------------
 
@@ -156,7 +161,12 @@ Tested revisions
   the `camera-free benchmark configuration
   <https://github.com/isaac-sim/IsaacLab-Arena/blob/b0cd0b38e660637ee5bc7f8c962994cb1cac4852/isaaclab_arena_environments/experiment_configs/perflab/camera_free_benchmark_experiment.yaml>`_.
 * **Single-GPU follow-up at 512 and 1,024 environments, September 9, 2026:** the same Arena and Isaac
-  Lab revisions and camera-free workload.
+  Lab revisions and camera-free workload. The 1,024-environment run raised Isaac Lab's
+  ``PhysxCfg.gpu_found_lost_pairs_capacity`` from its default of 2,097,152 to 8,388,608. At that
+  revision, every environment had its own Maple table ground plane collider, and with the default
+  capacity PhysX would have missed collisions at 1,024 environments. The Maple table now shares one
+  ground plane across all environments, so the current benchmark configuration runs 1,024
+  environments with the default capacity.
 * **OSMO benchmark, September 6, 2026:** Arena `4ee056866
   <https://github.com/isaac-sim/IsaacLab-Arena/commit/4ee056866b0f222fa166561ed46e2b5bace39445>`_,
   Isaac Lab `bb0c8e1b9
@@ -164,6 +174,7 @@ Tested revisions
   the `OSMO benchmark configuration
   <https://github.com/isaac-sim/IsaacLab-Arena/blob/4ee056866b0f222fa166561ed46e2b5bace39445/isaaclab_arena_environments/experiment_configs/perflab/osmo/camera_free_scaling_validation_experiment.yaml>`_.
 
-The links above point to the exact configurations that were measured. The maintained PerfLab
-configurations on ``main`` live in ``isaaclab_arena_environments/performance/experiment_configs/``
-and may differ from them, for example in rollout length.
+The links above point to the exact configurations that were measured, except for the
+1,024-environment capacity setting described above. The maintained PerfLab configurations on
+``main`` live in ``isaaclab_arena_environments/performance/experiment_configs/`` and may differ from
+them, for example in rollout length.
