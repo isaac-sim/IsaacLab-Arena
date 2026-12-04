@@ -1607,7 +1607,7 @@ wheels = [
 
 [[package]]
 name = "isaaclab"
-version = "28.0.0"
+version = "28.0.2"
 source = { editable = "submodules/IsaacLab/source/isaaclab" }
 
 [[package]]
@@ -2055,7 +2055,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-newton"
-version = "9.1.4"
+version = "9.1.6"
 source = { editable = "submodules/IsaacLab/source/isaaclab_newton" }
 dependencies = [
     { name = "isaaclab" },
@@ -2066,7 +2066,7 @@ requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isa
 
 [[package]]
 name = "isaaclab-ov"
-version = "5.1.5"
+version = "5.1.7"
 source = { editable = "submodules/IsaacLab/source/isaaclab_ov" }
 dependencies = [
     { name = "isaaclab" },
@@ -2081,7 +2081,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-physx"
-version = "8.0.0"
+version = "8.0.3"
 source = { editable = "submodules/IsaacLab/source/isaaclab_physx" }
 dependencies = [
     { name = "isaaclab" },
