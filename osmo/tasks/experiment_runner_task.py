@@ -41,8 +41,12 @@ class ExperimentRunnerTaskCfg(TaskCfg):
     image: str = DEFAULT_EXPERIMENT_RUNNER_IMAGE
     """Container image that runs the Arena Experiment."""
 
-    record_camera_video: bool = True
-    """Record one mp4 per (env, camera, episode) from each Run's camera observations."""
+    record_camera_video: bool = False
+    """Record one mp4 per (env, camera, episode) from each Run's camera observations.
+
+    Off by default, so a Run that leaves its cameras off, such as a timing benchmark, does not render them. When on,
+    the Experiment Runner turns on the cameras of every Run, also one that sets ``environment.enable_cameras: false``.
+    """
 
     record_viewport_video: bool = False
     """Record a viewport video for each Run from a headless Kit visualizer; the runner then omits ``--viz none``."""
