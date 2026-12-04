@@ -15,7 +15,8 @@ from typing import Any
 
 from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
 
-DEFAULT_AGENTIC_OUTPUT_DIR = Path("isaaclab_arena_environments/agent_generated")
+DEFAULT_AGENTIC_OUTPUT_DIR = Path("outputs/agent_generated")
+"""Default folder for generated specs, including rejected ones. Git ignores ``outputs/``."""
 INVALID_SPEC_FILENAME_PREFIX = "invalid_"
 """Filename prefix marking a written spec as one that failed validation."""
 
