@@ -641,7 +641,7 @@ requires every completed Run to have ``arena_run_timings.json``. Outputs produce
 therefore cannot be collected with v0.4. A Run that times out is recorded as failed instead of
 failing the collector (#1426, #1540).
 
-OSMO Experiment submissions no longer record camera video by default, so a Run that leaves its
-cameras off, such as a timing benchmark, does not render them. Set
-``experiment_runner.record_camera_video=true`` to record; the Experiment Runner then turns on the
-cameras of every Run.
+OSMO Experiment submissions record camera video by default only for Runs that enable their cameras,
+so a Run that leaves them off, such as a timing benchmark, does not render them. Set
+``experiment_runner.record_camera_video=true`` to record every Run; the Experiment Runner then
+turns on their cameras.

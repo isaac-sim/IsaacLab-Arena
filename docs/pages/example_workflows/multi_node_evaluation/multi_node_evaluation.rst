@@ -90,8 +90,9 @@ Replace ``osmo.pool=isaac-dev-l40-03`` with your cluster name,
 and ``osmo.output_url`` with the Swift path where the results are published to (keep
 ``{{workflow_id}}`` for a unique path per submission).
 
-To record one video per camera and episode, add ``experiment_runner.record_camera_video=true``.
-Recording turns on the cameras of every Run, which costs GPU time and memory.
+Runs that enable their cameras record one video per camera and episode. Add
+``experiment_runner.record_camera_video=false`` to skip the videos, or ``true`` to record every Run,
+which turns on the cameras of Runs that leave them off and costs GPU time and memory.
 
 The submission script outputs:
 
