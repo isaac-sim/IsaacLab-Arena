@@ -92,8 +92,9 @@ class WorkflowCfg:
     """Render the workflow YAML and print it instead of submitting to OSMO."""
 
     output_url: str = DATASET_SWIFT_URL
-    """Swift URL the collected Experiment output is published to. OSMO resolves the ``{{workflow_id}}`` token;
-    include it to give each workflow a unique path, or omit it to let later workflows overwrite the same path."""
+    """Storage URL, such as ``s3://`` or ``swift://``, the collected Experiment output is published to. OSMO resolves
+    the ``{{workflow_id}}`` token; include it to give each workflow a unique path, or omit it to let later workflows
+    overwrite the same path."""
 
 
 @dataclass(frozen=True)

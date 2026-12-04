@@ -23,10 +23,20 @@ from isaaclab_arena.hydra.typed_experiment_loader import split_shared_run_defaul
 from isaaclab_arena.hydra.typed_experiment_serializer import serialize_arena_experiment_to_yaml
 from isaaclab_arena.utils.hydra_overrides import assert_hydra_overrides
 from osmo.tasks.experiment_runner_task import ExperimentRunnerTaskCfg
+from osmo.tasks.policy_server_task import PolicyServerSubmissionCfg
 from osmo.workflows.arena_experiment_workflow import ArenaExperimentWorkflow
+from osmo.workflows.server_task_registry import ServerTaskRegistry
 from osmo.workflows.workflow import WorkflowCfg, WorkflowSubmissionResult
 
 SUBMISSION_CONFIG_NAME = "osmo_arena_experiment_submission"
+
+
+def _default_policy_servers() -> dict[str, PolicyServerSubmissionCfg]:
+    """Return the default settings of every policy server, keyed by the name of the client policy it serves."""
+    return {
+        policy_name: PolicyServerSubmissionCfg(image=server_type.task_cfg_type().image)
+        for policy_name, server_type in ServerTaskRegistry().get_server_types_by_policy_name().items()
+    }
 
 
 @dataclass
@@ -41,6 +51,9 @@ class ArenaExperimentSubmissionCfg:
 
     experiment_runner: ExperimentRunnerTaskCfg = field(default_factory=ExperimentRunnerTaskCfg)
     """Configuration for the task that executes ``experiment_runner.py``."""
+
+    policy_servers: dict[str, PolicyServerSubmissionCfg] = field(default_factory=_default_policy_servers)
+    """Settings for the policy servers that Runs of a client policy start, keyed by the policy name."""
 
 
 def submit_arena_experiment(
@@ -61,6 +74,7 @@ def submit_arena_experiment(
         workflow_cfg=submission_cfg.osmo,
         experiment_cfg=submission_cfg.experiment_cfg,
         task_cfg=submission_cfg.experiment_runner,
+        policy_servers=submission_cfg.policy_servers,
     )
     return workflow.submit_workflow(timeout_s=timeout_s)
 
@@ -75,7 +89,8 @@ def submit_arena_experiment_from_file(
     Args:
         experiment_cfg_path: Arena Experiment configuration file.
         overrides: Hydra field overrides rooted at the composed submission, for example
-            ``osmo.workflow_name=my-run`` or ``experiment_runner.image=<image>``.
+            ``osmo.workflow_name=my-run``, ``experiment_runner.image=<image>`` or
+            ``policy_servers.pi0_remote.image=<image>``.
         timeout_s: Wall-clock limit in seconds for ``osmo workflow submit``; None waits indefinitely.
             When exceeded, the ``subprocess.TimeoutExpired`` from the call propagates.
 
@@ -135,6 +150,7 @@ def submission_cfg_to_str(submission_cfg: ArenaExperimentSubmissionCfg) -> str:
         "experiment_runner": OmegaConf.to_container(
             OmegaConf.structured(submission_cfg.experiment_runner), resolve=True, enum_to_str=True
         ),
+        "policy_servers": OmegaConf.to_container(OmegaConf.structured(submission_cfg.policy_servers), resolve=True),
         "experiment_cfg": yaml.safe_load(serialize_arena_experiment_to_yaml(submission_cfg.experiment_cfg)),
     }
     return yaml.safe_dump(submission_values, sort_keys=False)
@@ -153,6 +169,12 @@ Example:
     --experiment_cfg isaaclab_arena_environments/experiment_configs/droid_pnp_srl_openpi_experiment.yaml \
     osmo.workflow_name=my-evaluation \
     experiment_cfg.runs.droid_pnp_srl_openpi_billiard_hall.rollout_limit.num_episodes=4
+
+Container images:
+
+  experiment_runner.image=<image>                 Experiment Runner and output collector tasks
+  policy_servers.<policy name>.image=<image>      policy servers of that client policy, e.g. pi0_remote
+  --list_overrides prints the default images.
 
 Hydra override precedence:
 

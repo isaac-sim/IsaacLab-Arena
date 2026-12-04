@@ -42,6 +42,7 @@ from osmo.tasks.collect_experiment_outputs_task import (
     _REMOTE_EXPERIMENT_RUNNER_OUTPUT_DIRECTORIES_FILE_PATH,
     experiment_runner_output_directory_input_token,
 )
+from osmo.tasks.cosmos_server_task import CosmosServerTaskCfg
 from osmo.tasks.experiment_runner_task import (
     EXPERIMENT_RUNNER_RESULT_FILE_NAME,
     REMOTE_EXPERIMENT_PATH,
@@ -50,6 +51,7 @@ from osmo.tasks.experiment_runner_task import (
 )
 from osmo.tasks.gr00t_server_task import Gr00tServerTask, Gr00tServerTaskCfg
 from osmo.tasks.pi0_server_task import Pi0ServerTask, Pi0ServerTaskCfg
+from osmo.tasks.policy_server_task import PolicyServerSubmissionCfg
 from osmo.workflows.arena_experiment_workflow import EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS, ArenaExperimentWorkflow
 from osmo.workflows.dreamzero_split_workflows import DreamZeroEvaluationTaskCfg, DreamZeroEvaluationWorkflow
 from osmo.workflows.workflow import WorkflowCfg, osmo_duration_to_seconds
@@ -190,7 +192,9 @@ def test_explicit_experiment_composes_typed_defaults():
     assert submission_cfg.experiment_runner.image == "nvcr.io/nvstaging/isaac-amr/isaaclab_arena:latest"
 
 
-@pytest.mark.parametrize("config_path", ["osmo.not_a_field", "experiment_runner.not_a_field", "servers"])
+@pytest.mark.parametrize(
+    "config_path", ["osmo.not_a_field", "experiment_runner.not_a_field", "servers", "policy_servers.not_a_policy.image"]
+)
 def test_hydra_rejects_unknown_typed_config_fields(config_path):
     """Let the structured Hydra root reject fields outside their owning config."""
     with pytest.raises(ConfigCompositionException, match=config_path.split(".", maxsplit=1)[-1]):
@@ -457,6 +461,20 @@ def test_mixed_pi0_and_gr00t_experiment_fans_out_per_run_servers():
     assert gr00t_policy["remote_host"] == Gr00tServerTask.host_token("policy-server-1")
     assert gr00t_policy["remote_port"] == POLICY_SERVER_PORT
     assert "remote_host" not in _embedded_experiment(local_tasks[0])["runs"]["local"]["policy"]
+
+
+def test_workflow_tasks_name_no_osmo_credential():
+    """Submit without asking the user for OSMO credentials, since Arena's assets load without a login."""
+    workflow = ArenaExperimentWorkflow(
+        workflow_cfg=WorkflowCfg(workflow_name="no-credentials"),
+        experiment_cfg=_mixed_experiment_cfg(),
+    )
+
+    groups = _workflow_groups(workflow.generate_workflow())
+    credentials_by_task_name = {task["name"]: task["credentials"] for group in groups for task in group["tasks"]}
+    assert "policy-server-0" in credentials_by_task_name
+    assert "collect-experiment-outputs" in credentials_by_task_name
+    assert all(credentials == {} for credentials in credentials_by_task_name.values())
 
 
 def test_gr00t_cli_dry_run_renders_workflow(tmp_path, capsys):
@@ -830,6 +848,68 @@ def test_submission_composes_defaults_experiment_and_overrides(tmp_path, capsys)
     assert "--policy.dir=gs://openpi-assets-simeval/pi0_droid_jointpos" in server_command
 
 
+def test_policy_server_image_overrides_set_the_image_of_every_server_of_that_policy(tmp_path, capsys):
+    """Run every server of a client policy from its policy_servers image, and keep each Run's server checkpoint."""
+    experiment_path = tmp_path / "experiment.yaml"
+    experiment_path.write_text(
+        """runs:
+  pi0_first:
+    environment:
+      type: pick_and_place_maple_table
+    policy:
+      type: isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy
+  cosmos:
+    environment:
+      type: pick_and_place_maple_table
+    policy:
+      type: isaaclab_arena_cosmos.policy.cosmos_remote_policy.CosmosRemotePolicy
+  pi0_second:
+    environment:
+      type: pick_and_place_maple_table
+    policy:
+      type: isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy
+      policy_variant: pi0
+""",
+        encoding="utf-8",
+    )
+    return_code = main([
+        "--experiment_cfg",
+        str(experiment_path),
+        "--dry_run",
+        "experiment_runner.image=registry.example.com/arena:test",
+        "policy_servers.pi0_remote.image=registry.example.com/openpi:test",
+        "policy_servers.cosmos_remote.image=registry.example.com/cosmos:test",
+    ])
+
+    assert return_code == 0
+    groups = _workflow_groups(_rendered_workflow(capsys.readouterr().out))
+    images_by_task_name = {task["name"]: task["image"] for group in groups for task in group["tasks"]}
+    assert images_by_task_name == {
+        "experiment-runner-0": "registry.example.com/arena:test",
+        "policy-server-0": "registry.example.com/openpi:test",
+        "experiment-runner-1": "registry.example.com/arena:test",
+        "policy-server-1": "registry.example.com/cosmos:test",
+        "experiment-runner-2": "registry.example.com/arena:test",
+        "policy-server-2": "registry.example.com/openpi:test",
+        "collect-experiment-outputs": "registry.example.com/arena:test",
+    }
+    # Replacing the image keeps the checkpoint derived from each Run's policy variant.
+    pi0_second_server_command = _task_file(groups[2]["tasks"][1], "/tmp/entry.sh")["contents"]
+    assert "--policy.dir=gs://openpi-assets-simeval/pi0_droid_jointpos" in pi0_second_server_command
+
+
+def test_policy_servers_rejects_a_policy_without_a_server():
+    """Fail a submission whose policy_servers entry names a policy that starts no server."""
+    submission_cfg = ArenaExperimentSubmissionCfg(
+        experiment_cfg=_zero_action_experiment_cfg(),
+        osmo=WorkflowCfg(dry_run=True),
+        policy_servers={"zero_action": PolicyServerSubmissionCfg(image="registry.example.com/unused:test")},
+    )
+
+    with pytest.raises(AssertionError, match=r"policies without a policy server: \['zero_action'\]"):
+        submit_arena_experiment(submission_cfg)
+
+
 def test_submission_resolves_shared_override_before_run_override(tmp_path):
     """Apply shared Run defaults before a direct Run override."""
     experiment_path = tmp_path / "shared_experiment.yaml"
@@ -1054,9 +1134,14 @@ def test_submission_cfg_to_str_lists_every_override_section():
 
     values = yaml.safe_load(submission_cfg_to_str(submission_cfg))
 
-    assert set(values) == {"osmo", "experiment_runner", "experiment_cfg"}
+    assert set(values) == {"osmo", "experiment_runner", "policy_servers", "experiment_cfg"}
     assert values["osmo"]["pool"] == WorkflowCfg().pool
     assert values["experiment_runner"]["image"] == ExperimentRunnerTaskCfg().image
+    assert values["policy_servers"] == {
+        "cosmos_remote": {"image": CosmosServerTaskCfg().image},
+        "gr00t_remote_closedloop": {"image": Gr00tServerTaskCfg().image},
+        "pi0_remote": {"image": Pi0ServerTaskCfg().image},
+    }
     assert OPENPI_RUN_NAME in values["experiment_cfg"]["runs"]
 
 
@@ -1070,7 +1155,7 @@ def test_list_overrides_flag_prints_config_without_submitting(capsys):
 
     assert return_code == 0
     values = yaml.safe_load(capsys.readouterr().out)
-    assert set(values) == {"osmo", "experiment_runner", "experiment_cfg"}
+    assert set(values) == {"osmo", "experiment_runner", "policy_servers", "experiment_cfg"}
     assert OPENPI_RUN_NAME in values["experiment_cfg"]["runs"]
 
 
