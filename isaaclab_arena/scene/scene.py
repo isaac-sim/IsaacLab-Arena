@@ -189,17 +189,19 @@ def _get_shared_ground_plane_cfg(ground_plane_name: str, background: Background)
 
     Args:
         ground_plane_name: Name of the plane prim under /World.
-        background: Background whose initial pose and ground_plane_z set the plane height.
+        background: Background whose initial pose, scale and ground_plane_z set the plane height.
     """
     background_pose = background.get_initial_pose()
     assert background_pose is None or isinstance(
         background_pose, Pose
     ), f"Background '{background.name}' needs one initial pose for all environments to share a ground plane."
     background_z = background_pose.position_xyz[2] if background_pose is not None else 0.0
+    # The height is in the background root's frame, so it scales with the background.
+    ground_plane_z = background_z + background.scale[2] * background.ground_plane_z
     return AssetBaseCfg(
         prim_path=f"/World/{ground_plane_name}",
         spawn=GroundPlaneCfg(visible=False),
-        init_state=AssetBaseCfg.InitialStateCfg(pos=(0.0, 0.0, background_z + background.ground_plane_z)),
+        init_state=AssetBaseCfg.InitialStateCfg(pos=(0.0, 0.0, ground_plane_z)),
         # Collide with every environment despite Isaac Lab's per-environment collision groups.
         collision_group=-1,
     )
