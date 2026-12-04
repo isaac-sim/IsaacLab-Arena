@@ -45,7 +45,7 @@ class Background(Object):
         self.ground_plane_z = ground_plane_z
         """Height of a ground plane collider that the scene spawns once for all environments, or None for none.
 
-        The height is in the background root's frame, so it follows the height of its initial pose and its scale.
+        The height is in the background root's frame.
         """
         super().__init__(
             name=name,

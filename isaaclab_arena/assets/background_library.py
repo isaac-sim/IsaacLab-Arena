@@ -219,11 +219,8 @@ class RobolabMapleTable(LibraryBackground):
     tags = ["background", "robolab"]
     usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/scenes/maple_table.usda"
     object_min_z = -0.05
-    # maple_table.usda contains an infinite ground plane collider at z=-0.697, which every environment copies.
-    # PhysX's broad phase pairs each environment's plane with the bodies of every environment before collision
-    # filtering, so the pair count grows with num_envs squared and overflows PhysX's GPU found/lost pair buffer
-    # at 1,024 environments. The collision_props entry below disables the copies, and one ground plane at the
-    # same height is shared by all environments instead.
+    # maple_table.usda has its own infinite ground plane. With a copy in every environment, PhysX's pair count
+    # grows with num_envs squared, so collision_props below disables the copies and all environments share one.
     ground_plane_z = -0.697
     # The scene authors a non-zero velocity on its table body. With the table kinematic, objects fall
     # through it unless that velocity is zeroed at spawn.
