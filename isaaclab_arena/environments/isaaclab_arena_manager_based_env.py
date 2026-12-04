@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from isaaclab.envs import ManagerBasedRLEnv, ManagerBasedRLMimicEnv
 from isaaclab.managers.recorder_manager import DatasetExportMode, RecorderManagerBaseCfg, RecorderTermCfg
+from isaaclab_physx.physics import PhysxCfg
 
 from isaaclab_arena.environments.arena_world import ArenaWorld
 from isaaclab_arena.environments.idle_robot_hold import IdleRobotHold
@@ -22,6 +23,7 @@ from isaaclab_arena.recording.arena_recorder_manager import (
 )
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderManager
 from isaaclab_arena.tasks.predicates.object_settling import ObjectInitialRestPoseRecorder
+from isaaclab_arena.utils.physx_buffer_monitor import PhysxBufferMonitor
 from isaaclab_arena.variations.variation_recorder import VariationRecorder
 
 if TYPE_CHECKING:
@@ -46,6 +48,9 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
 
     _idle_robot_hold: IdleRobotHold | None = None
     """Joint-level hold of idle environments' robots, installed with the action manager in load_managers."""
+
+    _physx_buffer_monitor: PhysxBufferMonitor | None = None
+    """Check of PhysX GPU buffer usage after construction and each step, or None without GPU PhysX."""
 
     def __init__(
         self,
@@ -78,6 +83,18 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
         self._active_episode_mask = torch.zeros(cfg.scene.num_envs, dtype=torch.bool, device=cfg.sim.device)
         self._reset_env_ids = torch.empty(0, dtype=torch.long, device=cfg.sim.device)
         super().__init__(cfg=cfg, render_mode=render_mode, **kwargs)
+
+    def _init_sim(self) -> None:
+        """Complete Isaac Lab's environment initialization, then check PhysX GPU buffer usage.
+
+        Initialization already steps the simulation, so a buffer can overflow during setup. Isaac Lab releases
+        the simulation context when this method raises.
+        """
+        super()._init_sim()
+        # PhysX has fixed-size buffers only on the GPU.
+        if isinstance(self.cfg.sim.physics, PhysxCfg) and "cuda" in self.device:
+            self._physx_buffer_monitor = PhysxBufferMonitor(self.cfg.sim.physics, self.cfg.sim.physics_prim_path)
+            self._physx_buffer_monitor.check()
 
     @property
     def arena_world(self) -> ArenaWorld:
@@ -245,6 +262,8 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
             observations, rewards, terminated, truncated, extras = super().step(action)
         finally:
             self.cfg.num_rerenders_on_reset = num_rerenders_on_reset
+        if self._physx_buffer_monitor is not None:
+            self._physx_buffer_monitor.check()
         # Report an episode's completion even if its environment became inactive during this step.
         return observations, rewards, terminated & active_before_step, truncated & active_before_step, extras
 
