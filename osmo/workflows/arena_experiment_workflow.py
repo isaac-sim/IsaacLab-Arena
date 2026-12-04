@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any
 
@@ -39,9 +41,30 @@ class ArenaExperimentWorkflow(Workflow):
         experiment_cfg: ArenaExperimentCfg,
         group_name: str = "arena",
         task_cfg: ExperimentRunnerTaskCfg | None = None,
+        policy_server_images: Mapping[str, str] | None = None,
     ) -> None:
+        """Create the workflow.
+
+        Args:
+            workflow_cfg: OSMO scheduling, resource, and timeout configuration.
+            experiment_cfg: Experiment whose Runs become OSMO groups.
+            group_name: Unused; this workflow names one group per Run.
+            task_cfg: Experiment Runner task configuration; its image also runs the output collector.
+            policy_server_images: Container image for the policy servers of each client policy, keyed by the
+                registered policy name, for example ``pi0_remote``. Policies left out use their server's default
+                image.
+        """
         assert isinstance(experiment_cfg, ArenaExperimentCfg)
         self.experiment_cfg = deepcopy(experiment_cfg)
+        self.policy_server_images = dict(policy_server_images or {})
+        policy_names_with_servers = sorted(
+            server_type.policy_type.name for server_type in ServerTaskRegistry().get_all_server_types()
+        )
+        policy_names_without_servers = sorted(set(self.policy_server_images) - set(policy_names_with_servers))
+        assert not policy_names_without_servers, (
+            f"policy_server_images names policies without a policy server: {policy_names_without_servers}."
+            f" Policies with a policy server: {policy_names_with_servers}"
+        )
         super().__init__(
             workflow_cfg=workflow_cfg,
             task_cfg=task_cfg or ExperimentRunnerTaskCfg(),
@@ -94,6 +117,9 @@ class ArenaExperimentWorkflow(Workflow):
             run_policy_config.remote_port = POLICY_SERVER_PORT
             # Build the server deployment config from the Run's client policy (e.g. pi0 variant).
             server_cfg = server_type.task_cfg_for_policy(run_policy_config)
+            server_image = self.policy_server_images.get(server_type.policy_type.name)
+            if server_image is not None:
+                server_cfg = dataclasses.replace(server_cfg, image=server_image)
             # Instantiate the OSMO server task associated with the client policy.
             server_task = server_type(server_cfg, lead=False, task_name=server_task_name)
             policy_server_tasks.append(server_task)
