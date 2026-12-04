@@ -459,6 +459,20 @@ def test_mixed_pi0_and_gr00t_experiment_fans_out_per_run_servers():
     assert "remote_host" not in _embedded_experiment(local_tasks[0])["runs"]["local"]["policy"]
 
 
+def test_workflow_tasks_name_no_osmo_credential():
+    """Submit without asking the user for OSMO credentials, since Arena's assets load without a login."""
+    workflow = ArenaExperimentWorkflow(
+        workflow_cfg=WorkflowCfg(workflow_name="no-credentials"),
+        experiment_cfg=_mixed_experiment_cfg(),
+    )
+
+    groups = _workflow_groups(workflow.generate_workflow())
+    credentials_by_task_name = {task["name"]: task["credentials"] for group in groups for task in group["tasks"]}
+    assert "policy-server-0" in credentials_by_task_name
+    assert "collect-experiment-outputs" in credentials_by_task_name
+    assert all(credentials == {} for credentials in credentials_by_task_name.values())
+
+
 def test_gr00t_cli_dry_run_renders_workflow(tmp_path, capsys):
     """Compose and render a derived GR00T Experiment submission through the real CLI parser."""
     experiment_path = tmp_path / "gr00t_experiment.yaml"
