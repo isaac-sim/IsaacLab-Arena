@@ -379,7 +379,7 @@ choose the containers. The most common ones are:
      - ``15``
      - CPU cores requested per Run.
    * - ``osmo.memory``
-     - ``120Gi``
+     - ``128Gi``
      - Memory requested per Run.
    * - ``osmo.storage``
      - ``200Gi``
