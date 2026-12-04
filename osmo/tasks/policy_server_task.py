@@ -5,9 +5,19 @@
 
 """Base task for OSMO policy servers derived from Arena client policies."""
 
+from dataclasses import dataclass
+
 from isaaclab_arena.assets.registries import PolicyRegistry
 from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
 from osmo.tasks.base_task import BaseTask, TaskCfg
+
+
+@dataclass
+class PolicyServerSubmissionCfg:
+    """Submission settings for the policy servers of one client policy."""
+
+    image: str
+    """Container image that runs the policy server."""
 
 
 class PolicyServerTask(BaseTask):

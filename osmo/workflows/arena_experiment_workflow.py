@@ -18,7 +18,7 @@ from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
 from osmo.tasks.base_task import BaseTask
 from osmo.tasks.collect_experiment_outputs_task import CollectExperimentOutputsTask
 from osmo.tasks.experiment_runner_task import ExperimentRunnerTask, ExperimentRunnerTaskCfg
-from osmo.tasks.policy_server_task import PolicyServerTask
+from osmo.tasks.policy_server_task import PolicyServerSubmissionCfg, PolicyServerTask
 from osmo.workflows.server_task_registry import ServerTaskRegistry
 from osmo.workflows.workflow import Workflow, WorkflowCfg, osmo_duration_to_seconds
 from osmo.workflows.workflow_constants import POLICY_SERVER_PORT
@@ -41,7 +41,7 @@ class ArenaExperimentWorkflow(Workflow):
         experiment_cfg: ArenaExperimentCfg,
         group_name: str = "arena",
         task_cfg: ExperimentRunnerTaskCfg | None = None,
-        policy_server_images: Mapping[str, str] | None = None,
+        policy_servers: Mapping[str, PolicyServerSubmissionCfg] | None = None,
     ) -> None:
         """Create the workflow.
 
@@ -50,19 +50,16 @@ class ArenaExperimentWorkflow(Workflow):
             experiment_cfg: Experiment whose Runs become OSMO groups.
             group_name: Unused; this workflow names one group per Run.
             task_cfg: Experiment Runner task configuration; its image also runs the output collector.
-            policy_server_images: Container image for the policy servers of each client policy, keyed by the
-                registered policy name, for example ``pi0_remote``. Policies left out use their server's default
-                image.
+            policy_servers: Settings for the policy servers of each client policy, keyed by the registered policy
+                name, for example ``pi0_remote``. Policies left out use their server's defaults.
         """
         assert isinstance(experiment_cfg, ArenaExperimentCfg)
         self.experiment_cfg = deepcopy(experiment_cfg)
-        self.policy_server_images = dict(policy_server_images or {})
-        policy_names_with_servers = sorted(
-            server_type.policy_type.name for server_type in ServerTaskRegistry().get_all_server_types()
-        )
-        policy_names_without_servers = sorted(set(self.policy_server_images) - set(policy_names_with_servers))
+        self.policy_servers = dict(policy_servers or {})
+        policy_names_with_servers = sorted(ServerTaskRegistry().get_server_types_by_policy_name())
+        policy_names_without_servers = sorted(set(self.policy_servers) - set(policy_names_with_servers))
         assert not policy_names_without_servers, (
-            f"policy_server_images names policies without a policy server: {policy_names_without_servers}."
+            f"policy_servers names policies without a policy server: {policy_names_without_servers}."
             f" Policies with a policy server: {policy_names_with_servers}"
         )
         super().__init__(
@@ -117,9 +114,9 @@ class ArenaExperimentWorkflow(Workflow):
             run_policy_config.remote_port = POLICY_SERVER_PORT
             # Build the server deployment config from the Run's client policy (e.g. pi0 variant).
             server_cfg = server_type.task_cfg_for_policy(run_policy_config)
-            server_image = self.policy_server_images.get(server_type.policy_type.name)
-            if server_image is not None:
-                server_cfg = dataclasses.replace(server_cfg, image=server_image)
+            policy_server_settings = self.policy_servers.get(server_type.policy_type.name)
+            if policy_server_settings is not None:
+                server_cfg = dataclasses.replace(server_cfg, image=policy_server_settings.image)
             # Instantiate the OSMO server task associated with the client policy.
             server_task = server_type(server_cfg, lead=False, task_name=server_task_name)
             policy_server_tasks.append(server_task)
