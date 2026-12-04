@@ -81,7 +81,7 @@ A submission needs container images your cluster can pull and a storage location
      - ``experiment_runner.image``
    * - Policy server images
      - Runs whose policy runs as a server, such as pi0 or Cosmos
-     - ``policy_server_images.<policy>``
+     - ``policy_servers.<policy>.image``
    * - Registry credential
      - Pulling images from a registry that requires a login
      - ``osmo credential set --type REGISTRY``
@@ -95,25 +95,25 @@ submit from:
 
 .. code-block:: bash
 
-   # Arena image
+   # Arena image: experiment_runner.image
    ./docker/build_docker.sh -n <registry>/isaaclab_arena:<tag>
    docker push <registry>/isaaclab_arena:<tag>
 
-   # OpenPI server, for pi0 Runs
+   # OpenPI server, for pi0 Runs: policy_servers.pi0_remote.image
    ./isaaclab_arena_openpi/docker/build_server_image.sh
    docker tag isaaclab_arena:openpi_server <registry>/isaaclab_arena:openpi_server
    docker push <registry>/isaaclab_arena:openpi_server
 
-   # Cosmos server, for Cosmos Runs
+   # Cosmos server, for Cosmos Runs: policy_servers.cosmos_remote.image
    HF_TOKEN=<token> ./isaaclab_arena_cosmos/docker/build_server_image.sh
    docker tag isaaclab_arena:cosmos_server <registry>/isaaclab_arena:cosmos_server
    docker push <registry>/isaaclab_arena:cosmos_server
 
 The Cosmos build downloads its checkpoints with your Hugging Face token. Accept the license of
 `nvidia/Cosmos-Guardrail1 <https://huggingface.co/nvidia/Cosmos-Guardrail1>`_ with that account first.
-Pass the images at submission, for example
-``policy_server_images.pi0_remote=<registry>/isaaclab_arena:openpi_server``. ``--list_overrides`` prints the
-policy names and their default images. This repository has no build script for the GR00T server image.
+Pass each image at submission with the override in its comment, for example
+``policy_servers.pi0_remote.image=<registry>/isaaclab_arena:openpi_server``. ``--list_overrides`` prints the
+default images. This repository has no build script for the GR00T server image.
 
 **Registry credential:** If your registry requires a login, store a credential so that OSMO can pull the images.
 For NGC:
@@ -181,7 +181,7 @@ Replace ``osmo.pool=isaac-dev-l40-03`` with your cluster name,
 ``osmo.platform=ovx-l40`` with the model of available compute nodes,
 and ``osmo.output_url`` with the storage URL where the results are published to (keep
 ``{{workflow_id}}`` for a unique path per submission).
-If you built your own images, add the ``experiment_runner.image`` and ``policy_server_images`` overrides
+If you built your own images, add the ``experiment_runner.image`` and ``policy_servers`` overrides
 from :ref:`osmo-before-you-submit`.
 
 The submission script outputs:
@@ -277,7 +277,7 @@ To run ``pi0.5`` with the wrist camera extrinsics variations enabled run:
      experiment_cfg.shared.variations.droid_abs_joint_pos.camera_extrinsics_wrist_camera.enabled=true
 
 As for the first submission, replace the pool, platform and ``osmo.output_url`` with your own values. If you built your
-own images, add ``experiment_runner.image`` and ``policy_server_images.pi0_remote`` from :ref:`osmo-before-you-submit`.
+own images, add ``experiment_runner.image`` and ``policy_servers.pi0_remote.image`` from :ref:`osmo-before-you-submit`.
 
 Download the results as described above:
 
@@ -391,9 +391,9 @@ choose the containers. The most common ones are:
    * - ``experiment_runner.image``
      - ``nvcr.io/nvstaging/isaac-amr/isaaclab_arena:latest``
      - Image of every Run and of the task that collects the results.
-   * - ``policy_server_images.<policy>``
+   * - ``policy_servers.<policy>.image``
      - One image per policy, listed by ``--list_overrides``
-     - Image of the policy servers of that policy, for example ``policy_server_images.pi0_remote``.
+     - Image of the policy servers of that policy, for example ``policy_servers.pi0_remote.image``.
 
 
 Preview before submitting
