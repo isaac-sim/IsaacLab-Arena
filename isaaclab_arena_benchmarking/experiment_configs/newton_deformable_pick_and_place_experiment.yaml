@@ -6,7 +6,7 @@
 # Timing of the DROID deformable pick-and-place task on Newton, with zero_action. The same file with
 # `experiment_cfg.shared.environment.pick_object=deformable_cube_physx` gives the PhysX baseline, so the two
 # benchmark entries that use it are comparable.
-kpi_exporters: [timing]
+kpi_exporters: [timing, resource_usage]
 
 shared:
   environment:
