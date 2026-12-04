@@ -87,12 +87,6 @@ component, such as an asset, task, relation, policy, or environment. It imports 
 in entry-point name order, after its own built-in components. Each entry point must name a module;
 an entry point that names a function or another module attribute is rejected.
 
-Lab's ``isaaclab.tasks`` discovery uses the same plugins to make their environments available
-through ``--task`` in supported Lab workflows. No separate environment entry point is needed.
-For Lab discovery, a short-lived subprocess reads the environment names before simulation
-starts. The simulation process imports the plugins after startup. Registration should declare
-components without downloading assets or starting simulation, since it runs in both processes.
-
 Keep these rules in mind when writing a plugin:
 
 * Plugins can load before Isaac Sim starts, so a plugin module must import without a running
@@ -126,6 +120,17 @@ fields set its values. For example, to run it with a zero-action policy, without
      runs.franka_table.environment.object=tomato_soup_can \
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50
+
+With your package installed as a plugin, Isaac Lab can also run this environment with teleoperation.
+This example uses Isaac Lab's default keyboard controls:
+
+.. code-block:: bash
+
+   uv run isaaclab teleop run \
+     --task franka_table \
+     --object tomato_soup_can \
+     --device cpu \
+     --viz kit
 
 .. _external-environment-yaml:
 

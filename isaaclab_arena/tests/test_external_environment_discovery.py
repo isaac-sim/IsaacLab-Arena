@@ -79,7 +79,6 @@ assert cfg_type.__name__ == "ExternalEnvironmentCfg"
 assert cfg_type().object == "dex_cube"
 spec = gym.spec(factory.name)
 assert spec.kwargs[TASK_REGISTRATION_CALLBACK_KEY].endswith(".environment_registration_callback")
-assert spec.kwargs["default_agent"] == "rsl_rl"
 assert spec.kwargs["_arena_rl_discovery_placeholder"]
 assert import_external_environment_factory("external_test_environments.ExternalEnvironment") is factory
 """
@@ -96,8 +95,9 @@ def test_external_plugin_environment_trains_through_lab_cli(tmp_path):
     result = subprocess.run(
         [
             TestConstants.python_path,
-            "-c",
-            "from isaaclab.cli import train; train()",
+            "-m",
+            "isaaclab",
+            "train",
             "--rl_library",
             "rsl_rl",
             "--task",

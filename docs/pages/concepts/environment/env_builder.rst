@@ -139,6 +139,10 @@ Run it from the repository root:
 The compiled config is then registered with the gym registry under the
 environment's name, and ``gym.make()`` returns the gym environment.
 
+Isaac Lab's RSL-RL ``train`` and ``play`` commands, its ``teleop run``, ``teleop record``, and
+``teleop replay`` commands, and its Mimic annotation and generation scripts automatically register
+the Arena environment selected by ``--task <environment_name>`` from Arena's ``EnvironmentRegistry``.
+
 Mimic mode
 ----------
 
@@ -147,16 +151,10 @@ Passing ``--mimic`` at the command line compiles a
 The mimic environment is used for demonstration generation and includes
 subtask configurations from the task. Recorders are excluded in mimic mode.
 
-Isaac Lab's ``train``, ``play``, ``teleop run``, ``teleop record``, and ``teleop replay`` commands
-discover Arena's task-registration callback automatically from ``--task``. This also applies when
-running ``teleop_se3_agent.py`` directly. The explicit ``--external_callback`` option
-remains available for scripts that do not use task-owned registration metadata and for
-unregistered third-party environments.
-
 .. code-block:: bash
 
    python submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/generate_dataset.py \
-     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+     --task put_item_in_fridge_and_close_door \
      --mimic ...
 
 Next Steps

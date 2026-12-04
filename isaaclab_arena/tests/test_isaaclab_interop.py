@@ -61,7 +61,6 @@ def test_rl_discovery_placeholder_declares_automatic_registration():
 
         spec = gym.spec(task_name)
         assert spec.kwargs["_arena_rl_discovery_placeholder"]
-        assert spec.kwargs["default_agent"] == "rsl_rl"
         assert spec.kwargs[TASK_REGISTRATION_CALLBACK_KEY].endswith(".environment_registration_callback")
     finally:
         gym.registry.pop(task_name, None)
@@ -82,8 +81,11 @@ def test_arena_task_discovery_is_idempotent_and_preserves_native_tasks(monkeypat
     )
     try:
         isaaclab_interop.register_arena_tasks_for_discovery()
+        arena_spec = gym.spec(arena_task)
+        # Both the top-level CLI and the workflow can discover tasks; repeated discovery must preserve registrations.
         isaaclab_interop.register_arena_tasks_for_discovery()
 
+        assert gym.spec(arena_task) is arena_spec
         assert gym.spec(arena_task).kwargs["_arena_rl_discovery_placeholder"]
         assert gym.spec(native_task).kwargs == {"native": True}
     finally:

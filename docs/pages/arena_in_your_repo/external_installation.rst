@@ -97,10 +97,6 @@ For an interactive shell, where ``python`` runs the launcher:
 
    docker run --rm -it --gpus all -e ACCEPT_EULA=Y --workdir /opt/arena --entrypoint bash my_project
 
-Install the external package even when its source is already on ``PYTHONPATH``. Arena discovers
-registered environment factories through Python package entry-point metadata created during
-installation.
-
 Next Steps
 ----------
 

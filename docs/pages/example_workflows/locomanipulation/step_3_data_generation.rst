@@ -49,7 +49,6 @@ To start manual annotation, run:
      --input_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_recorded.hdf5 \
      --output_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_annotated.hdf5 \
      --mimic \
-     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task galileo_g1_locomanip_pick_and_place \
      env.actions.g1_action.use_p_control=false
 
@@ -209,7 +208,6 @@ Generate the dataset:
      --output_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_generated.hdf5 \
      --generation_num_trials 100 \
      --device cpu \
-     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task galileo_g1_locomanip_pick_and_place \
      --object brown_box \
      --embodiment g1_wbc_pink

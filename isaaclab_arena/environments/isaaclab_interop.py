@@ -51,7 +51,6 @@ def register_rl_discovery_placeholder(environment_name: str) -> None:
         kwargs={
             _RL_DISCOVERY_PLACEHOLDER_KEY: True,
             TASK_REGISTRATION_CALLBACK_KEY: _ARENA_REGISTRATION_CALLBACK,
-            "default_agent": "rsl_rl",
             "rsl_rl_cfg_entry_point": "isaaclab_arena_examples.policy.base_rsl_rl_policy:RLPolicyCfg",
         },
         disable_env_checker=True,
@@ -105,24 +104,10 @@ def is_simulation_app_running() -> bool:
 
 
 def environment_registration_callback() -> list[str]:
-    """This function is for use with Isaac Lab scripts to register an IsaacLab Arena environment.
+    """Register the Arena environment selected by ``--task`` before Isaac Lab loads its config.
 
-    This function is passed to an Isaac Lab script as an external callback function. Example:
-
-    python isaaclab_arena/scripts/train.py
-        --rl_library rsl_rl
-        --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback
-        --task lift_object
-        --num_envs 512
-        --object cracker_box
-        agent.policy.activation=relu
-
-    In this case the "lift_object" environment is registered with Isaac Lab before
-    running the RSL RL training script. The training script will then run the
-    training for the lift_object environment. In the example above we
-    also use an environment flag to set the object to be a cracker box and
-    Hydra to set the policy activation to be ReLU.
-
+    Environment-specific flags and variation overrides configure the environment.
+    Arguments not consumed by Arena are returned for the workflow.
     """
     from isaaclab.app import AppLauncher
 

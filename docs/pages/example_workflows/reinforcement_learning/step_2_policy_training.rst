@@ -6,8 +6,8 @@ Policy Training
 Training Command
 ^^^^^^^^^^^^^^^^
 
-Arena environments register task-owned setup metadata with Isaac Lab. The unified training command
-therefore discovers and builds the selected Arena ``--task`` without an explicit callback.
+Isaac Lab discovers and builds the Arena environment selected by ``--task``. Automatic registration
+for RL training and playback currently supports RSL-RL only; select it with ``--rl_library rsl_rl``.
 
 .. code-block:: bash
 
