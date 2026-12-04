@@ -122,6 +122,11 @@ The Result
 
 In our run, Astra completed and produced the following environment YAML after four revisions.
 
+.. note::
+
+   Git ignores the ``agent_generated`` folder, so the files the agent writes there don't
+   show up in ``git status``. To commit them, add them with ``git add -f``.
+
 .. dropdown:: Environment YAML produced by the agent in our run
 
    .. code-block:: yaml
