@@ -67,7 +67,7 @@ Arena takes a simple approach to scheduling experiments across a cluster.
 Before you submit
 -----------------
 
-A submission needs container images your cluster can pull and a storage location for the results:
+A submission needs container images your OSMO cluster can pull and a storage location for the results:
 
 .. list-table::
    :header-rows: 1
@@ -89,9 +89,9 @@ A submission needs container images your cluster can pull and a storage location
      - Uploading the results to ``osmo.output_url``
      - ``osmo credential set --type DATA``
 
-**Container images:** The default images are in a private NVIDIA registry. Outside NVIDIA, build the images your
-Experiment needs and push them to a registry your cluster can pull from. Build the Arena image from the commit you
-submit from:
+**Container images:** The default images are in a private NVIDIA registry. If your OSMO cluster can't pull from it,
+build the images your Experiment needs and push them to a registry it can pull from. Build the Arena image from the
+commit you submit from:
 
 .. code-block:: bash
 
