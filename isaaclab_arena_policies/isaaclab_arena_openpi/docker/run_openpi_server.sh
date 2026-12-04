@@ -9,7 +9,6 @@
 #   ./run_openpi_server.sh -m 0.75                      # reserve 75% of the GPU memory (default 0.5)
 #   ./run_openpi_server.sh -m 12GB                      # reserve 12 GiB of the GPU memory
 #   ./run_openpi_server.sh -b 2,8,20                    # run the model at batch shapes 2, 8 and 20 (3 compiled shapes)
-#   ./run_openpi_server.sh -u                           # upstream serve_policy.py, no batched requests
 #   ./run_openpi_server.sh -h                           # help
 #
 # The pinned commit lives in the OPENPI_COMMIT file next to this script. To bump
@@ -27,7 +26,6 @@ PORT="8000"
 FORCE_REBUILD=false
 GPU_MEMORY="0.5"
 BATCH_SIZES=""
-UPSTREAM_SERVER=false
 SERVER_DIR="$(cd "${SCRIPT_DIR}/../server" && pwd)"
 
 print_help() {
@@ -48,19 +46,17 @@ Options:
                   --batch-sizes default, shapes 1 and 8). A batched request is split into groups of the
                   largest shape and the rest padded to the smallest shape that holds it. The server compiles
                   every shape before it listens, minutes per shape, and bigger shapes need more GPU memory.
-  -u              Serve with openpi's upstream serve_policy.py (one observation per request).
   -h              Show this help and exit.
 EOF
 }
 
-while getopts ":rp:v:m:b:uh" opt; do
+while getopts ":rp:v:m:b:h" opt; do
     case "$opt" in
         r) FORCE_REBUILD=true ;;
         p) PORT="$OPTARG" ;;
         v) VARIANT="$OPTARG" ;;
         m) GPU_MEMORY="$OPTARG" ;;
         b) BATCH_SIZES="$OPTARG" ;;
-        u) UPSTREAM_SERVER=true ;;
         h) print_help; exit 0 ;;
         \?) echo "unknown option: -$OPTARG" >&2; print_help; exit 1 ;;
         :) echo "option -$OPTARG requires an argument" >&2; exit 1 ;;
@@ -107,16 +103,11 @@ else
     echo "Image ${IMAGE_NAME}:${IMAGE_TAG} already exists. Not rebuilding (use -r to force)."
 fi
 
-if [ "$UPSTREAM_SERVER" = true ]; then
-    SERVE_COMMAND=(uv run scripts/serve_policy.py)
-    echo "Running ${IMAGE_NAME}:${IMAGE_TAG} (variant: ${VARIANT}, port: ${PORT}, upstream server, GPU memory: ${GPU_MEMORY} -> fraction ${MEM_FRACTION})"
-else
-    SERVE_COMMAND=(uv run python arena_server/serve_batched_policy.py)
-    if [ -n "$BATCH_SIZES" ]; then
-        SERVE_COMMAND+=(--batch-sizes ${BATCH_SIZES//,/ })
-    fi
-    echo "Running ${IMAGE_NAME}:${IMAGE_TAG} (variant: ${VARIANT}, port: ${PORT}, batch sizes: ${BATCH_SIZES:-server default}, GPU memory: ${GPU_MEMORY} -> fraction ${MEM_FRACTION})"
+SERVE_COMMAND=(uv run python arena_server/serve_batched_policy.py)
+if [ -n "$BATCH_SIZES" ]; then
+    SERVE_COMMAND+=(--batch-sizes ${BATCH_SIZES//,/ })
 fi
+echo "Running ${IMAGE_NAME}:${IMAGE_TAG} (variant: ${VARIANT}, port: ${PORT}, batch sizes: ${BATCH_SIZES:-server default}, GPU memory: ${GPU_MEMORY} -> fraction ${MEM_FRACTION})"
 
 mkdir -p "$OPENPI_CACHE_DIR"
 SERVER_RAN=true

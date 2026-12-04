@@ -75,10 +75,6 @@ class RemoteChunkReplayPolicy:
         self._adapter = adapter
         self._open_loop_horizon = open_loop_horizon
         self._batch_chunk_fetches = config.batch_chunk_fetches
-        self._max_batch_size = config.max_batch_size
-        assert (
-            self._max_batch_size is None or self._max_batch_size >= 1
-        ), f"max_batch_size must be at least 1 or None, got {self._max_batch_size}"
         self.device = config.policy_device
 
         self._remote_host = config.remote_host
@@ -186,16 +182,6 @@ class RemoteChunkReplayPolicy:
             return False
         return bool(self._websocket_client.get_server_metadata().get("batch_inference", False))
 
-    def _request_batch_size(self, num_requests: int) -> int:
-        """Return how many envs one batched request carries: all ``num_requests`` unless the config caps it.
-
-        The batched server splits a request of any size into its compiled batch shapes itself, so the
-        config's ``max_batch_size`` is only a cap on the request size, not a server limit.
-        """
-        if self._max_batch_size is None:
-            return num_requests
-        return min(self._max_batch_size, num_requests)
-
     def _maybe_init_per_env_state(self, num_envs: int) -> None:
         if self._cached_action_chunks is None:
             self._cached_action_chunks = [None] * num_envs
@@ -220,8 +206,8 @@ class RemoteChunkReplayPolicy:
     def _fetch_action_chunks(self, observation: dict[str, Any], env_ids: list[int]) -> list[np.ndarray]:
         """Fetch the given envs' chunks, in env order.
 
-        With a batching server all envs share one request, or several of ``config.max_batch_size`` envs when
-        that is set; otherwise each env gets its own request.
+        With a batching server all envs share one request, which the server splits into its compiled batch
+        shapes; otherwise each env gets its own request.
         """
         requests = [
             self._adapter.pack_request(self._adapter.extract(observation, env_id), self.task_description)
@@ -230,17 +216,12 @@ class RemoteChunkReplayPolicy:
         self.chunk_requests += len(requests)
         if not self.server_batches_requests():
             return [self._chunk_from_response(self._call_server_with_retry(request)) for request in requests]
-        batch_size = self._request_batch_size(len(requests))
-        chunks: list[np.ndarray] = []
-        for start in range(0, len(requests), batch_size):
-            batch = requests[start : start + batch_size]
-            response = self._call_server_with_retry({BATCH_REQUEST_KEY: batch})
-            responses = response[BATCH_REQUEST_KEY]
-            assert len(responses) == len(
-                batch
-            ), f"server returned {len(responses)} chunks for a batched request of {len(batch)} environments"
-            chunks.extend(self._chunk_from_response(entry) for entry in responses)
-        return chunks
+        response = self._call_server_with_retry({BATCH_REQUEST_KEY: requests})
+        responses = response[BATCH_REQUEST_KEY]
+        assert len(responses) == len(
+            requests
+        ), f"server returned {len(responses)} chunks for a batched request of {len(requests)} environments"
+        return [self._chunk_from_response(entry) for entry in responses]
 
     def _chunk_from_response(self, response: dict[str, Any]) -> np.ndarray:
         """Return the ``(open_loop_horizon, action_dim)`` float32 chunk of one env's server response."""

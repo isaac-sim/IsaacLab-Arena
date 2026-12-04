@@ -357,22 +357,14 @@ def test_the_whole_step_goes_in_one_request_whatever_the_server_advertises(monke
 def test_each_env_gets_the_chunk_computed_from_its_own_observation(monkeypatch):
     calls: list[int] = []
     _patch_batching_server(monkeypatch, max_batch_size=32, calls=calls)
-    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu", max_batch_size=4))
+    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu"))
     policy.set_task_description("pick up the block")
     observation = _fake_observation(num_envs=10)
     observation["policy"]["joint_pos"][:, 0] = torch.arange(10, dtype=torch.float32)
     actions = policy.get_action(_fake_env(num_envs=10), observation)
-    assert calls == [4, 4, 2], "the request is split, and the chunks still come back in env order"
+    assert calls == [10]
+
     assert actions[:, 0].tolist() == pytest.approx(list(range(10)))
-
-
-def test_config_max_batch_size_caps_the_request(monkeypatch):
-    calls: list[int] = []
-    _patch_batching_server(monkeypatch, max_batch_size=32, calls=calls)
-    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu", max_batch_size=4))
-    policy.set_task_description("pick up the block")
-    policy.get_action(_fake_env(num_envs=10), _fake_observation(num_envs=10))
-    assert calls == [4, 4, 2]
 
 
 def test_only_the_envs_that_request_on_a_step_are_batched(monkeypatch):

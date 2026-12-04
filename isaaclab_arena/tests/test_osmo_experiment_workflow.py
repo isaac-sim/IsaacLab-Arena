@@ -1324,8 +1324,8 @@ def test_pi0_server_batch_sizes_follow_the_client():
     server_command = _task_file(task.create_task_dict(), "/tmp/entry.sh")["contents"]
     assert "python arena_server/serve_batched_policy.py --batch-sizes 8 16 --port=" in server_command
 
-    default_task_cfg = Pi0ServerTask.task_cfg_for_policy(Pi0RemotePolicyCfg(max_batch_size=4))
-    assert default_task_cfg.batch_sizes is None, "the client's own request cap does not reach the server"
+    default_task_cfg = Pi0ServerTask.task_cfg_for_policy(Pi0RemotePolicyCfg())
+    assert default_task_cfg.batch_sizes is None, "no client batch_sizes leaves the server default"
     task = Pi0ServerTask(default_task_cfg, lead=False, task_name="policy-server-0")
     server_command = _task_file(task.create_task_dict(), "/tmp/entry.sh")["contents"]
     assert "python arena_server/serve_batched_policy.py --port=" in server_command
