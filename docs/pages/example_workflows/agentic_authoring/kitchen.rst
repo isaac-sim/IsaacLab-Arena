@@ -337,6 +337,14 @@ camera.
    :muted:
    :playsinline:
 
+.. note::
+
+   pi05 succeeds in only some episodes of this environment, so a 3-episode
+   evaluation can finish without a success, and the first success may take more
+   episodes. In our tests, pi05 succeeded in about one in three episodes, and
+   most failures left the banana outside its bowl. To see a success, raise
+   ``num_episodes``, for example to 10.
+
 .. dropdown:: Experiment for the environment from our run
    :animate: fade-in
 
