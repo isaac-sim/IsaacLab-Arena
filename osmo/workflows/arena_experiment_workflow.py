@@ -39,7 +39,6 @@ class ArenaExperimentWorkflow(Workflow):
         self,
         workflow_cfg: WorkflowCfg,
         experiment_cfg: ArenaExperimentCfg,
-        group_name: str = "arena",
         task_cfg: ExperimentRunnerTaskCfg | None = None,
         policy_servers: Mapping[str, PolicyServerSubmissionCfg] | None = None,
     ) -> None:
@@ -48,7 +47,6 @@ class ArenaExperimentWorkflow(Workflow):
         Args:
             workflow_cfg: OSMO scheduling, resource, and timeout configuration.
             experiment_cfg: Experiment whose Runs become OSMO groups.
-            group_name: Unused; this workflow names one group per Run.
             task_cfg: Experiment Runner task configuration; its image also runs the output collector.
             policy_servers: Settings for the policy servers of each client policy, keyed by the registered policy
                 name, for example ``pi0_remote``. Policies left out use their server's defaults.
@@ -65,7 +63,6 @@ class ArenaExperimentWorkflow(Workflow):
         super().__init__(
             workflow_cfg=workflow_cfg,
             task_cfg=task_cfg or ExperimentRunnerTaskCfg(),
-            group_name=group_name,
         )
 
     def _get_group_dicts(self) -> list[dict[str, Any]]:
