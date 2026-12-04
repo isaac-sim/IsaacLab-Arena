@@ -697,20 +697,31 @@ def test_collector_reads_the_definition_from_the_experiment_output(tmp_path, mon
     assert (experiment_output_directory / "kpis_timing.json").is_file()
 
 
-def test_collector_exits_with_status_1_after_building_the_output_when_a_run_failed(tmp_path):
-    completed_runner_output_directory = tmp_path / "completed-runner-output"
-    _write_run_output(completed_runner_output_directory / "run_a", "run_a", True)
-    _write_run_timings(completed_runner_output_directory, "run_a", [_timing_record("step", 1, 10.0)])
+@pytest.mark.parametrize(
+    ("run_a_status", "expected_exit_code"),
+    [(RunStatus.COMPLETED, 0), (RunStatus.FAILED, 1)],
+    ids=["one_run_failed", "every_run_failed"],
+)
+def test_collector_exits_with_status_1_after_building_the_output_only_when_every_run_failed(
+    tmp_path, run_a_status, expected_exit_code
+):
+    run_a_runner_output_directory = tmp_path / "run-a-runner-output"
+    if run_a_status is RunStatus.COMPLETED:
+        _write_run_output(run_a_runner_output_directory / "run_a", "run_a", True)
+        _write_run_timings(run_a_runner_output_directory, "run_a", [_timing_record("step", 1, 10.0)])
     _write_experiment_runner_result(
-        completed_runner_output_directory, RunStatus.COMPLETED, 0, {"run_a": _run_metadata("environment", "pi05")}
+        run_a_runner_output_directory,
+        run_a_status,
+        0 if run_a_status is RunStatus.COMPLETED else 1,
+        {"run_a": _run_metadata("environment", "pi05")},
     )
-    failed_runner_output_directory = tmp_path / "failed-runner-output"
+    run_b_runner_output_directory = tmp_path / "run-b-runner-output"
     _write_experiment_runner_result(
-        failed_runner_output_directory, RunStatus.FAILED, 1, {"run_b": _run_metadata("environment", "cosmos")}
+        run_b_runner_output_directory, RunStatus.FAILED, 1, {"run_b": _run_metadata("environment", "cosmos")}
     )
     runners_file = tmp_path / "runners.json"
     runners_file.write_text(
-        json.dumps({"run_a": str(completed_runner_output_directory), "run_b": str(failed_runner_output_directory)}),
+        json.dumps({"run_a": str(run_a_runner_output_directory), "run_b": str(run_b_runner_output_directory)}),
         encoding="utf-8",
     )
     experiment_output_directory = tmp_path / "experiment-output"
@@ -733,15 +744,15 @@ def test_collector_exits_with_status_1_after_building_the_output_when_a_run_fail
         check=False,
     )
 
-    assert collector_process.returncode == 1, collector_process.stderr
-    assert "1 of 2 Runs failed: run_b." in collector_process.stderr
+    assert collector_process.returncode == expected_exit_code, collector_process.stderr
+    assert ("All 2 Runs failed." in collector_process.stderr) == (expected_exit_code == 1)
     # OSMO uploads the output of a failed task, so the Experiment output must be complete before the exit.
     assert (experiment_output_directory / "index.html").is_file()
     experiment_result = json.loads(
         (experiment_output_directory / ARENA_EXPERIMENT_RESULT_FILENAME).read_text(encoding="utf-8")
     )
     run_statuses = {run_name: run_result["status"] for run_name, run_result in experiment_result["runs"].items()}
-    assert run_statuses == {"run_a": "completed", "run_b": "failed"}
+    assert run_statuses == {"run_a": run_a_status.value, "run_b": "failed"}
 
 
 def test_collector_writes_only_the_selected_kpi_records(tmp_path):

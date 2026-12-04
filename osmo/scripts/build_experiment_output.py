@@ -13,7 +13,7 @@ from completed Runs. ``arena_experiment_timings.json`` holds each completed Run'
 ``arena_experiment_resource_usage.json`` does the same for each Run's resource usage.
 ``kpis_*.json`` files hold the Experiment's KPIs as records ready for InfluxDB; they are written only when every Run
 completed. The Experiment name and the KPI exporters come from the ``arena_experiment_definition.yaml`` already in
-the Experiment output. When any Run failed, the script exits with status 1 after the Experiment output is complete.
+the Experiment output. When every Run failed, the script exits with status 1 after the Experiment output is complete.
 """
 
 from __future__ import annotations
@@ -257,7 +257,7 @@ def _parse_arguments() -> argparse.Namespace:
 def main() -> None:
     """Build one Experiment output from the Experiment Runner outputs described on the command line.
 
-    Exits with status 1 once the Experiment output is complete if any Run failed.
+    Exits with status 1 once the Experiment output is complete if every Run failed.
     """
     parsed_arguments = _parse_arguments()
     experiment_runner_output_directories_by_run_name = load_experiment_runner_output_directories_by_run_name(
@@ -272,18 +272,14 @@ def main() -> None:
         experiment_name,
         kpi_exporters,
     )
-    # The Experiment Runner tasks exit 0 after a failed Run so that this collector still runs. Failing here is what
-    # ends the OSMO workflow as failed; OSMO uploads this task's output whatever its exit code.
+    # The Experiment Runner tasks exit 0 after a failed Run so that this collector still runs. Some failed Runs are
+    # accepted, and the report lists them. Failing here when no Run completed ends the OSMO workflow as failed; OSMO
+    # uploads this task's output whatever its exit code.
     experiment_result = ArenaExperimentResult.from_experiment_output(parsed_arguments.experiment_output_directory)
-    failed_run_names = [
-        run_name
-        for run_name, run_data in experiment_result.runs.items()
-        if run_data["status"] != RunStatus.COMPLETED.value
-    ]
-    if failed_run_names:
+    run_statuses = [run_data["status"] for run_data in experiment_result.runs.values()]
+    if RunStatus.COMPLETED.value not in run_statuses:
         sys.exit(
-            f"[ERROR] {len(failed_run_names)} of {len(experiment_result.runs)} Runs failed:"
-            f" {', '.join(failed_run_names)}. The Experiment output lists them; the log of each failed Run's"
+            f"[ERROR] All {len(run_statuses)} Runs failed. The Experiment output lists them; the log of each Run's"
             " Experiment Runner task shows its error."
         )
 
