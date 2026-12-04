@@ -395,16 +395,3 @@ choose the containers. The most common ones are:
    * - ``policy_servers.<policy>.image``
      - One image per policy, listed by ``--list_overrides``
      - Image of the policy servers of that policy, for example ``policy_servers.pi0_remote.image``.
-
-
-Preview before submitting
--------------------------
-
-Add ``--dry_run`` to render the OSMO workflow YAML and print it instead of submitting it.
-
-.. code-block:: bash
-
-   python -m osmo.submit_arena_experiment \
-     --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
-     osmo.workflow_name=alex_arena_20tasks_pi_cosmos_robolab_100ep \
-     --dry_run
