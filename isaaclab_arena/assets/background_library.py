@@ -32,6 +32,7 @@ class LibraryBackground(Background):
     usd_source: UsdSource | None = None
     initial_pose: Pose | None = None
     object_min_z: float
+    ground_plane_z: float | None = None
     spawn_cfg_addon: dict[str, Any] = {}
     asset_cfg_addon: dict[str, Any] = {}
 
@@ -43,6 +44,7 @@ class LibraryBackground(Background):
             usd_source=self.usd_source,
             initial_pose=self.initial_pose,
             object_min_z=self.object_min_z,
+            ground_plane_z=self.ground_plane_z,
             spawn_cfg_addon=self.spawn_cfg_addon,
             asset_cfg_addon=self.asset_cfg_addon,
             **kwargs,
@@ -204,6 +206,12 @@ class RobolabMapleTable(LibraryBackground):
     tags = ["background", "robolab"]
     usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/scenes/maple_table.usda"
     object_min_z = -0.05
+    # maple_table.usda has its own infinite ground plane. With a copy in every environment, PhysX's pair count
+    # grows with num_envs squared, so collision_props below disables the copies and all environments share one.
+    ground_plane_z = -0.697
+    spawn_cfg_addon = {
+        "collision_props": {"/GroundPlane/CollisionPlane": [sim_utils.UsdPhysicsCollisionCfg(collision_enabled=False)]},
+    }
 
 
 # The table fixture USDs have their origin at floor level, so the table must be lifted into place
