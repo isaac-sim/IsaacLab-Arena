@@ -36,7 +36,8 @@ class CollectExperimentOutputsTask(BaseTask):
 
     Copies each completed Run's output, the Experiment result, timings and report, and the Experiment Definition
     (with its overrides applied) into one output directory. Failed Runs are listed without their partial artifacts.
-    Only this copied output is published to Swift.
+    Only this copied output is published to Swift. The task fails when every Run failed; OSMO still publishes the
+    output and ends the workflow as failed.
     """
 
     def __init__(
