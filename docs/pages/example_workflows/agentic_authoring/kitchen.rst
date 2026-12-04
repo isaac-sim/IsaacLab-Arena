@@ -122,11 +122,6 @@ The Result
 
 In our run, Astra completed and produced the following environment YAML after four revisions.
 
-.. note::
-
-   Git ignores the ``agent_generated`` folder, so the files the agent writes there don't
-   show up in ``git status``. To commit them, add them with ``git add -f``.
-
 .. dropdown:: Environment YAML produced by the agent in our run
 
    .. code-block:: yaml
@@ -267,6 +262,11 @@ In our run, Astra completed and produced the following environment YAML after fo
             destination_location: red_bowl
             destination_object: red_bowl
             background_scene: kitchen
+
+.. note::
+
+   Git ignores the ``agent_generated`` folder, so the files the agent writes there don't
+   show up in ``git status``. To commit them, add them with ``git add -f``.
 
 To visualize the object placements in the environment, we can use the placement pool validation tool.
 
