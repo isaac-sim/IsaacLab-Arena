@@ -22,3 +22,12 @@ returned every time. ``registry_name`` is an optional category filter.
 
 A Lightwheel asset found in the SDK cache (``~/.cache/lightwheel_sdk``) is used without calling the
 Lightwheel servers.
+
+
+OSMO
+----
+
+An OSMO workflow in which every Run failed now ends ``FAILED``. The ``collect-experiment-outputs`` task
+still uploads the Experiment output with its report, then exits with status 1. Before, every task
+ended ``COMPLETED``, and failed Runs showed only in the report and the collector log. A workflow in
+which only some Runs failed still ends ``COMPLETED``.
