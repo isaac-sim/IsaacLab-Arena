@@ -13,7 +13,7 @@ from completed Runs. ``arena_experiment_timings.json`` holds each completed Run'
 ``arena_experiment_resource_usage.json`` does the same for each Run's resource usage.
 ``kpis_*.json`` files hold the Experiment's KPIs as records ready for InfluxDB; they are written only when every Run
 completed. The Experiment name and the KPI exporters come from the ``arena_experiment_definition.yaml`` already in
-the Experiment output.
+the Experiment output. When any Run failed, the script exits with status 1 after the Experiment output is complete.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import sys
 import yaml
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -254,7 +255,10 @@ def _parse_arguments() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Build one Experiment output from the Experiment Runner outputs described on the command line."""
+    """Build one Experiment output from the Experiment Runner outputs described on the command line.
+
+    Exits with status 1 once the Experiment output is complete if any Run failed.
+    """
     parsed_arguments = _parse_arguments()
     experiment_runner_output_directories_by_run_name = load_experiment_runner_output_directories_by_run_name(
         parsed_arguments.experiment_runner_output_directories_file
@@ -268,6 +272,20 @@ def main() -> None:
         experiment_name,
         kpi_exporters,
     )
+    # The Experiment Runner tasks exit 0 after a failed Run so that this collector still runs. Failing here is what
+    # ends the OSMO workflow as failed; OSMO uploads this task's output whatever its exit code.
+    experiment_result = ArenaExperimentResult.from_experiment_output(parsed_arguments.experiment_output_directory)
+    failed_run_names = [
+        run_name
+        for run_name, run_data in experiment_result.runs.items()
+        if run_data["status"] != RunStatus.COMPLETED.value
+    ]
+    if failed_run_names:
+        sys.exit(
+            f"[ERROR] {len(failed_run_names)} of {len(experiment_result.runs)} Runs failed:"
+            f" {', '.join(failed_run_names)}. The Experiment output lists them; the log of each failed Run's"
+            " Experiment Runner task shows its error."
+        )
 
 
 if __name__ == "__main__":

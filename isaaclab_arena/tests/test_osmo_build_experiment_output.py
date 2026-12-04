@@ -6,6 +6,7 @@
 """Verify building one Experiment output from exact Experiment Runner task outputs."""
 
 import json
+import subprocess
 import yaml
 from pathlib import Path
 from unittest.mock import patch
@@ -25,6 +26,7 @@ from isaaclab_arena.evaluation.experiment_resource_usage import (
 )
 from isaaclab_arena.evaluation.experiment_timings import aggregate_experiment_timings, write_run_timings
 from isaaclab_arena.evaluation.run_status import RunStatus
+from isaaclab_arena.tests.utils.constants import TestConstants
 from isaaclab_arena.utils.compute_resource.compute_resource_usage import ResourceUsage
 from isaaclab_arena.utils.git_stamp import GitStamp
 from isaaclab_arena.visualization.report import RunExecutionReport
@@ -33,6 +35,7 @@ from isaaclab_arena_benchmarking.benchmarks.success_rate.success_rate_exporter i
 from isaaclab_arena_benchmarking.tests.utils.influxdb_kpi_records_validation import (
     assert_influxdb_kpi_records_are_valid,
 )
+from osmo.scripts import build_experiment_output as build_experiment_output_script
 from osmo.scripts.build_experiment_output import (
     ARENA_EXPERIMENT_DEFINITION_FILENAME,
     EXPERIMENT_RUNNER_RESULT_FILE_NAME,
@@ -692,6 +695,53 @@ def test_collector_reads_the_definition_from_the_experiment_output(tmp_path, mon
     )
     assert experiment_result["experiment_name"] == EXPERIMENT_NAME
     assert (experiment_output_directory / "kpis_timing.json").is_file()
+
+
+def test_collector_exits_with_status_1_after_building_the_output_when_a_run_failed(tmp_path):
+    completed_runner_output_directory = tmp_path / "completed-runner-output"
+    _write_run_output(completed_runner_output_directory / "run_a", "run_a", True)
+    _write_run_timings(completed_runner_output_directory, "run_a", [_timing_record("step", 1, 10.0)])
+    _write_experiment_runner_result(
+        completed_runner_output_directory, RunStatus.COMPLETED, 0, {"run_a": _run_metadata("environment", "pi05")}
+    )
+    failed_runner_output_directory = tmp_path / "failed-runner-output"
+    _write_experiment_runner_result(
+        failed_runner_output_directory, RunStatus.FAILED, 1, {"run_b": _run_metadata("environment", "cosmos")}
+    )
+    runners_file = tmp_path / "runners.json"
+    runners_file.write_text(
+        json.dumps({"run_a": str(completed_runner_output_directory), "run_b": str(failed_runner_output_directory)}),
+        encoding="utf-8",
+    )
+    experiment_output_directory = tmp_path / "experiment-output"
+    experiment_output_directory.mkdir()
+    _write_experiment_definition(experiment_output_directory / ARENA_EXPERIMENT_DEFINITION_FILENAME)
+
+    # Run the script as the collect task does: sys.exit inside pytest would also stop a shared Isaac Sim app.
+    collector_process = subprocess.run(
+        [
+            TestConstants.python_path,
+            build_experiment_output_script.__file__,
+            "--experiment-runner-output-directories-file",
+            str(runners_file),
+            "--experiment-output-directory",
+            str(experiment_output_directory),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+
+    assert collector_process.returncode == 1, collector_process.stderr
+    assert "1 of 2 Runs failed: run_b." in collector_process.stderr
+    # OSMO uploads the output of a failed task, so the Experiment output must be complete before the exit.
+    assert (experiment_output_directory / "index.html").is_file()
+    experiment_result = json.loads(
+        (experiment_output_directory / ARENA_EXPERIMENT_RESULT_FILENAME).read_text(encoding="utf-8")
+    )
+    run_statuses = {run_name: run_result["status"] for run_name, run_result in experiment_result["runs"].items()}
+    assert run_statuses == {"run_a": "completed", "run_b": "failed"}
 
 
 def test_collector_writes_only_the_selected_kpi_records(tmp_path):
