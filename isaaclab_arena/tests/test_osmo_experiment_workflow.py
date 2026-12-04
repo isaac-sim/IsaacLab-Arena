@@ -309,7 +309,7 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert "--output_base_dir" not in experiment_runner_command
     assert "--enable_cameras" in experiment_runner_command
     assert "--viz none" in experiment_runner_command
-    # Camera video is opt-in, so Runs that leave their cameras off keep them off.
+    # The Run leaves its cameras off, so by default it records no camera video.
     assert "--record_camera_video" not in experiment_runner_command
     assert "--record_viewport_video" not in experiment_runner_command
     assert "--continue_on_error" not in experiment_runner_command
@@ -730,7 +730,7 @@ def test_quoted_boolean_or_number_like_experiment_name_keeps_its_text(quoted_nam
 def test_result_wrapper_preserves_experiment_video_options():
     """Pass selected video options through the result-recording wrapper."""
     experiment_runner_task = ExperimentRunnerTask(
-        task_cfg=ExperimentRunnerTaskCfg(record_camera_video=True, record_viewport_video=True),
+        task_cfg=ExperimentRunnerTaskCfg(record_camera_video=False, record_viewport_video=True),
         experiment_cfg=_zero_action_experiment_cfg(),
         lead=True,
         task_name="experiment-runner",
@@ -738,12 +738,37 @@ def test_result_wrapper_preserves_experiment_video_options():
 
     experiment_runner_command = _task_file(experiment_runner_task.create_task_dict(), "/tmp/entry.sh")["contents"]
 
-    assert "--record_camera_video" in experiment_runner_command
+    assert "--record_camera_video" not in experiment_runner_command
     assert "--record_viewport_video" in experiment_runner_command
     # Viewport recording needs a visualizer, which --viz none would disable.
     assert "--viz" not in experiment_runner_command
     assert experiment_runner_command.startswith("# Record the application result without failing the OSMO task")
     assert experiment_runner_command.endswith("exit 0\n")
+
+
+@pytest.mark.parametrize(
+    "record_camera_video, enable_cameras, records_camera_video",
+    [
+        (None, True, True),
+        (None, False, False),
+        (True, False, True),
+        (False, True, False),
+    ],
+)
+def test_camera_video_follows_the_run_cameras_unless_set(record_camera_video, enable_cameras, records_camera_video):
+    """By default a Run records camera video when it enables cameras; true or false applies to every Run."""
+    experiment_cfg = _zero_action_experiment_cfg()
+    experiment_cfg.runs["baseline"].environment.enable_cameras = enable_cameras
+    experiment_runner_task = ExperimentRunnerTask(
+        task_cfg=ExperimentRunnerTaskCfg(record_camera_video=record_camera_video),
+        experiment_cfg=experiment_cfg,
+        lead=True,
+        task_name="experiment-runner",
+    )
+
+    experiment_runner_command = _task_file(experiment_runner_task.create_task_dict(), "/tmp/entry.sh")["contents"]
+
+    assert ("--record_camera_video" in experiment_runner_command) == records_camera_video
 
 
 def test_experiment_runner_task_does_not_pass_a_kpi_exporters_option():
