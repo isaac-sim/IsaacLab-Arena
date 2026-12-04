@@ -117,11 +117,11 @@ In the OSMO dashboard, you can view the workflow and its runs:
 Viewing the Results
 -------------------
 
-If any Run fails, the workflow ends ``FAILED``. The ``collect-experiment-outputs`` task still uploads
-the Experiment output, and the report lists each failed Run with its exit code. To see a Run's error,
-open the log of its ``experiment-runner-<N>`` task, where ``<N>`` is the Run's position under ``runs``,
-counting from 0. That task shows ``COMPLETED`` even when its Run failed, so that the collect task
-still runs.
+If every Run fails, the workflow ends ``FAILED``. If only some Runs fail, it ends ``COMPLETED``. In
+both cases the ``collect-experiment-outputs`` task uploads the Experiment output, and the report lists
+each failed Run with its exit code. To see a Run's error, open the log of its ``experiment-runner-<N>``
+task, where ``<N>`` is the Run's position under ``runs``, counting from 0. That task shows
+``COMPLETED`` even when its Run failed, so that the collect task still runs.
 
 To view the results, we first need to download the results.
 
