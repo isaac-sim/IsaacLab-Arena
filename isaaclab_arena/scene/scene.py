@@ -9,7 +9,7 @@ from typing import Any, Union
 from isaaclab.assets import AssetBaseCfg, RigidObjectCfg
 from isaaclab.assets.articulation.articulation_cfg import ArticulationCfg
 from isaaclab.sensors.contact_sensor.contact_sensor_cfg import ContactSensorCfg
-from isaaclab.sim import SimulationCfg
+from isaaclab.sim import GroundPlaneCfg, SimulationCfg
 from pxr import Gf, Usd, UsdGeom
 
 from isaaclab_arena.assets.asset import Asset
@@ -22,6 +22,7 @@ from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.relations.placement_asset import PlaceableAsset
 from isaaclab_arena.utils.configclass import make_configclass
 from isaaclab_arena.utils.phyx_utils import add_contact_report
+from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.variation_base import VariationBase
 
 AssetCfg = Union[AssetBaseCfg, RigidObjectCfg, ArticulationCfg, ContactSensorCfg]
@@ -92,6 +93,11 @@ class Scene:
                 referenced_paths_by_background.setdefault(asset.parent_asset, {})[asset.prim_path] = asset.object_type
 
         for background in backgrounds:
+            if background.ground_plane_z is not None:
+                ground_plane_name = f"{background.name}_ground_plane"
+                fields.append(
+                    (ground_plane_name, AssetBaseCfg, _get_shared_ground_plane_cfg(ground_plane_name, background))
+                )
             if not background.reset_nested_physics:
                 continue
             referenced_paths = referenced_paths_by_background.get(background, {})
@@ -173,6 +179,30 @@ class Scene:
         """Validate the resolved simulation configuration against every asset the scene spawns."""
         for asset in self.assets.values():
             asset.get_spawned_asset().validate_simulation_cfg(sim_cfg)
+
+
+def _get_shared_ground_plane_cfg(ground_plane_name: str, background: Background) -> AssetBaseCfg:
+    """Return an invisible ground plane spawned once for all environments at the background's ground_plane_z.
+
+    One shared plane keeps PhysX's broad-phase pair count linear in the number of environments; an infinite
+    plane in every environment would pair with the bodies of every other environment.
+
+    Args:
+        ground_plane_name: Name of the plane prim under /World.
+        background: Background whose initial pose and ground_plane_z set the plane height.
+    """
+    background_pose = background.get_initial_pose()
+    assert background_pose is None or isinstance(
+        background_pose, Pose
+    ), f"Background '{background.name}' needs one initial pose for all environments to share a ground plane."
+    background_z = background_pose.position_xyz[2] if background_pose is not None else 0.0
+    return AssetBaseCfg(
+        prim_path=f"/World/{ground_plane_name}",
+        spawn=GroundPlaneCfg(visible=False),
+        init_state=AssetBaseCfg.InitialStateCfg(pos=(0.0, 0.0, background_z + background.ground_plane_z)),
+        # Collide with every environment despite Isaac Lab's per-environment collision groups.
+        collision_group=-1,
+    )
 
 
 def export_scene_to_usd(scene: Scene, output_path: pathlib.Path, root_prim_path: str = "/World") -> None:
