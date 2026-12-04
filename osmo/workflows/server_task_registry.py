@@ -41,6 +41,11 @@ class ServerTaskRegistry(metaclass=SingletonMeta):
         ensure_server_tasks_registered()
         return list(self._server_types_by_policy_type.values())
 
+    def get_server_types_by_policy_name(self) -> dict[str, type[PolicyServerTask]]:
+        """Return every registered policy server task type, keyed by the name of the client policy it serves."""
+        ensure_server_tasks_registered()
+        return {policy_type.name: server_type for policy_type, server_type in self._server_types_by_policy_type.items()}
+
 
 def register_server_task(cls: type[PolicyServerTask]) -> type[PolicyServerTask]:
     """Decorator registering a policy server with the ServerTaskRegistry."""
