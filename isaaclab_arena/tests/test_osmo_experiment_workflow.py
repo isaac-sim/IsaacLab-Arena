@@ -1330,13 +1330,3 @@ def test_pi0_server_batch_sizes_follow_the_client():
     server_command = _task_file(task.create_task_dict(), "/tmp/entry.sh")["contents"]
     assert "python arena_server/serve_batched_policy.py --port=" in server_command
     assert "--batch-sizes" not in server_command
-
-
-def test_pi0_server_without_batched_requests_serves_upstream_script():
-    """serve_batched_requests False serves openpi's own serve_policy.py."""
-    task = Pi0ServerTask(Pi0ServerTaskCfg(serve_batched_requests=False), lead=False, task_name="policy-server-0")
-    task_dict = task.create_task_dict()
-    server_command = _task_file(task_dict, "/tmp/entry.sh")["contents"]
-    assert f"uv run scripts/serve_policy.py --port={POLICY_SERVER_PORT} policy:checkpoint" in server_command
-    assert "--batch-sizes" not in server_command
-    assert [file["path"] for file in task_dict["files"]] == ["/tmp/entry.sh"]

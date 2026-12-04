@@ -49,10 +49,6 @@ class Pi0ServerTaskCfg(TaskCfg):
     policy_dir: str = "gs://openpi-assets-simeval/pi05_droid_jointpos"
     """openpi checkpoint directory."""
 
-    serve_batched_requests: bool = True
-    """Serve Arena's batched requests with ``isaaclab_arena_policies/isaaclab_arena_openpi/server/serve_batched_policy.py``; False serves
-    upstream's one-observation ``scripts/serve_policy.py`` instead."""
-
     batch_sizes: list[int] | None = None
     """Batch shapes the batched server runs the model at and compiles on start (``--batch-sizes``). None keeps
     the server script's default."""
@@ -61,9 +57,6 @@ class Pi0ServerTaskCfg(TaskCfg):
         assert self.batch_sizes is None or (
             self.batch_sizes and all(size >= 1 for size in self.batch_sizes)
         ), f"pi0 server batch_sizes must be positive sizes or None, got {self.batch_sizes}"
-        assert (
-            self.serve_batched_requests or self.batch_sizes is None
-        ), "pi0 server batch_sizes needs serve_batched_requests"
         assert (
             self.policy_variant in PI0_POLICY_VARIANTS
         ), f"pi0 server policy_variant must be one of {sorted(PI0_POLICY_VARIANTS)}, got {self.policy_variant!r}"
@@ -128,13 +121,10 @@ class Pi0ServerTask(PolicyServerTask):
         return []
 
     def _get_run_script(self) -> str:
-        if not self.task_cfg.serve_batched_requests:
-            serve_script_arguments = ["scripts/serve_policy.py"]
-        else:
-            # Arena's batched server, which build_server_image.sh bakes into the image next to upstream's scripts.
-            serve_script_arguments = ["python", "arena_server/serve_batched_policy.py"]
-            if self.task_cfg.batch_sizes is not None:
-                serve_script_arguments += ["--batch-sizes", *[str(size) for size in self.task_cfg.batch_sizes]]
+        # Arena's batched server, which build_server_image.sh bakes into the image next to upstream's scripts.
+        serve_script_arguments = ["python", "arena_server/serve_batched_policy.py"]
+        if self.task_cfg.batch_sizes is not None:
+            serve_script_arguments += ["--batch-sizes", *[str(size) for size in self.task_cfg.batch_sizes]]
         serve_command = shlex.join([
             "uv",
             "run",

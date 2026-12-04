@@ -105,8 +105,8 @@ class RemoteChunkReplayPolicy:
         """Server calls made so far; fewer than ``chunk_requests`` when requests are batched."""
 
         # Per-env action cache. Lazy-allocated on the first get_action call when num_envs
-        # is known. The wire format is one obs per request, so we keep one chunk + one step
-        # counter per env and loop over them.
+        # is known. Envs request chunks on different steps, so we keep one chunk + one step
+        # counter per env.
         self._cached_action_chunks: list[np.ndarray | None] | None = None
         self._next_chunk_steps: list[int] | None = None
         self.idle_steps: list[int] | None = None

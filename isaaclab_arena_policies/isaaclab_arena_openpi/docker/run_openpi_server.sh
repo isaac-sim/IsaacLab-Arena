@@ -45,7 +45,7 @@ Options:
                   such as 12GB or 6000MB (read as GiB and MiB). Defaults to 0.5. The rest stays free for
                   a simulation on the same GPU.
   -b <sizes>      Comma-separated batch shapes the model runs at, e.g. 2,8,20 (default: serve_batched_policy.py's
-                  --batch-sizes default, a single shape of 8). A batched request is split into groups of the
+                  --batch-sizes default, shapes 1 and 8). A batched request is split into groups of the
                   largest shape and the rest padded to the smallest shape that holds it. The server compiles
                   every shape before it listens, minutes per shape, and bigger shapes need more GPU memory.
   -u              Serve with openpi's upstream serve_policy.py (one observation per request).

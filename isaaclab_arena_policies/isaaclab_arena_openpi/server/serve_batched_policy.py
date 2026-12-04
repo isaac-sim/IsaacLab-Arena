@@ -16,7 +16,7 @@ the form ``{"batch": [obs_0, obs_1, ...]}`` runs the model once for all observat
 discover the batched form.
 
 The JAX model is compiled once per batch shape, which takes minutes, so the server runs the model only at
-the ``--batch-sizes`` shapes (default: a single shape of 8; ``--batch-sizes 2 8 20`` compiles three) and
+the ``--batch-sizes`` shapes (default: shapes 1 and 8; ``--batch-sizes 2 8 20`` compiles three) and
 compiles all of them when it starts, before it accepts connections, unless ``--no-compile-on-start`` is
 given. A request may carry any number of observations: while more remain than the largest shape holds, a
 group of that size runs; the rest is padded to the smallest shape that holds it by repeating its last
@@ -242,7 +242,7 @@ def main() -> None:
     class Args(serve_policy.Args):
         """serve_policy.py arguments plus the batch shapes."""
 
-        batch_sizes: tuple[int, ...] = (8,)
+        batch_sizes: tuple[int, ...] = (1, 8)
         """Batch shapes the model runs at, for example ``--batch-sizes 2 8 20``. A request of any size is split
         into groups of the largest shape, with the rest padded to the smallest shape that holds it. Each shape
         compiles once, which takes minutes."""
@@ -252,6 +252,7 @@ def main() -> None:
         on its first request instead."""
 
     args = tyro.cli(Args)
+    assert not args.record, "--record is not supported by serve_batched_policy.py"
     policy = BatchedPolicy(serve_policy.create_policy(args), batch_sizes=args.batch_sizes)
     if args.compile_on_start:
         logging.info("Compiling batch sizes %s before serving", policy.metadata["batch_sizes"])

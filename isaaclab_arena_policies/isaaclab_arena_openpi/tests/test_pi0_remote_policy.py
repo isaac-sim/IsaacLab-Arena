@@ -313,7 +313,12 @@ def _patch_batching_server(monkeypatch, max_batch_size: int, calls: list[int]) -
     def batched_infer(self, request):
         assert "batch" in request, "a batching server must receive batched requests"
         calls.append(len(request["batch"]))
-        return {"batch": [{"actions": _synthetic_chunk()} for _ in request["batch"]]}
+        responses = []
+        for entry in request["batch"]:
+            chunk = _synthetic_chunk()
+            chunk[:, 0] = entry["observation/joint_position"][0]  # identifies the env
+            responses.append({"actions": chunk})
+        return {"batch": responses}
 
     monkeypatch.setattr(WebsocketClientPolicy, "infer", batched_infer)
 
@@ -347,6 +352,18 @@ def test_the_whole_step_goes_in_one_request_whatever_the_server_advertises(monke
     policy.set_task_description("pick up the block")
     policy.get_action(_fake_env(num_envs=20), _fake_observation(num_envs=20))
     assert calls == [20], "the server splits the request into its batch shapes itself"
+
+
+def test_each_env_gets_the_chunk_computed_from_its_own_observation(monkeypatch):
+    calls: list[int] = []
+    _patch_batching_server(monkeypatch, max_batch_size=32, calls=calls)
+    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu", max_batch_size=4))
+    policy.set_task_description("pick up the block")
+    observation = _fake_observation(num_envs=10)
+    observation["policy"]["joint_pos"][:, 0] = torch.arange(10, dtype=torch.float32)
+    actions = policy.get_action(_fake_env(num_envs=10), observation)
+    assert calls == [4, 4, 2], "the request is split, and the chunks still come back in env order"
+    assert actions[:, 0].tolist() == pytest.approx(list(range(10)))
 
 
 def test_config_max_batch_size_caps_the_request(monkeypatch):

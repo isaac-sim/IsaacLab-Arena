@@ -3,8 +3,9 @@ OpenPI
 
 The `openpi <https://github.com/Physical-Intelligence/openpi>`_ project (Physical
 Intelligence) publishes Pi0 / Pi05 checkpoints fine-tuned on DROID. Arena
-ships a thin WebSocket client (``Pi0RemotePolicy``) that talks to openpi's
-``serve_policy.py`` running in a separate process / container.
+ships a thin WebSocket client (``Pi0RemotePolicy``) that talks to Arena's
+batched server (``serve_batched_policy.py``, built on openpi's ``serve_policy.py``)
+running in a separate process / container.
 
 The setup uses two terminals: the **OpenPI server** (terminal 1, hosts the model)
 and the **Arena Experiment Runner** (terminal 2, runs the simulation and sends
