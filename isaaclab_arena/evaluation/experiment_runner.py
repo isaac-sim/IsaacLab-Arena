@@ -140,6 +140,15 @@ def main():
         experiment_output_directory = Path(timestamped_run_dir(args_cli.output_base_dir))
     experiment_output_directory.mkdir(parents=True, exist_ok=True)
 
+    placement_prefetch = None
+    if args_cli.prefetch_placement and untyped_experiment["runs"]:
+        # Started before the app so the child's placement overlaps the app's startup.
+        from isaaclab_arena.relations.placement_prefetch import PlacementPrefetch
+
+        placement_prefetch = PlacementPrefetch.start(
+            untyped_experiment, run_name=next(iter(untyped_experiment["runs"])), device=args_cli.device
+        )
+
     with SimulationAppContext(args_cli):
         from isaaclab_arena.evaluation.arena_experiment_result import ArenaExperimentResult
         from isaaclab_arena.evaluation.arena_run import build_runs_info_table
@@ -164,6 +173,7 @@ def main():
             record_viewport_video=args_cli.record_viewport_video,
             record_camera_video=args_cli.record_camera_video,
             continue_on_error=args_cli.continue_on_error,
+            placement_prefetch=placement_prefetch,
         )
 
         experiment_result = _write_arena_experiment_result(experiment_cfg, run_results, experiment_output_directory)

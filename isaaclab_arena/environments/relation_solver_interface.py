@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
     from isaaclab_arena.relations.placement_asset import PlaceableAsset
     from isaaclab_arena.relations.placement_result import PlacementResult
+    from isaaclab_arena.relations.pooled_placement_snapshot import PooledPlacementSnapshot
     from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
 
 
@@ -67,6 +68,7 @@ def prepare_live_relation_placement(
     num_episodes: int | None = None,
     collision_objects: list[CollisionObject] | None = None,
     scene_assets: Iterable[Asset | RigidObjectSet] | None = None,
+    placement_snapshot: PooledPlacementSnapshot | None = None,
 ) -> PlacementSampler | None:
     """Prepare and return a live relation placement sampler.
 
@@ -81,6 +83,8 @@ def prepare_live_relation_placement(
             when collision_objects is not supplied.
         num_episodes: Episodes the Run plays, which sizes the placement pool (see ``placement_pool_size``);
             None sizes it for an unknown budget.
+        placement_snapshot: A pool another process filled for these assets, environments and episodes. The pool
+            starts from its layouts instead of solving them.
 
     Returns:
         Live placement sampler, or ``None`` when there is no placement.
@@ -126,6 +130,7 @@ def prepare_live_relation_placement(
         pool_size=pool_size,
         num_envs=num_envs,
         collision_objects=collision_objects,
+        snapshot=placement_snapshot,
     )
     # Validators are built once above and reused for every refill, so the embodiment is done being read; drop
     # it before the reset-event params below capture (and deep-copy/validate) the pool.

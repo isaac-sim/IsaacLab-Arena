@@ -71,6 +71,7 @@ from isaaclab_arena.variations.variation_replay_scheduler import VariationReplay
 
 if TYPE_CHECKING:
     from isaaclab_arena.policy.policy_base import PolicyCfg
+    from isaaclab_arena.relations.pooled_placement_snapshot import PooledPlacementSnapshot
 
 
 # TODO: peterd, 2026-09-16: Remove this once Arena migrates off ViewCfg and into KitVisualizerCfg.
@@ -104,6 +105,7 @@ class ArenaEnvBuilder:
         hydra_overrides: list[str] | None = None,
         rebuild_index: int = 0,
         policy_cfg: PolicyCfg | None = None,
+        placement_snapshot: PooledPlacementSnapshot | None = None,
     ):
         """Create a builder for one Arena environment.
 
@@ -114,12 +116,15 @@ class ArenaEnvBuilder:
             rebuild_index: Index of this build among the rebuilds of an Experiment Run; 0 for a single build.
             policy_cfg: Config of the registered policy that will drive the environment. Required by
                 ``cfg.camera_resolution_mode`` ``policy_default`` to fit the embodiment cameras to the policy.
+            placement_snapshot: A placement pool another process filled for this environment. Live relation placement
+                starts its pool from it instead of solving the layouts again.
         """
         self.arena_env = arena_env
         self.cfg = cfg
         self.hydra_overrides = hydra_overrides
         self.rebuild_index = rebuild_index
         self.policy_cfg = policy_cfg
+        self.placement_snapshot = placement_snapshot
         self.interactive_scene_cfg = InteractiveSceneCfg(
             num_envs=cfg.num_envs, env_spacing=cfg.env_spacing, replicate_physics=False
         )
@@ -229,6 +234,7 @@ class ArenaEnvBuilder:
             placer_params=placer_params,
             scene_assets=self.arena_env.scene.assets.values(),
             num_episodes=self.cfg.num_episodes,
+            placement_snapshot=self.placement_snapshot,
         )
 
     def get_all_variations(self) -> dict[str, list[VariationBase]]:

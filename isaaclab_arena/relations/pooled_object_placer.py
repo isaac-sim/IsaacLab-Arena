@@ -15,6 +15,7 @@ from isaaclab_arena.relations.object_placer import ObjectPlacer
 from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
 from isaaclab_arena.relations.placement_diagnostics import PlacementDiagnostics
 from isaaclab_arena.relations.placement_result import PlacementResult
+from isaaclab_arena.relations.pooled_placement_snapshot import NamedPlacementResult, PooledPlacementSnapshot
 from isaaclab_arena.utils.random import derive_seed, get_rngs
 from isaaclab_arena.utils.timer import Timer
 
@@ -122,6 +123,8 @@ class PooledObjectPlacer:
         num_envs: Number of simulation environments.
         collision_objects: Fixed background obstacles avoided during placement but never
             optimized or relation-constrained.
+        snapshot: A pool another process filled for the same objects, environments and pool size. When given, the
+            pool starts from its layouts instead of solving them, and later refills solve as usual.
     """
 
     def __init__(
@@ -131,6 +134,7 @@ class PooledObjectPlacer:
         pool_size: int = 100,
         num_envs: int | None = None,
         collision_objects: list[CollisionObject] | None = None,
+        snapshot: PooledPlacementSnapshot | None = None,
     ) -> None:
         assert pool_size >= 1, f"pool_size must be >= 1, got {pool_size}"
         assert not (
@@ -155,7 +159,10 @@ class PooledObjectPlacer:
         self._env_rngs = get_rngs(self._num_envs, placer_params.placement_seed)
         self._env_pools: list[EnvLayoutPool] = [EnvLayoutPool([]) for _ in range(self._num_envs)]
 
-        self._solve_and_store(pool_size)
+        if snapshot is None:
+            self._solve_and_store(pool_size)
+        else:
+            self._restore_from_snapshot(snapshot)
         for cur_env, pool in enumerate(self._env_pools):
             if not pool.layouts:
                 raise RuntimeError(
@@ -166,6 +173,42 @@ class PooledObjectPlacer:
     # ------------------------------------------------------------------
     # Pool storage internals
     # ------------------------------------------------------------------
+
+    def export_snapshot(self) -> PooledPlacementSnapshot:
+        """Return the unread layouts and fill state of this pool as plain data another process can load."""
+        return PooledPlacementSnapshot(
+            asset_names=sorted(asset.name for asset in self._objects),
+            num_envs=self._num_envs,
+            pool_size=self._pool_size,
+            layouts_per_env=[
+                [NamedPlacementResult.from_result(layout) for layout in pool.layouts[pool.cursor :]]
+                for pool in self._env_pools
+            ],
+            diagnostics=self._last_fill_diagnostics,
+            had_fallbacks=self._had_fallbacks,
+            num_seeded_solves=self._num_seeded_solves,
+        )
+
+    def _restore_from_snapshot(self, snapshot: PooledPlacementSnapshot) -> None:
+        """Start the env pools from the layouts of a snapshot taken from a pool of the same objects."""
+        assert snapshot.asset_names == sorted(asset.name for asset in self._objects), (
+            f"Placement snapshot was filled for assets {snapshot.asset_names}, "
+            f"not {sorted(asset.name for asset in self._objects)}"
+        )
+        assert (
+            snapshot.num_envs == self._num_envs
+        ), f"Placement snapshot was filled for {snapshot.num_envs} envs, not {self._num_envs}"
+        assert (
+            snapshot.pool_size == self._pool_size
+        ), f"Placement snapshot was filled for pool size {snapshot.pool_size}, not {self._pool_size}"
+        assets_by_name = {asset.name: asset for asset in self._objects}
+        self._env_pools = [
+            EnvLayoutPool([layout.to_result(assets_by_name) for layout in layouts])
+            for layouts in snapshot.layouts_per_env
+        ]
+        self._last_fill_diagnostics = snapshot.diagnostics
+        self._had_fallbacks = snapshot.had_fallbacks
+        self._num_seeded_solves = snapshot.num_seeded_solves
 
     def _available_per_env(self) -> list[int]:
         """Number of unread layouts in each env's pool (length num_envs)."""

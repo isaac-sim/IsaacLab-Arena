@@ -47,6 +47,9 @@ class ExperimentRunnerTaskCfg(TaskCfg):
     record_viewport_video: bool = False
     """Record a viewport video for each Run from a headless Kit visualizer; the runner then omits ``--viz none``."""
 
+    prefetch_placement: bool = False
+    """Solve the first Run's placement pool in a separate process while Isaac Sim starts."""
+
 
 class ExperimentRunnerTask(BaseTask):
     """Lead OSMO task that runs every Run in one effective Arena Experiment."""
@@ -121,6 +124,8 @@ class ExperimentRunnerTask(BaseTask):
         # Viewport recording adds a headless Kit visualizer, which --viz none would disable.
         if not self.task_cfg.record_viewport_video:
             experiment_runner_command_arguments += ["--viz", "none"]
+        if self.task_cfg.prefetch_placement:
+            experiment_runner_command_arguments.append("--prefetch_placement")
         if self.task_cfg.record_camera_video:
             experiment_runner_command_arguments.append("--record_camera_video")
         if self.task_cfg.record_viewport_video:

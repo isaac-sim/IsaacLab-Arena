@@ -44,6 +44,8 @@ if TYPE_CHECKING:
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
     from isaaclab_arena.relations.placement_diagnostics import PlacementDiagnostics
+    from isaaclab_arena.relations.placement_prefetch import PlacementPrefetch
+    from isaaclab_arena.relations.pooled_placement_snapshot import PooledPlacementSnapshot
 
 
 def execute_experiment(
@@ -52,6 +54,7 @@ def execute_experiment(
     record_viewport_video: bool = False,
     record_camera_video: bool = False,
     continue_on_error: bool = False,
+    placement_prefetch: PlacementPrefetch | None = None,
 ) -> list[ArenaRunResult]:
     """Execute an experiment's runs in order and return their results.
 
@@ -61,12 +64,14 @@ def execute_experiment(
         record_viewport_video: Whether to record the viewport for each run.
         record_camera_video: Whether to record observation cameras for each run.
         continue_on_error: Whether to continue with later runs after one fails.
+        placement_prefetch: Placement pool of the first run's first build, solved in another process while the app
+            started. Waited for when that build needs it; the pool is solved in this process if it cannot be used.
 
     Returns:
         One result per attempted run, in execution order.
     """
     results = []
-    for run_cfg in experiment_cfg.runs.values():
+    for run_index, run_cfg in enumerate(experiment_cfg.runs.values()):
         print(f"Running run '{run_cfg.name}'", flush=True)
         run_output_dir = output_dir / run_cfg.name
         # Clear timers.
@@ -84,6 +89,7 @@ def execute_experiment(
                         record_camera_video=record_camera_video,
                         video_base_dir=str(run_output_dir),
                     ),
+                    placement_prefetch=placement_prefetch if run_index == 0 else None,
                 )
         except Exception as error:
             results.append(
@@ -117,8 +123,16 @@ def build_and_run(
     cfg: ArenaRunCfg,
     output_dir: str | Path,
     video_cfg: VideoRecordingCfg | None = None,
+    placement_prefetch: PlacementPrefetch | None = None,
 ) -> ArenaRunResult:
-    """Build and execute one typed Arena run, then return its result stamped with its start and end times."""
+    """Build and execute one typed Arena run, then return its result stamped with its start and end times.
+
+    Args:
+        cfg: The run to build and execute.
+        output_dir: Directory the run's outputs are written to.
+        video_cfg: Video recording options.
+        placement_prefetch: Placement pool of the run's first build, solved in another process. None solves it here.
+    """
     start_timestamp_ns = time.time_ns()
     # TODO(xinjieyao, 2026-11-15): Move the per-rebuild collectors (placement diagnostics and the coming
     # inference usage) behind one interface with before_rollout(), after_rollout() and on_error() hooks, so this
@@ -146,6 +160,7 @@ def build_and_run(
                 output_dir=output_dir,
                 rebuild_index=rebuild_index,
                 num_episodes=num_episodes,
+                placement_snapshot=placement_prefetch.wait() if placement_prefetch and rebuild_index == 0 else None,
             )
             # Read before the rollout, whose resets can refill the placement pool and replace its diagnostics.
             placement_diagnostics = get_placement_diagnostics(env)
@@ -216,6 +231,7 @@ def _build_environment_from_cfg(
     output_dir: str | Path,
     rebuild_index: int = 0,
     num_episodes: int | None = None,
+    placement_snapshot: PooledPlacementSnapshot | None = None,
 ) -> gym.Env:
     """Compile and instantiate a run's environment.
 
@@ -225,6 +241,7 @@ def _build_environment_from_cfg(
         output_dir: Directory the run's recorded dataset is exported to.
         rebuild_index: Index of the rebuild this environment serves.
         num_episodes: Episodes this rebuild plays, which sizes the placement pool; None when unknown.
+        placement_snapshot: A placement pool another process filled for this build, or None to solve it here.
     """
     # Copy runtime-derived recorder output options into the builder cfg so
     # ArenaEnvBuilder.build_env_cfg sees them without mutating the caller's run config.
@@ -232,19 +249,24 @@ def _build_environment_from_cfg(
     run_cfg.environment_builder.recorder_dataset_export_dir_path = str(output_dir)
     run_cfg.environment_builder.recorder_dataset_filename = f"dataset_{cfg.name}_rebuild{rebuild_index}"
     run_cfg.environment_builder.num_episodes = num_episodes
-    arena_builder = build_arena_builder_from_run_cfg(run_cfg, rebuild_index=rebuild_index)
+    arena_builder = build_arena_builder_from_run_cfg(
+        run_cfg, rebuild_index=rebuild_index, placement_snapshot=placement_snapshot
+    )
     env_cfg, env_kwargs = arena_builder.build_env_cfg()
     if video_cfg.record_viewport_video:
         add_viewport_visualizer(env_cfg)
     return arena_builder.make_registered(env_cfg, env_kwargs)
 
 
-def build_arena_builder_from_run_cfg(cfg: ArenaRunCfg, rebuild_index: int = 0) -> ArenaEnvBuilder:
+def build_arena_builder_from_run_cfg(
+    cfg: ArenaRunCfg, rebuild_index: int = 0, placement_snapshot: PooledPlacementSnapshot | None = None
+) -> ArenaEnvBuilder:
     """Build an Arena environment builder from one typed run config.
 
     Args:
         cfg: The run whose environment is being built.
         rebuild_index: Index of the rebuild the builder serves.
+        placement_snapshot: A placement pool another process filled for this build.
     """
     hydra_overrides = overrides_from_dict(cfg.variations)
     # TODO(cvolk, 2026-07-07): [typed-config-migration] Remove the legacy branch when graph environments
@@ -256,13 +278,19 @@ def build_arena_builder_from_run_cfg(cfg: ArenaRunCfg, rebuild_index: int = 0) -
             hydra_overrides=hydra_overrides,
             rebuild_index=rebuild_index,
             policy_cfg=cfg.policy,
+            placement_snapshot=placement_snapshot,
         )
         if isinstance(cfg.environment, LegacyGraphEnvironmentCfg)
-        else _build_arena_builder_from_cfg(cfg, hydra_overrides, rebuild_index)
+        else _build_arena_builder_from_cfg(cfg, hydra_overrides, rebuild_index, placement_snapshot)
     )
 
 
-def _build_arena_builder_from_cfg(cfg: ArenaRunCfg, hydra_overrides: list[str], rebuild_index: int) -> ArenaEnvBuilder:
+def _build_arena_builder_from_cfg(
+    cfg: ArenaRunCfg,
+    hydra_overrides: list[str],
+    rebuild_index: int,
+    placement_snapshot: PooledPlacementSnapshot | None = None,
+) -> ArenaEnvBuilder:
     """Build an Arena environment builder from a registered typed config."""
     # ArenaEnvBuilder imports pxr modules that must not load before SimulationApp.
     # Keep this runtime import deferred even though the type-only import is at the top.
@@ -276,6 +304,7 @@ def _build_arena_builder_from_cfg(cfg: ArenaRunCfg, hydra_overrides: list[str], 
         hydra_overrides=hydra_overrides,
         rebuild_index=rebuild_index,
         policy_cfg=cfg.policy,
+        placement_snapshot=placement_snapshot,
     )
 
 

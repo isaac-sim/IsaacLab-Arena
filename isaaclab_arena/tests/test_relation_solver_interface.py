@@ -308,7 +308,7 @@ def test_fixed_min_unique_layouts_per_env_is_deprecated_but_honoured(monkeypatch
 
     captured = {}
 
-    def _fake_pool(objects, placer_params, pool_size, num_envs, collision_objects=None):
+    def _fake_pool(objects, placer_params, pool_size, num_envs, collision_objects=None, snapshot=None):
         captured["pool_size"] = pool_size
         raise _PoolBuilt()
 
@@ -332,7 +332,7 @@ def test_pool_is_sized_from_the_episode_budget(monkeypatch):
 
     captured = {}
 
-    def _fake_pool(objects, placer_params, pool_size, num_envs, collision_objects=None):
+    def _fake_pool(objects, placer_params, pool_size, num_envs, collision_objects=None, snapshot=None):
         captured["pool_size"] = pool_size
         raise _PoolBuilt()
 

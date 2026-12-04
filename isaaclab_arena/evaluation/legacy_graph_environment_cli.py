@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.policy.policy_base import PolicyCfg
+    from isaaclab_arena.relations.pooled_placement_snapshot import PooledPlacementSnapshot
 
 # TODO(cvolk, 2026-07-07): [typed-config-migration] Delete this module when graph-YAML environments have a
 # typed configuration and factory. Until then, only graph construction crosses the
@@ -54,6 +55,7 @@ def build_arena_builder_from_legacy_graph(
     hydra_overrides: list[str],
     rebuild_index: int = 0,
     policy_cfg: PolicyCfg | None = None,
+    placement_snapshot: PooledPlacementSnapshot | None = None,
 ) -> ArenaEnvBuilder:
     """Build a graph-YAML environment through the existing argparse adapter.
 
@@ -63,6 +65,7 @@ def build_arena_builder_from_legacy_graph(
         hydra_overrides: Variation overrides applied when the environment config is composed.
         policy_cfg: Config of the policy that will drive the environment, used by
             ``camera_resolution_mode: policy_default`` to fit the embodiment cameras to the policy.
+        placement_snapshot: A placement pool another process filled for this environment, or None to solve it here.
     """
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
 
@@ -74,6 +77,7 @@ def build_arena_builder_from_legacy_graph(
         hydra_overrides=hydra_overrides,
         rebuild_index=rebuild_index,
         policy_cfg=policy_cfg,
+        placement_snapshot=placement_snapshot,
     )
 
 
