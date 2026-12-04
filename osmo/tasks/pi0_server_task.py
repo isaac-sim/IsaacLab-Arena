@@ -49,7 +49,14 @@ class Pi0ServerTaskCfg(TaskCfg):
     policy_dir: str = "gs://openpi-assets-simeval/pi05_droid_jointpos"
     """openpi checkpoint directory."""
 
+    batch_sizes: list[int] | None = None
+    """Batch shapes the batched server runs the model at and compiles on start (``--batch-sizes``). None keeps
+    the server script's default."""
+
     def __post_init__(self) -> None:
+        assert self.batch_sizes is None or (
+            self.batch_sizes and all(size >= 1 for size in self.batch_sizes)
+        ), f"pi0 server batch_sizes must be positive sizes or None, got {self.batch_sizes}"
         assert (
             self.policy_variant in PI0_POLICY_VARIANTS
         ), f"pi0 server policy_variant must be one of {sorted(PI0_POLICY_VARIANTS)}, got {self.policy_variant!r}"
@@ -65,8 +72,8 @@ class Pi0ServerTaskCfg(TaskCfg):
         )
 
     @classmethod
-    def for_policy_variant(cls, policy_variant: str) -> Pi0ServerTaskCfg:
-        """Build the default server deployment for a client ``policy_variant``."""
+    def for_policy_variant(cls, policy_variant: str, batch_sizes: list[int] | None = None) -> Pi0ServerTaskCfg:
+        """Build the default server deployment for a client ``policy_variant`` and its batch shapes."""
         assert (
             policy_variant in PI0_POLICY_VARIANTS
         ), f"pi0 server policy_variant must be one of {sorted(PI0_POLICY_VARIANTS)}, got {policy_variant!r}"
@@ -74,6 +81,7 @@ class Pi0ServerTaskCfg(TaskCfg):
             policy_variant=policy_variant,
             policy_config=PI0_POLICY_CONFIG_BY_VARIANT[policy_variant],
             policy_dir=PI0_POLICY_DIR_BY_VARIANT[policy_variant],
+            batch_sizes=batch_sizes,
         )
 
 
@@ -86,9 +94,13 @@ class Pi0ServerTask(PolicyServerTask):
 
     @classmethod
     def task_cfg_for_policy(cls, policy_cfg: PolicyCfg) -> Pi0ServerTaskCfg:
-        """Derive the server checkpoint from the client policy variant."""
+        """Derive the server checkpoint from the client policy variant and its batch shapes from ``batch_sizes``.
+
+        The server batches requests whether or not the client sets ``batch_chunk_fetches``; a client that does
+        not batch simply sends one observation per request.
+        """
         assert isinstance(policy_cfg, Pi0RemotePolicyCfg)
-        return cls.task_cfg_type.for_policy_variant(policy_cfg.policy_variant)
+        return cls.task_cfg_type.for_policy_variant(policy_cfg.policy_variant, batch_sizes=policy_cfg.batch_sizes)
 
     def __init__(
         self,
@@ -109,10 +121,14 @@ class Pi0ServerTask(PolicyServerTask):
         return []
 
     def _get_run_script(self) -> str:
+        # Arena's batched server, which build_server_image.sh bakes into the image next to upstream's scripts.
+        serve_script_arguments = ["python", "arena_server/serve_batched_policy.py"]
+        if self.task_cfg.batch_sizes is not None:
+            serve_script_arguments += ["--batch-sizes", *[str(size) for size in self.task_cfg.batch_sizes]]
         serve_command = shlex.join([
             "uv",
             "run",
-            "scripts/serve_policy.py",
+            *serve_script_arguments,
             f"--port={POLICY_SERVER_PORT}",
             "policy:checkpoint",
             f"--policy.config={self.task_cfg.policy_config}",

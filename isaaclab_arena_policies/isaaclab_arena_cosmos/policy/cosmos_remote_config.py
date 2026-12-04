@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from isaaclab_arena.policy.policy_base import PolicyCfg
+from isaaclab_arena.policy.remote_policy_config import RemoteChunkReplayPolicyCfg
 
 
 class CosmosPolicyVariant(str, Enum):
@@ -32,7 +32,7 @@ assert set(COSMOS_OPEN_LOOP_HORIZON_BY_POLICY_VARIANT) == set(CosmosPolicyVarian
 
 
 @dataclass
-class CosmosRemotePolicyCfg(PolicyCfg):
+class CosmosRemotePolicyCfg(RemoteChunkReplayPolicyCfg):
     """Connection + runtime config for ``CosmosRemotePolicy``.
 
     Embodiment-specific wire-format details (camera keys, joint counts, ...) live on the
@@ -46,24 +46,9 @@ class CosmosRemotePolicyCfg(PolicyCfg):
     policy_variant: CosmosPolicyVariant = CosmosPolicyVariant.EDGE
     """Cosmos3 DROID checkpoint served to this client. Configs may give the value as a string, e.g. ``cosmos3_nano``."""
 
-    policy_device: str = "cuda"
-    """Torch device for the returned action tensor."""
-
-    remote_host: str = "localhost"
-    """Hostname of the Cosmos policy server."""
-
-    remote_port: int = 8000
-    """Port the Cosmos policy server listens on."""
-
     open_loop_horizon: int | None = None
     """Number of action steps to replay per server inference call before refetching.
     None selects the policy variant's default (see ``COSMOS_OPEN_LOOP_HORIZON_BY_POLICY_VARIANT``)."""
-
-    ping_interval: float | None = 20.0
-    """Seconds between websocket keepalive pings, or None to disable pings."""
-
-    ping_timeout: float | None = 300.0
-    """Seconds to wait for a keepalive pong before dropping, or None to wait indefinitely."""
 
     def __post_init__(self) -> None:
         valid_variants = [variant.value for variant in CosmosPolicyVariant]
