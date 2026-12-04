@@ -597,6 +597,13 @@ Lightwheel servers.</p>
 </section>
 </section>
 </section>
+<section id="osmo">
+<h2>OSMO<a class="headerlink" href="#osmo" title="Link to this heading">#</a></h2>
+<p>An OSMO workflow in which every Run failed now ends <code class="docutils literal notranslate"><span class="pre">FAILED</span></code>. The <code class="docutils literal notranslate"><span class="pre">collect-experiment-outputs</span></code> task
+still uploads the Experiment output with its report, then exits with status 1. Before, every task
+ended <code class="docutils literal notranslate"><span class="pre">COMPLETED</span></code>, and failed Runs showed only in the report and the collector log. A workflow in
+which only some Runs failed still ends <code class="docutils literal notranslate"><span class="pre">COMPLETED</span></code>.</p>
+</section>
 </section>
 
 
@@ -655,6 +662,7 @@ Lightwheel servers.</p>
 </li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#osmo">OSMO</a></li>
 </ul>
   </nav></div>
 
