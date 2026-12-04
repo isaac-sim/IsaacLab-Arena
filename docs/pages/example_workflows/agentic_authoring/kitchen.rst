@@ -242,6 +242,8 @@ In our run, Astra completed and produced the following environment YAML after fo
           tolerance_m: 0.2
       placer_params:
         allow_best_loss_fallbacks: false
+        # Added after our run: with the default of 10, the 5-layout pool can fail to refill after episode 5.
+        max_placement_attempts: 30
       env_cfg_override:
         task_progress:
           desired_subtask_success_state: [true, true]
