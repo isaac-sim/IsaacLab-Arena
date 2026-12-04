@@ -86,7 +86,8 @@ as shown below.
 Teleoperate the Task
 --------------------
 
-The Isaac Lab teleoperation script can control the task through Arena's interop callback.
+The Isaac Lab teleoperation script discovers Arena's registration callback from ``--task``;
+no explicit ``--external_callback`` is needed.
 Choose the tab for your input device, then run the command for the simulation backend.
 
 See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
@@ -102,7 +103,6 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
          python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
            --task droid_deformable_pick_and_place \
-           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device keyboard \
            --viz kit \
            --pick_object deformable_cube_newton \
@@ -114,7 +114,6 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
          python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
            --task droid_deformable_pick_and_place \
-           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device keyboard \
            --viz kit \
            --pick_object deformable_cube_physx \
@@ -130,7 +129,6 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
          python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
            --task droid_deformable_pick_and_place \
-           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device spacemouse \
            --viz kit \
            --pick_object deformable_cube_newton \
@@ -142,7 +140,6 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
          python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
            --task droid_deformable_pick_and_place \
-           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device spacemouse \
            --viz kit \
            --pick_object deformable_cube_physx \

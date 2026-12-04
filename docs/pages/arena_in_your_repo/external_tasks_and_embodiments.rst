@@ -121,6 +121,17 @@ fields set its values. For example, to run it with a zero-action policy, without
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50
 
+With your package installed as a plugin, Isaac Lab can also run this environment with teleoperation.
+This example uses Isaac Lab's default keyboard controls:
+
+.. code-block:: bash
+
+   uv run isaaclab teleop run \
+     --task franka_table \
+     --object tomato_soup_can \
+     --device cpu \
+     --viz kit
+
 .. _external-environment-yaml:
 
 The Same Environment in YAML
