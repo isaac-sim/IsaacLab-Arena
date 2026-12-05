@@ -41,8 +41,13 @@ class ExperimentRunnerTaskCfg(TaskCfg):
     image: str = DEFAULT_EXPERIMENT_RUNNER_IMAGE
     """Container image that runs the Arena Experiment."""
 
-    record_camera_video: bool = True
-    """Record one mp4 per (env, camera, episode) from each Run's camera observations."""
+    record_camera_video: bool | None = None
+    """Record one mp4 per (env, camera, episode) from each Run's camera observations.
+
+    None records the Runs that enable their cameras, so a Run that leaves them off, such as a timing benchmark, does
+    not render them. True records every Run: the Experiment Runner turns on the cameras of a Run that sets
+    ``environment.enable_cameras: false``. False records no Run.
+    """
 
     record_viewport_video: bool = False
     """Record a viewport video for each Run from a headless Kit visualizer; the runner then omits ``--viz none``."""
@@ -121,7 +126,12 @@ class ExperimentRunnerTask(BaseTask):
         # Viewport recording adds a headless Kit visualizer, which --viz none would disable.
         if not self.task_cfg.record_viewport_video:
             experiment_runner_command_arguments += ["--viz", "none"]
-        if self.task_cfg.record_camera_video:
+        record_camera_video = self.task_cfg.record_camera_video
+        if record_camera_video is None:
+            record_camera_video = any(
+                run_cfg.environment.enable_cameras for run_cfg in self.experiment_cfg.runs.values()
+            )
+        if record_camera_video:
             experiment_runner_command_arguments.append("--record_camera_video")
         if self.task_cfg.record_viewport_video:
             experiment_runner_command_arguments.append("--record_viewport_video")
