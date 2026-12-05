@@ -606,6 +606,8 @@ Recordings and videos
   directory. It no longer writes ``dataset_<run>.hdf5`` to ``/tmp/isaaclab/logs``, where Runs and
   concurrent jobs could overwrite each other (#1449).
 - **Camera videos:** ``--record_camera_video`` records only RGB cameras. File names are unchanged.
+  The Experiment Runner turns on the cameras of every Run, also one that sets
+  ``environment.enable_cameras: false``.
 - **Viewport videos:** ``--record_viewport_video`` records from a visualizer with Isaac Lab's
   ``VideoRecorder``. Without ``--viz``, it records from a headless Kit visualizer; ``--viz none``
   fails because it disables every visualizer. The Experiment Runner writes
@@ -626,3 +628,8 @@ The OSMO output collector reads ``git_sha``, ``git_branch``, ``start_timestamp_n
 requires every completed Run to have ``arena_run_timings.json``. Outputs produced by v0.3 runners
 therefore cannot be collected with v0.4. A Run that times out is recorded as failed instead of
 failing the collector (#1426, #1540).
+
+OSMO Experiment submissions no longer record camera video by default, so a Run that leaves its
+cameras off, such as a timing benchmark, does not render them. Set
+``experiment_runner.record_camera_video=true`` to record; the Experiment Runner then turns on the
+cameras of every Run.
