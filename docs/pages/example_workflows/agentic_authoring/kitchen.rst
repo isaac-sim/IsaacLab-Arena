@@ -242,6 +242,8 @@ In our run, Astra completed and produced the following environment YAML after fo
           tolerance_m: 0.2
       placer_params:
         allow_best_loss_fallbacks: false
+        # Added after our run: with the default of 10, the 5-layout pool can fail to refill after episode 5.
+        max_placement_attempts: 30
       env_cfg_override:
         task_progress:
           desired_subtask_success_state: [true, true]
@@ -333,6 +335,17 @@ camera.
    :loop:
    :muted:
    :playsinline:
+
+.. note::
+
+   pi05 succeeds in only some episodes of this environment, so a 3-episode
+   evaluation can finish without a success, and the first success may take more
+   episodes. In our tests, pi05 succeeded in about one in three episodes, and
+   most failures left the banana outside its bowl. To see a success, raise
+   ``num_episodes``, for example to 10. Runs past five episodes refill the
+   placement pool, so if your YAML sets ``allow_best_loss_fallbacks: false``,
+   also add ``max_placement_attempts: 30`` under ``placer_params``, as in the
+   YAML above.
 
 .. dropdown:: Experiment for the environment from our run
    :animate: fade-in
