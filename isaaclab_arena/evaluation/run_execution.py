@@ -81,6 +81,9 @@ def execute_experiment(
             # Load before the rollout, so a graph YAML edited or deleted during the Run fails this Run only.
             graph_spec = _load_graph_spec(run_cfg)
             with ResourceUsageTrackerDaemon() as resource_tracker:
+                build_kwargs = (
+                    {"placement_prefetch": placement_prefetch} if placement_prefetch and run_index == 0 else {}
+                )
                 result = build_and_run(
                     run_cfg,
                     output_dir=run_output_dir,
@@ -89,7 +92,7 @@ def execute_experiment(
                         record_camera_video=record_camera_video,
                         video_base_dir=str(run_output_dir),
                     ),
-                    placement_prefetch=placement_prefetch if run_index == 0 else None,
+                    **build_kwargs,
                 )
         except Exception as error:
             results.append(
@@ -154,13 +157,16 @@ def build_and_run(
                 viewport_name_prefix=f"viewport-rebuild{rebuild_index}",
             )
             rebuild_cfg = _cfg_for_rebuild(cfg, rebuild_index)
+            snapshot_kwargs = {}
+            if placement_prefetch and rebuild_index == 0:
+                snapshot_kwargs["placement_snapshot"] = placement_prefetch.wait()
             env = _build_environment_from_cfg(
                 rebuild_cfg,
                 rebuild_video_cfg,
                 output_dir=output_dir,
                 rebuild_index=rebuild_index,
                 num_episodes=num_episodes,
-                placement_snapshot=placement_prefetch.wait() if placement_prefetch and rebuild_index == 0 else None,
+                **snapshot_kwargs,
             )
             # Read before the rollout, whose resets can refill the placement pool and replace its diagnostics.
             placement_diagnostics = get_placement_diagnostics(env)
@@ -249,9 +255,8 @@ def _build_environment_from_cfg(
     run_cfg.environment_builder.recorder_dataset_export_dir_path = str(output_dir)
     run_cfg.environment_builder.recorder_dataset_filename = f"dataset_{cfg.name}_rebuild{rebuild_index}"
     run_cfg.environment_builder.num_episodes = num_episodes
-    arena_builder = build_arena_builder_from_run_cfg(
-        run_cfg, rebuild_index=rebuild_index, placement_snapshot=placement_snapshot
-    )
+    snapshot_kwargs = {"placement_snapshot": placement_snapshot} if placement_snapshot else {}
+    arena_builder = build_arena_builder_from_run_cfg(run_cfg, rebuild_index=rebuild_index, **snapshot_kwargs)
     env_cfg, env_kwargs = arena_builder.build_env_cfg()
     if video_cfg.record_viewport_video:
         add_viewport_visualizer(env_cfg)

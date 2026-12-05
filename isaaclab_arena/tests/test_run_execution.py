@@ -812,7 +812,7 @@ def test_execute_experiment_writes_the_placement_diagnostics_that_built_the_rebu
         ("failing_fill", 0): second_build,
     }
 
-    def build_environment(cfg, video_cfg, output_dir, rebuild_index):
+    def build_environment(cfg, video_cfg, output_dir, rebuild_index, num_episodes=None):
         if (cfg.name, rebuild_index) == ("failing_fill", 1):
             raise PlacementPoolFillError("pool could not fill", failed_fill)
         return _environment(diagnostics_per_build.get((cfg.name, rebuild_index)))
