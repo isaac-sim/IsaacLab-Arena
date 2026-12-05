@@ -58,6 +58,38 @@ See :doc:`../../example_workflows/sequential_static_manipulation/index` for a co
 workflow that places an object in a refrigerator and then closes the door.
 
 
+Requiring any or a subset of parallel subtasks
+----------------------------------------------
+
+Set ``minimum_successful_subtasks`` on a parallel composite to require fewer than
+all subtasks. For example, either of two placement tasks can satisfy the goal:
+
+.. code-block:: python
+
+   task = CompositeTaskBase(
+       subtasks=[place_can, place_bottle],
+       minimum_successful_subtasks=1,
+       desired_subtask_success_state=[True, True],
+       task_description="Place either the can or the bottle into the bin.",
+   )
+
+The equivalent graph YAML uses ``composition: parallel`` and
+``minimum_successful_subtasks: 1`` in the root ``task`` mapping. A threshold of
+two requires any two subtasks; omitting it preserves the default requirement to
+complete all participating subtasks. Thresholds are not supported for atomic or
+sequential tasks and must not exceed the number of participating subtasks.
+
+Each counted subtask must complete all its criteria sets and satisfy its requested
+current final state. A ``None`` entry in ``desired_subtask_success_state`` excludes
+that subtask from the count. With ``[True, True]`` and a threshold of one, either
+placement must be complete and still valid now; both are not required. Independent
+temporal holds and per-environment resets continue to apply to each subtask.
+
+Progress scores still summarize all listed criteria. For example, one of two
+equally weighted subtasks can produce success with an overall score of 0.5;
+``all_complete`` and the episode's ``success`` flag reflect the threshold.
+
+
 Specifying a final subtask state
 --------------------------------
 

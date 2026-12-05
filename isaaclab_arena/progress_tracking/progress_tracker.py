@@ -484,6 +484,7 @@ class ProgressTracker:
         subtasks_are_sequential: bool = False,
         desired_subtask_success_state: list[bool | None] | None = None,
         tracked_events: list[TrackedEventCfg] | None = None,
+        minimum_successful_subtasks: int | None = None,
     ):
         assert completion_criteria, "Task success requires at least one set of completion criteria."
         criteria_names = [criteria.name for criteria in completion_criteria]
@@ -509,6 +510,17 @@ class ProgressTracker:
             ), "At least one subtask must participate in the success check."
         self.subtasks_are_sequential = subtasks_are_sequential
         self.desired_subtask_success_state = desired_subtask_success_state
+        if minimum_successful_subtasks is not None:
+            assert self._subtask_runners, "A success threshold requires composite subtask indices."
+            assert not subtasks_are_sequential, "A success threshold requires parallel subtasks."
+            assert type(minimum_successful_subtasks) is int, "The success threshold must be an integer."
+            eligible_subtasks = len(self._subtask_runners)
+            if desired_subtask_success_state is not None:
+                eligible_subtasks = sum(state is not None for state in desired_subtask_success_state)
+            assert (
+                1 <= minimum_successful_subtasks <= eligible_subtasks
+            ), "The success threshold must be between one and the number of eligible subtasks."
+        self.minimum_successful_subtasks = minimum_successful_subtasks
         self._task_success = torch.zeros(num_envs, dtype=torch.bool, device=device)
         self._events: list[list[PredicateEvent]] = [[] for _ in range(num_envs)]
         self._last_processed_step = torch.full((num_envs,), -1, dtype=torch.long, device=device)
@@ -632,24 +644,24 @@ class ProgressTracker:
         self, env, predicate_results_this_step: dict[int, tuple[torch.Tensor, torch.Tensor]]
     ) -> torch.Tensor:
         """Combine recorded completion with any required current subtask conditions."""
-        if self.desired_subtask_success_state is None:
+        if self.desired_subtask_success_state is None and self.minimum_successful_subtasks is None:
             return self._all_criteria_complete(self.runners)
 
-        # Preserve the existing 'don't care' behavior: None skips both history and final state.
-        required_subtasks = [
-            (runners, desired_state)
-            for runners, desired_state in zip(self._subtask_runners, self.desired_subtask_success_state)
-            if desired_state is not None
-        ]
-        success = torch.ones(self.num_envs, dtype=torch.bool, device=self.device)
-        for runners, _ in required_subtasks:
-            success &= self._all_criteria_complete(runners)
-        for runners, desired_state in required_subtasks:
-            final_conditions_met = torch.stack(
-                [runner.final_conditions_met(env, predicate_results_this_step) for runner in runners], dim=1
-            ).all(dim=1)
-            success &= final_conditions_met == desired_state
-        return success
+        eligible_successes = []
+        if self.desired_subtask_success_state is None:
+            eligible_successes = [self._all_criteria_complete(runners) for runners in self._subtask_runners]
+        else:
+            for runners, desired_state in zip(self._subtask_runners, self.desired_subtask_success_state):
+                # None excludes the subtask from both history and final-state requirements.
+                if desired_state is None:
+                    continue
+                completed = self._all_criteria_complete(runners)
+                final_conditions_met = torch.stack(
+                    [runner.final_conditions_met(env, predicate_results_this_step) for runner in runners], dim=1
+                ).all(dim=1)
+                eligible_successes.append(completed & (final_conditions_met == desired_state))
+        required_count = self.minimum_successful_subtasks or len(eligible_successes)
+        return torch.stack(eligible_successes, dim=1).sum(dim=1) >= required_count
 
     def is_complete(self) -> torch.Tensor:
         """Return task success from the latest step without evaluating predicates again."""

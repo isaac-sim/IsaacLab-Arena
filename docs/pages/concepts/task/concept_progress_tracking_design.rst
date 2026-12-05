@@ -8,7 +8,9 @@ Their scores also describe partial progress when an episode ends before the task
 Every task returns a ``TaskTerminationCfg`` from ``get_termination_cfg()``. This configuration
 declares its ``success`` criteria, named ``failures``, and ``timeout_s`` in one place. The
 environment builder creates one success termination that advances the criteria sets and reports
-success when all required criteria sets are complete.
+success when all required criteria sets are complete. Parallel composites can
+instead set ``minimum_successful_subtasks`` to require a subset of complete,
+eligible subtasks; see :doc:`concept_composite_tasks_design`.
 
 
 Predicates

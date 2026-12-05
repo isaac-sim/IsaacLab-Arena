@@ -187,15 +187,23 @@ def test_build_task_from_spec_atomic_returns_single_task(monkeypatch):
     assert built == [{"task_description": "pick up the cube"}]
 
 
-@pytest.mark.parametrize("composition, subtasks_are_sequential", [("sequential", True), ("parallel", False)])
-def test_build_task_from_spec_composes_multiple_tasks(monkeypatch, composition, subtasks_are_sequential):
+@pytest.mark.parametrize(
+    "composition, subtasks_are_sequential, minimum_successful_subtasks",
+    [("sequential", True, None), ("parallel", False, None), ("parallel", False, 1), ("parallel", False, 2)],
+)
+def test_build_task_from_spec_composes_multiple_tasks(
+    monkeypatch, composition, subtasks_are_sequential, minimum_successful_subtasks
+):
     captured: dict[str, Any] = {}
 
     class FakeCompositeTask:
-        def __init__(self, subtasks, task_description=None, subtasks_are_sequential=False):
+        def __init__(
+            self, subtasks, task_description=None, subtasks_are_sequential=False, minimum_successful_subtasks=None
+        ):
             captured["subtasks"] = subtasks
             captured["task_description"] = task_description
             captured["subtasks_are_sequential"] = subtasks_are_sequential
+            captured["minimum_successful_subtasks"] = minimum_successful_subtasks
 
     monkeypatch.setattr(
         conversion,
@@ -212,6 +220,7 @@ def test_build_task_from_spec_composes_multiple_tasks(monkeypatch, composition, 
     spec = CompositeTaskSpec(
         composition=TaskCompositionType(composition),
         description="place two objects",
+        minimum_successful_subtasks=minimum_successful_subtasks,
         subtasks=[
             TaskSpec(kind="PickAndPlaceTask", params={}),
             TaskSpec(kind="PickAndPlaceTask", params={}),
@@ -222,6 +231,34 @@ def test_build_task_from_spec_composes_multiple_tasks(monkeypatch, composition, 
     assert captured["subtasks"] == ["PickAndPlaceTask", "PickAndPlaceTask"]
     assert captured["task_description"] == "place two objects"
     assert captured["subtasks_are_sequential"] is subtasks_are_sequential
+    assert captured["minimum_successful_subtasks"] == minimum_successful_subtasks
+
+
+@pytest.mark.parametrize(
+    "composition, threshold",
+    [
+        ("parallel", 0),
+        ("parallel", -1),
+        ("parallel", 3),
+        ("parallel", True),
+        ("parallel", 1.5),
+        ("sequential", 1),
+        ("atomic", 1),
+    ],
+)
+def test_graph_rejects_invalid_composite_success_threshold(composition, threshold):
+    from pydantic import ValidationError
+
+    from isaaclab_arena.environment_spec.arena_env_graph_types import CompositeTaskSpec, TaskSpec
+
+    subtasks = [TaskSpec.model_construct(kind="NoTask", params={}) for _ in range(1 if composition == "atomic" else 2)]
+    with pytest.raises(ValidationError):
+        CompositeTaskSpec(
+            composition=composition,
+            description="invalid threshold",
+            subtasks=subtasks,
+            minimum_successful_subtasks=threshold,
+        )
 
 
 def test_build_atomic_task_from_spec_params_task_description_takes_precedence(monkeypatch):

@@ -42,6 +42,8 @@ class CompositeTaskBase(TaskBase):
             None entries exclude that subtask from the success check.
         subtasks_are_sequential: Whether each subtask waits for the preceding subtask to complete.
             Defaults to False, allowing subtasks to complete in any order.
+        minimum_successful_subtasks: Required number of successful parallel subtasks. None requires all
+            participating subtasks. Each counted subtask must also satisfy its requested final state.
     """
 
     def __init__(
@@ -51,6 +53,7 @@ class CompositeTaskBase(TaskBase):
         task_description: str | None = None,
         desired_subtask_success_state: list[bool | None] | None = None,
         subtasks_are_sequential: bool = False,
+        minimum_successful_subtasks: int | None = None,
     ):
         assert len(subtasks) > 0, "Composite task requires at least one subtask"
         assert not any(
@@ -71,6 +74,16 @@ class CompositeTaskBase(TaskBase):
                 s is None or isinstance(s, bool) for s in desired_subtask_success_state
             ), "Desired subtask success state entries must each be True, False, or None"
         self.desired_subtask_success_state = desired_subtask_success_state
+        if minimum_successful_subtasks is not None:
+            assert not subtasks_are_sequential, "A success threshold requires parallel subtasks."
+            assert type(minimum_successful_subtasks) is int, "The success threshold must be an integer."
+            eligible_subtasks = len(subtasks)
+            if desired_subtask_success_state is not None:
+                eligible_subtasks = sum(state is not None for state in desired_subtask_success_state)
+            assert (
+                1 <= minimum_successful_subtasks <= eligible_subtasks
+            ), "The success threshold must be between one and the number of eligible subtasks."
+        self.minimum_successful_subtasks = minimum_successful_subtasks
 
     @staticmethod
     def _sum_subtask_episode_lengths_s(subtasks: list[TaskBase]) -> float:
@@ -154,6 +167,7 @@ class CompositeTaskBase(TaskBase):
             assert (
                 not subtask_termination.subtasks_are_sequential
                 and subtask_termination.desired_subtask_success_state is None
+                and subtask_termination.minimum_successful_subtasks is None
                 and all(criteria.parent_subtask_idx is None for criteria in subtask_termination.success)
             ), "Nested subtask composition is not supported."
             success_criteria.extend(
@@ -173,6 +187,7 @@ class CompositeTaskBase(TaskBase):
             failures=failures,
             subtasks_are_sequential=self.subtasks_are_sequential,
             desired_subtask_success_state=self.desired_subtask_success_state,
+            minimum_successful_subtasks=self.minimum_successful_subtasks,
         )
 
     def get_tracked_events(self) -> list[TrackedEventCfg]:
