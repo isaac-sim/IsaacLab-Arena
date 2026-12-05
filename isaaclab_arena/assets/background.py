@@ -36,9 +36,15 @@ class Background(Object):
         prim_path: str | None = None,
         initial_pose: Pose | None = None,
         reset_nested_physics: bool = True,
+        ground_plane_z: float | None = None,
         **kwargs,
     ):
         self.reset_nested_physics = reset_nested_physics
+        self.ground_plane_z = ground_plane_z
+        """Height of a ground plane collider that the scene spawns once for all environments, or None for none.
+
+        The height is in the background root's frame.
+        """
         super().__init__(
             name=name,
             usd_path=usd_path,
