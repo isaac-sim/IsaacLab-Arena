@@ -677,6 +677,11 @@ runner and a policy server in parallel; a final collect task gathers the results
 </section>
 <section id="viewing-the-results">
 <h2>Viewing the Results<a class="headerlink" href="#viewing-the-results" title="Link to this heading">#</a></h2>
+<p>If every Run fails, the workflow ends <code class="docutils literal notranslate"><span class="pre">FAILED</span></code>. If only some Runs fail, it ends <code class="docutils literal notranslate"><span class="pre">COMPLETED</span></code>. In
+both cases the <code class="docutils literal notranslate"><span class="pre">collect-experiment-outputs</span></code> task uploads the Experiment output, and the report lists
+each failed Run with its exit code. To see a Run’s error, open the log of its <code class="docutils literal notranslate"><span class="pre">experiment-runner-&lt;N&gt;</span></code>
+task, where <code class="docutils literal notranslate"><span class="pre">&lt;N&gt;</span></code> is the Run’s position under <code class="docutils literal notranslate"><span class="pre">runs</span></code>, counting from 0. That task shows
+<code class="docutils literal notranslate"><span class="pre">COMPLETED</span></code> even when its Run failed, so that the collect task still runs.</p>
 <p>To view the results, we first need to download the results.</p>
 <ul class="simple">
 <li><p>use the GUI to navigate to the <code class="docutils literal notranslate"><span class="pre">collect-experiment-outputs</span></code> task</p></li>
