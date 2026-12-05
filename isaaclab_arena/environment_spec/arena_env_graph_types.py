@@ -234,6 +234,12 @@ class CompositeTaskSpec(BaseModel):
         default_factory=list,
         description="Atomic registered tasks that compose this root task.",
     )
+    minimum_successful_subtasks: int | None = Field(
+        default=None,
+        ge=1,
+        strict=True,
+        description="Required successful parallel subtasks; omitted means all subtasks.",
+    )
 
     @model_validator(mode="after")
     def _validate_composition_task_count(self) -> CompositeTaskSpec:
@@ -247,6 +253,13 @@ class CompositeTaskSpec(BaseModel):
                 f"composition '{self.composition.value}' requires at least two atomic tasks, got {len(self.subtasks)}."
                 " Use atomic as composition instead."
             )
+        if self.minimum_successful_subtasks is not None:
+            assert (
+                self.composition is TaskCompositionType.PARALLEL
+            ), "minimum_successful_subtasks requires parallel composition."
+            assert self.minimum_successful_subtasks <= len(
+                self.subtasks
+            ), "minimum_successful_subtasks cannot exceed the number of subtasks."
         return self
 
 

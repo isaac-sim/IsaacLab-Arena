@@ -30,6 +30,9 @@ class TaskTerminationCfg:
     desired_subtask_success_state: list[bool | None] | None = None
     """Optional final subtask conditions; None entries exclude that subtask from the success check."""
 
+    minimum_successful_subtasks: int | None = None
+    """Number of eligible parallel subtasks required for success; None requires all."""
+
     def __post_init__(self):
         if self.timeout_s is not None:
             assert (
@@ -39,6 +42,12 @@ class TaskTerminationCfg:
             isinstance(criteria, CompletionCriteria) for criteria in self.success
         ), "success must be a list of CompletionCriteria definitions."
         assert isinstance(self.failures, dict), "failures must map names to TerminationTermCfg definitions."
+        if self.minimum_successful_subtasks is not None:
+            assert type(self.minimum_successful_subtasks) is int and self.minimum_successful_subtasks > 0
+            assert not self.subtasks_are_sequential, "A success threshold requires parallel subtasks."
+            assert self.success and all(
+                criteria.parent_subtask_idx is not None for criteria in self.success
+            ), "A success threshold requires composite subtask indices."
         for name, failure in self.failures.items():
             assert name not in {"success", "time_out"}, f"Failure name '{name}' is reserved."
             assert isinstance(failure, TerminationTermCfg), f"Failure '{name}' must be a TerminationTermCfg."

@@ -24,3 +24,6 @@ class TaskProgressCfg:
 
     tracked_events: list[TrackedEventCfg] = field(default_factory=list)
     """Independent recurring observations, excluded from success and progress scores."""
+
+    minimum_successful_subtasks: int | None = None
+    """Number of eligible parallel subtasks required for success; None requires all."""

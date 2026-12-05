@@ -469,6 +469,7 @@ class ArenaEnvBuilder:
                 success_criteria=task_termination_cfg.success,
                 subtasks_are_sequential=task_termination_cfg.subtasks_are_sequential,
                 desired_subtask_success_state=task_termination_cfg.desired_subtask_success_state,
+                minimum_successful_subtasks=task_termination_cfg.minimum_successful_subtasks,
                 tracked_events=tracked_events,
             )
         actions_cfg = embodiment.get_action_cfg()
