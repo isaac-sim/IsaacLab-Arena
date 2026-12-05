@@ -75,6 +75,69 @@ object physics and checks for task success without invoking a robot policy.
    :playsinline:
    :caption: Complete all four workbench cleanup subtasks.
 
+Evaluate a Policy
+~~~~~~~~~~~~~~~~~
+
+Existing policies have low success rates on the full cleanup task above.
+Here we evaluate individual subtasks with DROID and a VLM policy.
+
+Follow the :doc:`VLM policy setup <../../quickstart/running_a_real_policy/vlm_agent>` to configure
+API access and select an endpoint and model, then run the drawer-closing experiment:
+
+.. code-block:: bash
+   :caption: Arena runtime (activated uv environment or Arena Docker shell)
+
+   python isaaclab_arena/evaluation/experiment_runner.py \
+     --experiment_config isaaclab_arena_environments/workbench_cleanup/experiment_configs/close_drawer_vlm_goal_experiment.yaml \
+     --viz kit --device cuda:0 \
+     --record_camera_video \
+     --output_base_dir artifacts/workbench_vlm_results
+
+Each experiment runs five episodes by default. Replace ``close_drawer`` in the
+configuration filename with ``close_toolcase``, ``turn_off_scope``, or
+``bin_shelf`` to run another subtask. These experiments use ``VLMGoalPolicy``
+with camera images, robot state, and privileged simulator object poses. The
+toolcase and oscilloscope experiments also receive privileged articulation
+joint positions and target grasp point information.
+
+The four GIFs below show sample subtask episodes. See the
+:doc:`Workbench Cleanup Catalog <../workbench_catalog>` for details.
+
+.. grid:: 2
+   :gutter: 3
+
+   .. grid-item::
+
+      .. figure:: ../../../images/workbench_cleanup_assets/vlm/close_drawer_success.gif
+         :alt: DROID pushes the top-left drawer closed, shown from two robot cameras
+         :width: 100%
+
+         Close the top-left drawer: success in 346 control steps.
+
+   .. grid-item::
+
+      .. figure:: ../../../images/workbench_cleanup_assets/vlm/close_toolcase_success.gif
+         :alt: DROID closes the socket toolcase lid, shown from two robot cameras
+         :width: 100%
+
+         Close the toolcase lid: success in 105 control steps.
+
+   .. grid-item::
+
+      .. figure:: ../../../images/workbench_cleanup_assets/vlm/turn_off_scope_success.gif
+         :alt: DROID presses the oscilloscope power button, shown from two robot cameras
+         :width: 100%
+
+         Turn off the oscilloscope: success in 74 control steps.
+
+   .. grid-item::
+
+      .. figure:: ../../../images/workbench_cleanup_assets/vlm/bin_shelf_failure.gif
+         :alt: DROID lifts the white bin but drops it before placing it on the overhead shelf
+         :width: 100%
+
+         Place the white bin on the shelf: failure after 151 control steps.
+
 Step 2: Authoring a New Workbench Environment
 ---------------------------------------------
 
