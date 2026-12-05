@@ -19,7 +19,7 @@ Usage::
 
     # Custom output directory for generated YAML:
     python isaaclab_arena_examples/agentic_environment_generation/gui_runner.py \\
-        --out_dir isaaclab_arena_environments/agent_generated
+        --out_dir outputs/my_generated_envs
 """
 
 from __future__ import annotations
@@ -58,9 +58,7 @@ def main() -> None:
         "--out_dir",
         type=Path,
         default=DEFAULT_AGENTIC_OUTPUT_DIR,
-        help=(
-            "Directory for generated env graph spec YAML files (default: isaaclab_arena_environments/agent_generated)."
-        ),
+        help="Directory for generated env graph spec YAML files (default: %(default)s).",
     )
     parser.add_argument(
         "--port",
