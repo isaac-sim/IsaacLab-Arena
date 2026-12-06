@@ -186,6 +186,48 @@ def test_reset_honors_env_ids(monkeypatch):
     assert policy._next_chunk_steps == [0, 1, 0]
 
 
+def test_non_finite_state_holds_last_action_without_querying_server(monkeypatch):
+    """An env whose state goes NaN is not sent to the server and repeats its last action."""
+    requested_joint_positions = []
+
+    def recording_infer(self, request):
+        requested_joint_positions.append(np.array(request["observation/joint_position"], copy=True))
+        return {"actions": _synthetic_chunk()}
+
+    _patch_websocket_client(monkeypatch, infer_impl=recording_infer)
+    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu"))
+    policy._open_loop_horizon = 2  # refetch every other step to keep the test short
+    policy.set_task_description("pick up the block")
+    env = _fake_env(num_envs=2)
+    obs = _fake_observation(num_envs=2)
+
+    policy.get_action(env, obs)
+    last_action = policy.get_action(env, obs)
+    assert len(requested_joint_positions) == 2
+
+    # Env 1's state diverges; its next refetch must not reach the server.
+    obs["policy"]["joint_pos"][1, 3] = float("nan")
+    held_actions = [policy.get_action(env, obs) for _ in range(3)]
+
+    assert len(requested_joint_positions) == 4  # env 0 refetched twice; env 1 never
+    assert all(np.isfinite(request).all() for request in requested_joint_positions)
+    for action in held_actions:
+        assert torch.isfinite(action).all()
+        assert torch.equal(action[1], last_action[1])
+
+
+def test_non_finite_state_before_any_action_holds_zeros(make_policy):
+    """An env that is non-finite on its first query holds a zero action."""
+    policy = make_policy()
+    policy.set_task_description("pick up the block")
+    obs = _fake_observation()
+    obs["policy"]["gripper_pos"][0, 0] = float("inf")
+
+    action = policy.get_action(_fake_env(), obs)
+
+    assert torch.equal(action, torch.zeros((1, 8)))
+
+
 def test_call_server_with_retry_reconnects_on_drop(monkeypatch):
     """Drop the first connection; second call succeeds and cache is flushed."""
     call_count = {"n": 0}

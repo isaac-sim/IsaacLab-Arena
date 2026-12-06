@@ -88,6 +88,8 @@ class RemoteChunkReplayPolicy:
         # counter per env and loop over them.
         self._cached_action_chunks: list[np.ndarray | None] | None = None
         self._next_chunk_steps: list[int] | None = None
+        self._last_actions: list[np.ndarray | None] | None = None
+        """Last action sent for each env, repeated while that env's state is not finite."""
         self.task_description: str | None = None
 
     def get_action(self, env: gym.Env, observation: dict[str, Any]) -> torch.Tensor:
@@ -107,7 +109,9 @@ class RemoteChunkReplayPolicy:
             if chunk_exhausted:
                 self._cached_action_chunks[env_id] = self._fetch_action_chunk(observation, env_id)
                 self._next_chunk_steps[env_id] = 0
-            actions.append(self._cached_action_chunks[env_id][self._next_chunk_steps[env_id]])
+            action = self._cached_action_chunks[env_id][self._next_chunk_steps[env_id]]
+            actions.append(action)
+            self._last_actions[env_id] = action
             self._next_chunk_steps[env_id] += 1
 
         batch = np.stack(actions)  # (num_envs, action_dim)
@@ -134,6 +138,7 @@ class RemoteChunkReplayPolicy:
         if self._cached_action_chunks is None:
             self._cached_action_chunks = [None] * num_envs
             self._next_chunk_steps = [0] * num_envs
+            self._last_actions = [None] * num_envs
             return
         assert len(self._cached_action_chunks) == num_envs, (
             f"{type(self).__name__} num_envs changed from {len(self._cached_action_chunks)}"
@@ -141,8 +146,20 @@ class RemoteChunkReplayPolicy:
         )
 
     def _fetch_action_chunk(self, observation: dict[str, Any], env_id: int) -> np.ndarray:
+        """Return the next ``open_loop_horizon`` actions for one env.
+
+        An env whose request holds a NaN or infinite value (its simulation state has diverged) is not
+        sent to the server. It repeats its last action instead, or zeros if it has none yet, until the
+        env is reset.
+        """
         extracted = self._adapter.extract(observation, env_id)
         request = self._adapter.pack_request(extracted, self.task_description)
+        if _request_has_non_finite_value(request):
+            print(f"[{type(self).__name__}] env {env_id} has a non-finite state; holding its last action.")
+            hold_action = self._last_actions[env_id]
+            if hold_action is None:
+                hold_action = np.zeros(self._adapter.action_dim, dtype=np.float32)
+            return np.tile(hold_action, (self._open_loop_horizon, 1))
         response = self._call_server_with_retry(request)
 
         chunk = np.asarray(response[self.server_response_actions_key])
@@ -191,6 +208,15 @@ class RemoteChunkReplayPolicy:
                         self._cached_action_chunks[i] = None
                         self._next_chunk_steps[i] = 0
         raise RuntimeError("unreachable")
+
+
+def _request_has_non_finite_value(server_request: dict[str, Any]) -> bool:
+    """Return True if any floating-point array in the request holds a NaN or infinite value."""
+    for value in server_request.values():
+        array = np.asarray(value)
+        if np.issubdtype(array.dtype, np.floating) and not np.isfinite(array).all():
+            return True
+    return False
 
 
 def _close_websocket_best_effort(client: websocket_client_policy.WebsocketClientPolicy | None) -> None:
