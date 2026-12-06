@@ -46,6 +46,21 @@ def task_success_from_progress(env: IsaacLabArenaManagerBasedRLEnv) -> torch.Ten
     return tracker.is_complete()
 
 
+def robot_state_non_finite(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Return True for each environment whose robot joint positions, joint velocities or root pose are NaN or infinite.
+
+    Args:
+        env: The RL environment instance.
+        asset_cfg: The robot articulation.
+
+    Returns:
+        A boolean tensor of shape (num_envs,).
+    """
+    data = env.scene[asset_cfg.name].data
+    state = torch.cat([data.joint_pos.torch, data.joint_vel.torch, data.root_pose_w.torch], dim=-1)
+    return ~torch.isfinite(state).all(dim=-1)
+
+
 def check_success(
     env: ManagerBasedRLEnv,
     predicates: list[TerminationTermCfg],
