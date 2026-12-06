@@ -55,7 +55,11 @@ from isaaclab_arena.relations.runtime.placement_sampler import (
 )
 from isaaclab_arena.tasks.no_task import NoTask
 from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
-from isaaclab_arena.tasks.terminations import task_success_from_progress
+from isaaclab_arena.tasks.terminations import (
+    ROBOT_STATE_NON_FINITE_TERM,
+    robot_state_non_finite,
+    task_success_from_progress,
+)
 from isaaclab_arena.terms.events import ResetBackgroundPhysics
 from isaaclab_arena.terms.recorders import ArenaEnvRecorderManagerCfg
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
@@ -294,16 +298,23 @@ class ArenaEnvBuilder:
     def _build_termination_manager_cfg(
         self,
         task_termination_cfg: TaskTerminationCfg,
+        has_robot: bool,
     ) -> object:
         """Translate TaskTerminationCfg into an Isaac Lab termination configclass.
 
+        With a robot, an episode also ends as a failure when the robot's state becomes NaN or infinite.
+
         Args:
             task_termination_cfg: Task-owned success criteria, failures, and timeout.
+            has_robot: Whether the scene has a robot articulation named "robot".
 
         Returns:
             A configclass containing the requested failure, timeout, and success terms.
         """
         termination_terms = dict(task_termination_cfg.failures)
+        if has_robot:
+            assert ROBOT_STATE_NON_FINITE_TERM not in termination_terms, f"'{ROBOT_STATE_NON_FINITE_TERM}' is reserved."
+            termination_terms[ROBOT_STATE_NON_FINITE_TERM] = TerminationTermCfg(func=robot_state_non_finite)
         if task_termination_cfg.timeout_s is not None:
             termination_terms["time_out"] = TerminationTermCfg(func=time_out, time_out=True)
         success_criteria = task_termination_cfg.success
@@ -449,7 +460,9 @@ class ArenaEnvBuilder:
             placement_event_cfg,
             variations_event_cfg,
         )
-        termination_cfg = self._build_termination_manager_cfg(task_termination_cfg)
+        termination_cfg = self._build_termination_manager_cfg(
+            task_termination_cfg, has_robot=not isinstance(embodiment, NoEmbodiment)
+        )
         task_progress_cfg = None
         tracked_events = task.get_tracked_events()
         assert not tracked_events or task_termination_cfg.success, "Tracked events require task success criteria."
