@@ -12,7 +12,7 @@ from collections.abc import Callable
 from isaaclab.sim import UsdFileCfg
 from isaaclab.sim.spawners.from_files import spawn_from_usd
 from isaaclab.utils.configclass import configclass
-from pxr import Usd
+from pxr import Usd, UsdPhysics
 
 
 @configclass
@@ -35,6 +35,29 @@ class UsdPrimSpawnPhysicsCfg:
             root: Spawned asset root for resolving any asset-relative relationships.
         """
         raise NotImplementedError("Concrete UsdPrimSpawnPhysicsCfg subclasses must implement apply().")
+
+
+@configclass
+class ColliderDisabledCfg(UsdPrimSpawnPhysicsCfg):
+    """Turn off collision on one collider of an asset, leaving its other colliders unchanged."""
+
+    def validate_target(self, prim: Usd.Prim, root: Usd.Prim) -> None:
+        """Require the target to be a collider.
+
+        Args:
+            prim: Resolved, editable target prim.
+            root: Spawned asset root.
+        """
+        assert prim.HasAPI(UsdPhysics.CollisionAPI), f"{prim.GetPath()} is not a collider."
+
+    def apply(self, prim: Usd.Prim, root: Usd.Prim) -> None:
+        """Set the collider's collisionEnabled attribute to False.
+
+        Args:
+            prim: Resolved, editable target prim.
+            root: Spawned asset root.
+        """
+        UsdPhysics.CollisionAPI(prim).CreateCollisionEnabledAttr(False)
 
 
 @configclass
