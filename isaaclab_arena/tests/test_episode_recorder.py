@@ -31,6 +31,7 @@ CORE_KEYS = {
     "env_id",
     "seed",
     "success",
+    "robot_state_non_finite",
     "episode_length",
     "language_instruction",
     "timestamp",
@@ -289,6 +290,41 @@ def _test_custom_term(simulation_app, output_dir):  # noqa: ARG001
     return True
 
 
+def _test_robot_state_non_finite(simulation_app, output_dir):  # noqa: ARG001
+    env, output_path = create_recorder_env(output_dir)
+    base_env = env.unwrapped
+    robot = base_env.scene["robot"]
+    nan_env_id = 1
+    try:
+        with torch.inference_mode():
+            actions = torch.zeros(env.action_space.shape, device=base_env.device)
+            for _ in range(5):
+                env.step(actions)
+            nan_position = torch.full_like(robot.data.joint_pos.torch[:1], float("nan"))
+            robot.write_joint_position_to_sim_index(
+                position=nan_position, env_ids=torch.tensor([nan_env_id], device=base_env.device)
+            )
+            obs, _, terminated, _, _ = env.step(actions)
+            assert bool(terminated[nan_env_id]), "A NaN robot state must end the episode."
+            assert not bool(terminated[1 - nan_env_id]), "Only the env with the NaN state may end."
+            assert base_env.reset_env_ids.tolist() == [nan_env_id]
+            # The env was reset before observing, so the policy never sees the NaN state.
+            assert torch.isfinite(robot.data.joint_pos.torch).all()
+            for _ in range(5):
+                env.step(actions)
+            assert torch.isfinite(robot.data.joint_pos.torch).all(), "The reset env must stay finite."
+
+        with open(output_path, encoding="utf-8") as f:
+            records = [json.loads(line) for line in f if line.strip()]
+        non_finite_records = [record for record in records if record["robot_state_non_finite"]]
+        assert len(non_finite_records) == 1, f"Expected one non-finite episode, got {len(non_finite_records)}"
+        assert non_finite_records[0]["env_id"] == nan_env_id
+        assert non_finite_records[0]["success"] is False
+    finally:
+        env.close()
+    return True
+
+
 def test_core_terms(tmp_path):
     assert run_function_with_persistent_simulation_app(
         _test_core_terms, headless=HEADLESS, output_dir=tmp_path
@@ -307,8 +343,15 @@ def test_custom_term(tmp_path):
     ), "custom recorder term test failed"
 
 
+def test_robot_state_non_finite(tmp_path):
+    assert run_function_with_persistent_simulation_app(
+        _test_robot_state_non_finite, headless=HEADLESS, output_dir=tmp_path
+    ), "non-finite robot state test failed"
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="episode_recorder_") as _tmp_dir:
         test_core_terms(Path(_tmp_dir))
         test_variations_recorded(Path(_tmp_dir))
         test_custom_term(Path(_tmp_dir))
+        test_robot_state_non_finite(Path(_tmp_dir))
