@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Authored grasp and contact points as privileged VLM policy input."""
+"""Authored contact points as privileged VLM policy input."""
 
 from __future__ import annotations
 
@@ -43,8 +43,8 @@ class RevolutePointMotionCfg:
 
 
 @dataclass
-class GraspPointCfg:
-    """Locate a candidate grasp or contact point in a scene object's local frame O."""
+class ContactPointCfg:
+    """Locate a candidate contact point in a scene object's local frame O."""
 
     scene_key: str
     """Rigid object or scene extra defining O; use an object reference for a moving articulation part."""
@@ -62,7 +62,7 @@ class GraspPointCfg:
     """Optional pivot and rotation direction used to compute the point's live motion tangent."""
 
     def __post_init__(self):
-        assert self.scene_key, "Set the grasp point scene_key"
+        assert self.scene_key, "Set the contact point scene_key"
         _finite_vector3(self.offset_O_m)
         if self.aabb_fraction is not None:
             fraction = _finite_vector3(self.aabb_fraction)
@@ -71,32 +71,32 @@ class GraspPointCfg:
             _unit_vector(_finite_vector3(self.normal_O))
 
 
-class GraspPointObservationAdapter(VLMObservationAdapter):
+class ContactPointObservationAdapter(VLMObservationAdapter):
     """Report authored surface points and optional directions in each commanded robot's root frame.
 
     Points follow the selected environment's live object poses. They are privileged geometric
     candidates; this adapter does not predict grasps or check IK, collisions, or grasp stability.
     """
 
-    def __init__(self, observation_adapter: VLMObservationAdapter, grasp_points: Mapping[str, GraspPointCfg]):
+    def __init__(self, observation_adapter: VLMObservationAdapter, contact_points: Mapping[str, ContactPointCfg]):
         """Wrap an adapter and select named contact points.
 
         Args:
             observation_adapter: Adapter supplying images and other prompt values.
-            grasp_points: Named points attached to scene objects or moving object references.
+            contact_points: Named points attached to scene objects or moving object references.
         """
-        assert grasp_points, "GraspPointObservationAdapter requires at least one point"
-        assert all(name for name in grasp_points), "Grasp points require nonempty names"
+        assert contact_points, "ContactPointObservationAdapter requires at least one point"
+        assert all(name for name in contact_points), "Contact points require nonempty names"
         self.observation_adapter = observation_adapter
-        self.grasp_points = dict(grasp_points)
+        self.contact_points = dict(contact_points)
 
     def extract_vlm_input_from_observation(self, env, observation, env_id: int):
-        """Return the wrapped input with current grasp-point geometry for one environment."""
+        """Return the wrapped input with current contact-point geometry for one environment."""
         images, prompt_values = self.observation_adapter.extract_vlm_input_from_observation(env, observation, env_id)
         base = env.unwrapped
         roots = read_robot_root_poses_w(base, env_id)
         points = {}
-        for name, cfg in self.grasp_points.items():
+        for name, cfg in self.contact_points.items():
             t_W_point, vectors_W = _point_geometry_w(base.arena_world, cfg, env_id)
             points_in_roots = {}
             for asset_name, T_W_R in roots.items():
@@ -106,13 +106,11 @@ class GraspPointObservationAdapter(VLMObservationAdapter):
                     geometry[f"{vector_name}_root"] = rotation_R_W.apply(vector_W).tolist()
                 points_in_roots[asset_name] = geometry
             points[name] = {"scene_key": cfg.scene_key, "points_in_robot_roots": points_in_roots}
-        assistance = dict(prompt_values.get("simulator_ground_truth_assistance", {}))
-        assert "grasp_points" not in assistance, "grasp points already exist in prompt values"
-        assistance["grasp_points"] = points
-        return images, {**prompt_values, "simulator_ground_truth_assistance": assistance}
+        assert "contact_points" not in prompt_values, "contact points already exist in prompt values"
+        return images, {**prompt_values, "contact_points": points}
 
 
-def _point_geometry_w(world, cfg: GraspPointCfg, env_id: int) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+def _point_geometry_w(world, cfg: ContactPointCfg, env_id: int) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """Return a configured point and its optional unit vectors in the world frame W."""
     T_W_O = world.get_pose_w(cfg.scene_key)[env_id].detach().cpu().numpy()
     rotation_W_O = Rotation.from_quat(T_W_O[3:])

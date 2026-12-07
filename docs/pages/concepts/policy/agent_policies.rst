@@ -80,13 +80,13 @@ If your endpoint or model uses other formats, extend the code:
 * For a different command layout, write a new action adapter, as described below.
 
 
-.. _vlm-grasp-point-observations:
+.. _vlm-contact-point-observations:
 
-Grasp and contact point observations
-------------------------------------
+Contact point observations
+---------------------------
 
-Set ``policy.grasp_points`` to add named surface points to either VLM policy.
-``GraspPointObservationAdapter`` reads each point's live object pose for the
+Set ``policy.contact_points`` to add named surface points to either VLM policy.
+``ContactPointObservationAdapter`` reads each point's live object pose for the
 requested environment and reports its position in every commanded robot's root
 frame. The point can follow a rigid object or a moving articulation part exposed
 as an object reference. Multiple named points can refer to the same object.
@@ -99,7 +99,7 @@ For example, a point near a container's upper rim can be configured as:
      type: isaaclab_arena_vlm_agent.vlm_agent_policy.VLMGoalPolicy
      vlm_embodiment_adapter: droid
      max_steps_per_goal: 90
-     grasp_points:
+     contact_points:
        bin_rim:
          scene_key: white_bin
          aabb_fraction: [0.5, 0.0, 1.0]
@@ -113,7 +113,8 @@ a point directly relative to the object origin. Offsets are in meters at the
 spawned size; they are not automatically multiplied by the asset scale.
 
 The observation is available under
-``simulator_ground_truth_assistance.grasp_points.bin_rim.points_in_robot_roots``.
+``contact_points.bin_rim.points_in_robot_roots``, alongside ``object_poses`` and
+``joint_positions_m_or_rad`` at the top level of the prompt values.
 Each robot entry contains ``position_root_m`` and, when configured,
 ``outward_normal_root``. Normals are unit vectors. The adapter preserves other
 observations such as object poses and joint positions.

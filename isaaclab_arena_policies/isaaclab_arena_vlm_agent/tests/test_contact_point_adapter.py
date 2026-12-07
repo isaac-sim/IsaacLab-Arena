@@ -11,9 +11,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from isaaclab_arena_vlm_agent.grasp_point_adapter import (
-    GraspPointCfg,
-    GraspPointObservationAdapter,
+from isaaclab_arena_vlm_agent.contact_point_adapter import (
+    ContactPointCfg,
+    ContactPointObservationAdapter,
     RevolutePointMotionCfg,
 )
 from isaaclab_arena_vlm_agent.observation_adapter import VLMObservationAdapter
@@ -49,32 +49,31 @@ def _inputs():
     inner = Mock(spec=VLMObservationAdapter)
     inner.extract_vlm_input_from_observation.return_value = (
         {"camera": object()},
-        {"simulator_ground_truth_assistance": {"existing": [1, 2]}, "other": True},
+        {"object_poses": {"existing": [1, 2]}, "joint_positions_m_or_rad": {"hinge": {"angle": 0.2}}},
     )
     return env, world, poses, inner
 
 
 def _points(adapter, env, env_id):
     _, values = adapter.extract_vlm_input_from_observation(env, {}, env_id)
-    return values["simulator_ground_truth_assistance"]["grasp_points"]
+    return values["contact_points"]
 
 
 def test_points_preserve_inputs_and_follow_live_poses_in_each_robot_root():
     env, world, poses, inner = _inputs()
-    adapter = GraspPointObservationAdapter(
+    adapter = ContactPointObservationAdapter(
         inner,
         {
-            "tip": GraspPointCfg("handle", offset_O_m=(1, 0, 0), normal_O=(0, 2, 0)),
-            "origin": GraspPointCfg("handle"),
+            "tip": ContactPointCfg("handle", offset_O_m=(1, 0, 0), normal_O=(0, 2, 0)),
+            "origin": ContactPointCfg("handle"),
         },
     )
     images, values = adapter.extract_vlm_input_from_observation(env, {}, 1)
     original_images, original_values = inner.extract_vlm_input_from_observation.return_value
     assert images is original_images
-    assert values["other"] is True
-    assert values["simulator_ground_truth_assistance"]["existing"] == [1, 2]
-    assert "grasp_points" not in original_values["simulator_ground_truth_assistance"]
-    points = values["simulator_ground_truth_assistance"]["grasp_points"]
+    assert {key: value for key, value in values.items() if key != "contact_points"} == original_values
+    assert "contact_points" not in original_values
+    points = values["contact_points"]
     left = points["tip"]["points_in_robot_roots"]["left_arm"]
     right = points["tip"]["points_in_robot_roots"]["right_arm"]
     assert left["position_root_m"] == pytest.approx([3, 0, 1])
@@ -93,13 +92,13 @@ def test_points_preserve_inputs_and_follow_live_poses_in_each_robot_root():
 @pytest.mark.parametrize("body_name", [None, "fixed_body"])
 def test_bounding_box_point_and_revolute_tangent_use_selected_environment(direction, body_name):
     env, world, _, inner = _inputs()
-    point = GraspPointCfg(
+    point = ContactPointCfg(
         "handle",
         aabb_fraction=(1, 0.5, 0.5),
         offset_O_m=(0.1, 0, 0),
         revolute_motion=RevolutePointMotionCfg("hinge", (0, 0, 0), (0, 0, 2), body_name, direction),
     )
-    adapter = GraspPointObservationAdapter(inner, {"edge": point})
+    adapter = ContactPointObservationAdapter(inner, {"edge": point})
     values = _points(adapter, env, 1)["edge"]["points_in_robot_roots"]["left_arm"]
     assert values["position_root_m"] == pytest.approx([2.6, 0, 1])
     assert values["motion_tangent_root"] == pytest.approx([0, direction, 0], abs=1e-7)
@@ -122,7 +121,7 @@ def test_bounding_box_point_and_revolute_tangent_use_selected_environment(direct
 )
 def test_invalid_contact_geometry_is_rejected(kwargs):
     with pytest.raises(AssertionError):
-        GraspPointCfg("handle", **kwargs)
+        ContactPointCfg("handle", **kwargs)
 
 
 @pytest.mark.parametrize("axis,direction", [((0, 0, 0), 1), ((0, 0, 1), 0)])
@@ -133,6 +132,6 @@ def test_invalid_revolute_motion_is_rejected(axis, direction):
 
 def test_contact_on_rotation_axis_does_not_emit_a_zero_tangent():
     env, _, _, inner = _inputs()
-    point = GraspPointCfg("handle", revolute_motion=RevolutePointMotionCfg("hinge", (0, 0, 0), (0, 0, 1)))
+    point = ContactPointCfg("handle", revolute_motion=RevolutePointMotionCfg("hinge", (0, 0, 0), (0, 0, 1)))
     with pytest.raises(AssertionError, match="nonzero direction"):
-        _points(GraspPointObservationAdapter(inner, {"pivot": point}), env, 1)
+        _points(ContactPointObservationAdapter(inner, {"pivot": point}), env, 1)

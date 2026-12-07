@@ -950,8 +950,8 @@ def test_config_rejects_invalid_request_concurrency(max_concurrent_requests):
         )
 
 
-def test_config_wraps_grasp_points_and_preserves_injected_adapter(backend):
-    from isaaclab_arena_vlm_agent.grasp_point_adapter import GraspPointCfg, GraspPointObservationAdapter
+def test_config_wraps_contact_points_and_preserves_injected_adapter(backend):
+    from isaaclab_arena_vlm_agent.contact_point_adapter import ContactPointCfg, ContactPointObservationAdapter
     from isaaclab_arena_vlm_agent.joint_position_adapter import JointPositionObservationAdapter
 
     config = VLMPolicyCfg(
@@ -960,13 +960,13 @@ def test_config_wraps_grasp_points_and_preserves_injected_adapter(backend):
         model="test-model",
         object_poses=["handle"],
         joint_positions=["cabinet"],
-        grasp_points={"handle_tip": GraspPointCfg("handle", offset_O_m=(0.1, 0, 0))},
+        contact_points={"handle_tip": ContactPointCfg("handle", offset_O_m=(0.1, 0, 0))},
     )
     policy = SingleCommandPolicy(config, inference_backend=backend, action_adapter=ActionAdapter())
     try:
         adapter = policy.observation_adapter
-        assert isinstance(adapter, GraspPointObservationAdapter)
-        assert adapter.grasp_points["handle_tip"].scene_key == "handle"
+        assert isinstance(adapter, ContactPointObservationAdapter)
+        assert adapter.contact_points["handle_tip"].scene_key == "handle"
         assert isinstance(adapter.observation_adapter, JointPositionObservationAdapter)
         assert isinstance(adapter.observation_adapter.observation_adapter, ObjectPoseObservationAdapter)
     finally:

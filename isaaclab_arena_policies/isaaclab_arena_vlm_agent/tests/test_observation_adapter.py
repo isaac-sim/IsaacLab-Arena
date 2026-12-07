@@ -263,6 +263,9 @@ def test_joint_positions_are_added_for_selected_articulations_and_environment():
     images, values = adapter.extract_vlm_input_from_observation(env, observation, 1)
 
     assert list(images) == ["head_color", "hand_color"]
-    assert values["simulator_ground_truth_assistance"]["joint_positions_m_or_rad"] == {
+    _, inner_values = ImageStateObservationAdapter().extract_vlm_input_from_observation(env, observation, 1)
+    assert {key: value for key, value in values.items() if key != "joint_positions_m_or_rad"} == inner_values
+    assert "joint_positions_m_or_rad" not in inner_values
+    assert values["joint_positions_m_or_rad"] == {
         "oscilloscope": {"power": pytest.approx(-0.00188), "dial": pytest.approx(0.2)}
     }

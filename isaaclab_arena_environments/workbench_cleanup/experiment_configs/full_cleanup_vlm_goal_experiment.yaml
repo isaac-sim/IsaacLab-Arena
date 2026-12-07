@@ -41,7 +41,7 @@ runs:
         - oscilloscope_power_button
         - tabletop
       joint_positions: [top_drawer, socket_set, oscilloscope]
-      grasp_points:
+      contact_points:
         lid_outer_edge:
           scene_key: socket_set_lid
           aabb_fraction: [0.5, 0.0, 1.0]

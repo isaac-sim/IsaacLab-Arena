@@ -32,9 +32,9 @@ following the gear-insertion VLM example. The policy receives camera images,
 robot state, and **privileged simulator object poses**. All five experiments
 use the standard policy. Selected articulation joint positions are supplied
 through ``joint_positions``; the toolcase and full cleanup additionally use
-``grasp_points`` to report the lid's live contact point, surface normal, and
+``contact_points`` to report the lid's live contact point, surface normal, and
 closing tangent. These points are configured in the experiment YAML; see
-:ref:`vlm-grasp-point-observations` for the reusable observation format.
+:ref:`vlm-contact-point-observations` for the reusable observation format.
 
 Task Catalog
 ------------
@@ -43,7 +43,7 @@ Each row links to the task and experiment YAMLs and shows one recorded VLM
 episode. Each GIF shows two synchronized external robot cameras. Playback
 follows simulation time, so time spent waiting for model responses does not
 appear as pauses. The full-cleanup recording uses 9x playback. These recordings
-predate the general grasp-point adapter refactor; they are not new policy-success
+predate the general contact-point adapter refactor; they are not new policy-success
 measurements for that refactor.
 
 .. list-table::
