@@ -138,6 +138,7 @@ For an interactive shell, where ``python`` runs the launcher:
 
 .. code-block:: bash
 
+   mkdir -p outputs
    docker run --rm -it --gpus all -e ACCEPT_EULA=Y \
      --workdir /opt/arena \
      -v "$PWD/outputs:/opt/arena/outputs" \
