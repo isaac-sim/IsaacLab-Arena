@@ -149,7 +149,7 @@ Next, simplify the scene to a single screwdriver and evaluate a VLM policy:
 
    Simplify the scene to contain only one screwdriver. Require placing it fully
    inside the open blue drawer, then closing the drawer, as a sequential composite.
-   Evaluate VLMGoalPolicy with GPT-6 Astra for 16 episodes using 4 parallel environments.
+   Evaluate VLMGoalPolicy with GPT-6 Astra for 8 episodes using 8 parallel environments.
    Add to the policy prompt: grasp the thick brown handle, NOT the thin metal shaft.
    Provide object poses for the screwdriver, moving drawer body, and tabletop.
    Record camera videos and report placement, drawer closure, and full-task success.
@@ -307,7 +307,7 @@ and resized to a maximum dimension of 384 pixels before VLM inference.
             enable_cameras: true
             robot_control: droid_abs_ik
           environment_builder:
-            num_envs: 4
+            num_envs: 8
             seed: 42
             placement_seed: 42
             camera_resolution_mode: EMBODIMENT_DEFAULT
@@ -330,9 +330,9 @@ and resized to a maximum dimension of 384 pixels before VLM inference.
             - tabletop
             system_prompt_files:
             - isaaclab_arena_environments/workbench_cleanup/prompts/screwdriver_in_drawer_then_close.txt
-            max_concurrent_requests: 4
+            max_concurrent_requests: 8
           rollout_limit:
-            num_episodes: 16
+            num_episodes: 8
 
 The policy loads the checked-in instructions from
 ``isaaclab_arena_environments/workbench_cleanup/prompts/screwdriver_in_drawer_then_close.txt``.
@@ -356,11 +356,26 @@ Run from the repository root in the native Arena environment:
      --viz none --device cuda:0 --record_camera_video \
      --output_base_dir outputs/workbench_screwdriver_vlm
 
-Our diagnostic run was **interrupted after 9 of the requested 16 episodes** to
-start another experiment. Among the completed episodes, it achieved **3/9 full
-successes (33.3%)**: **4/9** completed screwdriver placement and **3/9** completed
-drawer closure. These are partial-run results, not a completed 16-episode estimate.
-The first successful episode finished both stages in **28.2 simulated seconds**.
+Our eight-environment diagnostic run was **stopped after the first two successful
+episodes**, with six episodes still unfinished. Both completed episodes placed the
+screwdriver and closed the drawer. Their completion times were:
+
+.. list-table:: First two successful episodes
+   :header-rows: 1
+
+   * - Environment
+     - Simulated episode duration
+     - Wall time since rollout start
+   * - 6
+     - 12.33 seconds
+     - 9.6 minutes
+   * - 0
+     - 20.2 seconds
+     - 21.8 minutes
+
+Both episodes started together; the wall times include VLM inference and concurrent
+simulation of all eight environments, but exclude about one minute of startup.
+These are partial-run results, not a completed eight-episode success-rate estimate.
 Inference used GPT-6 Astra with camera images and exact object poses; these results
 are not a comparison against OpenPI under identical observations.
 
@@ -368,5 +383,6 @@ are not a comparison against OpenPI under identical observations.
    :width: 100%
    :alt: External, second external, and wrist views of the VLM placing the screwdriver and closing the drawer
 
-   Successful VLM rollout at normal speed: external, second external, and wrist
-   cameras from left to right. Both placement and drawer closure succeed.
+   Successful VLM rollout from an earlier four-environment run with the same prompt,
+   at normal speed: external, second external, and wrist cameras from left to right.
+   Both placement and drawer closure succeed.
