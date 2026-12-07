@@ -821,6 +821,8 @@ We’ve done that here such that you get similar results to us.</p>
 <span class="w">    </span><span class="nt">tolerance_m</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.2</span>
 <span class="nt">placer_params</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">allow_best_loss_fallbacks</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">  </span><span class="c1"># Added after our run: with the default of 10, the 5-layout pool can fail to refill after episode 5.</span>
+<span class="w">  </span><span class="nt">max_placement_attempts</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
 <span class="nt">env_cfg_override</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">task_progress</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">desired_subtask_success_state</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">true</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">]</span>
@@ -893,7 +895,18 @@ results also include <code class="docutils literal notranslate"><span class="pre
 so you can see which placement the policy completed.</p>
 <p>The report shows each episode’s result next to its recorded videos, one per
 camera.</p>
-<figure  class="sphinx-contrib-video-container align-left"><video autoplay="True" controls="True" loop="True" muted="True" preload="auto" width="100%" playsinline="True"><source src="../../../_images/peninsula_kitchen_banana_and_orange_pi05_episode.mp4" type="video/mp4">Three camera views of the DROID robot running pi05 in the peninsula kitchen, placing the orange in the red bowl</video><figcaption class="align-center"><p style="text-align: left; display:inline-block"><span class="caption-text">A pi05 episode on the environment from our run, shown at 5x speed from the two external cameras and the wrist camera. The policy places the orange in the red bowl but not the banana in the wooden bowl, so the episode times out without success.</span></p></figcaption></figure><details class="sd-sphinx-override sd-dropdown sd-card sd-mb-3 sd-fade-in">
+<figure  class="sphinx-contrib-video-container align-left"><video autoplay="True" controls="True" loop="True" muted="True" preload="auto" width="100%" playsinline="True"><source src="../../../_images/peninsula_kitchen_banana_and_orange_pi05_episode.mp4" type="video/mp4">Three camera views of the DROID robot running pi05 in the peninsula kitchen, placing the orange in the red bowl</video><figcaption class="align-center"><p style="text-align: left; display:inline-block"><span class="caption-text">A pi05 episode on the environment from our run, shown at 5x speed from the two external cameras and the wrist camera. The policy places the orange in the red bowl but not the banana in the wooden bowl, so the episode times out without success.</span></p></figcaption></figure><div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>pi05 succeeds in only some episodes of this environment, so a 3-episode
+evaluation can finish without a success, and the first success may take more
+episodes. In our tests, pi05 succeeded in about one in three episodes, and
+most failures left the banana outside its bowl. To see a success, raise
+<code class="docutils literal notranslate"><span class="pre">num_episodes</span></code>, for example to 10. Runs past five episodes refill the
+placement pool, so if your YAML sets <code class="docutils literal notranslate"><span class="pre">allow_best_loss_fallbacks:</span> <span class="pre">false</span></code>,
+also add <code class="docutils literal notranslate"><span class="pre">max_placement_attempts:</span> <span class="pre">30</span></code> under <code class="docutils literal notranslate"><span class="pre">placer_params</span></code>, as in the
+YAML above.</p>
+</div>
+<details class="sd-sphinx-override sd-dropdown sd-card sd-mb-3 sd-fade-in">
 <summary class="sd-summary-title sd-card-header">
 <span class="sd-summary-text">Experiment for the environment from our run</span><span class="sd-summary-state-marker sd-summary-chevron-right"><svg version="1.1" width="1.5em" height="1.5em" class="sd-octicon sd-octicon-chevron-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.72 18.78a.75.75 0 0 1 0-1.06L14.44 12 8.72 6.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l6.25 6.25a.75.75 0 0 1 0 1.06l-6.25 6.25a.75.75 0 0 1-1.06 0Z"></path></svg></span></summary><div class="sd-summary-content sd-card-body docutils">
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">runs</span><span class="p">:</span>

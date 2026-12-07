@@ -655,6 +655,9 @@ Replace <code class="docutils literal notranslate"><span class="pre">osmo.pool=i
 <code class="docutils literal notranslate"><span class="pre">osmo.platform=ovx-l40</span></code> with the model of available compute nodes,
 and <code class="docutils literal notranslate"><span class="pre">osmo.output_url</span></code> with the Swift path where the results are published to (keep
 <code class="docutils literal notranslate"><span class="pre">{{workflow_id}}</span></code> for a unique path per submission).</p>
+<p>Runs that enable their cameras record one video per camera and episode. Add
+<code class="docutils literal notranslate"><span class="pre">experiment_runner.record_camera_video=false</span></code> to skip the videos, or <code class="docutils literal notranslate"><span class="pre">true</span></code> to record every Run,
+which turns on the cameras of Runs that leave them off and costs GPU time and memory.</p>
 <p>The submission script outputs:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Workflow submit successful.
 Workflow ID        - robolab_2tasks_pi_and_cosmos_100ep-1
