@@ -190,6 +190,12 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
    ``edge_refinement``, which ``UsdFileCfg`` does not accept. Record new demonstrations
    using this USD; matching node counts alone do not make earlier procedural recordings compatible.
 
+   Known bug: on the **PhysX** deformable backend, the first Isaac RTX camera frame after
+   ``reset()`` still shows the previous visual mesh even though the physics state has already
+   been updated, resulting in an incorrect first frame in recording for every episode.
+   See `Isaac Lab issue #9339 <https://github.com/isaac-sim/IsaacLab/issues/9339>`_.
+   This does not affect Newton.
+
 Evaluate with OpenPI
 --------------------
 
