@@ -10,6 +10,8 @@ This page reports reference measurements for two parts of evaluation execution:
 * **Independent Runs across GPUs:** using OSMO to execute Runs concurrently and reduce the time
   needed to finish an Experiment.
 
+It also reports how long :ref:`VLM agent policies <performance-vlm-agent>` wait for their model.
+
 An environment-step is one simulation step completed by one environment. A vectorized step
 advances every parallel environment in a Run once. For example, one vectorized step with 256
 parallel environments completes 256 environment-steps.
@@ -158,3 +160,45 @@ Tested revisions
 
 The links above point to the exact configurations that were measured. The maintained PerfLab
 configurations on ``main`` live in ``isaaclab_arena_environments/performance/experiment_configs/``.
+
+.. _performance-vlm-agent:
+
+VLM agent policies
+------------------
+
+PerfLab measured how long :doc:`VLM agent <../quickstart/running_a_real_policy/vlm_agent>` policies
+wait for their model on the DROID Rubik's-cube-into-bowl task, using ``openai/openai/gpt-6-astra``
+on NVIDIA's internal inference endpoint.
+
+.. list-table:: VLM agent results per episode
+   :header-rows: 1
+   :widths: 34 18 22 26
+
+   * - Policy and environments
+     - Model requests
+     - Mean time per request
+     - Time waiting on the model
+   * - Goal, 1 environment
+     - 14.5
+     - 9.9 s
+     - 2.4 min
+   * - Goal, 4 environments
+     - 14.7
+     - 10.4 s
+     - 2.3 min
+   * - Chunk of 3, 1 environment
+     - 38.7
+     - 13.0 s
+     - 8.4 min
+   * - Chunk of 3, 4 environments
+     - 44.5
+     - 13.3 s
+     - 6.7 min
+
+At least 99.6% of the policy's time is spent waiting on the model, so these numbers reflect the
+hosted model's response time, not Arena or the GPU. Four parallel environments cut the waiting per
+episode by only about 5% (goal) and 20% (chunk), because each step waits for all of its requests.
+
+Requests include failed episodes; for success rates, see :ref:`vlm-agent-strategies`. Measured on
+Arena ``main`` between November 17 and December 3, 2026, with these `configurations
+<https://github.com/isaac-sim/IsaacLab-Arena/tree/9b9e5b8350e81fecfbad25155f482632c5dfce46/isaaclab_arena_benchmarking/experiment_configs>`_.
