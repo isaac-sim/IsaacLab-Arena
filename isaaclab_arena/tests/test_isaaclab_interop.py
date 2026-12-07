@@ -8,7 +8,6 @@
 import gc
 import gymnasium as gym
 import json
-import subprocess
 import sys
 import torch
 import weakref
@@ -76,8 +75,8 @@ def test_arena_task_discovery_is_idempotent_and_preserves_native_tasks(monkeypat
     gym.registry.pop(native_task, None)
     gym.register(native_task, entry_point=lambda: None, kwargs={"native": True})
     monkeypatch.setattr(
-        isaaclab_interop,
-        "_get_arena_environment_names",
+        isaaclab_interop.EnvironmentRegistry(),
+        "get_all_keys",
         lambda: [arena_task, native_task],
     )
     try:
@@ -92,21 +91,6 @@ def test_arena_task_discovery_is_idempotent_and_preserves_native_tasks(monkeypat
     finally:
         gym.registry.pop(arena_task, None)
         gym.registry.pop(native_task, None)
-
-
-def test_arena_task_discovery_reports_plugin_timeout(monkeypatch):
-    from isaaclab_arena.environments import isaaclab_interop
-
-    def stall(command, *, check, timeout):
-        assert check
-        assert timeout > 0
-        raise subprocess.TimeoutExpired(command, timeout)
-
-    monkeypatch.setattr(sys, "argv", ["isaaclab", "list_envs"])
-    monkeypatch.setattr(isaaclab_interop.importlib.metadata, "entry_points", lambda *, group: [object()])
-    monkeypatch.setattr(isaaclab_interop.subprocess, "run", stall)
-    with pytest.raises(RuntimeError, match=r"Arena plugin discovery timed out after \d+ seconds"):
-        isaaclab_interop.register_arena_tasks_for_discovery()
 
 
 def _test_registered_environment_preserves_runtime_recorders(

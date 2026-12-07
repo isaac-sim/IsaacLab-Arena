@@ -35,16 +35,28 @@ class ExternalEnvironment(ArenaEnvironmentFactory[ExternalEnvironmentCfg]):
 """
 
 
-def _install_environment_plugin(tmp_path: Path, entry_point: str, module_source: str) -> dict[str, str]:
-    """Write installed plugin metadata and return its subprocess environment."""
-    (tmp_path / "external_test_environments.py").write_text(module_source, encoding="utf-8")
+def _install_environment_plugin(tmp_path: Path, module_source: str) -> dict[str, str]:
+    """Write a plugin package with separate Arena and Lab entry points."""
+    package = tmp_path / "external_test_environments"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    (package / "environments.py").write_text(module_source, encoding="utf-8")
+    (package / "isaaclab_task_registration.py").write_text(
+        "from isaaclab_arena.environments.isaaclab_interop import register_lab_task_placeholder\n\n"
+        'register_lab_task_placeholder("external_plugin_lift")\n',
+        encoding="utf-8",
+    )
     dist_info = tmp_path / "external_test_environments-0.1.dist-info"
     dist_info.mkdir()
     (dist_info / "METADATA").write_text(
         "Metadata-Version: 2.1\nName: external-test-environments\nVersion: 0.1\n", encoding="utf-8"
     )
     (dist_info / "entry_points.txt").write_text(
-        f"[isaaclab_arena.plugins]\nexternal_test_environments = {entry_point}\n", encoding="utf-8"
+        "[isaaclab_arena.plugins]\n"
+        "external_test_environments = external_test_environments.environments\n\n"
+        "[isaaclab.tasks]\n"
+        "external_test_environments = external_test_environments.isaaclab_task_registration\n",
+        encoding="utf-8",
     )
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(tmp_path), env.get("PYTHONPATH")]))
@@ -53,8 +65,7 @@ def _install_environment_plugin(tmp_path: Path, entry_point: str, module_source:
 
 def test_external_plugin_environment_discovery(tmp_path):
     source = "registration_calls = 0\n" + _REGISTER_ENVIRONMENT + "\nregistration_calls += 1\n"
-    entry_point = "external_test_environments"
-    env = _install_environment_plugin(tmp_path, entry_point, source)
+    env = _install_environment_plugin(tmp_path, source)
     script = """
 import gymnasium as gym
 import sys
@@ -64,23 +75,22 @@ from isaaclab_arena.assets.registries import EnvironmentRegistry
 from isaaclab_arena.evaluation.arena_experiment_config_loader import _registered_environment_cfg_types
 from isaaclab_arena_environments.cli import ensure_environments_registered, import_external_environment_factory
 
-EnvironmentRegistry().register(object, "already_registered_local")
 load_external_tasks()
+spec = gym.spec("external_plugin_lift")
 load_external_tasks()
-assert gym.spec("already_registered_local").kwargs["_arena_lab_task_placeholder"]
+assert gym.spec("external_plugin_lift") is spec
+assert spec.kwargs[TASK_REGISTRATION_CALLBACK_KEY].endswith(".environment_registration_callback")
+assert not EnvironmentRegistry().is_registered(spec.id, ensure_loaded=False)
 assert "pxr.Usd" not in sys.modules
-assert "external_test_environments" not in sys.modules
+assert "external_test_environments.environments" not in sys.modules
 ensure_environments_registered()
-import external_test_environments as plugin
+from external_test_environments import environments as plugin
 assert plugin.registration_calls == 1
-factory = EnvironmentRegistry().get_component_by_name("external_plugin_lift")
+factory = EnvironmentRegistry().get_component_by_name(spec.id)
 cfg_type = _registered_environment_cfg_types()[factory.name]
 assert cfg_type.__name__ == "ExternalEnvironmentCfg"
 assert cfg_type().object == "dex_cube"
-spec = gym.spec(factory.name)
-assert spec.kwargs[TASK_REGISTRATION_CALLBACK_KEY].endswith(".environment_registration_callback")
-assert spec.kwargs["_arena_lab_task_placeholder"]
-assert import_external_environment_factory("external_test_environments.ExternalEnvironment") is factory
+assert import_external_environment_factory("external_test_environments.environments.ExternalEnvironment") is factory
 """
     result = subprocess.run(
         [TestConstants.python_path, "-c", script], env=env, capture_output=True, text=True, timeout=120
@@ -106,7 +116,7 @@ def test_native_task_ignores_broken_arena_plugin(tmp_path, command):
         f"from pathlib import Path\nPath({str(marker)!r}).touch()\n"
         "raise RuntimeError('Unrelated Arena plugin failed to import')\n"
     )
-    env = _install_environment_plugin(tmp_path, "external_test_environments", source)
+    env = _install_environment_plugin(tmp_path, source)
     result = subprocess.run(
         [TestConstants.python_path, *command, "--help"],
         env=env,
@@ -121,7 +131,7 @@ def test_native_task_ignores_broken_arena_plugin(tmp_path, command):
 
 @pytest.mark.with_subprocess
 def test_external_plugin_environment_trains_through_lab_cli(tmp_path):
-    env = _install_environment_plugin(tmp_path, "external_test_environments", _REGISTER_ENVIRONMENT)
+    env = _install_environment_plugin(tmp_path, _REGISTER_ENVIRONMENT)
     # Kit forks during startup. Limit OpenBLAS threads to avoid a race with worker teardown.
     env["OPENBLAS_NUM_THREADS"] = "1"
     log_dir = tmp_path / "training"

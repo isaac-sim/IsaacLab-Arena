@@ -121,8 +121,32 @@ fields set its values. For example, to run it with a zero-action policy, without
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50
 
-With your package installed as a plugin, Isaac Lab can also run this environment with teleoperation.
-This example uses Isaac Lab's default keyboard controls:
+Selecting the Environment from Isaac Lab
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+To expose the same environment as an Isaac Lab task, add a separate entry point to your package's
+``pyproject.toml``.
+
+.. code-block:: toml
+
+   [project.entry-points."isaaclab.tasks"]
+   my_package_franka_table = "my_package.isaaclab_task_registration"
+
+Register the environment's task name in ``my_package/isaaclab_task_registration.py``.
+
+.. code-block:: python
+
+   from isaaclab_arena.environments.isaaclab_interop import register_lab_task_placeholder
+
+   register_lab_task_placeholder("franka_table")
+
+Use the same name as the factory's ``name`` attribute. Isaac Lab imports this module before starting
+Kit, so keep it and the package initializers it runs free of simulation-dependent imports.
+When you select the task, Arena's callback loads the factory through the existing
+``isaaclab_arena.plugins`` entry point and builds the environment.
+
+Reinstall the package to pick up the new entry point. Then run teleoperation with Isaac Lab's
+default keyboard controls.
 
 .. code-block:: bash
 
