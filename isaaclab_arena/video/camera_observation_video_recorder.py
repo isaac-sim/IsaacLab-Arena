@@ -221,6 +221,7 @@ class CameraObsVideoRecorder(gym.Wrapper):
     def close(self) -> None:
         # Partial episodes (cut off by num_steps before completion) are discarded: the
         # encoder is shut down and the incomplete file it was writing is removed.
+        dropped_partial_video = False
         for env_writers in self.writers.values():
             for env_idx, episode_writer in enumerate(env_writers):
                 if episode_writer is None:
@@ -229,4 +230,7 @@ class CameraObsVideoRecorder(gym.Wrapper):
                 if os.path.exists(episode_writer.path):
                     os.remove(episode_writer.path)
                 env_writers[env_idx] = None
+                dropped_partial_video = True
+        if dropped_partial_video:
+            print("[WARNING] Run ended mid-episode. No camera video was saved for unfinished episodes.")
         self.env.close()
