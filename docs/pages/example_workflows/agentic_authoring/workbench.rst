@@ -149,12 +149,18 @@ Next, simplify the scene to a single screwdriver and evaluate a VLM policy:
 
    Simplify the scene to contain only one screwdriver. Require placing it fully
    inside the open blue drawer, then closing the drawer.
-   Save the updated environment as isaaclab_arena_environments/workbench_cleanup/workbench_cleanup_one_tool.yaml.
+   Save the updated environment as isaaclab_arena_environments/agent_generated/workbench_cleanup_one_tool.yaml.
    Evaluate VLMGoalPolicy with GPT-6 Astra for 8 episodes using 8 parallel environments.
-   Use isaaclab_arena_environments/workbench_cleanup/prompts/screwdriver_in_drawer_then_close.txt as the policy prompt.
+   Use isaaclab_arena_environments/workbench_cleanup/prompts/screwdriver_in_drawer_then_close.txt as the starting policy prompt.
+   Adapt the policy prompt's object names and the Experiment's object_poses to match
+   the object and reference ids in the generated environment YAML.
+   Update the prompt's geometry and robot-root waypoints if the tool scale or robot pose differs.
    Record camera videos and report placement, drawer closure, and full-task success.
 
-In our run, Astra generated the following environment and experiment:
+The following environment and Experiment show the evaluated configuration. The policy prompt uses the
+``screwdriver_1``, ``top_drawer_body``, and ``tabletop`` reference names, the
+screwdriver's 0.75 scale, and the robot pose shown below. Adapt the policy prompt
+and Experiment to the generated environment's names, geometry, and robot pose.
 
 .. dropdown:: Single-screwdriver environment
    :animate: fade-in
@@ -290,9 +296,9 @@ In our run, Astra generated the following environment and experiment:
    .. code-block:: yaml
 
       runs:
-        tools_in_drawer:
+        screwdriver_in_drawer_then_close:
           environment:
-            type: isaaclab_arena_environments/workbench_cleanup/workbench_cleanup_one_tool.yaml
+            type: isaaclab_arena_environments/agent_generated/workbench_cleanup_one_tool.yaml
             enable_cameras: true
             robot_control: droid_abs_ik
           environment_builder:
@@ -326,8 +332,9 @@ In our run, Astra generated the following environment and experiment:
 See :doc:`VLM Agent <../../quickstart/running_a_real_policy/vlm_agent>` for VLM policy endpoint
 access and model selection.
 
-Our eight-environment run reports first successful episode at 9.6 minutes and the second successful episode at 21.8 minutes.
-We stopped the run with two completed successes and six episodes still unfinished.
+With the updated prompt and the YAML above, environment 2 succeeded after
+**9.9 minutes** of wall time (**13.13 simulated seconds**), and environment 4
+succeeded after **11.9 minutes** (**15.07 simulated seconds**).
 Full run might take over 1 hour depending on the VLM inference API response time.
 
 .. figure:: ../../../images/workbench_cleanup_assets/screwdriver_close_drawer_vlm_success.gif
