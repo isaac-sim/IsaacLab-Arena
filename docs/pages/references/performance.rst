@@ -156,7 +156,8 @@ Tested revisions
   the `camera-free benchmark configuration
   <https://github.com/isaac-sim/IsaacLab-Arena/blob/b0cd0b38e660637ee5bc7f8c962994cb1cac4852/isaaclab_arena_environments/experiment_configs/perflab/camera_free_benchmark_experiment.yaml>`_.
 * **Single-GPU follow-up at 512 and 1,024 environments, September 9, 2026:** the same Arena and Isaac
-  Lab revisions and camera-free workload.
+  Lab revisions and camera-free workload. The 1,024-environment run set
+  ``gpu_found_lost_pairs_capacity`` to 8,388,608.
 * **OSMO benchmark, September 6, 2026:** Arena `4ee056866
   <https://github.com/isaac-sim/IsaacLab-Arena/commit/4ee056866b0f222fa166561ed46e2b5bace39445>`_,
   Isaac Lab `bb0c8e1b9
