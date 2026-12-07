@@ -168,6 +168,12 @@ For detailed instructions, refer to `Connect an XR Device <https://isaac-sim.git
 #. On task completion the environment will automatically reset.
 #. You'll need to repeat task completion ``num_demos`` times (set to 10 above).
 
+.. note::
+
+   ``record_demos.py`` only auto-resets on task termination: task success, failure when the object is
+   dropped below the table, or a timeout. It does **not** reset if the scene becomes otherwise hard to
+   continue, for example, the bottle slides to an unreachable spot on the table, or the refrigerator door
+   opens fully and is unreachable by the robot. Reset the environment manually from the UI in those cases.
 
 The script will automatically save successful demonstrations to an HDF5 file
 at ``$DATASET_DIR/ranch_bottle_into_fridge_recorded.hdf5``.
