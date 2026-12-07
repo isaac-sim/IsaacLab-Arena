@@ -1,54 +1,82 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img">
   <title>Active Arena execution speedup with OSMO</title>
-  <desc>Speedup is 1.00 times with 1 concurrent GPU, 2.02 times with 2 GPUs, 4.05 times with 4 GPUs, and 7.95 times with 8 GPUs.</desc>
+  <desc>Line chart on a linear scale of concurrent GPUs from 0 to 8. Measured speedup is 1.00 times with 1 concurrent GPU, 2.02 times with 2 GPUs, 4.05 times with 4 GPUs, and 7.95 times with 8 GPUs, which lies on the dashed ideal line where speedup equals the number of GPUs.</desc>
   <rect width="960" height="540" fill="#ffffff"/>
   <g font-family="Arial, Helvetica, sans-serif" fill="#222222">
     <text x="480" y="42" text-anchor="middle" font-size="26" font-weight="700">Active Arena execution speedup with OSMO</text>
     <text x="480" y="70" text-anchor="middle" font-size="15" fill="#555555">One Experiment containing eight independent Runs</text>
 
-    <g stroke="#d9d9d9" stroke-width="1">
-      <line x1="105" y1="420" x2="925" y2="420"/>
-      <line x1="105" y1="344" x2="925" y2="344"/>
-      <line x1="105" y1="267" x2="925" y2="267"/>
-      <line x1="105" y1="191" x2="925" y2="191"/>
-      <line x1="105" y1="114" x2="925" y2="114"/>
+    <!-- Grid: speedup 0, 2, 4, 6, 8 at y = 420 - 37.5 * speedup -->
+    <g stroke="#e3e3e3" stroke-width="1">
+      <line x1="105" y1="345" x2="885" y2="345"/>
+      <line x1="105" y1="270" x2="885" y2="270"/>
+      <line x1="105" y1="195" x2="885" y2="195"/>
+      <line x1="105" y1="120" x2="885" y2="120"/>
     </g>
 
     <g font-size="14" text-anchor="end" fill="#555555">
-      <text x="92" y="425">0</text>
-      <text x="92" y="349">2</text>
-      <text x="92" y="272">4</text>
-      <text x="92" y="196">6</text>
-      <text x="92" y="119">8</text>
+      <text x="92" y="425">0x</text>
+      <text x="92" y="350">2x</text>
+      <text x="92" y="275">4x</text>
+      <text x="92" y="200">6x</text>
+      <text x="92" y="125">8x</text>
     </g>
 
     <g stroke="#333333" stroke-width="1.5">
-      <line x1="105" y1="95" x2="105" y2="420"/>
-      <line x1="105" y1="420" x2="925" y2="420"/>
+      <line x1="105" y1="105" x2="105" y2="420"/>
+      <line x1="105" y1="420" x2="885" y2="420"/>
     </g>
 
-    <g fill="#76b900" stroke="#65a000" stroke-width="2">
-      <rect x="140" y="381.8" width="100" height="38.2"/>
-      <rect x="355" y="342.8" width="100" height="77.2"/>
-      <rect x="570" y="265.2" width="100" height="154.8"/>
-      <rect x="785" y="116.0" width="100" height="304.0"/>
-    </g>
-
-    <g font-size="18" font-weight="700" text-anchor="middle">
-      <text x="190" y="355">1.00x</text>
-      <text x="405" y="316">2.02x</text>
-      <text x="620" y="238">4.05x</text>
-      <text x="835" y="90">7.95x</text>
+    <!-- Concurrent GPUs 0 to 8 at x = 105 + 95 * GPUs -->
+    <g stroke="#333333" stroke-width="1.5">
+      <line x1="105" y1="420" x2="105" y2="426"/>
+      <line x1="200" y1="420" x2="200" y2="426"/>
+      <line x1="295" y1="420" x2="295" y2="426"/>
+      <line x1="390" y1="420" x2="390" y2="426"/>
+      <line x1="485" y1="420" x2="485" y2="426"/>
+      <line x1="580" y1="420" x2="580" y2="426"/>
+      <line x1="675" y1="420" x2="675" y2="426"/>
+      <line x1="770" y1="420" x2="770" y2="426"/>
+      <line x1="865" y1="420" x2="865" y2="426"/>
     </g>
     <g font-size="16" text-anchor="middle">
-      <text x="190" y="451">1</text>
-      <text x="405" y="451">2</text>
-      <text x="620" y="451">4</text>
-      <text x="835" y="451">8</text>
+      <text x="105" y="447" fill="#555555">0</text>
+      <text x="200" y="447" font-weight="700">1</text>
+      <text x="295" y="447" font-weight="700">2</text>
+      <text x="390" y="447" fill="#555555">3</text>
+      <text x="485" y="447" font-weight="700">4</text>
+      <text x="580" y="447" fill="#555555">5</text>
+      <text x="675" y="447" fill="#555555">6</text>
+      <text x="770" y="447" fill="#555555">7</text>
+      <text x="865" y="447" font-weight="700">8</text>
     </g>
 
-    <text x="515" y="486" text-anchor="middle" font-size="17">Concurrent one-GPU Runs</text>
-    <text x="30" y="258" text-anchor="middle" font-size="17" transform="rotate(-90 30 258)">Active Arena execution speedup</text>
-    <text x="515" y="522" text-anchor="middle" font-size="14" fill="#666666">Eight Runs · 256 environments per Run · OSMO preparation and collection excluded</text>
+    <!-- Ideal linear speedup: speedup equals the number of concurrent GPUs -->
+    <line x1="105" y1="420" x2="865" y2="120" stroke="#8c8c8c" stroke-width="2" stroke-dasharray="7 6"/>
+
+    <!-- Measured speedup -->
+    <polyline points="200,382.5 295,344.25 485,268.13 865,121.88" fill="none" stroke="#5f9600" stroke-width="2" stroke-linejoin="round"/>
+    <g fill="#5f9600" stroke="#ffffff" stroke-width="2">
+      <circle cx="200" cy="382.5" r="6"/>
+      <circle cx="295" cy="344.25" r="6"/>
+      <circle cx="485" cy="268.13" r="6"/>
+      <circle cx="865" cy="121.88" r="6"/>
+    </g>
+
+    <!-- Direct label for the measured endpoint -->
+    <text x="850" y="106" text-anchor="end" font-size="16" font-weight="700">7.95x with 8 GPUs</text>
+
+    <!-- Legend -->
+    <g font-size="15">
+      <line x1="125" y1="137" x2="155" y2="137" stroke="#5f9600" stroke-width="2"/>
+      <circle cx="140" cy="137" r="6" fill="#5f9600" stroke="#ffffff" stroke-width="2"/>
+      <text x="165" y="142">Measured speedup</text>
+      <line x1="125" y1="163" x2="155" y2="163" stroke="#8c8c8c" stroke-width="2" stroke-dasharray="7 6"/>
+      <text x="165" y="168">Ideal linear speedup (speedup = number of GPUs)</text>
+    </g>
+
+    <text x="495" y="486" text-anchor="middle" font-size="17">Concurrent one-GPU Runs</text>
+    <text x="30" y="263" text-anchor="middle" font-size="17" transform="rotate(-90 30 263)">Active Arena execution speedup</text>
+    <text x="495" y="522" text-anchor="middle" font-size="14" fill="#666666">Eight Runs · 256 environments per Run · OSMO preparation and collection excluded</text>
   </g>
 </svg>
