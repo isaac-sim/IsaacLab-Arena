@@ -75,7 +75,8 @@ environment construction, rollout, and shutdown. It excludes OSMO queueing, cont
 downloads, inactive time between groups, and final output collection.
 
 .. figure:: ../../images/performance/distributed_run_speedup.svg
-   :alt: Arena execution speedup at 1, 2, 4, and 8 concurrent GPUs.
+   :alt: Arena execution speedup at 1, 2, 4, and 8 concurrent GPUs on a linear scale, on the ideal
+         line where speedup equals the number of GPUs.
    :width: 100%
    :align: center
 
