@@ -100,7 +100,7 @@ Build the image from the root of your repository:
 
 The image has no ``python`` on its ``PATH``, so run Arena's scripts with Isaac Lab's launcher,
 ``isaaclab.sh -p``. For example, to run the environment from :doc:`external_environments` with a
-zero-action policy:
+zero-action policy, with your package installed as an :ref:`Arena plugin <arena-plugins>`:
 
 .. code-block:: bash
 
@@ -108,13 +108,11 @@ zero-action policy:
      --workdir /opt/arena \
      --entrypoint /workspace/isaaclab/isaaclab.sh \
      my_project \
-     -p isaaclab_arena/evaluation/policy_runner.py \
-     --viz none \
-     --policy_type zero_action \
-     --num_steps 50 \
-     --external_environment_class_path my_package.franka_table_environment.ExternalFrankaTableEnvironment \
-     franka_table \
-     --object tomato_soup_can
+     -p isaaclab_arena/evaluation/experiment_runner.py \
+     runs.franka_table.environment.type=franka_table \
+     runs.franka_table.environment.object=tomato_soup_can \
+     runs.franka_table.policy.type=zero_action \
+     runs.franka_table.rollout_limit.num_steps=50
 
 For an interactive shell, where ``python`` runs the launcher:
 

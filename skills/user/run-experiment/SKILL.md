@@ -164,8 +164,8 @@ preserved partial artifacts or failures.
 - Use the Environment Runner for interactive inspection without a policy.
 - Use [inspect-sim-visually](../../developer/inspect-sim-visually/SKILL.md) when an agent needs to see a scene or
   running simulation.
-- Use the Policy Runner for external environments or an explicitly requested direct rollout
-  outside an Experiment Definition.
+- Use the Policy Runner for an explicitly requested direct rollout outside an Experiment
+  Definition.
 - Use a separate OSMO submission skill for previews, cluster resources, submission, monitoring, or
   remote result download. An unqualified request to "run" an Experiment means local execution.
 - Use `serve-openpi-policy` automatically when a local OpenPI Experiment needs a compatible server.
