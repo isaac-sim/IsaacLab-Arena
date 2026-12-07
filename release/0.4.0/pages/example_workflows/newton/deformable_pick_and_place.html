@@ -835,6 +835,11 @@ In <code class="docutils literal notranslate"><span class="pre">DeformableCubeNe
 <code class="docutils literal notranslate"><span class="pre">UsdFileCfg</span></code>, set <code class="docutils literal notranslate"><span class="pre">usd_path</span></code> to the generated file’s path, and remove <code class="docutils literal notranslate"><span class="pre">size</span></code> and
 <code class="docutils literal notranslate"><span class="pre">edge_refinement</span></code>, which <code class="docutils literal notranslate"><span class="pre">UsdFileCfg</span></code> does not accept. Record new demonstrations
 using this USD; matching node counts alone do not make earlier procedural recordings compatible.</p>
+<p>Known bug: on the <strong>PhysX</strong> deformable backend, the first Isaac RTX camera frame after
+<code class="docutils literal notranslate"><span class="pre">reset()</span></code> still shows the previous visual mesh even though the physics state has already
+been updated, resulting in an incorrect first frame in recording for every episode.
+See <a class="reference external" href="https://github.com/isaac-sim/IsaacLab/issues/9339">Isaac Lab issue #9339</a>.
+This does not affect Newton.</p>
 </div>
 </section>
 <section id="evaluate-with-openpi">

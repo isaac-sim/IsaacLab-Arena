@@ -807,6 +807,11 @@ different node counts or connectivity. Demonstration datasets include the initia
 state, which can be restored only into the same topology. If deterministic topology is
 required, including for recording and replay, pre-generate a USD containing a
 <code class="docutils literal notranslate"><span class="pre">UsdGeom.TetMesh</span></code> and use that asset instead.</p>
+<p>Known bug: on the <strong>PhysX</strong> deformable backend, the first Isaac RTX camera frame after
+<code class="docutils literal notranslate"><span class="pre">reset()</span></code> still shows the previous visual mesh even though the physics state has already
+been updated, resulting in an incorrect first frame in recording for every episode.
+See <a class="reference external" href="https://github.com/isaac-sim/IsaacLab/issues/9339">Isaac Lab issue #9339</a>.
+This does not affect Newton.</p>
 </div>
 </section>
 <section id="evaluate-with-openpi">

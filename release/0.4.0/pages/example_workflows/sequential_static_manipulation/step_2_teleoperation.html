@@ -766,6 +766,13 @@ Without doing this, nearby objects will occlude the window, making it harder to 
 <li><p>On task completion the environment will automatically reset.</p></li>
 <li><p>You’ll need to repeat task completion <code class="docutils literal notranslate"><span class="pre">num_demos</span></code> times (set to 10 above).</p></li>
 </ol>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><code class="docutils literal notranslate"><span class="pre">record_demos.py</span></code> only auto-resets on task termination: task success, or failure when the object is
+dropped below the table. It disables the task timeout, so it does <strong>not</strong> reset if the scene becomes hard to
+continue, for example, the bottle slides to an unreachable spot on the table, or the refrigerator door
+opens fully and is unreachable by the robot. Press <strong>Reset</strong> on the XR control panel in those cases.</p>
+</div>
 <p>The script will automatically save successful demonstrations to an HDF5 file
 at <code class="docutils literal notranslate"><span class="pre">$DATASET_DIR/ranch_bottle_into_fridge_recorded.hdf5</span></code>.</p>
 <div class="admonition hint">
