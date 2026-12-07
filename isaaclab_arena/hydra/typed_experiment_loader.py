@@ -157,6 +157,7 @@ def _build_environment_cfg(
     When environment.type names a graph-spec YAML file it is built on the temporary
     argparse compatibility path; otherwise the type selects a registered typed config.
     """
+    from isaaclab_arena.assets.registries import PLUGIN_REGISTRATION_HINT
     from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg
 
     environment_type = environment_values["type"]
@@ -168,7 +169,7 @@ def _build_environment_cfg(
     available_types = ", ".join(sorted(environment_cfg_types)) or "(none)"
     assert (
         environment_type in environment_cfg_types
-    ), f"unknown environment type '{environment_type}'. Available types: {available_types}"
+    ), f"unknown environment type '{environment_type}'. Available types: {available_types}. {PLUGIN_REGISTRATION_HINT}"
     return _build_cfg_from_values(
         config_store,
         hydra_environment_config_name,

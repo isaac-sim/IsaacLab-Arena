@@ -387,6 +387,12 @@ def ensure_assets_registered():
 ARENA_PLUGIN_ENTRY_POINT_GROUP = "isaaclab_arena.plugins"
 """Entry-point group through which an installed package registers its own Arena components."""
 
+PLUGIN_REGISTRATION_HINT = (
+    "Check the spelling. For a component from an external package, install that package with an"
+    f" {ARENA_PLUGIN_ENTRY_POINT_GROUP} entry point for its registration module."
+)
+"""Hint for an error that names an unregistered component, such as an asset, task, relation, or environment."""
+
 
 def _load_arena_plugins() -> None:
     """Import the module of every installed ``isaaclab_arena.plugins`` entry point, in name order.
