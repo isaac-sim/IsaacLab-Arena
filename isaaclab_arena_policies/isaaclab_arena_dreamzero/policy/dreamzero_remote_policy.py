@@ -246,17 +246,11 @@ class DreamZeroRemotePolicy(PolicyBase[DreamZeroRemotePolicyConfig]):
         # Envs that finished their last episode get no more chunks. The env holds their robots and discards
         # their actions, so their rows repeat the last action the env processed.
         idle_ids = set(idle_env_ids(env))
-        last_actions = env.unwrapped.action_manager.action.cpu().numpy() if idle_ids else None
+        last_actions = None
         if idle_ids:
-            idle_uuids_to_reset = []
-            for env_id in sorted(idle_ids):
-                self._cached_action_chunks[env_id] = None
-                self._next_chunk_steps[env_id] = 0
-                if self._session_ids[env_id] is not None:
-                    idle_uuids_to_reset.append(self._session_ids[env_id])
-                    self._session_ids[env_id] = None
-            if idle_uuids_to_reset:
-                self._send_reset(idle_uuids_to_reset)
+            last_actions = env.unwrapped.action_manager.action.cpu().numpy()
+            # Drop the idle envs' cached chunks and release their server sessions.
+            self.reset(env_ids=torch.tensor(sorted(idle_ids)))
 
         actions = []
         for env_id in range(num_envs):
