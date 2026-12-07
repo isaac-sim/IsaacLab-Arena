@@ -247,6 +247,15 @@ def test_non_rgb_camera_observations_are_not_recorded(tmp_path):
     assert writers[0].filename.endswith("-exterior_color-episode-0.mp4")
 
 
+def test_env_without_camera_observation_group_is_rejected(tmp_path):
+    """An env with no ``camera_obs`` group, as when its cameras are off, fails with a message naming the setting."""
+    env = _make_env()
+    env.cfg = SimpleNamespace(observations=SimpleNamespace())
+
+    with pytest.raises(AssertionError, match="environment.enable_cameras: true"):
+        CameraObsVideoRecorder(env, video_folder=str(tmp_path))
+
+
 def test_malformed_rgb_observation_is_rejected(tmp_path):
     """An observation configured as RGB must still contain three-channel frames."""
     env = _make_env()

@@ -111,7 +111,7 @@ def add_agentic_env_gen_runner_cli_args(parser: argparse.ArgumentParser) -> None
         "--out_dir",
         type=Path,
         default=DEFAULT_AGENTIC_OUTPUT_DIR,
-        help="Directory for the generated YAML files (default: isaaclab_arena_environments/agent_generated).",
+        help="Directory for the generated YAML files (default: %(default)s).",
     )
     group.add_argument(
         "--enable_simready_search",

@@ -592,6 +592,82 @@ def test_experiment_runner_with_variations(tmp_path):
     run_experiment_runner(temp_config_path)
 
 
+CAMERA_VIDEO_EXPERIMENT_YAML = """
+runs:
+  cameras_unset:
+    environment:
+      type: pick_and_place_maple_table
+    policy:
+      type: zero_action
+  cameras_on:
+    environment:
+      type: pick_and_place_maple_table
+      enable_cameras: true
+    policy:
+      type: zero_action
+  cameras_off:
+    environment:
+      type: pick_and_place_maple_table
+      enable_cameras: false
+    policy:
+      type: zero_action
+"""
+
+
+@pytest.mark.parametrize("cameras_off_override", [[], ["runs.cameras_off.environment.enable_cameras=off"]])
+def test_camera_video_overrides_turn_on_every_runs_cameras(tmp_path, capsys, cameras_off_override):
+    """Camera video turns on the cameras of every Run, also of one that sets enable_cameras to false."""
+    from isaaclab_arena.evaluation import experiment_runner
+    from isaaclab_arena.hydra.typed_experiment_loader import load_arena_experiment_from_yaml
+    from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
+    from isaaclab_arena_environments.pick_and_place_maple_table_environment import PickAndPlaceMapleTableEnvironmentCfg
+
+    experiment_config_path = tmp_path / "experiment.yaml"
+    experiment_config_path.write_text(CAMERA_VIDEO_EXPERIMENT_YAML, encoding="utf-8")
+
+    camera_video_overrides = experiment_runner._camera_video_overrides(experiment_config_path, cameras_off_override)
+    experiment_cfg = load_arena_experiment_from_yaml(
+        experiment_config_path,
+        environment_cfg_types={"pick_and_place_maple_table": PickAndPlaceMapleTableEnvironmentCfg},
+        policy_cfg_type_resolver=lambda name: {"zero_action": ZeroActionPolicyCfg}[name],
+        overrides=[*cameras_off_override, *camera_video_overrides],
+    )
+
+    assert camera_video_overrides == [
+        "runs.cameras_unset.environment.enable_cameras=true",
+        "runs.cameras_off.environment.enable_cameras=true",
+    ]
+    assert all(run_cfg.environment.enable_cameras is True for run_cfg in experiment_cfg.runs.values())
+    assert "turns on the cameras of Runs ['cameras_unset', 'cameras_off']" in capsys.readouterr().out
+
+
+def test_graph_spec_run_spawns_cameras_turned_on_by_an_override(monkeypatch):
+    """An enable_cameras override sets the graph-spec config field, which must reach the environment CLI."""
+    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
+    from isaaclab_arena.evaluation import legacy_graph_environment_cli
+
+    class EnvironmentArgsRead(Exception):
+        pass
+
+    environment_args_read = []
+
+    def read_environment_args(environment_args):
+        environment_args_read.append(environment_args)
+        raise EnvironmentArgsRead
+
+    monkeypatch.setattr(legacy_graph_environment_cli, "legacy_environment_args_to_cli_args", read_environment_args)
+    graph_environment_cfg = legacy_graph_environment_cli.LegacyGraphEnvironmentCfg(
+        enable_cameras=True, env_spec_path="env_graph.yaml", per_run_overrides={}
+    )
+
+    with pytest.raises(EnvironmentArgsRead):
+        legacy_graph_environment_cli.build_arena_builder_from_legacy_graph(
+            graph_environment_cfg, ArenaEnvBuilderCfg(), hydra_overrides=[]
+        )
+
+    assert environment_args_read == [{"environment": "env_graph.yaml", "enable_cameras": True}]
+
+
 @pytest.mark.with_subprocess
 def test_experiment_runner_enable_cameras(tmp_path):
     """Test experiment_runner with enable_cameras set to true."""

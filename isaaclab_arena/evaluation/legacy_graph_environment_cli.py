@@ -60,7 +60,11 @@ def build_arena_builder_from_legacy_graph(
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
 
     assert cfg.env_spec_path.endswith((".yaml", ".yml")), "legacy graph config must select a graph YAML"
-    arena_env_args = legacy_environment_args_to_cli_args({"environment": cfg.env_spec_path, **cfg.per_run_overrides})
+    environment_args = {"environment": cfg.env_spec_path, **cfg.per_run_overrides}
+    # A Hydra override such as runs.<name>.environment.enable_cameras=true sets the field, not per_run_overrides.
+    if cfg.enable_cameras:
+        environment_args["enable_cameras"] = True
+    arena_env_args = legacy_environment_args_to_cli_args(environment_args)
     parser = get_isaaclab_arena_environments_cli_parser()
     args_cli = parser.parse_args(arena_env_args)
     arena_env = arena_env_from_graph_spec(args_cli.env_spec, args_cli)

@@ -184,6 +184,10 @@ and ``osmo.output_url`` with the storage URL where the results are published to 
 If you built your own images, add the ``experiment_runner.image`` and ``policy_servers`` overrides
 from :ref:`osmo-before-you-submit`.
 
+Runs that enable their cameras record one video per camera and episode. Add
+``experiment_runner.record_camera_video=false`` to skip the videos, or ``true`` to record every Run,
+which turns on the cameras of Runs that leave them off and costs GPU time and memory.
+
 The submission script outputs:
 
 .. code-block:: text
@@ -210,6 +214,12 @@ In the OSMO dashboard, you can view the workflow and its runs:
 
 Viewing the Results
 -------------------
+
+If every Run fails, the workflow ends ``FAILED``. If only some Runs fail, it ends ``COMPLETED``. In
+both cases the ``collect-experiment-outputs`` task uploads the Experiment output, and the report lists
+each failed Run with its exit code. To see a Run's error, open the log of its ``experiment-runner-<N>``
+task, where ``<N>`` is the Run's position under ``runs``, counting from 0. That task shows
+``COMPLETED`` even when its Run failed, so that the collect task still runs.
 
 To view the results, we first need to download the results.
 

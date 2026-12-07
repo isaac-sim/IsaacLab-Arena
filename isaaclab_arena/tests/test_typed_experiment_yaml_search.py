@@ -69,6 +69,28 @@ runs:
     assert typed_experiment_requires_cameras(config_path) is False
 
 
+def test_camera_requirement_read_before_startup_applies_shared_overrides(tmp_path):
+    config_path = _write_experiment(
+        tmp_path,
+        """
+shared:
+  environment:
+    type: pick_and_place_maple_table
+    enable_cameras: false
+  policy:
+    type: zero_action
+runs:
+  maple_table: {}
+""",
+    )
+    overrides = ["shared.environment.enable_cameras=true"]
+
+    experiment_cfg = _load_experiment(config_path, overrides=overrides)
+
+    assert experiment_cfg.runs["maple_table"].environment.enable_cameras is True
+    assert typed_experiment_requires_cameras(config_path, overrides) is True
+
+
 def test_shipped_camera_experiment_requires_cameras():
     assert typed_experiment_requires_cameras(CAMERA_SENSITIVITY_EXPERIMENT_PATH) is True
 
