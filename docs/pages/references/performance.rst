@@ -166,21 +166,18 @@ configurations on ``main`` live in ``isaaclab_arena_environments/performance/exp
 VLM agent policies
 ------------------
 
-A :doc:`VLM agent <../quickstart/running_a_real_policy/vlm_agent>` policy asks a hosted
-vision-language model what the robot should do next, and the simulation waits while a request is
-in flight. PerfLab measured this waiting for the goal policy and for the chunk policy with
-``chunk_size: 3``, each with one environment for 10 episodes and with four parallel environments
-for 12 episodes. All four Experiments ran the DROID Rubik's-cube-into-bowl task at the Maple table
-with cameras on and queried ``openai/openai/gpt-6-astra`` on NVIDIA's internal inference endpoint.
+PerfLab measured how long :doc:`VLM agent <../quickstart/running_a_real_policy/vlm_agent>` policies
+wait for their model on the DROID Rubik's-cube-into-bowl task, using ``openai/openai/gpt-6-astra``
+on NVIDIA's internal inference endpoint.
 
-.. list-table:: VLM agent model requests and waiting time
+.. list-table:: VLM agent results per episode
    :header-rows: 1
    :widths: 34 18 22 26
 
    * - Policy and environments
-     - Model requests per episode
+     - Model requests
      - Mean time per request
-     - Time waiting on the model per episode
+     - Time waiting on the model
    * - Goal, 1 environment
      - 14.5
      - 9.9 s
@@ -189,31 +186,19 @@ with cameras on and queried ``openai/openai/gpt-6-astra`` on NVIDIA's internal i
      - 14.7
      - 10.4 s
      - 2.3 min
-   * - Chunk, 1 environment
+   * - Chunk of 3, 1 environment
      - 38.7
      - 13.0 s
      - 8.4 min
-   * - Chunk, 4 environments
+   * - Chunk of 3, 4 environments
      - 44.5
      - 13.3 s
      - 6.7 min
 
-Time waiting on the model is the wall-clock time the Run spent waiting for responses, divided by its
-number of episodes. With four environments some requests run at the same time, so this is less than
-the requests per episode times the time per request. In every Experiment, at least 99.6% of the
-policy's time was spent waiting on the model. The numbers therefore describe the hosted model's
-response time, not Arena or the GPU, and they can change with the endpoint's load.
+At least 99.6% of the policy's time is spent waiting on the model, so these numbers reflect the
+hosted model's response time, not Arena or the GPU. Four parallel environments cut the waiting per
+episode by only about 5% (goal) and 20% (chunk), because each step waits for all of its requests.
 
-With four parallel environments, the waiting time per episode was only about 5% lower with the goal
-policy and 20% lower with the chunk policy. A vectorized step waits until all of its requests have
-returned, and every environment pauses during that wait. Requests from different environments run
-at the same time only when those environments need a new goal or chunk on the same step, and they
-often need them on different steps.
-
-The model requests count every episode, including failed ones, and the times do not include
-simulation. For success rates and for the requests and tokens of successful episodes, see
-:ref:`vlm-agent-strategies`; those numbers come from separate trials on other cube and bowl
-layouts. The benchmark ran on Arena ``main`` between November 17 and December 3, 2026, on one
-NVIDIA RTX PRO 6000 Blackwell Server Edition GPU, with the four
-``vlm_*_benchmark_experiment.yaml`` `VLM benchmark configurations
+Requests include failed episodes; for success rates, see :ref:`vlm-agent-strategies`. Measured on
+Arena ``main`` between November 17 and December 3, 2026, with these `configurations
 <https://github.com/isaac-sim/IsaacLab-Arena/tree/9b9e5b8350e81fecfbad25155f482632c5dfce46/isaaclab_arena_benchmarking/experiment_configs>`_.
