@@ -55,8 +55,9 @@ to ``IsaacLabArenaEnvironment`` as ``episode_recorder_terms``, as :ref:`putting_
    :pyobject: record_object_final_height
 
 Each episode's line in ``franka_table/episode_results_rebuild0.jsonl`` in the
-:ref:`results folder <external-run-results>` holds both values under these names, for example
-``"object_final_height": 0.12, "object_peak_speed": 0.83``.
+:ref:`results folder <external-run-results>` holds both values under these names. In the
+zero-action Run from :ref:`putting_it_all_together`, the tomato soup can stays on the table, and
+the line holds about ``"object_final_height": 0.035, "object_peak_speed": 0.055``.
 
 .. _arena-plugins:
 
