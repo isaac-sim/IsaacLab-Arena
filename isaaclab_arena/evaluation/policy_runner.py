@@ -26,6 +26,7 @@ from isaaclab_arena.video.video_recording import (
     assert_viz_allows_viewport_recording,
     timestamped_run_dir,
     wrap_env_for_video,
+    write_viewport_video,
 )
 from isaaclab_arena.visualization.report import build_report, serve_until_ctrl_c
 from isaaclab_arena_environments.cli import get_arena_builder_from_cli, get_isaaclab_arena_environments_cli_parser
@@ -166,6 +167,8 @@ def main():
         # is not guaranteed, which makes resource cleanup unreliable.
         if policy.is_remote:
             policy.shutdown_remote(kill_server=args_cli.remote_kill_on_exit)
+
+        write_viewport_video(env, video_cfg)
 
         # Close the environment.
         env.close()
