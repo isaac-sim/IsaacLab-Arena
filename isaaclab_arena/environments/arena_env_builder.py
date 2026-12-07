@@ -148,7 +148,8 @@ class ArenaEnvBuilder:
             f" (PolicyBase.default_image_size), but {policy_type.__name__} declares none; select"
             " 'embodiment_default' instead"
         )
-        embodiment.camera_config.fit_resolution(*policy_image_size)
+        scale = self.cfg.camera_resolution_scale
+        embodiment.camera_config.fit_resolution(*(round(side * scale) for side in policy_image_size))
 
     def _apply_camera_renderer(self) -> None:
         """Select the renderer of the embodiment camera rig as ``cfg.camera_renderer`` asks."""

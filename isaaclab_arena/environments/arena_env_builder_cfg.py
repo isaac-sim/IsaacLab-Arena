@@ -62,6 +62,9 @@ class ArenaEnvBuilderCfg:
     ``PolicyBase.default_image_size``.
     """
 
+    camera_resolution_scale: float = 1.0
+    """Multiplier on the policy's image size when ``camera_resolution_mode`` is ``POLICY_DEFAULT``."""
+
     camera_renderer: CameraRenderer = CameraRenderer.ISAAC_RTX
     """Which renderer draws the embodiment cameras.
 
@@ -75,6 +78,7 @@ class ArenaEnvBuilderCfg:
 
     def __post_init__(self) -> None:
         assert self.num_envs > 0, "num_envs must be greater than zero"
+        assert self.camera_resolution_scale > 0, "camera_resolution_scale must be greater than zero"
         if self.presets is not None:
             self.presets = PhysicsBackend(self.presets)
         self.camera_resolution_mode = CameraResolutionMode(self.camera_resolution_mode)
