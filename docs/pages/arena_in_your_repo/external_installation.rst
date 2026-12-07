@@ -72,6 +72,10 @@ Leave out ``--recursive``. Arena's own submodules, ``submodules/IsaacLab`` and
 Only the GR00T policy client (``install_arena.sh --group gr00t-client``) installs from
 ``submodules/Isaac-GR00T``.
 
+Arena keeps its docs images and test data in Git LFS, several hundred megabytes that Arena does not
+need to run. To skip downloading them, put ``GIT_LFS_SKIP_SMUDGE=1`` in front of either command.
+Git then checks out small placeholder files instead.
+
 
 Dockerfile
 ----------
