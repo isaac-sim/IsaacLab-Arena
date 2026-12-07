@@ -69,7 +69,7 @@ register them as entry points in the ``isaaclab_arena.plugins`` group of your pa
 .. code-block:: toml
 
    [project.entry-points."isaaclab_arena.plugins"]
-   my_package_franka_table = "my_package.isaaclab_arena_environments.franka_table_environment"
+   my_package_franka_table = "my_package.franka_table_environment"
 
 Declare the entry points before you install the package with ``install_package.sh``, as shown in
 :doc:`external_installation`. Arena reads plugins from the metadata that the install writes, so
@@ -136,12 +136,12 @@ task. It has no episode recorder terms, because they have no YAML form:
 
 ``cli_override_specs`` declares an ``object`` value that replaces the object's ``registry_name``,
 like the ``object`` field of the Python config. An Experiment selects the YAML by its path, relative
-to the working directory. For a copy at ``my_package/franka_table.yaml``:
+to the working directory. For a copy at ``src/my_package/franka_table.yaml``:
 
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     runs.franka_table_yaml.environment.type=my_package/franka_table.yaml \
+     runs.franka_table_yaml.environment.type=src/my_package/franka_table.yaml \
      runs.franka_table_yaml.environment.object=tomato_soup_can \
      runs.franka_table_yaml.policy.type=zero_action \
      runs.franka_table_yaml.rollout_limit.num_steps=50

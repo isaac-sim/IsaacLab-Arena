@@ -18,16 +18,20 @@ A typical external repository looks like this:
 .. code-block:: text
 
    my_project/
+   ├── pyproject.toml
+   ├── src/
+   │   └── my_package/
+   │       ├── __init__.py
+   │       └── franka_table_environment.py  ← custom environment class
    ├── submodules/
-   │   └── IsaacLab-Arena/          ← unmodified Arena submodule
-   ├── my_package/
-   │   ├── pyproject.toml
-   │   ├── isaaclab_arena_environments/
-   │   │   ├── __init__.py
-   │   │   └── my_environment.py    ← custom environment class
+   │   └── IsaacLab-Arena/                  ← unmodified Arena submodule
    ├── docker/
    │   └── Dockerfile
    └── .gitmodules
+
+Your package's code lives in ``src/my_package/``, so the environment module imports as
+``my_package.franka_table_environment``. setuptools looks for packages only under ``src/``, so
+``submodules/`` and ``docker/`` are not installed with your package.
 
 Add the submodule with:
 
@@ -51,8 +55,9 @@ Start from an image that has Isaac Sim and Isaac Lab, at the Isaac Lab version t
    RUN /opt/arena/docker/external_project/install_arena.sh
 
    # Install your package
-   COPY --chown=isaaclab:isaaclab my_package /workspace/my_package
-   RUN /opt/arena/docker/external_project/install_package.sh --editable /workspace/my_package
+   COPY --chown=isaaclab:isaaclab pyproject.toml /workspace/my_project/pyproject.toml
+   COPY --chown=isaaclab:isaaclab src /workspace/my_project/src
+   RUN /opt/arena/docker/external_project/install_package.sh --editable /workspace/my_project
 
 ``--chown`` gives the files to the image's user, ``isaaclab``, so the installs can write to them. For
 another base image, use the user that ``docker inspect --format '{{.Config.User}}' <image>`` prints.
@@ -87,7 +92,7 @@ zero-action policy:
      --viz none \
      --policy_type zero_action \
      --num_steps 50 \
-     --external_environment_class_path my_package.isaaclab_arena_environments.my_environment.ExternalFrankaTableEnvironment \
+     --external_environment_class_path my_package.franka_table_environment.ExternalFrankaTableEnvironment \
      franka_table \
      --object tomato_soup_can
 
