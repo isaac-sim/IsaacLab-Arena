@@ -161,6 +161,12 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
    required, including for recording and replay, pre-generate a USD containing a
    ``UsdGeom.TetMesh`` and use that asset instead.
 
+   Known bug: on the **PhysX** deformable backend, the first Isaac RTX camera frame after
+   ``reset()`` still shows the previous visual mesh even though the physics state has already
+   been updated, resulting in an incorrect first frame in recording for every episode.
+   See `Isaac Lab issue #9339 <https://github.com/isaac-sim/IsaacLab/issues/9339>`_.
+   This does not affect Newton.
+
 Evaluate with OpenPI
 --------------------
 
