@@ -1330,3 +1330,12 @@ def test_pi0_server_batch_sizes_follow_the_client():
     server_command = _task_file(task.create_task_dict(), "/tmp/entry.sh")["contents"]
     assert "python arena_server/serve_batched_policy.py --port=" in server_command
     assert "--batch-sizes" not in server_command
+
+
+def test_pi0_server_for_a_client_that_does_not_batch_compiles_only_shape_one():
+    """A client without batch_chunk_fetches sends single observations, so its server compiles shape 1 whatever batch_sizes says."""
+    task_cfg = Pi0ServerTask.task_cfg_for_policy(Pi0RemotePolicyCfg(batch_chunk_fetches=False, batch_sizes=[8]))
+    assert task_cfg.batch_sizes == [1]
+    task = Pi0ServerTask(task_cfg, lead=False, task_name="policy-server-0")
+    server_command = _task_file(task.create_task_dict(), "/tmp/entry.sh")["contents"]
+    assert "python arena_server/serve_batched_policy.py --batch-sizes 1 --port=" in server_command

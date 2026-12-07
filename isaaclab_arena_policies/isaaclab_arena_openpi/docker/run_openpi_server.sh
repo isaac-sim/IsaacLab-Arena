@@ -12,7 +12,8 @@
 #   ./run_openpi_server.sh -h                           # help
 #
 # The pinned commit lives in the OPENPI_COMMIT file next to this script. To bump
-# it, edit that file. The same commit is also installed into the arena base
+# it, edit that file and re-check _infer_group in server/serve_batched_policy.py against openpi's
+# Policy.infer, which it copies. The same commit is also installed into the arena base
 # image (see docker/Dockerfile.isaaclab_arena) so the in-container client stays
 # wire-compatible with the server image built here.
 set -euo pipefail
@@ -43,7 +44,7 @@ Options:
                   such as 12GB or 6000MB (read as GiB and MiB). Defaults to 0.5. The rest stays free for
                   a simulation on the same GPU.
   -b <sizes>      Comma-separated batch shapes the model runs at, e.g. 2,8,20 (default: serve_batched_policy.py's
-                  --batch-sizes default, shapes 1 and 8). A batched request is split into groups of the
+                  --batch-sizes default, shape 1). A batched request is split into groups of the
                   largest shape and the rest padded to the smallest shape that holds it. The server compiles
                   every shape before it listens, minutes per shape, and bigger shapes need more GPU memory.
   -h              Show this help and exit.

@@ -96,11 +96,12 @@ class Pi0ServerTask(PolicyServerTask):
     def task_cfg_for_policy(cls, policy_cfg: PolicyCfg) -> Pi0ServerTaskCfg:
         """Derive the server checkpoint from the client policy variant and its batch shapes from ``batch_sizes``.
 
-        The server batches requests whether or not the client sets ``batch_chunk_fetches``; a client that does
-        not batch simply sends one observation per request.
+        A client that does not batch (``batch_chunk_fetches`` false) sends single observations, which the server
+        runs at shape 1, so its server compiles only that shape.
         """
         assert isinstance(policy_cfg, Pi0RemotePolicyCfg)
-        return cls.task_cfg_type.for_policy_variant(policy_cfg.policy_variant, batch_sizes=policy_cfg.batch_sizes)
+        batch_sizes = policy_cfg.batch_sizes if policy_cfg.batch_chunk_fetches else [1]
+        return cls.task_cfg_type.for_policy_variant(policy_cfg.policy_variant, batch_sizes=batch_sizes)
 
     def __init__(
         self,

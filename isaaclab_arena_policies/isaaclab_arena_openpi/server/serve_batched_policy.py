@@ -16,7 +16,7 @@ the form ``{"batch": [obs_0, obs_1, ...]}`` runs the model once for all observat
 discover the batched form.
 
 The JAX model is compiled once per batch shape, which takes minutes, so the server runs the model only at
-the ``--batch-sizes`` shapes (default: shapes 1 and 8; ``--batch-sizes 2 8 20`` compiles three) and
+the ``--batch-sizes`` shapes (default: shape 1; ``--batch-sizes 2 8 20`` compiles three) and
 compiles all of them when it starts, before it accepts connections, unless ``--no-compile-on-start`` is
 given. A request may carry any number of observations: while more remain than the largest shape holds, a
 group of that size runs; the rest is padded to the smallest shape that holds it by repeating its last
@@ -124,7 +124,7 @@ class BatchedPolicy:
     def __init__(self, policy: Any, batch_sizes: Sequence[int]) -> None:
         import jax
 
-        assert not getattr(policy, "_is_pytorch_model", False), "BatchedPolicy supports JAX openpi policies only"
+        assert not policy._is_pytorch_model, "BatchedPolicy supports JAX openpi policies only"
         assert batch_sizes and all(size > 0 for size in batch_sizes), f"batch sizes must be positive: {batch_sizes}"
         self._policy = policy
         self._batch_sizes: list[int] = sorted(set(batch_sizes))
@@ -182,6 +182,8 @@ class BatchedPolicy:
 
     def _infer_group(self, observations: list[dict[str, Any]], batch_size: int) -> tuple[list[dict[str, Any]], float]:
         """Run one model call of shape ``batch_size`` on ``observations``, padded with their last entry."""
+        # NOTE: This is a batched copy of openpi's Policy.infer and uses its private members. Re-check it
+        # against Policy.infer when OPENPI_COMMIT changes.
         jax, jnp = self._jax, self._jax.numpy
         policy = self._policy
         from openpi.models import model as _model
@@ -199,6 +201,7 @@ class BatchedPolicy:
             "state": inputs["state"],
             "actions": policy._sample_actions(sample_rng, observation, **policy._sample_kwargs),
         }
+        jax.block_until_ready(batched_outputs["actions"])
         model_ms = (time.monotonic() - start_time) * 1000
 
         per_sample = unstack_samples(batched_outputs, len(transformed), lambda leaf, i: np.asarray(leaf[i, ...]))
@@ -242,7 +245,7 @@ def main() -> None:
     class Args(serve_policy.Args):
         """serve_policy.py arguments plus the batch shapes."""
 
-        batch_sizes: tuple[int, ...] = (1, 8)
+        batch_sizes: tuple[int, ...] = (1,)
         """Batch shapes the model runs at, for example ``--batch-sizes 2 8 20``. A request of any size is split
         into groups of the largest shape, with the rest padded to the smallest shape that holds it. Each shape
         compiles once, which takes minutes."""
