@@ -373,7 +373,8 @@ the prompts above.
             consecutive_success_steps: 15
             minimum_contained_fraction: 1.0
             episode_length_s: 45.0
-        minimum_successful_subtasks: 1
+        params:
+          minimum_successful_subtasks: 1
       cli_override_specs:
       - arg: robot_control
         target_node_id: droid

@@ -43,7 +43,7 @@ def _render_tasks_table(spec: ArenaEnvGraphSpec) -> None:
         "#": "root",
         "kind": str(spec.task.composition),
         "description": spec.task.description,
-        "params": "(composite root)",
+        "params": yaml.safe_dump(spec.task.params, sort_keys=False).rstrip() if spec.task.params else "(empty)",
     }]
     for index, task in enumerate(spec.task.subtasks):
         params_str = yaml.safe_dump(task.params, sort_keys=False).rstrip() if task.params else "(empty)"

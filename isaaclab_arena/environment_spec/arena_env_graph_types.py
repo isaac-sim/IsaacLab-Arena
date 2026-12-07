@@ -11,7 +11,7 @@ from enum import Enum
 from numbers import Real
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.registries import AssetRegistry, ObjectRelationLibraryRegistry, TaskRegistry
@@ -223,6 +223,8 @@ class TaskCompositionType(str, Enum):
 class CompositeTaskSpec(BaseModel):
     """Root task node for an environment graph."""
 
+    model_config = ConfigDict(extra="forbid")
+
     composition: TaskCompositionType = Field(
         description="How the subtasks combine: " + ", ".join([f"'{e.value}'" for e in TaskCompositionType])
     )
@@ -234,11 +236,14 @@ class CompositeTaskSpec(BaseModel):
         default_factory=list,
         description="Atomic registered tasks that compose this root task.",
     )
-    minimum_successful_subtasks: int | None = Field(
-        default=None,
-        ge=1,
-        strict=True,
-        description="Required successful parallel subtasks; omitted means all subtasks.",
+    params: dict[str, Any] = Field(
+        default_factory=dict,
+        description=(
+            "Additional CompositeTaskBase constructor kwargs for parallel or sequential composition. "
+            "For atomic composition, put constructor kwargs in the single subtask's params instead. "
+            "The description, subtasks, and composition fields supply task_description, subtasks, "
+            "and subtasks_are_sequential; these kwargs cannot be overridden here."
+        ),
     )
 
     @model_validator(mode="after")
@@ -248,18 +253,17 @@ class CompositeTaskSpec(BaseModel):
                 f"composition 'atomic' requires exactly one atomic task, got {len(self.subtasks)}."
                 " Use parallel (order does not matter) or sequential (ordered) as composition instead."
             )
+            assert not self.params, "Atomic task constructor arguments belong in subtasks[0].params."
         else:
             assert len(self.subtasks) >= 2, (
                 f"composition '{self.composition.value}' requires at least two atomic tasks, got {len(self.subtasks)}."
                 " Use atomic as composition instead."
             )
-        if self.minimum_successful_subtasks is not None:
-            assert (
-                self.composition is TaskCompositionType.PARALLEL
-            ), "minimum_successful_subtasks requires parallel composition."
-            assert self.minimum_successful_subtasks <= len(
-                self.subtasks
-            ), "minimum_successful_subtasks cannot exceed the number of subtasks."
+        reserved_params = {"subtasks", "task_description", "subtasks_are_sequential"}
+        assert not reserved_params.intersection(self.params), (
+            "Use the root subtasks, description, and composition fields instead of overriding "
+            "subtasks, task_description, or subtasks_are_sequential in params."
+        )
         return self
 
 

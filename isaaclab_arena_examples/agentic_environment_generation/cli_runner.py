@@ -297,6 +297,8 @@ def print_env_graph(spec: ArenaEnvGraphSpec) -> None:
 
     print(f"\ntask: composition={spec.task.composition}")
     print(f"  description: {spec.task.description}")
+    if spec.task.params:
+        print(f"  params: {spec.task.params}")
     for i, task in enumerate(spec.task.subtasks):
         print(f"  [{i}] kind={task.kind}")
         print(f"    params: {task.params}")

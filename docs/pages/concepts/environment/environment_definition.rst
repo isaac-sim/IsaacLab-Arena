@@ -233,8 +233,8 @@ calls on a live instance have no YAML form:
 Only in YAML
 ~~~~~~~~~~~~
 
-**Load-time validation.** The spec is Pydantic. Registry names, node ids,
-relation arity, task params, and check subsets fail when the file loads — before
+**Load-time validation.** The spec is Pydantic. Invalid registry names, node ids,
+relation arity, task structure, and check subsets fail when the file loads — before
 Isaac Sim starts. Python has no equivalent; the same mistakes show up later as an
 ``AttributeError`` or a broken scene:
 
@@ -243,6 +243,12 @@ Isaac Sim starts. Python has no equivalent; the same mistakes show up later as a
    AssertionError: Unknown asset registry_name 'rubiks_cube_hot3d'
    AssertionError: Relation kind 'is_anchor' must not define relation.reference
    AssertionError: composition 'atomic' requires exactly one atomic task
+
+Constructor arguments in a parallel or sequential task's ``task.params`` are
+forwarded to ``CompositeTaskBase`` and validated when the task is built. Atomic
+task constructor arguments belong in ``task.subtasks[0].params`` and are likewise
+checked by that task's constructor. See :doc:`../task/concept_composite_tasks_design`
+for composite parameter examples.
 
 **Automatic default lighting.** No ``light``-tagged asset and no light in the
 background USD? The loader adds a dome light and a directional light (off until a
