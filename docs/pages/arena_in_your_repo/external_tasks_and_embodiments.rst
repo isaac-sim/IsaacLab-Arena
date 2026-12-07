@@ -136,13 +136,15 @@ task. It has no episode recorder terms, because they have no YAML form:
    :start-at: env_name:
 
 ``cli_override_specs`` declares an ``object`` value that replaces the object's ``registry_name``,
-like the ``object`` field of the Python config. An Experiment selects the YAML by its path, relative
-to the working directory. For a copy at ``src/my_package/franka_table.yaml``:
+like the ``object`` field of the Python config. To run the YAML, copy it to
+``src/my_package/franka_table.yaml`` before you build the image. An Experiment selects the YAML by
+its path. Give the full path in the image, because a relative path starts from the working
+directory, ``/opt/arena``:
 
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     runs.franka_table_yaml.environment.type=src/my_package/franka_table.yaml \
+     runs.franka_table_yaml.environment.type=/workspace/my_project/src/my_package/franka_table.yaml \
      runs.franka_table_yaml.environment.object=tomato_soup_can \
      runs.franka_table_yaml.policy.type=zero_action \
      runs.franka_table_yaml.rollout_limit.num_steps=50

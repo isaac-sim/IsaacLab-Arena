@@ -88,6 +88,12 @@ the OpenPI policy client, and ``--extra dev`` adds Arena's development tools.
 Install your package with ``install_package.sh`` rather than ``uv pip install``. A plain install
 ignores the versions Arena pins and can break Arena's scripts.
 
+The image holds a copy of ``src/``, so rebuild it after you change your code or YAML files. To try
+changes without a rebuild, mount your ``src/`` over the copy: add
+``-v "$PWD/src:/workspace/my_project/src"`` to ``docker run``, started from the root of your
+repository. Because of ``--editable``, Python then imports your package from the mounted folder.
+Changes to ``pyproject.toml``, such as new entry points, still need a rebuild.
+
 
 Build and Run
 -------------
