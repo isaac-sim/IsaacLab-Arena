@@ -152,6 +152,13 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
 .. note::
 
+   On the **PhysX** deformable backend, the first Isaac RTX camera frame after
+   ``reset()`` can still show the previous visual mesh even though the nodal state has already
+   been updated; one physics step clears it. This does not affect Newton on the same camera path.
+   See `Isaac Lab issue #9339 <https://github.com/isaac-sim/IsaacLab/issues/9339>`_.
+
+.. note::
+
    The cube in this example uses ``MeshCuboidCfg``, which initially authors only a triangle
    surface mesh. A volume deformable also needs a tetrahedral simulation mesh, so Isaac Lab
    calls fTetWild during scene creation when it cannot find an existing ``UsdGeom.TetMesh``.
