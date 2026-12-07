@@ -4,6 +4,8 @@ Installation
 This page describes how to install Isaac Lab Arena, either natively with ``uv``
 or from source inside a Docker container.
 
+.. _supported-systems:
+
 Supported Systems
 -----------------
 

@@ -60,12 +60,25 @@ Add Arena as a submodule. ``-b`` selects the Arena branch that matches these doc
 
 :isaaclab_arena_git_submodule_add_code_block:
 
+Anyone who clones your repository gets an empty ``submodules/IsaacLab-Arena`` folder. To fill it,
+they run:
+
+.. code-block:: bash
+
+   git submodule update --init submodules/IsaacLab-Arena
+
+Leave out ``--recursive``. Arena's own submodules, ``submodules/IsaacLab`` and
+``submodules/Isaac-GR00T``, can stay empty, because the Docker image below already has Isaac Lab.
+Only the GR00T policy client (``install_arena.sh --group gr00t-client``) installs from
+``submodules/Isaac-GR00T``.
+
 
 Dockerfile
 ----------
 
 Start from an image that has Isaac Sim and Isaac Lab, at the Isaac Lab version that Arena pins in
-``submodules/IsaacLab``. Then install Arena and your package with the scripts that Arena ships:
+``submodules/IsaacLab``, as listed under :ref:`Supported Systems <supported-systems>`. Then install
+Arena and your package with the scripts that Arena ships:
 
 .. code-block:: dockerfile
 
