@@ -173,7 +173,7 @@ check passes trivially. Grasp offset and IK tolerances are configurable; see
 
    .. code-block:: bash
 
-      CUDA_VISIBLE_DEVICES=2 python isaaclab_arena/evaluation/policy_runner.py --device cuda:0 ...
+      CUDA_VISIBLE_DEVICES=2 python isaaclab_arena/evaluation/experiment_runner.py --device cuda:0 ...
 
 .. figure:: ../../../images/reachability_rerun_viz.gif
    :width: 100%
