@@ -104,8 +104,10 @@ zero-action policy, with your package installed as an :ref:`Arena plugin <arena-
 
 .. code-block:: bash
 
+   mkdir -p outputs
    docker run --rm --gpus all -e ACCEPT_EULA=Y \
      --workdir /opt/arena \
+     -v "$PWD/outputs:/opt/arena/outputs" \
      --entrypoint /workspace/isaaclab/isaaclab.sh \
      my_project \
      -p isaaclab_arena/evaluation/experiment_runner.py \
@@ -114,11 +116,26 @@ zero-action policy, with your package installed as an :ref:`Arena plugin <arena-
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50
 
+.. _external-run-results:
+
+The Experiment Runner writes its results to a new folder, ``outputs/<date>_<time>/``, in the
+working directory: ``arena_experiment_result.json``, the HTML report ``index.html``, and
+``franka_table/episode_results_rebuild0.jsonl`` with one line per episode. ``--rm`` deletes the
+container when it exits, and ``-v`` keeps the results in ``outputs/`` of your repository.
+
+The image's user, ``isaaclab`` with user ID 1000, must be able to write to ``outputs/``. Create the
+folder before the run, because a folder that Docker creates belongs to root. If your own user ID
+(``id -u``) is not 1000, also run ``chmod a+w outputs``.
+
 For an interactive shell, where ``python`` runs the launcher:
 
 .. code-block:: bash
 
-   docker run --rm -it --gpus all -e ACCEPT_EULA=Y --workdir /opt/arena --entrypoint bash my_project
+   docker run --rm -it --gpus all -e ACCEPT_EULA=Y \
+     --workdir /opt/arena \
+     -v "$PWD/outputs:/opt/arena/outputs" \
+     --entrypoint bash \
+     my_project
 
 .. TODO(cvolk, 2026-12-08): Mount src/ in the docker run commands, or declare the mounts once in a
    compose.yaml, so that changes to code and YAML files need no rebuild. Only changes to
