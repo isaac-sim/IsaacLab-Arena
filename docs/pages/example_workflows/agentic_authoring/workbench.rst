@@ -148,17 +148,13 @@ Next, simplify the scene to a single screwdriver and evaluate a VLM policy:
    :caption: Follow-up prompt in the host Codex session
 
    Simplify the scene to contain only one screwdriver. Require placing it fully
-   inside the open blue drawer, then closing the drawer, as a sequential composite.
+   inside the open blue drawer, then closing the drawer.
+   Save the updated environment as isaaclab_arena_environments/workbench_cleanup/workbench_cleanup_one_tool.yaml.
    Evaluate VLMGoalPolicy with GPT-6 Astra for 8 episodes using 8 parallel environments.
-   Add to the policy prompt: grasp the thick brown handle, NOT the thin metal shaft.
-   Provide object poses for the screwdriver, moving drawer body, and tabletop.
+   Use isaaclab_arena_environments/workbench_cleanup/prompts/screwdriver_in_drawer_then_close.txt as the policy prompt.
    Record camera videos and report placement, drawer closure, and full-task success.
 
-Save the following generated environment as
-``isaaclab_arena_environments/workbench_cleanup/tools_in_drawer/task.yaml``.
-The drawer starts fully open. Each placement must remain fully contained, touching
-the drawer and settled for 15 consecutive steps; success also requires closing
-the drawer while the placement condition still holds.
+In our run, Astra generated the following environment and experiment:
 
 .. dropdown:: Single-screwdriver environment
    :animate: fade-in
@@ -288,13 +284,6 @@ the drawer while the placement condition still holds.
       - arg: robot_control
         target_node_id: droid
 
-Save this Experiment as
-``isaaclab_arena_environments/workbench_cleanup/tools_in_drawer/vlm_experiment.yaml``.
-This example uses the NVIDIA internal endpoint and requires ``NV_API_KEY``.
-See :doc:`VLM Agent <../../quickstart/running_a_real_policy/vlm_agent>` for endpoint
-access and model selection. Images are rendered at the embodiment's camera resolution
-and resized to a maximum dimension of 384 pixels before VLM inference.
-
 .. dropdown:: VLM Experiment
    :animate: fade-in
 
@@ -303,7 +292,7 @@ and resized to a maximum dimension of 384 pixels before VLM inference.
       runs:
         tools_in_drawer:
           environment:
-            type: isaaclab_arena_environments/workbench_cleanup/tools_in_drawer/task.yaml
+            type: isaaclab_arena_environments/workbench_cleanup/workbench_cleanup_one_tool.yaml
             enable_cameras: true
             robot_control: droid_abs_ik
           environment_builder:
@@ -334,55 +323,15 @@ and resized to a maximum dimension of 384 pixels before VLM inference.
           rollout_limit:
             num_episodes: 8
 
-The policy loads the checked-in instructions from
-``isaaclab_arena_environments/workbench_cleanup/prompts/screwdriver_in_drawer_then_close.txt``.
-The observation provides object-reference poses in the robot frame; the VLM generates
-absolute gripper ``base_link`` goals, including the fingertip offset. The drawer's
-reference pose is not a ready-made grasp or closure goal.
+See :doc:`VLM Agent <../../quickstart/running_a_real_policy/vlm_agent>` for VLM policy endpoint
+access and model selection.
 
-.. dropdown:: Handle grasp and drawer closure prompt
-   :animate: fade-in
-
-   .. literalinclude:: ../../../../isaaclab_arena_environments/workbench_cleanup/prompts/screwdriver_in_drawer_then_close.txt
-      :language: text
-
-Run from the repository root in the native Arena environment:
-
-.. code-block:: bash
-
-   env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y .venv/bin/python \
-     isaaclab_arena/evaluation/experiment_runner.py \
-     --experiment_config isaaclab_arena_environments/workbench_cleanup/tools_in_drawer/vlm_experiment.yaml \
-     --viz none --device cuda:0 --record_camera_video \
-     --output_base_dir outputs/workbench_screwdriver_vlm
-
-Our eight-environment diagnostic run was **stopped after the first two successful
-episodes**, with six episodes still unfinished. Both completed episodes placed the
-screwdriver and closed the drawer. Their completion times were:
-
-.. list-table:: First two successful episodes
-   :header-rows: 1
-
-   * - Environment
-     - Simulated episode duration
-     - Wall time since rollout start
-   * - 6
-     - 12.33 seconds
-     - 9.6 minutes
-   * - 0
-     - 20.2 seconds
-     - 21.8 minutes
-
-Both episodes started together; the wall times include VLM inference and concurrent
-simulation of all eight environments, but exclude about one minute of startup.
-These are partial-run results, not a completed eight-episode success-rate estimate.
-Inference used GPT-6 Astra with camera images and exact object poses; these results
-are not a comparison against OpenPI under identical observations.
+Our eight-environment run reports first successful episode at 9.6 minutes and the second successful episode at 21.8 minutes.
+We stopped the run with two completed successes and six episodes still unfinished.
+Full run might take over 1 hour depending on the VLM inference API response time.
 
 .. figure:: ../../../images/workbench_cleanup_assets/screwdriver_close_drawer_vlm_success.gif
    :width: 100%
    :alt: External, second external, and wrist views of the VLM placing the screwdriver and closing the drawer
 
-   Successful VLM rollout from an earlier four-environment run with the same prompt,
-   at normal speed: external, second external, and wrist cameras from left to right.
-   Both placement and drawer closure succeed.
+   Successful VLM rollout of the single-screwdriver environment. Both placement and drawer closure succeed.
