@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # 20 single-subtask robolab tasks, each run with the OpenPI (pi0) policy
-# (20 runs, 100 parallel environments each).
+# (20 runs, 20 parallel environments each).
 # Values under shared are used by every Run below.
 # A Run only needs to list what is different; its values override the shared ones.
 # To change a shared value for every Run on the command line:
@@ -14,8 +14,7 @@ shared:
   environment:
     enable_cameras: true
   environment_builder:
-    camera_resolution_mode: POLICY_DEFAULT
-    num_envs: 100
+    num_envs: 20
   rollout_limit:
     num_episodes: 100
   variations:
@@ -38,7 +37,6 @@ runs:
       remote_host: 127.0.0.1
       remote_port: 8000
       openpi_embodiment_adapter: droid
-      batch_sizes: [8]
 
   banana_on_plate_pi0:
     environment:
