@@ -33,8 +33,7 @@ robot state, and **privileged simulator object poses**. All five experiments
 use the standard policy. Selected articulation joint positions are supplied
 through ``joint_positions``; the toolcase and full cleanup additionally use
 ``contact_points`` to report the lid's live contact point, surface normal, and
-closing tangent. These points are configured in the experiment YAML; see
-:ref:`vlm-contact-point-observations` for the reusable observation format.
+closing tangent. These points are configured in the experiment YAML.
 
 Task Catalog
 ------------

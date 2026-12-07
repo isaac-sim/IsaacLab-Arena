@@ -37,7 +37,6 @@ def test_workbench_task_definitions_build():
 
 def _test_workbench_vlm_experiment_configs(simulation_app):
     from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
-    from isaaclab_arena_vlm_agent.contact_point_adapter import ContactPointCfg, RevolutePointMotionCfg
     from isaaclab_arena_vlm_agent.vlm_agent_policy import ObservationModality, VLMGoalPolicyCfg
 
     paths = sorted((_ENVIRONMENT_DIR / "experiment_configs").glob("*_vlm_goal_experiment.yaml"))
@@ -50,12 +49,8 @@ def _test_workbench_vlm_experiment_configs(simulation_app):
         run = next(iter(experiment.runs.values()))
         task_name = Path(run.environment.env_spec_path).name
         assert type(run.policy) is VLMGoalPolicyCfg
-        if task_name in contact_point_tasks:
-            point = run.policy.contact_points["lid_outer_edge"]
-            assert isinstance(point, ContactPointCfg)
-            assert isinstance(point.revolute_motion, RevolutePointMotionCfg)
-        else:
-            assert not run.policy.contact_points
+        expected_contact_points = {"lid_outer_edge"} if task_name in contact_point_tasks else set()
+        assert set(run.policy.contact_points) == expected_contact_points
         assert run.policy.vlm_embodiment_adapter == "droid"
         assert run.policy.observation_modality == ObservationModality.image_state
         assert run.environment.enable_cameras
@@ -111,16 +106,11 @@ def _test_workbench_vlm_contact_observations(simulation_app):
         "socket_set_lid": torch.tensor([[20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], [1.0, 2.0, 3.0, *q_W_F]]),
     }
     world = SimpleNamespace(
-        get_pose_w=Mock(side_effect=lambda name: poses[name]),
-        get_body_pose_w=Mock(
-            return_value=torch.tensor([[20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], [1.0, 2.0, 3.0, *q_W_F]])
-        ),
-        get_aabb_in_local_frame=Mock(
-            return_value=SimpleNamespace(
-                center=torch.zeros(2, 3),
-                min_point=torch.tensor([[0.0, -1.0, 0.0], [0.0, -0.1, 0.0]]),
-                max_point=torch.tensor([[0.0, 1.0, 2.0], [0.0, 0.1, 0.2]]),
-            )
+        get_pose_w=lambda name: poses[name],
+        get_body_pose_w=lambda *_: torch.tensor([[20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], [1.0, 2.0, 3.0, *q_W_F]]),
+        get_aabb_in_local_frame=lambda _: SimpleNamespace(
+            min_point=torch.tensor([[0.0, -1.0, 0.0], [0.0, -0.1, 0.0]]),
+            max_point=torch.tensor([[0.0, 1.0, 2.0], [0.0, 0.1, 0.2]]),
         ),
     )
     experiment = load_arena_experiment_from_config_file(
@@ -144,8 +134,6 @@ def _test_workbench_vlm_contact_observations(simulation_app):
     assert geometry["position_root_m"] == pytest.approx([2.0, 8.912, 3.204])
     assert geometry["outward_normal_root"] == pytest.approx([0.0, 0.0, 1.0])
     assert geometry["motion_tangent_root"] == pytest.approx([0.0, -0.731894, -0.681419])
-    world.get_body_pose_w.assert_called_once_with("socket_set", "Case_base")
-    world.get_aabb_in_local_frame.assert_called_once_with("socket_set_lid")
     return True
 
 

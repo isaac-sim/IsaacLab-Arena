@@ -75,14 +75,8 @@ object physics and checks for task success without invoking a robot policy.
    :playsinline:
    :caption: Complete all four workbench cleanup subtasks.
 
-Evaluate a Policy
-~~~~~~~~~~~~~~~~~
-
-Existing policies have low success rates on the full cleanup task above.
-Here we evaluate individual subtasks with DROID and a VLM policy.
-
 See the :doc:`Workbench Cleanup Catalog <../workbench_catalog>` for VLM policy
-setup, run commands, privileged observation details, and recorded subtask results.
+evaluation results.
 
 Step 2: Authoring a New Workbench Environment
 ---------------------------------------------

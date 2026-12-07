@@ -38,7 +38,7 @@ class RevolutePointMotionCfg:
     def __post_init__(self):
         assert self.scene_key, "Set the pivot scene_key"
         _finite_vector3(self.pivot_B_m)
-        _unit_vector(_finite_vector3(self.axis_B))
+        _unit_vector(self.axis_B)
         assert self.direction in (-1, 1), "direction must be -1 or 1"
 
 
@@ -68,7 +68,7 @@ class ContactPointCfg:
             fraction = _finite_vector3(self.aabb_fraction)
             assert np.all((fraction >= 0) & (fraction <= 1)), "aabb_fraction must lie within [0, 1]"
         if self.normal_O is not None:
-            _unit_vector(_finite_vector3(self.normal_O))
+            _unit_vector(self.normal_O)
 
 
 class ContactPointObservationAdapter(VLMObservationAdapter):
@@ -95,13 +95,15 @@ class ContactPointObservationAdapter(VLMObservationAdapter):
         images, prompt_values = self.observation_adapter.extract_vlm_input_from_observation(env, observation, env_id)
         base = env.unwrapped
         roots = read_robot_root_poses_w(base, env_id)
+        root_frames = {
+            asset_name: (T_W_R[:3], Rotation.from_quat(T_W_R[3:]).inv()) for asset_name, T_W_R in roots.items()
+        }
         points = {}
         for name, cfg in self.contact_points.items():
             t_W_point, vectors_W = _point_geometry_w(base.arena_world, cfg, env_id)
             points_in_roots = {}
-            for asset_name, T_W_R in roots.items():
-                rotation_R_W = Rotation.from_quat(T_W_R[3:]).inv()
-                geometry = {"position_root_m": rotation_R_W.apply(t_W_point - T_W_R[:3]).tolist()}
+            for asset_name, (t_W_R, rotation_R_W) in root_frames.items():
+                geometry = {"position_root_m": rotation_R_W.apply(t_W_point - t_W_R).tolist()}
                 for vector_name, vector_W in vectors_W.items():
                     geometry[f"{vector_name}_root"] = rotation_R_W.apply(vector_W).tolist()
                 points_in_roots[asset_name] = geometry
@@ -123,18 +125,22 @@ def _point_geometry_w(world, cfg: ContactPointCfg, env_id: int) -> tuple[np.ndar
     t_W_point = T_W_O[:3] + rotation_W_O.apply(t_O_point)
     vectors_W = {}
     if cfg.normal_O is not None:
-        vectors_W["outward_normal"] = rotation_W_O.apply(_unit_vector(np.asarray(cfg.normal_O)))
+        vectors_W["outward_normal"] = rotation_W_O.apply(_unit_vector(cfg.normal_O))
     if cfg.revolute_motion is not None:
         motion = cfg.revolute_motion
-        poses_W_B = (
-            world.get_pose_w(motion.scene_key)
-            if motion.body_name is None
-            else world.get_body_pose_w(motion.scene_key, motion.body_name)
+        T_W_B = (
+            (
+                world.get_pose_w(motion.scene_key)
+                if motion.body_name is None
+                else world.get_body_pose_w(motion.scene_key, motion.body_name)
+            )[env_id]
+            .detach()
+            .cpu()
+            .numpy()
         )
-        T_W_B = poses_W_B[env_id].detach().cpu().numpy()
         rotation_W_B = Rotation.from_quat(T_W_B[3:])
         t_W_pivot = T_W_B[:3] + rotation_W_B.apply(motion.pivot_B_m)
-        axis_W = rotation_W_B.apply(_unit_vector(np.asarray(motion.axis_B)))
+        axis_W = rotation_W_B.apply(_unit_vector(motion.axis_B))
         tangent_W = motion.direction * np.cross(axis_W, t_W_point - t_W_pivot)
         vectors_W["motion_tangent"] = _unit_vector(tangent_W)
     return t_W_point, vectors_W
@@ -147,8 +153,9 @@ def _finite_vector3(value) -> np.ndarray:
     return vector
 
 
-def _unit_vector(vector: np.ndarray) -> np.ndarray:
+def _unit_vector(value) -> np.ndarray:
     """Return the direction of a finite, nonzero vector."""
+    vector = _finite_vector3(value)
     length = np.linalg.norm(vector)
-    assert np.isfinite(length) and length > 1e-9, "Expected a nonzero direction vector"
+    assert length > 1e-9, "Expected a nonzero direction vector"
     return vector / length

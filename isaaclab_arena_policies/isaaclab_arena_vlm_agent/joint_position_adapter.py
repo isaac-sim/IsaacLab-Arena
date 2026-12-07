@@ -27,7 +27,7 @@ class JointPositionObservationAdapter(VLMObservationAdapter):
         joints = {}
         for scene_key in self.scene_keys:
             assert scene_key in scene.articulations, f"'{scene_key}' must name an articulation"
-            asset = scene[scene_key]
+            asset = scene.articulations[scene_key]
             joints[scene_key] = dict(zip(asset.joint_names, asset.data.joint_pos.torch[env_id].tolist()))
         assert "joint_positions_m_or_rad" not in prompt_values, "joint positions already exist in prompt values"
         return images, {**prompt_values, "joint_positions_m_or_rad": joints}
