@@ -75,13 +75,12 @@ class BaseTask(ABC):
         }
 
     def _get_credentials(self) -> dict[str, dict[str, str]]:
-        """Return OSMO credential mappings for the task."""
-        return {
-            "omni_svc": {
-                "OMNI_PASS": "omni_pass",
-                "OMNI_USER": "omni_user",
-            }
-        }
+        """Return OSMO credential mappings for the task, keyed by credential name.
+
+        Arena's assets load from public S3 without a login, so tasks name no credential by default.
+        OSMO rejects a submission that names a credential the user has not created.
+        """
+        return {}
 
     @staticmethod
     def host_token(task_name: str) -> str:
