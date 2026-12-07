@@ -64,7 +64,8 @@ Registering Your Package as an Arena Plugin
 
 To make your custom components available to every Arena runner and tool, declare the modules that
 register them as entry points in the ``isaaclab_arena.plugins`` group of your package's
-``pyproject.toml``:
+``pyproject.toml``. This is the entry-point table from the
+:ref:`complete pyproject.toml <external-package-pyproject>`:
 
 .. code-block:: toml
 

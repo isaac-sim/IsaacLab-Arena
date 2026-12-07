@@ -30,8 +30,28 @@ A typical external repository looks like this:
    └── .gitmodules
 
 Your package's code lives in ``src/my_package/``, so the environment module imports as
-``my_package.franka_table_environment``. setuptools looks for packages only under ``src/``, so
-``submodules/`` and ``docker/`` are not installed with your package.
+``my_package.franka_table_environment``.
+
+.. _external-package-pyproject:
+
+A minimal ``pyproject.toml`` for this layout:
+
+.. code-block:: toml
+
+   [build-system]
+   requires = ["setuptools>=64"]
+   build-backend = "setuptools.build_meta"
+
+   [project]
+   name = "my_package"
+   version = "0.1.0"
+
+   [project.entry-points."isaaclab_arena.plugins"]
+   my_package_franka_table = "my_package.franka_table_environment"
+
+setuptools looks for packages only under ``src/``, so ``submodules/`` and ``docker/`` are not
+installed with your package. The last table declares the environment module as an
+:ref:`Arena plugin <arena-plugins>`, so that Arena's runners find its environment.
 
 Add the submodule with:
 
