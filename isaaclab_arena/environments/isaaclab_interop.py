@@ -4,11 +4,16 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import argparse
+import importlib.metadata
+import json
+import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 from isaaclab.app import AppLauncher
 
-from isaaclab_arena.assets.registries import EnvironmentRegistry
+from isaaclab_arena.assets.registries import ARENA_PLUGIN_ENTRY_POINT_GROUP, EnvironmentRegistry
 from isaaclab_arena.cli.isaaclab_arena_cli import (
     add_external_environments_cli_args,
     add_isaac_lab_cli_args,
@@ -23,6 +28,7 @@ from isaaclab_arena_environments.cli import (
 )
 
 _LAB_TASK_PLACEHOLDER_KEY = "_arena_lab_task_placeholder"
+_PLUGIN_DISCOVERY_TIMEOUT_SECONDS = 60
 
 
 def register_lab_task_placeholder(environment_name: str) -> None:
@@ -54,9 +60,50 @@ def register_lab_task_placeholder(environment_name: str) -> None:
 
 
 def register_arena_tasks_for_discovery() -> None:
-    """Register Isaac Lab task placeholders for the built-in Arena environments."""
-    for environment_name in EnvironmentRegistry().get_all_keys():
+    """Register Arena task placeholders, discovering plugins only when the selected task needs them."""
+    for environment_name in _get_arena_environment_names():
         register_lab_task_placeholder(environment_name)
+
+
+def _get_arena_environment_names() -> list[str]:
+    """Read task names, inspecting plugins only for unknown tasks or full catalog discovery."""
+    environment_names = EnvironmentRegistry().get_all_keys()
+    if not importlib.metadata.entry_points(group=ARENA_PLUGIN_ENTRY_POINT_GROUP):
+        return environment_names
+
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False, exit_on_error=False)
+    parser.add_argument("--task")
+    try:
+        args, _ = parser.parse_known_args()
+    except argparse.ArgumentError:
+        # Let the Isaac Lab workflow report malformed task arguments.
+        return environment_names
+    if args.task is not None:
+        import gymnasium as gym
+
+        # Lab's top-level CLI discovers plugins before importing its native task registrations.
+        import isaaclab_tasks  # noqa: F401
+
+        task_name = args.task.rsplit(":", 1)[-1]
+        if task_name in gym.registry or task_name in environment_names:
+            return environment_names
+
+    # Plugin catalogs can import standalone USD; keep those imports outside Kit's process.
+    with tempfile.TemporaryDirectory(prefix="arena-task-discovery-") as directory:
+        report_path = Path(directory) / "environments.json"
+        try:
+            subprocess.run(
+                [sys.executable, "-m", "isaaclab_arena.environments.write_arena_environment_names", str(report_path)],
+                check=True,
+                timeout=_PLUGIN_DISCOVERY_TIMEOUT_SECONDS,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(
+                f"Arena plugin discovery timed out after {exc.timeout} seconds while collecting environment names. "
+                "Check installed isaaclab_arena.plugins entry points for imports that stall."
+            ) from exc
+        plugin_environment_names = json.loads(report_path.read_text(encoding="utf-8"))
+        return list(dict.fromkeys([*environment_names, *plugin_environment_names]))
 
 
 def _remove_lab_task_placeholder(environment_name: str) -> None:
