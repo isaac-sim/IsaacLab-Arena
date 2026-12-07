@@ -93,6 +93,10 @@ By default, Arena saves the result as
 ``outputs/YYYY-MM-DD_HH-MM-SS/arena_experiment_result.json`` and prints the exact path. The file
 records the Experiment name, every Run, its status, and its episode results.
 
+If a Run stops with an error, the Experiment stops too, without writing this file. Add
+``--continue_on_error`` to run the remaining Runs and record the failed Run with the status
+``failed``.
+
 When episodes record string or boolean variation values, such as a selected asset, Arena also
 prints a table with one row for each completed Run, variation, and value. Each row shows the
 episode count and success rate across all rebuilds of the Run. Only values that episodes drew get a
