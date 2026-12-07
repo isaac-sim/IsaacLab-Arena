@@ -145,7 +145,7 @@ class ExternalFrankaTableEnvironment(ArenaEnvironmentFactory[ExternalFrankaTable
         from isaaclab_arena.relations.relations import IsAnchor, On
         from isaaclab_arena.scene.scene import Scene
 
-        # Grab some assets from the registry. franka_ik_soft is the custom embodiment above.
+        # Grab some assets from the registry. franka_ik_soft is the custom embodiment defined in this file.
         background = self.asset_registry.get_asset_by_name("maple_table_robolab")()
         light = self.asset_registry.get_asset_by_name("light")()
         pick_up_object = self.asset_registry.get_asset_by_name(cfg.object)()
