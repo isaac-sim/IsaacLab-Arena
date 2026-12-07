@@ -12,6 +12,7 @@ This policy connects to a GR00T policy server (launched via
 from __future__ import annotations
 
 import gymnasium as gym
+import numpy as np
 import torch
 from dataclasses import dataclass
 from enum import Enum
@@ -19,6 +20,7 @@ from typing import Any
 
 from isaaclab_arena.assets.register import register_policy
 from isaaclab_arena.policy.action_scheduling import ActionChunkScheduler, ActionScheduler, SyncedBatchActionScheduler
+from isaaclab_arena.policy.idle_envs import idle_env_ids
 from isaaclab_arena.policy.policy_base import PolicyBase
 from isaaclab_arena_gr00t.policy.config.gr00t_closedloop_policy_config import Gr00tClosedloopPolicyCfg
 from isaaclab_arena_gr00t.policy.embodiment_adapters.gr00t_embodiment_adapter import (
@@ -160,12 +162,25 @@ class Gr00tRemoteClosedloopPolicy(PolicyBase[Gr00tRemoteClosedloopPolicyCfg]):
     def get_action(self, env: gym.Env, observation: dict[str, Any]) -> torch.Tensor:
         assert self._chunking_state is not None, "GR00T remote policy has been closed"
 
-        def fetch_chunk() -> torch.Tensor:
-            return self._get_action_chunk(observation, self.policy_config.pov_cam_name_sim)
+        active_env_mask: torch.Tensor | None = None
+        idle_ids = idle_env_ids(env) if env is not None else []
+        if idle_ids:
+            active_env_mask = torch.ones(self.num_envs, dtype=torch.bool, device=self.device)
+            active_env_mask[idle_ids] = False
+
+        def fetch_chunk(env_ids: torch.Tensor) -> torch.Tensor:
+            return self._get_action_chunk(observation, self.policy_config.pov_cam_name_sim, env_ids=env_ids)
+
+        hold_action: torch.Tensor | None = None
+        if isinstance(self._chunking_state, SyncedBatchActionScheduler):
+            hold_action = self._extract_hold_action(observation)
+        elif idle_ids:
+            hold_action = env.unwrapped.action_manager.action.to(device=self.device, dtype=torch.float)
 
         return self._chunking_state.get_action(
             fetch_chunk,
-            hold_action=self._extract_hold_action(observation),
+            hold_action=hold_action,
+            active_env_mask=active_env_mask,
         )
 
     def _extract_hold_action(self, observation: dict[str, Any]) -> torch.Tensor:
@@ -174,20 +189,34 @@ class Gr00tRemoteClosedloopPolicy(PolicyBase[Gr00tRemoteClosedloopPolicyCfg]):
         return hold_action.to(device=self.device, dtype=torch.float)
 
     def _get_action_chunk(
-        self, observation: dict[str, Any], camera_names: list[str] | str = "robot_head_cam_rgb"
+        self,
+        observation: dict[str, Any],
+        camera_names: list[str] | str = "robot_head_cam_rgb",
+        env_ids: torch.Tensor | None = None,
     ) -> torch.Tensor:
         """Get an action chunk from the remote GR00T server.
 
-        Calls GR00T's PolicyClient to get the action chunk.
+        Calls GR00T's PolicyClient to get the action chunk for ``env_ids`` (or all envs when ``None``).
         """
         if isinstance(camera_names, str):
             camera_names = [camera_names]
 
+        if env_ids is not None:
+            expected_batch_size = int(env_ids.numel())
+            assert expected_batch_size > 0, "env_ids must be non-empty when requesting an action chunk"
+            is_full_identity = expected_batch_size == self.num_envs and torch.equal(
+                env_ids, torch.arange(self.num_envs, device=env_ids.device, dtype=env_ids.dtype)
+            )
+            obs_for_fetch = observation if is_full_identity else _slice_observation(observation, env_ids)
+        else:
+            expected_batch_size = self.num_envs
+            obs_for_fetch = observation
+
         # 1. Reuse the same obs translation as local policy
         assert self.task_description is not None, "Task description is not set"
         assert self._client is not None, "GR00T remote policy has been closed"
-        rgb_list_np = extract_rgb_numpy_from_torch(nested_obs=observation, camera_names=camera_names)
-        state_np = self.embodiment_adapter.extract_state_np(observation)
+        rgb_list_np = extract_rgb_numpy_from_torch(nested_obs=obs_for_fetch, camera_names=camera_names)
+        state_np = self.embodiment_adapter.extract_state_np(obs_for_fetch)
         policy_observations = build_gr00t_policy_observations(
             rgb_list_np=rgb_list_np,
             state_np=state_np,
@@ -202,7 +231,7 @@ class Gr00tRemoteClosedloopPolicy(PolicyBase[Gr00tRemoteClosedloopPolicyCfg]):
         # 3. Action translation from policy output to sim action tensor
         action_tensor = to_tensor(self.embodiment_adapter.build_action_np(robot_action_policy), self.device)
 
-        assert action_tensor.shape[0] == self.num_envs and action_tensor.shape[1] >= self.action_chunk_length
+        assert action_tensor.shape[0] == expected_batch_size and action_tensor.shape[1] >= self.action_chunk_length
         assert action_tensor.shape[2] == self.action_dim, (
             f"{type(self.embodiment_adapter).__name__}.build_action_np returned width {action_tensor.shape[2]},"
             f" expected action_dim {self.action_dim}"
@@ -220,6 +249,7 @@ class Gr00tRemoteClosedloopPolicy(PolicyBase[Gr00tRemoteClosedloopPolicyCfg]):
     def close(self) -> None:
         """Release Arena-side resources for the remote GR00T policy client."""
         client = self._client
+        chunking_state = self._chunking_state
         try:
             if client is not None:
                 socket = getattr(client, "socket", None)
@@ -234,3 +264,25 @@ class Gr00tRemoteClosedloopPolicy(PolicyBase[Gr00tRemoteClosedloopPolicyCfg]):
             self._client = None
             self._chunking_state = None
             self.modality_configs = None
+            if chunking_state is not None and hasattr(chunking_state, "idle_steps"):
+                total_idle_steps = int(chunking_state.idle_steps.sum().item())
+                if total_idle_steps > 0:
+                    print(
+                        f"[{type(self).__name__}] {total_idle_steps} env-steps held without inference after the"
+                        " envs' last episode ended"
+                    )
+
+
+def _slice_observation(observation: dict[str, Any], env_ids: torch.Tensor) -> dict[str, Any]:
+    """Return a shallow view of ``observation`` restricted to ``env_ids`` along dimension 0."""
+    sliced: dict[str, Any] = {}
+    for key, value in observation.items():
+        if isinstance(value, dict):
+            sliced[key] = _slice_observation(value, env_ids)
+        elif isinstance(value, torch.Tensor):
+            sliced[key] = value[env_ids.to(value.device)]
+        elif isinstance(value, np.ndarray):
+            sliced[key] = value[env_ids.cpu().numpy()]
+        else:
+            sliced[key] = value
+    return sliced

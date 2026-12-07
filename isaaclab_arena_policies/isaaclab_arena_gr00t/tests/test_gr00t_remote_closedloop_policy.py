@@ -24,6 +24,7 @@ from __future__ import annotations
 import numpy as np
 import sys
 import torch
+import types
 import yaml
 from pathlib import Path
 from types import ModuleType
@@ -148,8 +149,9 @@ class _FakePolicyClient:
     def get_action(self, observation: dict[str, Any]):
         self.last_observation = observation
         self.get_action_calls += 1
+        batch_size = next(iter(observation["video"].values())).shape[0]
         # Match the real PolicyClient return signature: (action_dict, latency_or_meta).
-        self.last_action_response = self._action_response_factory(NUM_ENVS)
+        self.last_action_response = self._action_response_factory(batch_size)
         return self.last_action_response, None
 
     def reset(self):
@@ -337,6 +339,80 @@ def test_synced_batch_holds_joint_position_for_env_after_partial_reset(
     expected_hold = torch.zeros(EXPECTED_ACTION_DIM)
     expected_hold[:NUM_SIM_JOINTS] = synthetic_observation["policy"]["robot_joint_pos"][1]
     torch.testing.assert_close(action[1], expected_hold)
+
+
+def test_chunk_scheduler_sends_only_reset_env_subset_to_server(droid_observation, fake_client_factory):
+    """After a partial reset, ActionChunkScheduler requests only the reset env's observation from the server."""
+    droid_observation["camera_obs"]["external_camera_rgb"][0] = 11
+    droid_observation["camera_obs"]["external_camera_rgb"][1] = 222
+    clients = fake_client_factory(ping_ok=True, action_response_factory=_make_droid_action_response)
+    policy = _build_policy(DROID_CONFIG_YAML, scheduler="chunk")
+    policy.set_task_description("put the lemon in the bowl")
+
+    # Initial step fetches both envs.
+    policy.get_action(env=None, observation=droid_observation)
+    assert clients[0].get_action_calls == 1
+    assert clients[0].last_observation["state"]["joint_position"].shape[0] == NUM_ENVS
+
+    # Reset env 1 only; next step should send a batch of size 1 containing env 1's state and video.
+    policy.reset(env_ids=torch.tensor([1]))
+    policy.get_action(env=None, observation=droid_observation)
+    assert clients[0].get_action_calls == 2
+    sent = clients[0].last_observation
+    assert sent["state"]["joint_position"].shape == (1, 1, DROID_NUM_ARM_JOINTS)
+    np.testing.assert_array_equal(
+        sent["state"]["joint_position"][0, 0], droid_observation["policy"]["joint_pos"][1].numpy()
+    )
+    assert sent["video"]["exterior_image_1_left"].shape == (1, 1, 180, 320, NUM_CHANNELS)
+    # Center pixel comes from env 1's camera frame (222), not env 0's (11).
+    assert sent["video"]["exterior_image_1_left"][0, 0, 90, 160, 0] == 222
+
+
+@pytest.mark.parametrize("scheduler", ["chunk", "synced_batch"])
+def test_idle_envs_are_excluded_from_gr00t_server_requests(droid_observation, fake_client_factory, scheduler):
+    """Envs outside active_episode_mask are omitted from GR00T requests until reactivated."""
+    clients = fake_client_factory(ping_ok=True, action_response_factory=_make_droid_action_response)
+    policy = _build_policy(DROID_CONFIG_YAML, scheduler=scheduler)
+    policy.set_task_description("put the lemon in the bowl")
+
+    env = types.SimpleNamespace(
+        unwrapped=types.SimpleNamespace(
+            active_episode_mask=torch.tensor([True, True]),
+            action_manager=types.SimpleNamespace(action=torch.full((NUM_ENVS, DROID_ACTION_DIM), -1.0)),
+        )
+    )
+
+    # Step 0 fetches both active envs.
+    policy.get_action(env=env, observation=droid_observation)
+    assert clients[0].get_action_calls == 1
+    assert clients[0].last_observation["state"]["joint_position"].shape[0] == NUM_ENVS
+
+    # Env 1 finishes its last episode; step through env 0's chunk until env 0 refetches alone.
+    env.unwrapped.active_episode_mask[1] = False
+    for _ in range(DROID_ACTION_HORIZON):
+        action = policy.get_action(env=env, observation=droid_observation)
+
+    assert clients[0].get_action_calls == 2
+    sent = clients[0].last_observation
+    assert sent["state"]["joint_position"].shape == (1, 1, DROID_NUM_ARM_JOINTS)
+    np.testing.assert_array_equal(
+        sent["state"]["joint_position"][0, 0], droid_observation["policy"]["joint_pos"][0].numpy()
+    )
+    assert policy._chunking_state.idle_steps.tolist() == [0, DROID_ACTION_HORIZON]
+    if scheduler == "chunk":
+        torch.testing.assert_close(action[1], torch.full((DROID_ACTION_DIM,), -1.0))
+
+    # All envs idle → no server calls.
+    env.unwrapped.active_episode_mask[:] = False
+    policy.get_action(env=env, observation=droid_observation)
+    assert clients[0].get_action_calls == 2
+
+    # Reactivating both envs resumes full-batch requests.
+    env.unwrapped.active_episode_mask[:] = True
+    policy.reset(env_ids=torch.tensor([0, 1]))
+    policy.get_action(env=env, observation=droid_observation)
+    assert clients[0].get_action_calls == 3
+    assert clients[0].last_observation["state"]["joint_position"].shape[0] == NUM_ENVS
 
 
 def test_default_image_size_keeps_gr00t_padding_in_the_loop():

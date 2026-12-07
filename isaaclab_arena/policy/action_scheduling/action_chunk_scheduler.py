@@ -50,52 +50,94 @@ class ActionChunkScheduler(ActionScheduler):
         self._n_fetch_calls: int = 0
         self._total_envs_needed: int = 0
         self._per_env_fetch_count = torch.zeros(num_envs, dtype=torch.int64, device=device)
+        self.idle_steps = torch.zeros(num_envs, dtype=torch.int64, device=device)
+        """Steps each env was skipped without fetching because it was outside ``active_env_mask``."""
+
+    def _active_mask(self, active_env_mask: torch.Tensor | None) -> torch.Tensor:
+        if active_env_mask is None:
+            return torch.ones(self.num_envs, dtype=torch.bool, device=self.device)
+        mask = active_env_mask.to(dtype=torch.bool, device=self.device)
+        assert mask.shape == (self.num_envs,), f"active_env_mask shape {mask.shape} != ({self.num_envs},)"
+        return mask
+
+    def _clear_idle_envs(self, idle_mask: torch.Tensor) -> None:
+        self.current_action_chunk[idle_mask] = 0.0
+        self.current_action_index[idle_mask] = -1
+        self.env_requires_new_chunk[idle_mask] = True
+        self.idle_steps[idle_mask] += 1
+
+    def _store_fetched_chunks(self, env_ids: torch.Tensor, new_chunk: torch.Tensor) -> None:
+        expected_batch_size = len(env_ids)
+        assert (
+            new_chunk.shape[0] == expected_batch_size
+        ), f"fetch_action_tensor_fn returned batch size {new_chunk.shape[0]}, expected {expected_batch_size}"
+        assert (
+            new_chunk.shape[1] >= self.action_horizon
+        ), f"fetch_action_tensor_fn returned horizon {new_chunk.shape[1]}, expected >= {self.action_horizon}"
+        assert (
+            new_chunk.shape[2] == self.action_dim
+        ), f"fetch_action_tensor_fn returned action_dim {new_chunk.shape[2]}, expected {self.action_dim}"
+        self.current_action_chunk[env_ids] = new_chunk[:, : self.action_horizon]
+        self.current_action_index[env_ids] = 0
+        self.env_requires_new_chunk[env_ids] = False
+
+        self._n_fetch_calls += 1
+        self._total_envs_needed += expected_batch_size
+        self._per_env_fetch_count[env_ids] += 1
 
     def get_action(
         self,
-        fetch_action_tensor_fn: Callable[[], torch.Tensor],
+        fetch_action_tensor_fn: Callable[[torch.Tensor], torch.Tensor],
         hold_action: torch.Tensor | None = None,
+        active_env_mask: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        """Return one action per env, refilling the chunk when needed.
+        """Return one action per env, refilling chunks only for active envs that need one.
 
-        fetch_action_tensor_fn() must return a tensor of shape (num_envs, horizon, action_dim)
-        with horizon >= action_horizon.
+        Args:
+            fetch_action_tensor_fn: Callable accepting a 1-D integer tensor of requesting
+                env indices and returning a tensor of shape ``(len(env_ids), horizon, action_dim)``
+                with ``horizon >= action_horizon``.
+            hold_action: Optional ``(num_envs, action_dim)`` fallback action for envs outside
+                ``active_env_mask``. Inactive rows are zero-filled when omitted.
+            active_env_mask: Optional ``(num_envs,)`` boolean tensor marking envs with an
+                active episode. When ``None``, every env is treated as active.
 
-        ``hold_action`` is part of the base ``ActionScheduler`` API for schedulers that
-        need a fallback for waiting envs; this scheduler doesn't have a waiting state
-        so the argument is accepted and ignored.
+        Returns:
+            Per-step action tensor of shape ``(num_envs, action_dim)``.
         """
-        del hold_action
-        if self.env_requires_new_chunk.any():
-            new_chunk = fetch_action_tensor_fn()
-            mask = self.env_requires_new_chunk
-            self.current_action_chunk[mask] = new_chunk[mask]
-            self.current_action_index[mask] = 0
-            self.env_requires_new_chunk[mask] = False
+        active_mask = self._active_mask(active_env_mask)
+        idle_mask = ~active_mask
+        if idle_mask.any():
+            self._clear_idle_envs(idle_mask)
 
-            self._n_fetch_calls += 1
-            n_needed = int(mask.sum().item())
-            self._total_envs_needed += n_needed
-            self._per_env_fetch_count[mask] += 1
+        request_mask = self.env_requires_new_chunk & active_mask
+        if request_mask.any():
+            request_env_ids = request_mask.nonzero(as_tuple=True)[0]
+            new_chunk = fetch_action_tensor_fn(request_env_ids)
+            self._store_fetched_chunks(request_env_ids, new_chunk)
 
-        assert self.current_action_index.min() >= 0, "At least one env's action index is less than 0"
-        assert (
-            self.current_action_index.max() < self.action_chunk_length
-        ), "At least one env's action index is greater than the action chunk length"
+        if active_mask.any():
+            active_indices = self.current_action_index[active_mask]
+            assert active_indices.min() >= 0, "At least one env's action index is less than 0"
+            assert (
+                active_indices.max() < self.action_chunk_length
+            ), "At least one env's action index is greater than the action chunk length"
 
         # Take one action per env at the current index (before incrementing)
         batch_idx = torch.arange(self.num_envs, device=self.device)
-        action = self.current_action_chunk[batch_idx, self.current_action_index]
+        action = self.current_action_chunk[batch_idx, self.current_action_index.clamp(min=0)].clone()
+        if idle_mask.any():
+            action[idle_mask] = hold_action[idle_mask] if hold_action is not None else 0.0
         assert action.shape == (
             self.num_envs,
             self.action_dim,
         ), f"{action.shape=} != ({self.num_envs}, {self.action_dim})"
 
-        self.current_action_index += 1
-        reset_env_ids = self.current_action_index == self.action_chunk_length
-        self.current_action_chunk[reset_env_ids] = 0.0
-        self.env_requires_new_chunk = self.current_action_index >= self.action_chunk_length
-        self.current_action_index[reset_env_ids] = -1
+        self.current_action_index[active_mask] += 1
+        exhausted = active_mask & (self.current_action_index >= self.action_chunk_length)
+        self.current_action_chunk[exhausted] = 0.0
+        self.env_requires_new_chunk[exhausted] = True
+        self.current_action_index[exhausted] = -1
 
         return action
 
