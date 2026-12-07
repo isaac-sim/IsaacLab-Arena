@@ -113,7 +113,12 @@ the task and the two episode recorder terms to ``IsaacLabArenaEnvironment``:
 
 ``@register_environment`` registers the factory under its ``name``, ``franka_table``. With your
 package installed as a plugin, an Experiment selects the environment by that name, and the config
-fields set its values. For example, to run it with a zero-action policy, without an Experiment file:
+fields set its values.
+
+The ``python`` commands on this page run in the
+:ref:`interactive shell <external-interactive-shell>` of your image, whose working directory is
+``/opt/arena``. For example, to run the environment with a zero-action policy, without an
+Experiment file:
 
 .. code-block:: bash
 

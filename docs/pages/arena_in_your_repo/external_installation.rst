@@ -132,6 +132,8 @@ The image's user, ``isaaclab`` with user ID 1000, must be able to write to ``out
 folder before the run, because a folder that Docker creates belongs to root. If your own user ID
 (``id -u``) is not 1000, also run ``chmod a+w outputs``.
 
+.. _external-interactive-shell:
+
 For an interactive shell, where ``python`` runs the launcher:
 
 .. code-block:: bash
