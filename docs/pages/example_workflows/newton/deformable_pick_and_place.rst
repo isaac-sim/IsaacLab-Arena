@@ -152,13 +152,6 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
 .. note::
 
-   On the **PhysX** deformable backend, the first Isaac RTX camera frame after
-   ``reset()`` can still show the previous visual mesh even though the nodal state has already
-   been updated; one physics step clears it. This does not affect Newton on the same camera path.
-   See `Isaac Lab issue #9339 <https://github.com/isaac-sim/IsaacLab/issues/9339>`_.
-
-.. note::
-
    The cube in this example uses ``MeshCuboidCfg``, which initially authors only a triangle
    surface mesh. A volume deformable also needs a tetrahedral simulation mesh, so Isaac Lab
    calls fTetWild during scene creation when it cannot find an existing ``UsdGeom.TetMesh``.
@@ -196,6 +189,12 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
    ``UsdFileCfg``, set ``usd_path`` to the generated file's path, and remove ``size`` and
    ``edge_refinement``, which ``UsdFileCfg`` does not accept. Record new demonstrations
    using this USD; matching node counts alone do not make earlier procedural recordings compatible.
+
+   Known bug: on the **PhysX** deformable backend, the first Isaac RTX camera frame after
+   ``reset()`` still shows the previous visual mesh even though the physics state has already
+   been updated, resulting in an incorrect first frame in recording for every episode.
+   See `Isaac Lab issue #9339 <https://github.com/isaac-sim/IsaacLab/issues/9339>`_.
+   This does not affect Newton.
 
 Evaluate with OpenPI
 --------------------
