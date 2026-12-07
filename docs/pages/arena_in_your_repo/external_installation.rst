@@ -92,6 +92,11 @@ ignores the versions Arena pins and can break Arena's scripts.
 Build and Run
 -------------
 
+Before you build, copy the example environment to ``src/my_package/franka_table_environment.py``,
+as :doc:`external_environments` shows. The :ref:`pyproject.toml <external-package-pyproject>`
+above declares that module as a plugin, and the run command below finds ``franka_table`` only
+through that plugin.
+
 Build the image from the root of your repository:
 
 .. code-block:: bash
