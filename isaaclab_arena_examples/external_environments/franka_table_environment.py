@@ -161,7 +161,7 @@ class ExternalFrankaTableEnvironment(ArenaEnvironmentFactory[ExternalFrankaTable
         pick_up_object.add_relation(On(table_reference))
 
         # Build the scene and the custom task. The task counts every episode that runs 50 steps as a success,
-        # so replace it with your own task, or NoTask, when you copy this file.
+        # so replace it with your own task, or NoTask, in your own environment.
         scene = Scene(assets=[background, table_reference, pick_up_object, light])
         task = SuccessAfterNStepsTask(
             num_steps_for_success=50,

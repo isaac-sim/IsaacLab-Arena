@@ -19,8 +19,10 @@ table. Copy it into your package, for example as
    :start-at: @dataclass
 
 The factory also uses a custom task, embodiment and episode recorder terms from the same file;
-:doc:`external_tasks_and_embodiments` explains them. Replace the task in your copy:
-``SuccessAfterNStepsTask`` counts every episode that runs 50 steps as a success.
+:doc:`external_tasks_and_embodiments` explains them. ``SuccessAfterNStepsTask`` counts every episode
+that runs 50 steps as a success, so it only shows how a task is defined. Keep it while you follow
+these pages, because their commands and YAML use it. In your own environment, replace it with your
+own task or ``NoTask``.
 
 ``@register_environment`` registers the factory under its ``name``, ``my_package_franka_table``, when
 the module is imported. Arena's runners import your module only when your package is installed as an
