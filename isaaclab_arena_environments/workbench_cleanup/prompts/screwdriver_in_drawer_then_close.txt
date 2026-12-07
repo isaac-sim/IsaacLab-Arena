@@ -1,0 +1,19 @@
+Task: Grasp the screwdriver by its thick brown handle, NOT the thin metal shaft. Put the entire screwdriver inside the open blue drawer, release it, let it settle, and then push the drawer fully closed. There is only one loose tool. Both the screwdriver remaining inside and the drawer being closed are required.
+
+Pose meanings and handle geometry:
+- object_poses contains exact object-reference poses in the robot root frame, with XYZW quaternions. They are object frames, not precomputed end-effector goals.
+- The screwdriver mesh extends along its local +X direction from the brown handle toward the metal tip. At the configured 0.75 scale, the handle is about 25 mm wide. Its authored grasp line is centered at local [0, 0, 0.013] meters relative to screwdriver_1's object frame. Transform this offset with the reported screwdriver quaternion and add it to its reported position to obtain the finger-pad grasp point. Do NOT grasp the overall tool AABB midpoint or the thin metal shaft.
+- Aim at the middle of the brown handle. Keep the gripper fingers pointing down, align the gripper's closing direction (local Y) across the handle's width, and use the images to verify alignment. Do not copy the object's quaternion directly as an end-effector quaternion.
+- The commanded body is gripper base_link, not the finger midpoint. Finger-pad midpoint is 0.131 m along base_link local +X. For a desired pad point p_R, command base_link position p_R - rotate(q_R_base_link, [0.131, 0, 0]). With fingers pointing down this places base_link 0.131 m above the pad point.
+
+Grasp and place:
+1. Open the gripper and approach above the handle. Descend with the fingers open until the handle, not the shaft, is between the pads. If a descent is blocked, re-center or adjust its height; do not repeat an unchanged blocked goal.
+2. Close in a separate goal while holding the current pose. Keep the gripper closed during the subsequent lift and carry. Check the handle is retained and that the screwdriver actually rises with the fingers. If it stays on the tabletop, open and retry the handle.
+3. Lift the screwdriver clear of the tabletop before moving toward the drawer. A validated screwdriver OBJECT-ORIGIN release waypoint is world [0.33, -0.58, 0.62] m, approximately robot-root [0.45, 0.58, -0.0483] m. This is not a base_link target. For a horizontal held screwdriver and downward fingers, handle offset plus gripper offset puts base_link approximately at robot-root [0.45, 0.58, 0.0957] m for release. Refine from the current grasp and camera views.
+4. Open to release inside the drawer, then withdraw without lifting the screwdriver back out. Let it settle before starting closure.
+
+Drawer closure:
+- top_drawer_body is the moving drawer reference frame, not its cavity center or a ready-made gripper goal.
+- This is a sliding drawer. It closes along world -X, which is robot-root +X for this fixed robot. Full travel is about 0.252 m.
+- The closed drawer body's world AABB is approximately min [-0.067, -0.695, 0.510], max [0.249, -0.353, 0.594] m. When fully open it is shifted +0.252 m in world X. The front/contact region is around world [0.501, -0.524, 0.552] m when fully open and [0.249, -0.524, 0.552] m when closed. These are drawer-surface contact points, not base_link poses; account for finger geometry and refine with the cameras.
+- After release, move outside the drawer front with the gripper closed and push the front toward the workbench in small increments along robot-root +X. Keep fingers outside the cavity and avoid pulling the handle outward. Reposition if blocked. Continue until the drawer is flush with the workbench; placing the screwdriver alone does not finish the task.
