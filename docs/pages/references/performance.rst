@@ -54,8 +54,8 @@ Ubuntu 24.04.5, and NVIDIA driver 610.67.
      - 159.6 ms
      - 1,604.39 environment-steps/s
 
-Going from 1 to 256 parallel environments made the vectorized step 31% longer and increased
-rollout throughput 196 times.
+Going from 1 to 256 parallel environments increased rollout throughput 196 times, while each
+vectorized step took only 31% longer.
 
 
 .. _performance-distributed-runs:
