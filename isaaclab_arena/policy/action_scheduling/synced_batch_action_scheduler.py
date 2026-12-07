@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""SyncedBatchActionScheduler: hold per-env state until every env needs a new chunk."""
+"""SyncedBatchActionScheduler: hold per-env state until every active env needs a new chunk."""
 
 from __future__ import annotations
 
@@ -14,14 +14,14 @@ from isaaclab_arena.policy.action_scheduling.action_chunk_scheduler import Actio
 
 
 class SyncedBatchActionScheduler(ActionChunkScheduler):
-    """ActionChunkScheduler that waits until ALL envs need a new chunk before calling inference.
+    """ActionChunkScheduler that waits until all active envs need a new chunk before calling inference.
 
-    Envs that exhaust their chunk early hold their current robot state until every env is ready.
-    Only then is one full-batch inference call made for all envs together.
+    Active envs that exhaust their chunk early hold their current robot state until every active env is ready.
+    Only then is one batched inference call made for all active envs together.
 
     Tradeoff vs ActionChunkScheduler:
-    - Action tensor batch is always full (N envs, never wasted)
-    - Envs that reset early hold their post-reset state for up to
+    - Action tensor batch always covers all active envs (no fragmented per-env fetches)
+    - Active envs that reset early hold their post-reset state for up to
       (action_chunk_length - 1) steps before receiving a fresh action tensor
     """
 

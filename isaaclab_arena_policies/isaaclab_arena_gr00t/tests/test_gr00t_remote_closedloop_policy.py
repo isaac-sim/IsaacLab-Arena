@@ -179,6 +179,12 @@ def fake_client_factory(monkeypatch):
     return factory
 
 
+def _fake_env(num_envs: int = NUM_ENVS):
+    return types.SimpleNamespace(
+        unwrapped=types.SimpleNamespace(active_episode_mask=torch.ones(num_envs, dtype=torch.bool))
+    )
+
+
 def _build_policy(policy_config_yaml: str, scheduler: str = "chunk"):
     cfg = gr00t_policy.Gr00tRemoteClosedloopPolicyCfg(
         policy_config_yaml_path=policy_config_yaml,
@@ -212,7 +218,7 @@ def test_observation_sent_to_server_has_expected_structure(
     policy = _build_policy(policy_config_yaml)
     policy.set_task_description("pick up the brown box")
 
-    policy._get_action_chunk(synthetic_observation, ["robot_head_cam_rgb"])
+    policy._get_action_chunk(synthetic_observation, ["robot_head_cam_rgb"], env_ids=torch.arange(NUM_ENVS))
 
     assert len(clients) == 1
     sent = clients[0].last_observation
@@ -248,7 +254,7 @@ def test_action_response_is_translated_to_correct_tensor_shape(
     policy = _build_policy(policy_config_yaml)
     policy.set_task_description("pick up the brown box")
 
-    action = policy._get_action_chunk(synthetic_observation, ["robot_head_cam_rgb"])
+    action = policy._get_action_chunk(synthetic_observation, ["robot_head_cam_rgb"], env_ids=torch.arange(NUM_ENVS))
 
     assert isinstance(action, torch.Tensor)
     # _get_action_chunk asserts action_tensor.shape[1] >= action_chunk_length, but
@@ -310,7 +316,7 @@ def test_get_action_returns_correct_shape_for_each_scheduler(
     assert isinstance(policy._chunking_state, scheduler_cls)
     policy.set_task_description("pick up the brown box")
 
-    action = policy.get_action(env=None, observation=synthetic_observation)
+    action = policy.get_action(env=_fake_env(), observation=synthetic_observation)
 
     assert isinstance(action, torch.Tensor)
     assert action.shape == (NUM_ENVS, EXPECTED_ACTION_DIM)
@@ -325,15 +331,16 @@ def test_synced_batch_holds_joint_position_for_env_after_partial_reset(
     clients = fake_client_factory(ping_ok=True)
     policy = _build_policy(policy_config_yaml, scheduler="synced_batch")
     policy.set_task_description("pick up the brown box")
+    env = _fake_env()
 
     # Step 1: every env needs a chunk → exactly one fetch.
-    policy.get_action(env=None, observation=synthetic_observation)
+    policy.get_action(env=env, observation=synthetic_observation)
     assert clients[0].get_action_calls == 1
 
     # Reset env 1 only; env 0 still has its chunk.
     policy.reset(env_ids=torch.tensor([1]))
 
-    action = policy.get_action(env=None, observation=synthetic_observation)
+    action = policy.get_action(env=env, observation=synthetic_observation)
     # No new chunk fetched (env 0 not yet exhausted, so .all() is False).
     assert clients[0].get_action_calls == 1
     expected_hold = torch.zeros(EXPECTED_ACTION_DIM)
@@ -348,15 +355,16 @@ def test_chunk_scheduler_sends_only_reset_env_subset_to_server(droid_observation
     clients = fake_client_factory(ping_ok=True, action_response_factory=_make_droid_action_response)
     policy = _build_policy(DROID_CONFIG_YAML, scheduler="chunk")
     policy.set_task_description("put the lemon in the bowl")
+    env = _fake_env()
 
     # Initial step fetches both envs.
-    policy.get_action(env=None, observation=droid_observation)
+    policy.get_action(env=env, observation=droid_observation)
     assert clients[0].get_action_calls == 1
     assert clients[0].last_observation["state"]["joint_position"].shape[0] == NUM_ENVS
 
     # Reset env 1 only; next step should send a batch of size 1 containing env 1's state and video.
     policy.reset(env_ids=torch.tensor([1]))
-    policy.get_action(env=None, observation=droid_observation)
+    policy.get_action(env=env, observation=droid_observation)
     assert clients[0].get_action_calls == 2
     sent = clients[0].last_observation
     assert sent["state"]["joint_position"].shape == (1, 1, DROID_NUM_ARM_JOINTS)
@@ -374,13 +382,7 @@ def test_idle_envs_are_excluded_from_gr00t_server_requests(droid_observation, fa
     clients = fake_client_factory(ping_ok=True, action_response_factory=_make_droid_action_response)
     policy = _build_policy(DROID_CONFIG_YAML, scheduler=scheduler)
     policy.set_task_description("put the lemon in the bowl")
-
-    env = types.SimpleNamespace(
-        unwrapped=types.SimpleNamespace(
-            active_episode_mask=torch.tensor([True, True]),
-            action_manager=types.SimpleNamespace(action=torch.full((NUM_ENVS, DROID_ACTION_DIM), -1.0)),
-        )
-    )
+    env = _fake_env()
 
     # Step 0 fetches both active envs.
     policy.get_action(env=env, observation=droid_observation)
@@ -399,8 +401,9 @@ def test_idle_envs_are_excluded_from_gr00t_server_requests(droid_observation, fa
         sent["state"]["joint_position"][0, 0], droid_observation["policy"]["joint_pos"][0].numpy()
     )
     assert policy._chunking_state.idle_steps.tolist() == [0, DROID_ACTION_HORIZON]
-    if scheduler == "chunk":
-        torch.testing.assert_close(action[1], torch.full((DROID_ACTION_DIM,), -1.0))
+    proprio = droid_observation["policy"]
+    expected_hold = torch.cat([proprio["joint_pos"][1], proprio["actions"][1, DROID_NUM_ARM_JOINTS:]])
+    torch.testing.assert_close(action[1], expected_hold)
 
     # All envs idle → no server calls.
     env.unwrapped.active_episode_mask[:] = False
@@ -461,7 +464,7 @@ def test_droid_state_sent_to_server_uses_gripper_closure_fraction(droid_observat
     policy = _build_policy(DROID_CONFIG_YAML)
     policy.set_task_description("put the lemon in the bowl")
 
-    policy._get_action_chunk(droid_observation, policy.policy_config.pov_cam_name_sim)
+    policy._get_action_chunk(droid_observation, policy.policy_config.pov_cam_name_sim, env_ids=torch.arange(NUM_ENVS))
 
     sent = clients[0].last_observation
     assert set(sent["video"]) == {"exterior_image_1_left", "wrist_image_left"}
@@ -482,7 +485,9 @@ def test_droid_action_is_arm_targets_then_gripper_command(droid_observation, fak
     policy = _build_policy(DROID_CONFIG_YAML)
     policy.set_task_description("put the lemon in the bowl")
 
-    action = policy._get_action_chunk(droid_observation, policy.policy_config.pov_cam_name_sim)
+    action = policy._get_action_chunk(
+        droid_observation, policy.policy_config.pov_cam_name_sim, env_ids=torch.arange(NUM_ENVS)
+    )
 
     response = clients[0].last_action_response
     assert action.shape == (NUM_ENVS, DROID_ACTION_HORIZON, DROID_ACTION_DIM)
@@ -496,9 +501,10 @@ def test_droid_synced_batch_holds_arm_joints_and_last_gripper_command(droid_obse
     policy = _build_policy(DROID_CONFIG_YAML, scheduler="synced_batch")
     policy.set_task_description("put the lemon in the bowl")
 
-    policy.get_action(env=None, observation=droid_observation)
+    env = _fake_env()
+    policy.get_action(env=env, observation=droid_observation)
     policy.reset(env_ids=torch.tensor([1]))
-    action = policy.get_action(env=None, observation=droid_observation)
+    action = policy.get_action(env=env, observation=droid_observation)
 
     assert clients[0].get_action_calls == 1
     proprio = droid_observation["policy"]

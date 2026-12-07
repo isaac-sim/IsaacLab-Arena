@@ -19,8 +19,7 @@ from enum import Enum
 from typing import Any
 
 from isaaclab_arena.assets.register import register_policy
-from isaaclab_arena.policy.action_scheduling import ActionChunkScheduler, ActionScheduler, SyncedBatchActionScheduler
-from isaaclab_arena.policy.idle_envs import idle_env_ids
+from isaaclab_arena.policy.action_scheduling import ActionChunkScheduler, SyncedBatchActionScheduler
 from isaaclab_arena.policy.policy_base import PolicyBase
 from isaaclab_arena_gr00t.policy.config.gr00t_closedloop_policy_config import Gr00tClosedloopPolicyCfg
 from isaaclab_arena_gr00t.policy.embodiment_adapters.gr00t_embodiment_adapter import (
@@ -40,7 +39,7 @@ class ActionSchedulerType(str, Enum):
     CHUNK = "chunk"
     SYNCED_BATCH = "synced_batch"
 
-    def get_scheduler_cls(self) -> type[ActionScheduler]:
+    def get_scheduler_cls(self) -> type[ActionChunkScheduler]:
         """Return the action-scheduler class this type selects."""
         return {
             ActionSchedulerType.CHUNK: ActionChunkScheduler,
@@ -122,7 +121,7 @@ class Gr00tRemoteClosedloopPolicy(PolicyBase[Gr00tRemoteClosedloopPolicyCfg]):
         self.action_dim = self.embodiment_adapter.action_dim
         self.action_chunk_length = self.policy_config.action_chunk_length
 
-        self._chunking_state: ActionScheduler | None = action_scheduler_cls(
+        self._chunking_state: ActionChunkScheduler | None = action_scheduler_cls(
             num_envs=self.num_envs,
             action_chunk_length=self.action_chunk_length,
             action_horizon=self.policy_config.action_horizon,
@@ -162,25 +161,13 @@ class Gr00tRemoteClosedloopPolicy(PolicyBase[Gr00tRemoteClosedloopPolicyCfg]):
     def get_action(self, env: gym.Env, observation: dict[str, Any]) -> torch.Tensor:
         assert self._chunking_state is not None, "GR00T remote policy has been closed"
 
-        active_env_mask: torch.Tensor | None = None
-        idle_ids = idle_env_ids(env) if env is not None else []
-        if idle_ids:
-            active_env_mask = torch.ones(self.num_envs, dtype=torch.bool, device=self.device)
-            active_env_mask[idle_ids] = False
-
         def fetch_chunk(env_ids: torch.Tensor) -> torch.Tensor:
             return self._get_action_chunk(observation, self.policy_config.pov_cam_name_sim, env_ids=env_ids)
 
-        hold_action: torch.Tensor | None = None
-        if isinstance(self._chunking_state, SyncedBatchActionScheduler):
-            hold_action = self._extract_hold_action(observation)
-        elif idle_ids:
-            hold_action = env.unwrapped.action_manager.action.to(device=self.device, dtype=torch.float)
-
         return self._chunking_state.get_action(
             fetch_chunk,
-            hold_action=hold_action,
-            active_env_mask=active_env_mask,
+            hold_action=self._extract_hold_action(observation),
+            active_env_mask=env.unwrapped.active_episode_mask,
         )
 
     def _extract_hold_action(self, observation: dict[str, Any]) -> torch.Tensor:
@@ -192,25 +179,22 @@ class Gr00tRemoteClosedloopPolicy(PolicyBase[Gr00tRemoteClosedloopPolicyCfg]):
         self,
         observation: dict[str, Any],
         camera_names: list[str] | str = "robot_head_cam_rgb",
-        env_ids: torch.Tensor | None = None,
+        *,
+        env_ids: torch.Tensor,
     ) -> torch.Tensor:
         """Get an action chunk from the remote GR00T server.
 
-        Calls GR00T's PolicyClient to get the action chunk for ``env_ids`` (or all envs when ``None``).
+        Calls GR00T's PolicyClient to get the action chunk for ``env_ids``.
         """
         if isinstance(camera_names, str):
             camera_names = [camera_names]
 
-        if env_ids is not None:
-            expected_batch_size = int(env_ids.numel())
-            assert expected_batch_size > 0, "env_ids must be non-empty when requesting an action chunk"
-            is_full_identity = expected_batch_size == self.num_envs and torch.equal(
-                env_ids, torch.arange(self.num_envs, device=env_ids.device, dtype=env_ids.dtype)
-            )
-            obs_for_fetch = observation if is_full_identity else _slice_observation(observation, env_ids)
-        else:
-            expected_batch_size = self.num_envs
-            obs_for_fetch = observation
+        expected_batch_size = int(env_ids.numel())
+        assert expected_batch_size > 0, "env_ids must be non-empty when requesting an action chunk"
+        is_full_identity = expected_batch_size == self.num_envs and torch.equal(
+            env_ids, torch.arange(self.num_envs, device=env_ids.device, dtype=env_ids.dtype)
+        )
+        obs_for_fetch = observation if is_full_identity else _slice_observation(observation, env_ids)
 
         # 1. Reuse the same obs translation as local policy
         assert self.task_description is not None, "Task description is not set"
@@ -264,7 +248,7 @@ class Gr00tRemoteClosedloopPolicy(PolicyBase[Gr00tRemoteClosedloopPolicyCfg]):
             self._client = None
             self._chunking_state = None
             self.modality_configs = None
-            if chunking_state is not None and hasattr(chunking_state, "idle_steps"):
+            if chunking_state is not None:
                 total_idle_steps = int(chunking_state.idle_steps.sum().item())
                 if total_idle_steps > 0:
                     print(

@@ -44,12 +44,6 @@ class ActionChunkScheduler(ActionScheduler):
         # True means the action chunk is not yet computed, False means the action
         self.current_action_index = torch.zeros(num_envs, dtype=torch.int32, device=device)
         self.env_requires_new_chunk = torch.ones(num_envs, dtype=torch.bool, device=device)
-
-        # Fetch-efficiency tracking: how many times each env triggered a chunk fetch,
-        # and how many envs actually needed the fetch vs. total (wasted compute detection).
-        self._n_fetch_calls: int = 0
-        self._total_envs_needed: int = 0
-        self._per_env_fetch_count = torch.zeros(num_envs, dtype=torch.int64, device=device)
         self.idle_steps = torch.zeros(num_envs, dtype=torch.int64, device=device)
         """Steps each env was skipped without fetching because it was outside ``active_env_mask``."""
 
@@ -80,10 +74,6 @@ class ActionChunkScheduler(ActionScheduler):
         self.current_action_chunk[env_ids] = new_chunk[:, : self.action_horizon]
         self.current_action_index[env_ids] = 0
         self.env_requires_new_chunk[env_ids] = False
-
-        self._n_fetch_calls += 1
-        self._total_envs_needed += expected_batch_size
-        self._per_env_fetch_count[env_ids] += 1
 
     def get_action(
         self,
