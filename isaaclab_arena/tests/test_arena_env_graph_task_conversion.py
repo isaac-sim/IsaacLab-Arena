@@ -187,15 +187,26 @@ def test_build_task_from_spec_atomic_returns_single_task(monkeypatch):
     assert built == [{"task_description": "pick up the cube"}]
 
 
-@pytest.mark.parametrize("composition, subtasks_are_sequential", [("sequential", True), ("parallel", False)])
-def test_build_task_from_spec_composes_multiple_tasks(monkeypatch, composition, subtasks_are_sequential):
+@pytest.mark.parametrize(
+    "composition, subtasks_are_sequential, params",
+    [
+        ("sequential", True, {}),
+        ("parallel", False, {}),
+        ("parallel", False, {"minimum_successful_subtasks": 1}),
+        ("parallel", False, {"minimum_successful_subtasks": 2}),
+        ("sequential", True, {"episode_length_s": 120, "desired_subtask_success_state": [True, False]}),
+        ("parallel", False, {"future_option": {"enabled": True}}),
+    ],
+)
+def test_build_task_from_spec_composes_multiple_tasks(monkeypatch, composition, subtasks_are_sequential, params):
     captured: dict[str, Any] = {}
 
     class FakeCompositeTask:
-        def __init__(self, subtasks, task_description=None, subtasks_are_sequential=False):
+        def __init__(self, subtasks, task_description=None, subtasks_are_sequential=False, **params):
             captured["subtasks"] = subtasks
             captured["task_description"] = task_description
             captured["subtasks_are_sequential"] = subtasks_are_sequential
+            captured["params"] = params
 
     monkeypatch.setattr(
         conversion,
@@ -212,6 +223,7 @@ def test_build_task_from_spec_composes_multiple_tasks(monkeypatch, composition, 
     spec = CompositeTaskSpec(
         composition=TaskCompositionType(composition),
         description="place two objects",
+        params=params,
         subtasks=[
             TaskSpec(kind="PickAndPlaceTask", params={}),
             TaskSpec(kind="PickAndPlaceTask", params={}),
@@ -222,6 +234,110 @@ def test_build_task_from_spec_composes_multiple_tasks(monkeypatch, composition, 
     assert captured["subtasks"] == ["PickAndPlaceTask", "PickAndPlaceTask"]
     assert captured["task_description"] == "place two objects"
     assert captured["subtasks_are_sequential"] is subtasks_are_sequential
+    assert captured["params"] == params
+
+
+@pytest.mark.parametrize(
+    "composition, threshold",
+    [
+        ("parallel", 0),
+        ("parallel", -1),
+        ("parallel", 3),
+        ("parallel", True),
+        ("parallel", 1.5),
+        ("sequential", 1),
+    ],
+)
+def test_build_task_rejects_invalid_composite_success_threshold(monkeypatch, composition, threshold):
+    from isaaclab_arena.environment_spec.arena_env_graph_types import CompositeTaskSpec, TaskSpec
+
+    monkeypatch.setattr(conversion, "_build_atomic_task_from_spec", lambda *_args: object())
+    spec = CompositeTaskSpec(
+        composition=composition,
+        description="invalid threshold",
+        subtasks=[TaskSpec.model_construct(kind="NoTask", params={}) for _ in range(2)],
+        params={"episode_length_s": 90, "minimum_successful_subtasks": threshold},
+    )
+    with pytest.raises(AssertionError):
+        conversion.build_task_from_spec(spec, {})
+
+
+def test_build_task_passes_composite_options_to_runtime(monkeypatch):
+    from isaaclab_arena.environment_spec.arena_env_graph_types import CompositeTaskSpec, TaskSpec
+
+    monkeypatch.setattr(conversion, "_build_atomic_task_from_spec", lambda *_args: object())
+    spec = CompositeTaskSpec(
+        composition="parallel",
+        description="place either object",
+        subtasks=[TaskSpec.model_construct(kind="NoTask", params={}) for _ in range(2)],
+        params={
+            "episode_length_s": 120,
+            "minimum_successful_subtasks": 1,
+            "desired_subtask_success_state": [True, None],
+        },
+    )
+    task = conversion.build_task_from_spec(spec, {})
+    assert task.episode_length_s == 120
+    assert task.minimum_successful_subtasks == 1
+    assert task.desired_subtask_success_state == [True, None]
+
+
+def test_build_task_rejects_unknown_composite_option(monkeypatch):
+    from isaaclab_arena.environment_spec.arena_env_graph_types import CompositeTaskSpec, TaskSpec
+
+    monkeypatch.setattr(conversion, "_build_atomic_task_from_spec", lambda *_args: object())
+    spec = CompositeTaskSpec(
+        composition="parallel",
+        description="place either object",
+        subtasks=[TaskSpec.model_construct(kind="NoTask", params={}) for _ in range(2)],
+        params={"minimum_successful_subtask": 1},
+    )
+    with pytest.raises(TypeError, match="minimum_successful_subtask"):
+        conversion.build_task_from_spec(spec, {})
+
+
+@pytest.mark.parametrize("param", ["subtasks", "task_description", "subtasks_are_sequential"])
+def test_graph_rejects_overriding_structural_fields_in_params(param):
+    from pydantic import ValidationError
+
+    from isaaclab_arena.environment_spec.arena_env_graph_types import CompositeTaskSpec, TaskSpec
+
+    with pytest.raises(ValidationError, match="root subtasks, description, and composition"):
+        CompositeTaskSpec(
+            composition="parallel",
+            description="place two objects",
+            subtasks=[TaskSpec.model_construct(kind="NoTask", params={}) for _ in range(2)],
+            params={param: None},
+        )
+
+
+def test_graph_rejects_root_params_for_atomic_task():
+    from pydantic import ValidationError
+
+    from isaaclab_arena.environment_spec.arena_env_graph_types import CompositeTaskSpec, TaskSpec
+
+    with pytest.raises(ValidationError, match="Atomic task constructor arguments"):
+        CompositeTaskSpec(
+            composition="atomic",
+            description="place one object",
+            subtasks=[TaskSpec.model_construct(kind="NoTask", params={})],
+            params={"episode_length_s": 120},
+        )
+
+
+def test_graph_rejects_composite_options_outside_params():
+    """Old top-level options must fail rather than silently changing the success requirement."""
+    from pydantic import ValidationError
+
+    from isaaclab_arena.environment_spec.arena_env_graph_types import CompositeTaskSpec, TaskSpec
+
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        CompositeTaskSpec(
+            composition="parallel",
+            description="place either object",
+            subtasks=[TaskSpec.model_construct(kind="NoTask", params={}) for _ in range(2)],
+            minimum_successful_subtasks=1,
+        )
 
 
 def test_build_atomic_task_from_spec_params_task_description_takes_precedence(monkeypatch):

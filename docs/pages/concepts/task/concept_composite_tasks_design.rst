@@ -58,6 +58,71 @@ See :doc:`../../example_workflows/sequential_static_manipulation/index` for a co
 workflow that places an object in a refrigerator and then closes the door.
 
 
+Requiring any or a subset of parallel subtasks
+----------------------------------------------
+
+Set ``minimum_successful_subtasks`` on a parallel composite to require fewer than
+all subtasks. For example, either of two placement tasks can satisfy the goal:
+
+.. code-block:: python
+
+   task = CompositeTaskBase(
+       subtasks=[place_can, place_bottle],
+       minimum_successful_subtasks=1,
+       desired_subtask_success_state=[True, True],
+       task_description="Place either the can or the bottle into the bin.",
+   )
+
+The equivalent graph YAML puts composite constructor arguments in ``task.params``:
+
+.. code-block:: yaml
+
+   task:
+     composition: parallel
+     description: Place either the can or the bottle into the bin.
+     params:
+       minimum_successful_subtasks: 1
+       desired_subtask_success_state: [true, true]
+     subtasks:
+     - kind: PickAndPlaceTask
+       params:
+         pick_up_object: can
+         destination_location: bin
+         background_scene: table
+     - kind: PickAndPlaceTask
+       params:
+         pick_up_object: bottle
+         destination_location: bin
+         background_scene: table
+
+Other ``CompositeTaskBase`` constructor arguments, such as ``episode_length_s``,
+use the same ``task.params`` mapping. Adding a constructor argument requires no
+graph schema or conversion changes. The constructor validates options when the
+task is built; unknown arguments and invalid values fail at that point.
+
+Keep ``composition``, ``description``, and ``subtasks`` at the root of ``task``.
+They supply the constructor's ``subtasks_are_sequential``, ``task_description``,
+and ``subtasks`` arguments and cannot be overridden in ``params``. For atomic
+composition, constructor arguments belong in the single subtask's ``params``.
+Existing YAML with a top-level ``task.minimum_successful_subtasks`` must move it
+into ``task.params``; unrecognized root task fields are rejected.
+
+A threshold of two requires any two subtasks; omitting it preserves the default
+requirement to complete all participating subtasks. Thresholds are not supported
+for atomic or sequential tasks and must not exceed the number of participating
+subtasks.
+
+Each counted subtask must complete all its criteria sets and satisfy its requested
+current final state. A ``None`` entry in ``desired_subtask_success_state`` excludes
+that subtask from the count. With ``[True, True]`` and a threshold of one, either
+placement must be complete and still valid now; both are not required. Independent
+temporal holds and per-environment resets continue to apply to each subtask.
+
+Progress scores still summarize all listed criteria. For example, one of two
+equally weighted subtasks can produce success with an overall score of 0.5;
+``all_complete`` and the episode's ``success`` flag reflect the threshold.
+
+
 Specifying a final subtask state
 --------------------------------
 

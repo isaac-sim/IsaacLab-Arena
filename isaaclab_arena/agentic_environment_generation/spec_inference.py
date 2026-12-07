@@ -171,6 +171,10 @@ GUIDANCE:
   subtask per object instance acted on, not one representative subtask. Exclude scenery-only objects.
 - REQUIRED: use ``atomic`` for one subtask; for multiple subtasks, use ``parallel`` unless the prompt
   or action dependencies require an order, then use ``sequential``. One robot does not imply an order.
+- Put atomic task constructor arguments in each ``task.subtasks[i].params``. For parallel or
+  sequential composition, put additional composite constructor arguments in ``task.params``.
+  Keep ``composition``, ``description``, and ``subtasks`` at the root of ``task``. Leave root
+  ``task.params`` empty for atomic composition.
 - Task parameters referring to an asest (object, background or object reference) must use the ID (NOT registry_name).
 - Relation subject and references must use the asset ID (NOT registry_name).
 - REQUIRED: include an ``is_anchor`` relation on the resting surface. That is the

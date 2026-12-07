@@ -146,6 +146,7 @@ def _make_tracker(task, conditions):
         "cpu",
         subtasks_are_sequential=termination_cfg.subtasks_are_sequential,
         desired_subtask_success_state=termination_cfg.desired_subtask_success_state,
+        minimum_successful_subtasks=termination_cfg.minimum_successful_subtasks,
     )
     env._progress_tracker = tracker
     return env, tracker
@@ -434,4 +435,134 @@ def _test_composite_suffixes_subtask_episode_recorder_terms(simulation_app):
 def test_composite_suffixes_subtask_episode_recorder_terms():
     assert run_function_with_persistent_simulation_app(
         _test_composite_suffixes_subtask_episode_recorder_terms, headless=HEADLESS
+    )
+
+
+def _test_parallel_success_thresholds(_simulation_app):
+    import pytest
+
+    from isaaclab_arena.progress_tracking.progress_tracker import ProgressTracker
+    from isaaclab_arena.tasks.composite_task_base import CompositeTaskBase
+
+    # Several completed criteria within an incomplete subtask must not count as several subtasks.
+    children = [
+        _MultipleCriteriaTask([_ControlledPredicate(0), _ControlledPredicate(1)]),
+        _ControlledTask(_ControlledPredicate(2)),
+        _ControlledTask(_ControlledPredicate(3)),
+    ]
+    task = CompositeTaskBase(children, minimum_successful_subtasks=1)
+    env, tracker = _make_tracker(task, [[True, False, False, False], [False, False, True, False]])
+    tracker.step(env)
+    assert tracker.is_complete().tolist() == [False, True]
+    env.conditions[0, 1] = True
+    tracker.step(env)
+    assert tracker.is_complete().tolist() == [True, True]
+    tracker.reset([1])
+    assert tracker.is_complete().tolist() == [True, False]
+    env.conditions[1, 2] = False
+    tracker.step(env)
+    assert tracker.is_complete().tolist() == [True, False]
+    env.conditions[1, 3] = True
+    tracker.step(env)
+    assert tracker.is_complete().tolist() == [True, True]
+
+    for threshold, expected in [(None, False), (1, True), (2, False), (3, False)]:
+        task = CompositeTaskBase(children, minimum_successful_subtasks=threshold)
+        sample, candidate = _make_tracker(task, [[False, False, True, False]])
+        candidate.step(sample)
+        assert candidate.is_complete().tolist() == [expected]
+
+    # Excluded subtasks cannot contribute, and recorded completion cannot bypass a current-state check.
+    task = CompositeTaskBase(
+        [_ControlledTask(_ControlledPredicate(i)) for i in range(3)],
+        desired_subtask_success_state=[True, True, None],
+        minimum_successful_subtasks=1,
+    )
+    env, tracker = _make_tracker(task, [[True, False, True], [False, True, False], [False, False, True]])
+    tracker.step(env)
+    assert tracker.is_complete().tolist() == [True, True, False]
+    env.conditions[0, 0] = False
+    tracker.step(env)
+    assert tracker.is_complete().tolist() == [False, True, False]
+    env.conditions[2, 0] = True
+    tracker.step(env)
+    assert tracker.is_complete().tolist() == [False, True, True]
+
+    task = CompositeTaskBase(
+        [_ControlledTask(_ControlledPredicate(i)) for i in range(3)],
+        desired_subtask_success_state=[True, False, None],
+        minimum_successful_subtasks=2,
+    )
+    env, tracker = _make_tracker(task, [[True, True, True]])
+    tracker.step(env)
+    assert tracker.is_complete().tolist() == [False]
+    env.conditions[0, 1] = False
+    tracker.step(env)
+    assert tracker.is_complete().tolist() == [True]
+    env.conditions[0, 0] = False
+    tracker.step(env)
+    assert tracker.is_complete().tolist() == [False]
+
+    for invalid in (0, -1, 4, True, 1.5):
+        with pytest.raises(AssertionError):
+            CompositeTaskBase(children, minimum_successful_subtasks=invalid)
+    with pytest.raises(AssertionError):
+        CompositeTaskBase(children, subtasks_are_sequential=True, minimum_successful_subtasks=1)
+    with pytest.raises(AssertionError):
+        CompositeTaskBase(children, desired_subtask_success_state=[True, None, None], minimum_successful_subtasks=2)
+    cfg = task.get_termination_cfg()
+    with pytest.raises(AssertionError):
+        ProgressTracker(
+            cfg.success, 1, "cpu", minimum_successful_subtasks=3, desired_subtask_success_state=[True, None, None]
+        )
+    return True
+
+
+def _test_parallel_threshold_keeps_temporal_streaks_separate(_simulation_app):
+    import torch
+
+    from isaaclab_arena.progress_tracking.completion_criteria import CompletionCriteria
+    from isaaclab_arena.tasks.composite_task_base import CompositeTaskBase
+    from isaaclab_arena.tasks.predicates.temporal import TrueForConsecutiveStepsCfg
+    from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
+
+    class HeldTask(_ControlledTask):
+        def get_termination_cfg(self):
+            return TaskTerminationCfg(
+                timeout_s=10,
+                success=[
+                    CompletionCriteria(
+                        name="held", predicate_sequence=[TrueForConsecutiveStepsCfg(self.predicate, required_steps=3)]
+                    )
+                ],
+            )
+
+    task = CompositeTaskBase(
+        [HeldTask(_ControlledPredicate(0)), HeldTask(_ControlledPredicate(1))],
+        minimum_successful_subtasks=1,
+        desired_subtask_success_state=[True, True],
+    )
+    env, tracker = _make_tracker(task, [[True, False], [False, True]])
+    for step in (1, 2):
+        tracker.step(env, step_index=torch.tensor([step, step]))
+        assert tracker.is_complete().tolist() == [False, False]
+    env.conditions[0] = torch.tensor([False, True])
+    tracker.step(env, step_index=torch.tensor([3, 3]))
+    assert tracker.is_complete().tolist() == [False, True]
+    tracker.reset([1])
+    env.conditions[1] = torch.tensor([False, False])
+    tracker.step(env, step_index=torch.tensor([4, 1]))
+    assert tracker.is_complete().tolist() == [False, False]
+    tracker.step(env, step_index=torch.tensor([5, 2]))
+    assert tracker.is_complete().tolist() == [True, False]
+    return True
+
+
+def test_parallel_success_thresholds():
+    assert run_function_with_persistent_simulation_app(_test_parallel_success_thresholds, headless=True)
+
+
+def test_parallel_threshold_keeps_temporal_streaks_separate():
+    assert run_function_with_persistent_simulation_app(
+        _test_parallel_threshold_keeps_temporal_streaks_separate, headless=True
     )

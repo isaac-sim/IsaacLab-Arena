@@ -30,6 +30,25 @@ writing a new task.
 - `sequential`: the subtasks must finish in the listed order, as in
   [banana then Rubik's cube](../../../isaaclab_arena_environments/robolab/tasks/banana_then_rubiks_cube.yaml).
 
+For parallel or sequential composition, put additional `CompositeTaskBase` constructor arguments in
+`task.params`. The converter forwards this mapping to the constructor, which validates the options;
+new constructor arguments need no graph schema changes. For example:
+
+```yaml
+task:
+  composition: parallel
+  description: Place either object in the bin.
+  params:
+    minimum_successful_subtasks: 1
+    desired_subtask_success_state: [true, true]
+    episode_length_s: 120
+  subtasks:
+    # Atomic task definitions, each with its own kind and params.
+```
+
+Keep `composition`, `description`, and `subtasks` outside `params`. For atomic composition, put all
+constructor arguments in the single subtask's `params` instead of the root `task.params`.
+
 By default a subtask stays complete once it succeeds, even if its object later leaves the
 destination. For example, with "put the banana and the orange in their bowls", knocking the banana
 out while placing the orange would still count as success. To require every subtask's condition
