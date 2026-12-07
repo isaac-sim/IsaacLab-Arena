@@ -32,7 +32,13 @@ ACTION_DIM = DroidAdapter.action_dim
 
 
 def _fake_env(num_envs: int = NUM_ENVS):
-    return types.SimpleNamespace(unwrapped=types.SimpleNamespace(num_envs=num_envs))
+    return types.SimpleNamespace(
+        unwrapped=types.SimpleNamespace(
+            num_envs=num_envs,
+            active_episode_mask=torch.ones(num_envs, dtype=torch.bool),
+            action_manager=types.SimpleNamespace(action=torch.zeros((num_envs, ACTION_DIM))),
+        )
+    )
 
 
 def _fake_observation(num_envs: int = NUM_ENVS, include_cam2: bool = True) -> dict:
@@ -465,6 +471,95 @@ def test_get_action_refetches_when_chunk_exhausted(monkeypatch):
 
     # Two server fetches: one on first get_action, one when the chunk is exhausted.
     assert call_count["n"] == 2
+
+
+def test_idle_envs_skip_inference_and_reset_session(monkeypatch):
+    """Envs outside active_episode_mask drop their session, repeat the env's last action, and stop fetching."""
+    infer_calls: list[dict] = []
+    reset_calls: list[list[str] | None] = []
+
+    def tracking_response(data):
+        msg = msgpack.unpackb(data, raw=False)
+        if msg.get("endpoint") == "reset":
+            reset_calls.append(msg.get("session_ids"))
+            return msgpack.packb("reset successful")
+        infer_calls.append(msg)
+        return _packed_response(_synthetic_chunk(horizon=2))
+
+    fake_ws = _FakeWs(response_fn=tracking_response)
+    _patch_ws(monkeypatch, fake_ws)
+
+    policy = _make_dreamzero_remote_policy(open_loop_horizon=2)
+    policy.set_task_description("test")
+    env = _fake_env(num_envs=2)
+    env.unwrapped.action_manager.action = torch.full((2, ACTION_DIM), -1.0)
+    obs = _fake_observation(num_envs=2)
+
+    policy.get_action(env, obs)  # Both envs fetch their first chunk.
+    assert len(infer_calls) == 2
+    env1_session_id = policy._session_ids[1]
+    assert env1_session_id is not None
+
+    # Env 1 finishes its last episode; no replacement starts.
+    env.unwrapped.active_episode_mask[1] = False
+    for _ in range(2):
+        action = policy.get_action(env, obs)  # Step 1 replays env 0; step 2 refetches env 0 alone.
+
+    assert len(infer_calls) == 3
+    assert reset_calls == [[env1_session_id]]
+    assert policy._session_ids[1] is None
+    assert policy._cached_action_chunks[1] is None
+    assert action[0, -1].item() == pytest.approx(0.11)
+    assert torch.all(action[1] == -1.0)
+    assert policy.idle_steps == [0, 2]
+
+    # All envs idle -> no inference requests at all.
+    env.unwrapped.active_episode_mask[:] = False
+    action = policy.get_action(env, obs)
+    assert len(infer_calls) == 3
+    assert torch.all(action == -1.0)
+    assert policy.idle_steps == [1, 3]
+
+    # Reactivating env 1 resumes fetching with a fresh session ID.
+    env.unwrapped.active_episode_mask = torch.tensor([True, True])
+    policy.reset(env_ids=torch.tensor([0, 1]))
+    action = policy.get_action(env, obs)
+    assert len(infer_calls) == 5
+    assert policy._session_ids[1] is not None
+    assert policy._session_ids[1] != env1_session_id
+    assert action[1, -1].item() == pytest.approx(0.11)
+    assert policy.idle_steps == [1, 3]
+
+
+def test_initially_idle_env_never_fetches_or_resets(monkeypatch):
+    """When an env starts outside active_episode_mask (num_episodes < num_envs), it never contacts the server."""
+    infer_calls: list[dict] = []
+    reset_calls: list[list[str] | None] = []
+
+    def tracking_response(data):
+        msg = msgpack.unpackb(data, raw=False)
+        if msg.get("endpoint") == "reset":
+            reset_calls.append(msg.get("session_ids"))
+            return msgpack.packb("reset successful")
+        infer_calls.append(msg)
+        return _packed_response(_synthetic_chunk(horizon=2))
+
+    fake_ws = _FakeWs(response_fn=tracking_response)
+    _patch_ws(monkeypatch, fake_ws)
+
+    policy = _make_dreamzero_remote_policy(open_loop_horizon=2)
+    policy.set_task_description("test")
+    env = _fake_env(num_envs=2)
+    env.unwrapped.active_episode_mask = torch.tensor([True, False])
+    env.unwrapped.action_manager.action = torch.full((2, ACTION_DIM), 0.5)
+    obs = _fake_observation(num_envs=2)
+
+    action = policy.get_action(env, obs)
+    assert len(infer_calls) == 1
+    assert reset_calls == []
+    assert policy._session_ids[1] is None
+    assert torch.all(action[1] == 0.5)
+    assert policy.idle_steps == [0, 1]
 
 
 # ── parse_action_chunk ────────────────────────────────────────────────────────
