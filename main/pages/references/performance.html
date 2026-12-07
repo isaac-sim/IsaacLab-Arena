@@ -584,6 +584,7 @@ increase rollout throughput.</p></li>
 <li><p><strong>Independent Runs across GPUs:</strong> using OSMO to execute Runs concurrently and reduce the time
 needed to finish an Experiment.</p></li>
 </ul>
+<p>It also reports how long <a class="reference internal" href="#performance-vlm-agent"><span class="std std-ref">VLM agent policies</span></a> wait for their model.</p>
 <p>An environment-step is one simulation step completed by one environment. A vectorized step
 advances every parallel environment in a Run once. For example, one vectorized step with 256
 parallel environments completes 256 environment-steps.</p>
@@ -735,6 +736,56 @@ the <a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Ar
 <p>The links above point to the exact configurations that were measured. The maintained PerfLab
 configurations on <code class="docutils literal notranslate"><span class="pre">main</span></code> live in <code class="docutils literal notranslate"><span class="pre">isaaclab_arena_environments/performance/experiment_configs/</span></code>.</p>
 </section>
+<section id="vlm-agent-policies">
+<span id="performance-vlm-agent"></span><h2>VLM agent policies<a class="headerlink" href="#vlm-agent-policies" title="Link to this heading">#</a></h2>
+<p>PerfLab measured how long <a class="reference internal" href="../quickstart/running_a_real_policy/vlm_agent.html"><span class="doc">VLM agent</span></a> policies
+wait for their model on the DROID Rubik’s-cube-into-bowl task, using <code class="docutils literal notranslate"><span class="pre">openai/openai/gpt-6-astra</span></code>
+on NVIDIA’s internal inference endpoint.</p>
+<div class="pst-scrollable-table-container"><table class="table" id="id4">
+<caption><span class="caption-text">VLM agent results per episode</span><a class="headerlink" href="#id4" title="Link to this table">#</a></caption>
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 18.0%" />
+<col style="width: 22.0%" />
+<col style="width: 26.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Policy and environments</p></th>
+<th class="head"><p>Model requests</p></th>
+<th class="head"><p>Mean time per request</p></th>
+<th class="head"><p>Time waiting on the model</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Goal, 1 environment</p></td>
+<td><p>14.5</p></td>
+<td><p>9.9 s</p></td>
+<td><p>2.4 min</p></td>
+</tr>
+<tr class="row-odd"><td><p>Goal, 4 environments</p></td>
+<td><p>14.7</p></td>
+<td><p>10.4 s</p></td>
+<td><p>2.3 min</p></td>
+</tr>
+<tr class="row-even"><td><p>Chunk of 3, 1 environment</p></td>
+<td><p>38.7</p></td>
+<td><p>13.0 s</p></td>
+<td><p>8.4 min</p></td>
+</tr>
+<tr class="row-odd"><td><p>Chunk of 3, 4 environments</p></td>
+<td><p>44.5</p></td>
+<td><p>13.3 s</p></td>
+<td><p>6.7 min</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>At least 99.6% of the policy’s time is spent waiting on the model, so these numbers reflect the
+hosted model’s response time, not Arena or the GPU. Four parallel environments cut the waiting per
+episode by only about 5% (goal) and 20% (chunk), because each step waits for all of its requests.</p>
+<p>Requests include failed episodes; for success rates, see <a class="reference internal" href="../quickstart/running_a_real_policy/vlm_agent.html#vlm-agent-strategies"><span class="std std-ref">Goal, chunk, and step policies</span></a>. Measured on
+Arena <code class="docutils literal notranslate"><span class="pre">main</span></code> between November 17 and December 3, 2026, with these <a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/tree/9b9e5b8350e81fecfbad25155f482632c5dfce46/isaaclab_arena_benchmarking/experiment_configs">configurations</a>.</p>
+</section>
 </section>
 
 
@@ -791,6 +842,7 @@ configurations on <code class="docutils literal notranslate"><span class="pre">m
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#using-both-scaling-axes">Using both scaling axes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#rollout-benchmark-scope">Rollout benchmark scope</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tested-revisions">Tested revisions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#vlm-agent-policies">VLM agent policies</a></li>
 </ul>
   </nav></div>
 
