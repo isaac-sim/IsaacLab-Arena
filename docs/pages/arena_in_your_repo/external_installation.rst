@@ -56,11 +56,9 @@ Only ``src/my_package/`` is part of your package. The Dockerfile below installs 
 from ``submodules/IsaacLab-Arena``. The last table declares the environment module as an
 :ref:`Arena plugin <arena-plugins>`, so that Arena's runners find its environment.
 
-Add the submodule with:
+Add Arena as a submodule. ``-b`` selects the Arena branch that matches these docs:
 
-.. code-block:: bash
-
-   git submodule add git@github.com:isaac-sim/IsaacLab-Arena.git submodules/IsaacLab-Arena
+:isaaclab_arena_git_submodule_add_code_block:
 
 
 Dockerfile

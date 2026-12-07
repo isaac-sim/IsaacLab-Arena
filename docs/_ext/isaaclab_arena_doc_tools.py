@@ -19,13 +19,18 @@ from typing import Any
 from sphinx.application import Sphinx
 
 
+def _docs_ref(app: Sphinx) -> str:
+    """Return the Arena branch that these docs are built from, or main for a local build."""
+    # smv_current_version is the ref of a per-version build; empty for local `make html`.
+    return getattr(app.config, "smv_current_version", "") or "main"
+
+
 def isaaclab_arena_git_clone_code_block(app: Sphinx, _: Any, source: list[str]) -> None:
     """Replaces the :isaaclab_arena_git_clone_code_block: directive with a code block."""
 
     def replacer(_: Any) -> str:
         git_url = app.config.isaaclab_arena_docs_config["git_url"]
-        # smv_current_version is the ref of a per-version build; empty for local `make html`.
-        docs_ref = getattr(app.config, "smv_current_version", "") or "main"
+        docs_ref = _docs_ref(app)
         repo_dir = git_url.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
         return f"""
 .. code-block:: bash
@@ -36,6 +41,27 @@ def isaaclab_arena_git_clone_code_block(app: Sphinx, _: Any, source: list[str]) 
 """
 
     source[0] = re.sub(r":isaaclab_arena_git_clone_code_block:", replacer, source[0])
+
+
+def isaaclab_arena_git_submodule_add_code_block(app: Sphinx, _: Any, source: list[str]) -> None:
+    """Replaces the :isaaclab_arena_git_submodule_add_code_block: directive with a code block.
+
+    The command adds Arena as a submodule over HTTPS, at the branch that these docs are built from.
+    """
+
+    def replacer(_: Any) -> str:
+        # The URL is stored in the user's .gitmodules, so use HTTPS, which needs no SSH key for the public repo.
+        git_https_url = app.config.isaaclab_arena_docs_config["git_https_url"]
+        # git submodule add -b accepts only a branch. Arena's docs versions are main and the release/* branches.
+        docs_ref = _docs_ref(app)
+        return f"""
+.. code-block:: bash
+
+    git submodule add -b {docs_ref} {git_https_url} submodules/IsaacLab-Arena
+
+"""
+
+    source[0] = re.sub(r":isaaclab_arena_git_submodule_add_code_block:", replacer, source[0])
 
 
 def isaaclab_arena_code_link(app: Sphinx, _: Any, source: list[str]) -> None:
@@ -142,6 +168,7 @@ def runtime_setup_tabs_replacer(app: Sphinx, _: Any, source: list[str]) -> None:
 
 def setup(app: Sphinx) -> None:
     app.connect("source-read", isaaclab_arena_git_clone_code_block)
+    app.connect("source-read", isaaclab_arena_git_submodule_add_code_block)
     app.connect("source-read", isaaclab_arena_code_link)
     app.connect("source-read", runtime_setup_tabs_replacer)
     app.connect("source-read", uv_run_command_replacer)
