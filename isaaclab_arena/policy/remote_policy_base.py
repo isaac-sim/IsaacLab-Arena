@@ -15,10 +15,13 @@ import websockets.exceptions
 from openpi_client import websocket_client_policy
 
 from isaaclab_arena.policy.idle_envs import idle_env_ids
-from isaaclab_arena.policy.policy_base import PolicyCfg
+from isaaclab_arena.policy.remote_policy_config import RemoteChunkReplayPolicyCfg
 from isaaclab_arena.policy.websocket_client import WebsocketClientPolicy
 
 MAX_RECONNECT_ATTEMPTS = 3
+
+BATCH_REQUEST_KEY = "batch"
+"""Wire key under which a batched request (and its response) carries one entry per environment."""
 
 
 class EmbodimentAdapter(ABC):
@@ -47,6 +50,11 @@ class RemoteChunkReplayPolicy:
     refetching. Envs that finished their last episode and got no replacement (see
     ``idle_env_ids``) fetch nothing until they are reset; the env holds their robots.
 
+    The envs that request a chunk on the same step share one ``{"batch": [obs, ...]}`` request when
+    ``config.batch_chunk_fetches`` is set and the server advertises ``batch_inference`` in its connect
+    metadata, which the batched openpi server in ``isaaclab_arena_policies/isaaclab_arena_openpi/server`` does; otherwise each
+    env gets its own request.
+
     Concrete policies inherit (RemoteChunkReplayPolicy, PolicyBase[ConcreteCfg]).
     The PolicyBase[ConcreteCfg] is the concrete config class for the policy, parameterized
     by a concrete Cfg class.
@@ -58,7 +66,7 @@ class RemoteChunkReplayPolicy:
     Subclasses override this to match the server's wire format.
     """
 
-    def __init__(self, config: PolicyCfg, adapter: EmbodimentAdapter, open_loop_horizon: int) -> None:
+    def __init__(self, config: RemoteChunkReplayPolicyCfg, adapter: EmbodimentAdapter, open_loop_horizon: int) -> None:
         super().__init__(config)  # PolicyBase.__init__ via the concrete class's MRO.
         assert self.server_response_actions_key is not None, (
             f"{type(self).__name__} must set server_response_actions_key to the key under which"
@@ -66,6 +74,7 @@ class RemoteChunkReplayPolicy:
         )
         self._adapter = adapter
         self._open_loop_horizon = open_loop_horizon
+        self._batch_chunk_fetches = config.batch_chunk_fetches
         self.device = config.policy_device
 
         self._remote_host = config.remote_host
@@ -84,10 +93,16 @@ class RemoteChunkReplayPolicy:
             ping_timeout=self._ping_timeout,
         )
         print(f"[{name}] Connected.")
+        if self._batch_chunk_fetches and not self.server_batches_requests():
+            print(f"[{name}] Server does not advertise batch_inference; sending one request per environment.")
+        self.chunk_requests = 0
+        """Chunk requests made so far, one per env and chunk."""
+        self.server_calls = 0
+        """Server calls made so far; fewer than ``chunk_requests`` when requests are batched."""
 
         # Per-env action cache. Lazy-allocated on the first get_action call when num_envs
-        # is known. The wire format is one obs per request, so we keep one chunk + one step
-        # counter per env and loop over them.
+        # is known. Envs request chunks on different steps, so we keep one chunk + one step
+        # counter per env.
         self._cached_action_chunks: list[np.ndarray | None] | None = None
         self._next_chunk_steps: list[int] | None = None
         self.idle_steps: list[int] | None = None
@@ -107,21 +122,23 @@ class RemoteChunkReplayPolicy:
         # their actions, so their rows repeat the last action the env processed.
         idle_ids = set(idle_env_ids(env))
         last_actions = env.unwrapped.action_manager.action.cpu().numpy() if idle_ids else None
+        for env_id in idle_ids:
+            self._cached_action_chunks[env_id] = None
+            self._next_chunk_steps[env_id] = 0
+            self.idle_steps[env_id] += 1
+
+        # A reconnect during a fetch drops every env's cached chunk, including envs that were not
+        # requesting, so fetch until no env is left without one.
+        while requesting_env_ids := self._env_ids_needing_chunk(idle_ids):
+            for env_id, chunk in zip(requesting_env_ids, self._fetch_action_chunks(observation, requesting_env_ids)):
+                self._cached_action_chunks[env_id] = chunk
+                self._next_chunk_steps[env_id] = 0
 
         actions = []
         for env_id in range(num_envs):
             if env_id in idle_ids:
-                self._cached_action_chunks[env_id] = None
-                self._next_chunk_steps[env_id] = 0
-                self.idle_steps[env_id] += 1
                 actions.append(last_actions[env_id])
                 continue
-            chunk_exhausted = (
-                self._cached_action_chunks[env_id] is None or self._next_chunk_steps[env_id] >= self._open_loop_horizon
-            )
-            if chunk_exhausted:
-                self._cached_action_chunks[env_id] = self._fetch_action_chunk(observation, env_id)
-                self._next_chunk_steps[env_id] = 0
             actions.append(self._cached_action_chunks[env_id][self._next_chunk_steps[env_id]])
             self._next_chunk_steps[env_id] += 1
 
@@ -142,6 +159,11 @@ class RemoteChunkReplayPolicy:
         Does NOT stop the server process that runs in a separate container (or machine)
         and outlives this client.
         """
+        if self._websocket_client is not None and self.server_batches_requests() and self.chunk_requests:
+            print(
+                f"[{type(self).__name__}] {self.chunk_requests} chunk requests sent in {self.server_calls} batched"
+                f" server calls ({self.chunk_requests / max(self.server_calls, 1):.1f} environments per call)"
+            )
         _close_websocket_best_effort(self._websocket_client)
         self._websocket_client = None
         if self.idle_steps is not None and sum(self.idle_steps) > 0:
@@ -149,6 +171,16 @@ class RemoteChunkReplayPolicy:
                 f"[{type(self).__name__}] {sum(self.idle_steps)} env-steps held without inference after the"
                 " envs' last episode ended"
             )
+
+    def server_batches_requests(self) -> bool:
+        """Return whether chunk requests of several envs go to the server as one batched request.
+
+        True when ``config.batch_chunk_fetches`` is set and the connected server advertises
+        ``batch_inference`` in its connect metadata.
+        """
+        if not self._batch_chunk_fetches or self._websocket_client is None:
+            return False
+        return bool(self._websocket_client.get_server_metadata().get("batch_inference", False))
 
     def _maybe_init_per_env_state(self, num_envs: int) -> None:
         if self._cached_action_chunks is None:
@@ -161,11 +193,38 @@ class RemoteChunkReplayPolicy:
             f" to {num_envs} mid-rollout; recreate the policy for the new num_envs."
         )
 
-    def _fetch_action_chunk(self, observation: dict[str, Any], env_id: int) -> np.ndarray:
-        extracted = self._adapter.extract(observation, env_id)
-        request = self._adapter.pack_request(extracted, self.task_description)
-        response = self._call_server_with_retry(request)
+    def _env_ids_needing_chunk(self, idle_ids: set[int]) -> list[int]:
+        """Return the envs outside ``idle_ids`` that have no cached chunk or have replayed all of it."""
+        env_ids = []
+        for env_id, chunk in enumerate(self._cached_action_chunks):
+            if env_id in idle_ids:
+                continue
+            if chunk is None or self._next_chunk_steps[env_id] >= self._open_loop_horizon:
+                env_ids.append(env_id)
+        return env_ids
 
+    def _fetch_action_chunks(self, observation: dict[str, Any], env_ids: list[int]) -> list[np.ndarray]:
+        """Fetch the given envs' chunks, in env order.
+
+        With a batching server all envs share one request, which the server splits into its compiled batch
+        shapes; otherwise each env gets its own request.
+        """
+        requests = [
+            self._adapter.pack_request(self._adapter.extract(observation, env_id), self.task_description)
+            for env_id in env_ids
+        ]
+        self.chunk_requests += len(requests)
+        if not self.server_batches_requests():
+            return [self._chunk_from_response(self._call_server_with_retry(request)) for request in requests]
+        response = self._call_server_with_retry({BATCH_REQUEST_KEY: requests})
+        responses = response[BATCH_REQUEST_KEY]
+        assert len(responses) == len(
+            requests
+        ), f"server returned {len(responses)} chunks for a batched request of {len(requests)} environments"
+        return [self._chunk_from_response(entry) for entry in responses]
+
+    def _chunk_from_response(self, response: dict[str, Any]) -> np.ndarray:
+        """Return the ``(open_loop_horizon, action_dim)`` float32 chunk of one env's server response."""
         chunk = np.asarray(response[self.server_response_actions_key])
         assert (
             chunk.ndim == 2 and chunk.shape[1] == self._adapter.action_dim
@@ -182,6 +241,7 @@ class RemoteChunkReplayPolicy:
         re-queries with a fresh observation rather than replaying a potentially-stale chunk
         against the new server state.
         """
+        self.server_calls += 1
         for attempt_index in range(MAX_RECONNECT_ATTEMPTS):
             try:
                 return self._websocket_client.infer(server_request)

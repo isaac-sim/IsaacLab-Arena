@@ -5,7 +5,7 @@
 
 from dataclasses import dataclass
 
-from isaaclab_arena.policy.policy_base import PolicyCfg
+from isaaclab_arena.policy.remote_policy_config import RemoteChunkReplayPolicyCfg
 
 DEFAULT_VARIANT = "pi05"
 
@@ -15,19 +15,16 @@ DEFAULT_VARIANT = "pi05"
 # (--policy_config_yaml_path). Decide on one mechanism (likely Hydra) when the
 # planned RemotePolicy base class lands; the config-loading shape belongs there.
 @dataclass
-class Pi0RemotePolicyCfg(PolicyCfg):
+class Pi0RemotePolicyCfg(RemoteChunkReplayPolicyCfg):
     """Connection + runtime config for ``Pi0RemotePolicy``."""
 
     openpi_embodiment_adapter: str = "droid"
     """Adapter used to translate Arena observations and policy actions."""
 
     policy_variant: str = DEFAULT_VARIANT
-    policy_device: str = "cuda"
-    remote_host: str = "localhost"
-    remote_port: int = 8000
 
-    ping_interval: float | None = 20.0
-    """Seconds between websocket keepalive pings, or None to disable pings."""
+    batch_sizes: list[int] | None = None
+    """Batch shapes the OSMO pi0 server compiles at startup, or None for the server default.
 
-    ping_timeout: float | None = 300.0
-    """Seconds to wait for a keepalive pong before dropping, or None to wait indefinitely."""
+    Pick a shape near the number of envs that request a chunk on the same step; each shape adds a compile.
+    """

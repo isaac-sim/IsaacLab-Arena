@@ -336,8 +336,11 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert local_tasks[0]["outputs"] == []
 
     server_command = _task_file(first_tasks[1], "/tmp/entry.sh")["contents"]
-    assert f"scripts/serve_policy.py --port={POLICY_SERVER_PORT} policy:checkpoint" in server_command
+    assert (
+        f"python arena_server/serve_batched_policy.py --port={POLICY_SERVER_PORT} policy:checkpoint" in server_command
+    )
     assert "--policy.config=pi05_droid_jointpos_polaris" in server_command
+    assert [file["path"] for file in first_tasks[1]["files"]] == ["/tmp/entry.sh"], "the script ships in the image"
 
     experiment_output_task = groups[3]["tasks"][0]
     assert experiment_output_task["name"] == "collect-experiment-outputs"
@@ -1396,3 +1399,28 @@ def test_dreamzero_timeout_on_runner_submit_hints_to_cancel_server_workflow(monk
         workflow.submit_workflow(timeout_s=1.0)
 
     assert "osmo workflow cancel arena-kpi-run-7" in capsys.readouterr().out
+
+
+def test_pi0_server_batch_sizes_follow_the_client():
+    """The client's batch_sizes become the server's --batch-sizes; the server keeps its default when none are set."""
+    task_cfg = Pi0ServerTask.task_cfg_for_policy(Pi0RemotePolicyCfg(batch_sizes=[8, 16]))
+    assert task_cfg.batch_sizes == [8, 16]
+    task = Pi0ServerTask(task_cfg, lead=False, task_name="policy-server-0")
+    server_command = _task_file(task.create_task_dict(), "/tmp/entry.sh")["contents"]
+    assert "python arena_server/serve_batched_policy.py --batch-sizes 8 16 --port=" in server_command
+
+    default_task_cfg = Pi0ServerTask.task_cfg_for_policy(Pi0RemotePolicyCfg())
+    assert default_task_cfg.batch_sizes is None, "no client batch_sizes leaves the server default"
+    task = Pi0ServerTask(default_task_cfg, lead=False, task_name="policy-server-0")
+    server_command = _task_file(task.create_task_dict(), "/tmp/entry.sh")["contents"]
+    assert "python arena_server/serve_batched_policy.py --port=" in server_command
+    assert "--batch-sizes" not in server_command
+
+
+def test_pi0_server_for_a_client_that_does_not_batch_compiles_only_shape_one():
+    """A client without batch_chunk_fetches sends single observations, so its server compiles shape 1 whatever batch_sizes says."""
+    task_cfg = Pi0ServerTask.task_cfg_for_policy(Pi0RemotePolicyCfg(batch_chunk_fetches=False, batch_sizes=[8]))
+    assert task_cfg.batch_sizes == [1]
+    task = Pi0ServerTask(task_cfg, lead=False, task_name="policy-server-0")
+    server_command = _task_file(task.create_task_dict(), "/tmp/entry.sh")["contents"]
+    assert "python arena_server/serve_batched_policy.py --batch-sizes 1 --port=" in server_command
