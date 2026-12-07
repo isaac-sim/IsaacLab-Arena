@@ -44,9 +44,12 @@ def _get_sphere_heights_after_settling(env, sphere_name):
 def _test_maple_table_shares_one_ground_plane(simulation_app, cli_options) -> bool:
     import torch
 
+    import warp as wp
     from pxr import Usd, UsdGeom
 
     from isaaclab_arena.assets.object_library import Sphere
+    from isaaclab_arena.assets.object_reference import ObjectReference
+    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
     from isaaclab_arena.embodiments.no_embodiment import NoEmbodiment
@@ -59,9 +62,16 @@ def _test_maple_table_shares_one_ground_plane(simulation_app, cli_options) -> bo
     background.set_initial_pose(Pose(position_xyz=(0.0, 0.0, MAPLE_TABLE_RAISE_Z), rotation_xyzw=(0.0, 0.0, 0.0, 1.0)))
     # Beyond the far edge of the tabletop, so the sphere falls to the floor.
     sphere = Sphere(initial_pose=Pose(position_xyz=(1.3, 0.0, 0.3), rotation_xyzw=(0.0, 0.0, 0.0, 1.0)))
+    # The table is a dynamic body that stands on the floor.
+    table = ObjectReference(
+        name="table",
+        prim_path="{ENV_REGEX_NS}/maple_table_robolab/table",
+        parent_asset=background,
+        object_type=ObjectType.RIGID,
+    )
     arena_environment = IsaacLabArenaEnvironment(
         name="maple_table_ground_plane",
-        scene=Scene(assets=[background, sphere]),
+        scene=Scene(assets=[background, table, sphere]),
         embodiment=NoEmbodiment(),
     )
     args = get_isaaclab_arena_cli_parser().parse_args(["--num_envs", "2", "--no_solve_relations", *cli_options])
@@ -81,7 +91,12 @@ def _test_maple_table_shares_one_ground_plane(simulation_app, cli_options) -> bo
         floor_z = MAPLE_TABLE_RAISE_Z + MAPLE_TABLE_GROUND_PLANE_Z
         assert plane_world_transform.ExtractTranslation()[2] == pytest.approx(floor_z)
 
+        table_heights_before = wp.to_torch(env.unwrapped.scene[table.name].data.root_pos_w)[:, 2].clone()
         sphere_heights = _get_sphere_heights_after_settling(env, sphere.name)
+        table_heights_after = wp.to_torch(env.unwrapped.scene[table.name].data.root_pos_w)[:, 2]
+        assert torch.allclose(
+            table_heights_after, table_heights_before, atol=0.01
+        ), f"The Maple table must stand on the shared floor, got heights {table_heights_after.tolist()}"
         expected_heights = torch.full_like(sphere_heights, floor_z + SPHERE_RADIUS)
         assert torch.allclose(
             sphere_heights, expected_heights, atol=0.01
