@@ -1,0 +1,60 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+"""Tests for which variations MDP2 environments run and show, which the builder checks before it builds anything."""
+
+import pytest
+
+from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
+
+
+def _test_mdp2_variation_support(simulation_app) -> bool:
+    from isaaclab_arena.assets.registries import AssetRegistry
+    from isaaclab_arena.variations.camera_extrinsics_variation import CameraExtrinsicsVariation
+    from isaaclab_arena.variations.camera_intrinsics_variation import CameraIntrinsicsVariation
+    from isaaclab_arena.variations.hdr_image_variation import HDRImageVariation
+    from isaaclab_arena.variations.light_color_temperature_variation import LightColorTemperatureVariation
+    from isaaclab_arena.variations.light_color_variation import LightColorVariation
+    from isaaclab_arena.variations.light_direction_variation import LightDirectionVariation
+    from isaaclab_arena.variations.light_intensity_variation import LightIntensityVariation
+    from isaaclab_arena.variations.object_disappear_variation import ObjectDisappearVariation
+    from isaaclab_arena.variations.object_mass_variation import ObjectMassVariation
+
+    registry = AssetRegistry()
+    plain_dome = registry.get_asset_by_name("light")()
+    textured_dome = registry.get_asset_by_name("light")(hdr="home_office_robolab")
+    sun = registry.get_asset_by_name("directional_light")()
+    sphere = registry.get_asset_by_name("sphere_light")()
+    dome_variations = (LightIntensityVariation, LightColorVariation, LightColorTemperatureVariation)
+
+    # Newton Warp cameras render a dome light without a texture, as ambient light, and the distant light.
+    for variation_type in dome_variations:
+        variation_type(plain_dome).assert_supported_in_mdp2()
+    for variation_type in (LightDirectionVariation, *dome_variations):
+        variation_type(sun).assert_supported_in_mdp2()
+    # They ignore HDR textures, and so a textured dome light altogether, and the sphere lights of each world.
+    with pytest.raises(AssertionError, match="HDR texture"):
+        HDRImageVariation(plain_dome).assert_supported_in_mdp2()
+    for variation_type in dome_variations:
+        with pytest.raises(AssertionError, match="HDR texture"):
+            variation_type(textured_dome).assert_supported_in_mdp2()
+    for variation_type in (LightIntensityVariation, LightColorVariation):
+        with pytest.raises(AssertionError, match="lights of each world"):
+            variation_type(sphere).assert_supported_in_mdp2()
+
+    # Run-time variations with an MDP2 task config run; camera intrinsics cannot vary per world.
+    for variation in (
+        ObjectMassVariation("box"),
+        ObjectDisappearVariation("box"),
+        CameraExtrinsicsVariation(camera_name="wrist_camera"),
+    ):
+        variation.assert_supported_in_mdp2()
+    with pytest.raises(AssertionError, match="one set of intrinsics"):
+        CameraIntrinsicsVariation(camera_name="wrist_camera", camera_rig=None).assert_supported_in_mdp2()
+    return True
+
+
+def test_mdp2_variation_support():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_variation_support)

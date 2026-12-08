@@ -1,0 +1,333 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+"""Arena's variations in MDP2.
+
+A run-time variation becomes a reset event that draws a value for every episode, applies it, and keeps it in a
+quantity that the record of every episode holds. As in manager-based environments, an episode's draws depend on the
+variation's seed and on the episode's index in the order that episodes start, not on the world that runs it: the k-th
+episode draws the same values whatever the number of worlds. The events draw from streams keyed by both, rather than
+from MDP2's streams of each world.
+
+Build-time variations apply before the scene config is built, as for manager-based configs.
+:func:`assert_newton_cameras_render` checks that the Newton Warp cameras show the light that a light variation changes.
+"""
+
+from __future__ import annotations
+
+import torch
+from collections.abc import Sequence
+from typing import Any
+
+import warp as wp
+from isaaclab.utils.math import quat_apply
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import State, Term, TermContext
+from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
+from isaaclab_experimental.mdp2.rng import uniform
+
+from isaaclab_arena.utils.random import derive_seed
+
+_UINT32 = 0xFFFFFFFF
+
+_EPISODE_PERIOD = 1 << 24
+"""Started episodes after which their count starts over: float32 state holds counts below it exactly."""
+
+
+def variation_seed(seed: int, key: str) -> int:
+    """Return the seed of a variation's draws, derived from the environment's seed and the variation's
+    ``<asset_name>.<variation_name>`` key, as manager-based environments seed each variation's generator."""
+    return derive_seed(seed, key) & _UINT32
+
+
+def _hash32(x: torch.Tensor) -> torch.Tensor:
+    """Warp's PCG hash, ``rand_pcg``, of ``uint32`` values held in ``int64``."""
+    b = (x * 747796405 + 2891336453) & _UINT32
+    c = (((b >> ((b >> 28) + 4)) ^ b) * 277803737) & _UINT32
+    return (c >> 22) ^ c
+
+
+def start_episodes(mask: torch.Tensor, started: torch.Tensor) -> torch.Tensor:
+    """Return, per world, the index of the episode that a masked world starts, in the order that episodes start, and
+    add the started episodes to the count ``started``.
+
+    As in manager-based environments, the episodes that start at the same step take their indices in world order, so
+    that an episode's index does not depend on the number of worlds.
+    """
+    index = started.long() + torch.cumsum(mask.long(), dim=0) - 1
+    started.copy_((started + mask.sum()) % _EPISODE_PERIOD)
+    return index
+
+
+def episode_uniform(
+    index: torch.Tensor, seed: int, low: float, high: float, shape: tuple[int, ...] = ()
+) -> torch.Tensor:
+    """Draw uniform samples of shape ``(num_worlds, *shape)`` in ``[low, high)`` from the streams that ``seed`` and
+    each world's episode ``index`` key, so that an episode draws the same samples whichever world runs it."""
+    return uniform(_hash32((seed + _hash32(index & _UINT32)) & _UINT32), low, high, shape)
+
+
+def recorded_state(event: str, state: str) -> mdp2.Quantity:
+    """Return a quantity that holds the state ``state`` of the event ``event``, which every episode record holds."""
+    return mdp2.Quantity(mdp2_mdp.value, inputs={"value": mdp2.term_state(f"events.{event}", state)}, record=True)
+
+
+def _object_mass(
+    mask: torch.Tensor,
+    asset: Any,
+    value: torch.Tensor,
+    started: torch.Tensor,
+    mass: torch.Tensor,
+    inertia: torch.Tensor,
+    *,
+    low: float,
+    high: float,
+    seed: int,
+    recompute_inertia: bool,
+) -> None:
+    drawn = episode_uniform(start_episodes(mask, started), seed, low, high)
+    value.copy_(torch.where(mask, drawn, value))
+    # The mask setters take every world and body, and write the masked worlds without reading the mask on the host, so
+    # that a graph can capture them. They also tell the solver that the masses changed, which every replay repeats.
+    env_mask = wp.from_torch(mask)
+    masses = value[:, None].expand_as(mass).contiguous()
+    asset.set_masses_mask(masses=masses, env_mask=env_mask)
+    if recompute_inertia:
+        # Uniform density: the inertia scales with the mass, from the inertia at startup.
+        asset.set_inertias_mask(inertias=inertia * (masses / mass)[..., None], env_mask=env_mask)
+
+
+def _init_object_mass(ctx: TermContext, **_) -> None:
+    """Keep the startup masses and inertias of the asset's bodies."""
+    asset = ctx.entity("body_ids")
+    ctx.state["mass"].copy_(asset.data.body_mass.torch)
+    ctx.state["inertia"].copy_(asset.data.body_inertia.torch)
+
+
+object_mass_variation = Term(
+    torch=_object_mass,
+    init=_init_object_mass,
+    state={
+        "value": State(persistent=True),
+        "started": State((1,), persistent=True),
+        "mass": State(("worlds", "body_ids"), persistent=True),
+        "inertia": State(("worlds", "body_ids", 9), persistent=True),
+    },
+)
+"""Set the mass [kg] of every body of ``asset``, drawn per episode uniformly from ``[low, high)``, and keep it as the
+state ``value``. With ``recompute_inertia``, the inertias scale with the masses, from the inertias at startup.
+``body_ids`` selects every body of the asset, and sizes the state."""
+
+
+def object_mass_task(
+    event: str, asset_name: str, low: float, high: float, recompute_inertia: bool, seed: int
+) -> mdp2.TaskCfg:
+    """Return the mass variation of a rigid object as a partial MDP2 task.
+
+    Args:
+        event: Name of the reset event, and of the recorded quantity that holds the mass of each episode [kg].
+        asset_name: Scene entity name of the rigid object.
+        low: Smallest mass to draw [kg], positive.
+        high: Largest mass to draw [kg].
+        recompute_inertia: Whether the inertia scales with the mass.
+        seed: Seed of the draws, see :func:`variation_seed`.
+
+    Returns:
+        The partial task config.
+    """
+    assert 0.0 < low <= high, f"The mass range must satisfy 0 < low <= high; got [{low}, {high}]"
+    entity = mdp2.Entity(asset_name)
+    event_cfg = mdp2.Event(
+        object_mass_variation,
+        inputs={"body_ids": entity.bodies(".*")},
+        # The event writes the masses through the asset's methods.
+        outputs={"asset": entity},
+        params={"low": float(low), "high": float(high), "seed": seed, "recompute_inertia": recompute_inertia},
+    )
+    return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
+
+
+def _object_disappear(
+    mask: torch.Tensor,
+    env_origins: torch.Tensor,
+    root_link_pose_w: torch.Tensor,
+    root_com_vel_w: torch.Tensor,
+    value: torch.Tensor,
+    started: torch.Tensor,
+    *,
+    probability: float,
+    away_position_xyz: tuple[float, float, float],
+    seed: int,
+) -> None:
+    drawn = (episode_uniform(start_episodes(mask, started), seed, 0.0, 1.0) < probability).float()
+    value.copy_(torch.where(mask, drawn, value))
+    away = (mask & (value > 0.5))[:, None]
+    # The away position in each world's frame, unrotated: element by element, so that no host data is copied while a
+    # graph captures the step.
+    T_W_A = torch.zeros_like(root_link_pose_w)
+    for axis in range(3):
+        T_W_A[:, axis] = env_origins[:, axis] + away_position_xyz[axis]
+    T_W_A[:, 6] = 1.0
+    root_link_pose_w.copy_(torch.where(away, T_W_A, root_link_pose_w))
+    root_com_vel_w.copy_(torch.where(away, torch.zeros_like(root_com_vel_w), root_com_vel_w))
+
+
+object_disappear_variation = Term(
+    torch=_object_disappear,
+    state={"value": State(persistent=True), "started": State((1,), persistent=True)},
+)
+"""Move the object to ``away_position_xyz`` in its world's frame, at rest, in the episodes whose draw is true, with
+``probability``, and keep the draw, 1 or 0, as the state ``value``."""
+
+
+def object_disappear_task(
+    event: str, asset_name: str, probability: float, away_position_xyz: Sequence[float], seed: int
+) -> mdp2.TaskCfg:
+    """Return the variation that removes an object from its world as a partial MDP2 task.
+
+    Args:
+        event: Name of the reset event, and of the recorded quantity that holds whether the object disappeared, 1 or 0.
+        asset_name: Scene entity name of the object.
+        probability: Chance that the object disappears at a reset.
+        away_position_xyz: Position in the frame of the world's origin to move a disappeared object to [m].
+        seed: Seed of the draws, see :func:`variation_seed`.
+
+    Returns:
+        The partial task config.
+    """
+    assert 0.0 <= probability <= 1.0, f"probability must be in [0, 1]; got {probability}"
+    assert len(away_position_xyz) == 3, "away_position_xyz must hold three values"
+    entity = mdp2.Entity(asset_name)
+    event_cfg = mdp2.Event(
+        object_disappear_variation,
+        inputs={"env_origins": mdp2.Entity("scene").env_origins},
+        outputs={"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w},
+        params={
+            "probability": float(probability),
+            "away_position_xyz": tuple(map(float, away_position_xyz)),
+            "seed": seed,
+        },
+    )
+    return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
+
+
+_ROS_TO_CAMERA = (1.0, -1.0, -1.0)
+"""Signs that take an offset from a camera's ROS optical frame (+X right, +Y down, +Z forward) to its frame in Isaac
+Lab (+X right, +Y up, -Z forward): a half turn about +X."""
+
+
+def _camera_extrinsics(
+    mask: torch.Tensor,
+    camera: Any,
+    value_x: torch.Tensor,
+    value_y: torch.Tensor,
+    value_z: torch.Tensor,
+    started: torch.Tensor,
+    nominal_pos: torch.Tensor,
+    nominal_quat: torch.Tensor,
+    *,
+    low: tuple[float, float, float],
+    high: tuple[float, float, float],
+    seed: int,
+) -> None:
+    unit = episode_uniform(start_episodes(mask, started), seed, 0.0, 1.0, shape=(3,))
+    t_C_Cnew = []
+    for axis, value in enumerate((value_x, value_y, value_z)):
+        # Axis by axis, so that no host data is copied while a graph captures the step.
+        drawn = unit[:, axis] * (high[axis] - low[axis]) + low[axis]
+        value.copy_(torch.where(mask, drawn, value))
+        t_C_Cnew.append(value * _ROS_TO_CAMERA[axis])
+    # Every world's camera at its nominal mount on its parent P, moved by its offset, which only reset worlds changed.
+    t_P_Cnew = nominal_pos + quat_apply(nominal_quat, torch.stack(t_C_Cnew, dim=1))
+    # A Newton camera takes its pose from a site: its parent body's pose and its local transform, (x, y, z, qx, qy, qz,
+    # qw) per site, which its renderer reads after the step. The frame view's writers would also mirror the pose to
+    # Fabric on the host, for Kit, which Newton's renderers do not read.
+    view = camera._view
+    site_local = wp.to_torch(view._site_local)
+    site_local[wp.to_torch(view._site_indices).long(), :3] = t_P_Cnew
+
+
+def _init_camera_extrinsics(ctx: TermContext, **_) -> None:
+    """Keep the nominal mount of the camera on its parent in every world."""
+    view = ctx.entity("camera")._view
+    assert hasattr(view, "_site_local"), (
+        "Camera extrinsics in MDP2 environments move the Newton site that a camera's pose follows, but the camera's"
+        f" frame view is a {type(view).__name__}"
+    )
+    assert view.count == ctx.num_worlds, f"Expected one camera per world; got {view.count} for {ctx.num_worlds} worlds"
+    t_P_C, q_P_C = view.get_local_poses()
+    ctx.state["nominal_pos"].copy_(t_P_C.torch)
+    ctx.state["nominal_quat"].copy_(q_P_C.torch)
+
+
+camera_extrinsics_variation = Term(
+    torch=_camera_extrinsics,
+    init=_init_camera_extrinsics,
+    state={
+        "value_x": State(persistent=True),
+        "value_y": State(persistent=True),
+        "value_z": State(persistent=True),
+        "started": State((1,), persistent=True),
+        "nominal_pos": State(("worlds", 3), persistent=True),
+        "nominal_quat": State(("worlds", 4), persistent=True),
+    },
+)
+"""Move a camera from its nominal mount on its parent by an offset in its ROS optical frame [m], drawn per episode
+uniformly from ``[low, high)`` per axis, and keep the offset as the states ``value_x``, ``value_y``, and ``value_z``."""
+
+
+def camera_extrinsics_task(
+    event: str, camera_name: str, low: Sequence[float], high: Sequence[float], seed: int
+) -> mdp2.TaskCfg:
+    """Return the variation that offsets a camera from its nominal mount as a partial MDP2 task.
+
+    Args:
+        event: Name of the reset event, and the prefix of the recorded quantities that hold the offset of each episode
+            [m], ``<event>_x``, ``<event>_y``, and ``<event>_z``.
+        camera_name: Scene entity name of the camera.
+        low: Smallest offset to draw along each axis of the camera's ROS optical frame [m].
+        high: Largest offset to draw along each axis [m].
+        seed: Seed of the draws, see :func:`variation_seed`.
+
+    Returns:
+        The partial task config.
+    """
+    assert len(low) == len(high) == 3, "Camera offsets have three axes"
+    assert all(lo <= hi for lo, hi in zip(low, high)), f"Camera offset bounds must satisfy low <= high: {low}, {high}"
+    event_cfg = mdp2.Event(
+        camera_extrinsics_variation,
+        inputs={"camera": mdp2.Entity(camera_name)},
+        params={"low": tuple(map(float, low)), "high": tuple(map(float, high)), "seed": seed},
+    )
+    quantities = {f"{event}_{axis}": recorded_state(event, f"value_{axis}") for axis in "xyz"}
+    return mdp2.TaskCfg(events={event: event_cfg}, quantities=quantities)
+
+
+def assert_newton_cameras_render(light: Any, variation: str) -> None:
+    """Assert that the Newton Warp cameras of MDP2 environments render a light, so that a variation of the light shows.
+
+    Newton Warp cameras render one distant light, and dome lights without a texture as ambient light, all shared by the
+    worlds. They ignore other kinds of lights, the lights of each world, and dome lights with an HDR texture, whose
+    color and intensity they then ignore too.
+
+    Args:
+        light: The light that the variation changes, an Arena light asset.
+        variation: The variation, to name in the error.
+    """
+    import isaaclab.sim as sim_utils
+
+    spawner_cfg, prim_path = light.spawner_cfg, light.prim_path or ""
+    reason = None
+    if "{ENV_REGEX_NS}" in prim_path or prim_path.startswith("/World/envs/"):
+        reason = "they ignore the lights of each world"
+    elif isinstance(spawner_cfg, sim_utils.DomeLightCfg):
+        if spawner_cfg.texture_file:
+            reason = "they ignore a dome light with an HDR texture, its color and intensity included"
+    elif not isinstance(spawner_cfg, sim_utils.DistantLightCfg):
+        reason = f"they render dome and distant lights only, not a {type(spawner_cfg).__name__}"
+    assert reason is None, (
+        f"{variation} cannot vary the light '{light.name}' in MDP2 environments: Newton Warp cameras render them, and"
+        f" {reason}."
+    )

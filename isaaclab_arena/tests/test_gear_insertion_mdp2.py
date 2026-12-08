@@ -16,10 +16,39 @@ BUDGET = 3
 GEAR_NAME = "gear_insertion_medium_gear"
 BASE_NAME = "gear_insertion_base"
 CAMERA_NAMES = ("external_camera", "external_camera_2", "wrist_camera")
+MASS = f"{GEAR_NAME}.mass"
+DISAPPEAR = f"{BASE_NAME}.disappear"
+EXTRINSICS = "droid_abs_joint_pos.camera_extrinsics_wrist_camera"
+DOME_INTENSITY = "light.intensity"
+VARIATION_OVERRIDES = [
+    f"{MASS}.enabled=true",
+    f"{MASS}.sampler_cfg.low=[0.01]",
+    f"{MASS}.sampler_cfg.high=[0.05]",
+    f"{DISAPPEAR}.enabled=true",
+]
+"""Vary the mass of the gear, and whether its base disappears, at every reset."""
+CAMERA_VARIATION_OVERRIDES = [
+    f"{EXTRINSICS}.enabled=true",
+    f"{EXTRINSICS}.sampler_cfg.low=[-0.02,-0.02,-0.02]",
+    f"{EXTRINSICS}.sampler_cfg.high=[0.02,0.02,0.02]",
+    f"{DOME_INTENSITY}.enabled=true",
+    f"{DOME_INTENSITY}.sampler_cfg.low=[500.0]",
+    f"{DOME_INTENSITY}.sampler_cfg.high=[1500.0]",
+]
+"""Vary the mount of the wrist camera at every reset, and the dome light's intensity at build time."""
+MASS_COLUMN = f"{GEAR_NAME}_mass_variation"
+DISAPPEAR_COLUMN = f"{BASE_NAME}_disappear"
+EXTRINSICS_COLUMNS = tuple(f"wrist_camera_extrinsics_variation_{axis}" for axis in "xyz")
 
 
-def _make_mdp2_gear_env(episode_budget: int | None = None):
-    """Build the registered gear insertion environment with DROID joint position actions as an MDP2 environment."""
+def _make_mdp2_gear_env(
+    episode_budget: int | None = None,
+    hydra_overrides: list[str] | None = None,
+    num_envs: int = NUM_ENVS,
+    enable_cameras: bool = True,
+):
+    """Build the registered gear insertion environment with DROID joint position actions as an MDP2 environment, with
+    the variations that ``hydra_overrides`` enable."""
     import argparse
 
     from isaaclab_experimental.envs import MDP2RLEnv
@@ -38,14 +67,14 @@ def _make_mdp2_gear_env(episode_budget: int | None = None):
     parser = argparse.ArgumentParser()
     add_environment_cli_args(parser, factory_type)
     args = parser.parse_args(["--embodiment", "droid_abs_joint_pos", "--camera_width", "320", "--camera_height", "180"])
-    args.enable_cameras = True
+    args.enable_cameras = enable_cameras
     args.hdr = None
     arena = build_environment_from_cli(factory_type, args)
     # MDP2 captures the physics in CUDA graphs, which Isaac RTX cameras cannot take part in.
     builder_cfg = ArenaEnvBuilderCfg(
-        env_type="mdp2", num_envs=NUM_ENVS, seed=42, placement_seed=42, camera_renderer="newton_warp"
+        env_type="mdp2", num_envs=num_envs, seed=42, placement_seed=42, camera_renderer="newton_warp"
     )
-    cfg, _ = ArenaEnvBuilder(arena, builder_cfg).build_env_cfg()
+    cfg, _ = ArenaEnvBuilder(arena, builder_cfg, hydra_overrides=hydra_overrides).build_env_cfg()
     cfg.sim.device = "cuda:0"
     cfg.episode_budget = episode_budget
     return MDP2RLEnv(cfg), arena, args.position_randomization_m
@@ -150,6 +179,141 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
     return True
 
 
+def _hold_actions(env):
+    """Return actions that hold the arm at its approach pose with the gripper closed."""
+    import torch
+
+    actions = torch.zeros(env.num_envs, 8, device=env.device)
+    actions[:, :7] = env.scene["robot"].data.default_joint_pos.torch[:, :7]
+    actions[:, 7] = 1.0
+    return actions
+
+
+def _drop_gears(env) -> None:
+    """Put every gear below the background's minimum height, beside the table and clear of the robot's stand, so that
+    its episode ends as a drop at the next step."""
+    import torch
+
+    gear = env.scene[GEAR_NAME]
+    pose = gear.data.root_link_pose_w.torch.clone()
+    pose[:, :3] = env.scene.env_origins + torch.tensor([0.5, -0.7, -0.3], device=env.device)
+    gear.write_root_pose_to_sim_index(root_pose=pose)
+    gear.write_root_velocity_to_sim_index(root_velocity=torch.zeros(env.num_envs, 6, device=env.device))
+
+
+def _episode_starts(env) -> list[dict]:
+    """Return, per world, what its episode started with: the gear's mass, and the masses of the MuJoCo Warp model's
+    bodies in the world, the base position in the world's frame, and the wrist camera's pose on its parent body."""
+    import warp as wp
+    from isaaclab.sim import SimulationContext
+
+    origins = env.scene.env_origins
+    masses = env.scene[GEAR_NAME].data.body_mass.torch[:, 0].tolist()
+    solver_masses = wp.to_torch(SimulationContext.instance().backend_manager.backend.solver.mjw_model.body_mass)
+    solver_masses = solver_masses.expand(env.num_envs, -1).tolist()
+    bases = (env.scene[BASE_NAME].data.root_link_pose_w.torch[:, :3] - origins).tolist()
+    t_P_C, q_P_C = (pose.torch.tolist() for pose in env.scene["wrist_camera"]._view.get_local_poses())
+    return [
+        {"mass": mass, "solver_masses": solver, "base": t_E_B, "camera": (t, q)}
+        for mass, solver, t_E_B, t, q in zip(masses, solver_masses, bases, t_P_C, q_P_C)
+    ]
+
+
+def _test_mdp2_gear_insertion_variations(simulation_app) -> bool:
+    import torch
+
+    from isaaclab.utils.math import quat_apply
+
+    budget = 2 * NUM_ENVS
+    env, arena, _ = _make_mdp2_gear_env(
+        episode_budget=budget, hydra_overrides=VARIATION_OVERRIDES + CAMERA_VARIATION_OVERRIDES
+    )
+    try:
+        # The build-time variation drew the dome light's intensity, which the scene's light takes and the cameras
+        # convert to radiance.
+        dome_intensity = arena.scene.assets["light"].spawner_cfg.intensity
+        assert 500.0 <= dome_intensity <= 1500.0
+        assert env.cfg.scene.light.spawn.intensity == pytest.approx(dome_intensity)
+
+        env.reset()
+        starts = [_episode_starts(env)]
+        actions = _hold_actions(env)
+        # The first step captures the graph, so that the resets below, and the variation events in them, replay it.
+        _, _, terminated, truncated, _ = env.step(actions)
+        assert not (terminated | truncated).any()
+        for episode in (1, 2):
+            _drop_gears(env)
+            _, _, terminated, _, _ = env.step(actions)
+            assert terminated.all()
+            if episode < 2:  # The worlds restart only while the budget lasts.
+                starts.append(_episode_starts(env))
+        assert env.episodes_completed == budget
+        assert env.is_captured and env.num_graphs == 1  # The variation events replay inside the step's graph
+        records = env.episode_records()
+    finally:
+        env.close()
+
+    # The worlds ended their episodes together, so the records are in world order within each episode.
+    assert records["world"].tolist() == [0.0, 1.0] * 2
+    mounts, disappeared = [], set()
+    for row in range(budget):
+        start = starts[row // NUM_ENVS][row % NUM_ENVS]
+        # The gear started with the mass that its record holds, in the asset and in the solver.
+        mass = records[MASS_COLUMN][row].item()
+        assert 0.01 <= mass < 0.05 and start["mass"] == pytest.approx(mass, abs=1e-7)
+        assert any(solver_mass == pytest.approx(mass, abs=1e-7) for solver_mass in start["solver_masses"])
+        # A disappeared base waits at the variation's away position, which float32 resolves to about 1e-4 m.
+        disappear = records[DISAPPEAR_COLUMN][row].item()
+        assert disappear in (0.0, 1.0)
+        disappeared.add(disappear)
+        if disappear:
+            assert start["base"] == pytest.approx([1000.0, 0.0, 0.0], abs=1e-3)
+        else:
+            assert torch.tensor(start["base"]).norm() < 2.0
+        # The camera moved by its offset in its ROS optical frame, which a half turn about +X takes to the camera's
+        # frame, from the same mount in every episode.
+        t_C_Cnew = torch.tensor([records[column][row].item() for column in EXTRINSICS_COLUMNS])
+        assert ((t_C_Cnew >= -0.02) & (t_C_Cnew < 0.02)).all() and t_C_Cnew.abs().max() > 0.0
+        t_P_C, q_P_C = (torch.tensor(value) for value in start["camera"])
+        t_C_Cnew_in_C = t_C_Cnew * torch.tensor([1.0, -1.0, -1.0])
+        mounts.append(t_P_C - quat_apply(q_P_C[None], t_C_Cnew_in_C[None])[0])
+    for mount in mounts[1:]:
+        assert mount.tolist() == pytest.approx(mounts[0].tolist(), abs=1e-6)
+    # With seed 42, the base disappears in some episodes and not in others.
+    assert disappeared == {0.0, 1.0}
+    return True
+
+
+def _test_mdp2_gear_insertion_variation_draws_do_not_depend_on_num_envs(simulation_app) -> bool:
+    budget = 4
+
+    def record(num_envs: int) -> dict:
+        """Run the budget's episodes in ``num_envs`` worlds, ended together by dropping the gears, so that the records,
+        in the order the episodes ended, are in the order they started."""
+        env, _, _ = _make_mdp2_gear_env(
+            episode_budget=budget, hydra_overrides=VARIATION_OVERRIDES, num_envs=num_envs, enable_cameras=False
+        )
+        try:
+            env.reset()
+            actions = _hold_actions(env)
+            while env.episodes_completed < budget:
+                _drop_gears(env)
+                env.step(actions)
+            return env.episode_records()
+        finally:
+            env.close()
+
+    # As in manager-based environments, the k-th episode to start draws the same variation values whatever the number
+    # of worlds: with 2 worlds, episode 2 is world 0's second; with 3, it is world 2's first.
+    two_worlds, three_worlds = record(2), record(3)
+    assert three_worlds["world"].tolist() == [0.0, 1.0, 2.0, 0.0]
+    for column in (MASS_COLUMN, DISAPPEAR_COLUMN):
+        assert two_worlds[column].tolist() == three_worlds[column].tolist()
+    # The draws differ from episode to episode.
+    assert len(set(two_worlds[MASS_COLUMN].tolist())) == budget
+    return True
+
+
 def _test_mdp2_gear_insertion_seated_thresholds(simulation_app) -> bool:
     import torch
 
@@ -190,6 +354,19 @@ def _test_mdp2_gear_insertion_seated_thresholds(simulation_app) -> bool:
 @pytest.mark.with_cameras
 def test_mdp2_gear_insertion_episodes():
     assert run_function_with_persistent_simulation_app(_test_mdp2_gear_insertion_episodes, enable_cameras=True)
+
+
+@pytest.mark.with_newton
+@pytest.mark.with_cameras
+def test_mdp2_gear_insertion_variations():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_gear_insertion_variations, enable_cameras=True)
+
+
+@pytest.mark.with_newton
+def test_mdp2_gear_insertion_variation_draws_do_not_depend_on_num_envs():
+    assert run_function_with_persistent_simulation_app(
+        _test_mdp2_gear_insertion_variation_draws_do_not_depend_on_num_envs
+    )
 
 
 def test_mdp2_gear_insertion_seated_thresholds():

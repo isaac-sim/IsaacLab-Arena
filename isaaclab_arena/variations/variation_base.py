@@ -22,13 +22,16 @@ import torch
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from isaaclab.managers import EventTermCfg
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.utils.random import derive_seed
 from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
+
+if TYPE_CHECKING:
+    from isaaclab_experimental import mdp2
 
 
 @configclass
@@ -56,6 +59,9 @@ class VariationBase(ABC):
     name: str
     """Identifier under which this variation is registered on its asset."""
 
+    mdp2_unsupported_reason: str | None = None
+    """Why MDP2 environments cannot run or show this kind of variation, or None if they can."""
+
     def __init__(self, cfg: VariationBaseCfg, name: str):
         self.name = name
         self._sampler: SamplerBase
@@ -76,6 +82,14 @@ class VariationBase(ABC):
     def disable(self) -> None:
         """Mark this variation as inactive."""
         self.cfg.enabled = False
+
+    def assert_supported_in_mdp2(self) -> None:
+        """Assert that this variation runs, and shows, in MDP2 environments, which run on Newton and render their cameras
+        with Newton Warp. The builder checks every enabled variation before it builds an MDP2 environment.
+        """
+        assert (
+            self.mdp2_unsupported_reason is None
+        ), f"{type(self).__name__} '{self.name}' cannot run in MDP2 environments: {self.mdp2_unsupported_reason}"
 
     @property
     def sampler(self) -> SamplerBase:
@@ -185,6 +199,24 @@ class RunTimeVariationBase(VariationBase):
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
         """Return the ``(name, cfg)`` event term that realises this variation."""
         ...
+
+    def assert_supported_in_mdp2(self) -> None:
+        super().assert_supported_in_mdp2()
+        assert (
+            type(self).get_mdp2_task_cfg is not RunTimeVariationBase.get_mdp2_task_cfg
+        ), f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet: it has no get_mdp2_task_cfg()."
+
+    def get_mdp2_task_cfg(self, seed: int) -> mdp2.TaskCfg:
+        """Return this variation as a partial MDP2 task: a reset event that draws its value for every episode and
+        applies it, and recorded quantities that hold the value in the record of every episode.
+
+        Args:
+            seed: Seed of the draws, derived from the environment's seed and the variation's key.
+
+        Returns:
+            The partial task config.
+        """
+        raise NotImplementedError(f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet.")
 
 
 class BuildTimeVariationBase(VariationBase):
