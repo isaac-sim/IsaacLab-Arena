@@ -52,8 +52,9 @@ class FluxServerTask(PolicyServerTask):
 
     def _get_run_script(self) -> str:
         # The image bakes in the policy package and its encoders and sets POLICY_REPO, POLICY_REVISION and
-        # POLICY_SUBFOLDER. The DiT runs eagerly because the compiled FP8r path fails during warm-up at the
-        # pinned flux-action commit (see run_flux_server.sh).
+        # POLICY_SUBFOLDER.
+        # --no-compile-dit: run the DiT without torch.compile, because the compiled path fails during
+        # warm-up at the pinned flux-action commit (see run_flux_server.sh).
         return (
             "set -euxo pipefail\n"
             "nvidia-smi\n"

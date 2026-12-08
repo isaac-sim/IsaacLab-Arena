@@ -24,8 +24,9 @@ RUN git clone https://github.com/black-forest-labs/flux-action.git /workspace/fl
     git -C /workspace/flux-action checkout "${FLUX_ACTION_COMMIT}"
 WORKDIR /workspace/flux-action
 
-# The setup guide's install, with the serve extra instead of data. NATTEN is not in uv.lock; the wheel
-# must match the locked torch (2.10.0) and CUDA (12.8).
+# The install from the setup guide, with the serve extra instead of data:
+# https://github.com/black-forest-labs/flux-action/blob/aea7863fbbbda1e282fa7bde2054e290bf09b3f8/docs/setup.md
+# NATTEN is not in uv.lock; the wheel must match the locked torch (2.10.0) and CUDA (12.8).
 RUN uv sync --locked --extra encoders --extra serve && \
     uv pip install --python .venv/bin/python 'natten==0.21.6+torch2100cu128' -f https://whl.natten.org/
 ENV PATH=/workspace/flux-action/.venv/bin:${PATH}

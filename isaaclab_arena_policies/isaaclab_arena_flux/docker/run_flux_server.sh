@@ -59,10 +59,10 @@ fi
 
 echo "Running ${IMAGE_NAME}:${IMAGE_TAG} (port: ${PORT})"
 
-# The text encoder is only needed when a new prompt arrives, so it waits on the CPU in between and
-# leaves the GPU memory to the DiT, the video VAE and Isaac Sim.
-# The DiT runs eagerly: at the pinned flux-action commit, the compiled path (CUDA-graph capture during
-# warm-up) fails with "Inplace update to inference tensor outside InferenceMode".
+# Server flags:
+# - --offload-text-encoder: keep the text encoder on the CPU between prompts, to reduce GPU memory use.
+# - --no-compile-dit: run the DiT without torch.compile. At the pinned flux-action commit, the compiled
+#   path fails during warm-up with "Inplace update to inference tensor outside InferenceMode".
 docker run --rm -it --gpus all --network=host \
     "${IMAGE_NAME}:${IMAGE_TAG}" \
     sh -c 'exec flux-action serve-robolab --checkpoint "${POLICY_REPO}" --revision "${POLICY_REVISION}" \

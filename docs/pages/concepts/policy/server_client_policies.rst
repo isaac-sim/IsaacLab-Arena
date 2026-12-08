@@ -16,9 +16,9 @@ container, on another GPU, or on another machine.
    │ env.step ◄─ action ◄─ chunk replay ◄──┼─────────── │  {"actions": (H, D)} │
    └───────────────────────────────────────┘  response  └──────────────────────┘
 
-Arena includes clients for Cosmos (``CosmosRemotePolicy``), FLUX 3 Action (``FluxRemotePolicy``),
-π0 and π0.5 from OpenPI (``Pi0RemotePolicy``), GR00T (``Gr00tRemoteClosedloopPolicy``), and
-DreamZero (``DreamZeroRemotePolicy``). The :doc:`OpenPI <../../quickstart/running_a_real_policy/openpi>`
+Arena includes clients for Cosmos (``CosmosRemotePolicy``), π0 and π0.5 from OpenPI
+(``Pi0RemotePolicy``), FLUX 3 Action (``FluxRemotePolicy``), GR00T (``Gr00tRemoteClosedloopPolicy``),
+and DreamZero (``DreamZeroRemotePolicy``). The :doc:`OpenPI <../../quickstart/running_a_real_policy/openpi>`
 and :doc:`GR00T <../../quickstart/running_a_real_policy/gr00t>` quickstarts start a server and
 run its client end to end.
 
@@ -26,7 +26,7 @@ run its client end to end.
 How the client works
 --------------------
 
-The Cosmos, FLUX Action and OpenPI clients share one implementation,
+The OpenPI, Cosmos and FLUX Action clients share one implementation,
 `remote_policy_base.py <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena/policy/remote_policy_base.py>`__,
 which separates *what* is sent from *how* it is sent.
 
