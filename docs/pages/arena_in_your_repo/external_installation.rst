@@ -124,6 +124,9 @@ zero-action policy, with your package installed as an :ref:`Arena plugin <arena-
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50
 
+``franka_table`` is the name of the Run, which you choose. It also names the Run's results folder.
+``environment.type`` selects the environment by its registered name, ``my_package_franka_table``.
+
 .. _external-run-results:
 
 The Experiment Runner writes its results to a new folder, ``outputs/<date>_<time>/``, in the
