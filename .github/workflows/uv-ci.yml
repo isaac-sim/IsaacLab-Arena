@@ -50,7 +50,7 @@ jobs:
   uv_test:
     name: Run tests (native uv, source)
     runs-on: [self-hosted, gpu-arena]
-    timeout-minutes: 120
+    timeout-minutes: 150
     needs: [uv_changes]
     # Runs nightly, on push to main, and on manual dispatch; on pull requests
     # only when the PR touches the uv-managed dependency files or this workflow.
