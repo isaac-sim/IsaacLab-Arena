@@ -5,8 +5,8 @@
 
 """Run the external environment example as an Arena plugin.
 
-Importing the example registers ``franka_table``. Only child processes import it, through a test plugin, so the
-registries of the pytest process hold Arena's own components only.
+Importing the example registers ``my_package_franka_table``. Only child processes import it, through a test plugin,
+so the registries of the pytest process hold Arena's own components only.
 """
 
 import subprocess
@@ -39,8 +39,8 @@ from isaaclab_arena.assets.registries import EnvironmentRegistry
 from isaaclab_arena_environments.cli import _environment_cfg_from_cli, get_isaaclab_arena_environments_cli_parser
 
 # environment_runner.py selects an environment by its subcommand in this parser. Building the parser loads the
-# installed plugins, so franka_table is a subcommand only if the plugin registered it.
-args_cli = get_isaaclab_arena_environments_cli_parser().parse_args(["franka_table", "--object", "mug"])
+# installed plugins, so my_package_franka_table is a subcommand only if the plugin registered it.
+args_cli = get_isaaclab_arena_environments_cli_parser().parse_args(["my_package_franka_table", "--object", "mug"])
 environment_factory_type = EnvironmentRegistry().get_component_by_name(args_cli.example_environment)
 environment_cfg = _environment_cfg_from_cli(environment_factory_type, args_cli)
 
@@ -53,7 +53,7 @@ print("PLUGIN_ENVIRONMENT_CFG_BUILT")
 
 
 def test_environment_subcommand_builds_the_plugin_environment_cfg(example_plugin_python_path):
-    """Build franka_table's config from the environment subcommand that environment_runner.py parses."""
+    """Build my_package_franka_table's config from the environment subcommand that environment_runner.py parses."""
     result = subprocess.run(
         [TestConstants.python_path, "-c", _ENVIRONMENT_SUBCOMMAND_SCRIPT],
         capture_output=True,
@@ -68,14 +68,17 @@ def test_environment_subcommand_builds_the_plugin_environment_cfg(example_plugin
 
 @pytest.mark.with_subprocess
 def test_experiment_runner_runs_the_plugin_environment(tmp_path, example_plugin_python_path):
-    """Run franka_table from a command-line Run, which also checks that plugins load after Isaac Sim starts."""
+    """Run my_package_franka_table from a command-line Run.
+
+    This also checks that plugins load after Isaac Sim starts.
+    """
     experiment_output_directory = tmp_path / "output"
 
     run_subprocess(
         [
             TestConstants.python_path,
             f"{TestConstants.evaluation_dir}/experiment_runner.py",
-            "runs.franka_table.environment.type=franka_table",
+            "runs.franka_table.environment.type=my_package_franka_table",
             "runs.franka_table.environment.object=cracker_box",
             "runs.franka_table.policy.type=zero_action",
             f"runs.franka_table.rollout_limit.num_steps={NUM_STEPS}",
@@ -104,21 +107,24 @@ with SimulationAppContext(get_isaaclab_arena_cli_parser().parse_args([])):
 
     from isaaclab_arena.environments.isaaclab_interop import environment_registration_callback
 
-    sys.argv = ["external_environment_interop_test", "--task", "franka_table", "--object", "cracker_box"]
+    sys.argv = ["external_environment_interop_test", "--task", "my_package_franka_table", "--object", "cracker_box"]
     remaining_args = environment_registration_callback()
 
     assert remaining_args == [], remaining_args
-    print("GYM_TASK=" + gym.spec("franka_table").id)
+    print("GYM_TASK=" + gym.spec("my_package_franka_table").id)
 """
 
 
 @pytest.mark.with_subprocess
 def test_isaac_lab_registration_callback_registers_the_plugin_environment(example_plugin_python_path):
-    """Register franka_table with Isaac Lab through --task, as Isaac Lab scripts do with an external callback."""
+    """Register my_package_franka_table with Isaac Lab through --task.
+
+    Isaac Lab scripts register it the same way with an external callback.
+    """
     result = run_subprocess(
         [TestConstants.python_path, "-c", _REGISTRATION_CALLBACK_SCRIPT],
         env=environment_with_python_path(example_plugin_python_path),
         capture_output=True,
     )
 
-    assert "GYM_TASK=franka_table" in result.stdout.splitlines()
+    assert "GYM_TASK=my_package_franka_table" in result.stdout.splitlines()

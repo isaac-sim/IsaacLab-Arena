@@ -22,9 +22,16 @@ The factory also uses a custom task, embodiment and episode recorder terms from 
 :doc:`external_tasks_and_embodiments` explains them. Replace the task in your copy:
 ``SuccessAfterNStepsTask`` counts every episode that runs 50 steps as a success.
 
-``@register_environment`` registers the factory under its ``name``, ``franka_table``, when the module is
-imported. Arena's runners import your module only when your package is installed as an
+``@register_environment`` registers the factory under its ``name``, ``my_package_franka_table``, when
+the module is imported. Arena's runners import your module only when your package is installed as an
 :ref:`Arena plugin <arena-plugins>`, so run your copy, not the example in Arena's source tree.
+
+.. tip::
+
+   Give your environment a name that no other package uses, for example by starting it with your
+   package name, as ``my_package_franka_table`` does. Arena and every installed plugin share one set
+   of environment names. When a name is already taken, Arena keeps the first one and only prints a
+   warning.
 
 Running the Environment
 -----------------------
@@ -36,7 +43,7 @@ your image:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     runs.franka_table.environment.type=franka_table \
+     runs.franka_table.environment.type=my_package_franka_table \
      runs.franka_table.environment.object=tomato_soup_can \
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50

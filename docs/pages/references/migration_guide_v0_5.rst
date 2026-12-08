@@ -69,7 +69,7 @@ Every script then finds the environment by its name, without a flag: ``experimen
 
    # v0.5
    python isaaclab_arena/evaluation/experiment_runner.py \
-     runs.eval.environment.type=franka_table \
+     runs.eval.environment.type=my_package_franka_table \
      runs.eval.environment.object=tomato_soup_can \
      runs.eval.policy.type=zero_action \
      runs.eval.rollout_limit.num_steps=50

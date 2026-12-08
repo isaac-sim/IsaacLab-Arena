@@ -7,14 +7,16 @@
 
 Like the built-in environments, the environment is a config dataclass plus a factory with ``build(cfg)``. The task,
 embodiment and environment register themselves when the module is imported. When a package declares this module as an
-``isaaclab_arena.plugins`` entry point, every runner finds the environment by its name, ``franka_table``, and its
-config fields become Run fields::
+``isaaclab_arena.plugins`` entry point, every runner finds the environment by its name, ``my_package_franka_table``,
+and its config fields become Run fields::
 
     python isaaclab_arena/evaluation/experiment_runner.py \\
-        runs.franka_table.environment.type=franka_table \\
+        runs.franka_table.environment.type=my_package_franka_table \\
         runs.franka_table.environment.object=cracker_box \\
         runs.franka_table.policy.type=zero_action \\
         runs.franka_table.rollout_limit.num_steps=50
+
+The name starts with ``my_package``, the package that the docs copy this file into, so that no other package uses it.
 """
 
 from __future__ import annotations
@@ -133,7 +135,7 @@ class ExternalFrankaTableEnvironmentCfg(ArenaEnvironmentCfg):
 @register_environment
 class ExternalFrankaTableEnvironment(ArenaEnvironmentFactory[ExternalFrankaTableEnvironmentCfg]):
 
-    name: str = "franka_table"
+    name: str = "my_package_franka_table"
 
     def build(self, cfg: ExternalFrankaTableEnvironmentCfg) -> IsaacLabArenaEnvironment:
         """Build the environment from its config."""

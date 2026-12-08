@@ -97,8 +97,8 @@ Build and Run
 
 Before you build, copy the example environment to ``src/my_package/franka_table_environment.py``,
 as :doc:`external_environments` shows. The :ref:`pyproject.toml <external-package-pyproject>`
-above declares that module as a plugin, and the run command below finds ``franka_table`` only
-through that plugin.
+above declares that module as a plugin, and the run command below finds ``my_package_franka_table``
+only through that plugin.
 
 Build the image from the root of your repository:
 
@@ -119,7 +119,7 @@ zero-action policy, with your package installed as an :ref:`Arena plugin <arena-
      --entrypoint /workspace/isaaclab/isaaclab.sh \
      my_project \
      -p isaaclab_arena/evaluation/experiment_runner.py \
-     runs.franka_table.environment.type=franka_table \
+     runs.franka_table.environment.type=my_package_franka_table \
      runs.franka_table.environment.object=tomato_soup_can \
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50
@@ -197,7 +197,7 @@ To run the environment with a zero-action policy, put the Run in an
    runs:
      franka_table:
        environment:
-         type: franka_table
+         type: my_package_franka_table
          object: tomato_soup_can
        policy:
          type: zero_action

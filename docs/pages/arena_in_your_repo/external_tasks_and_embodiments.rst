@@ -111,9 +111,9 @@ the task and the two episode recorder terms to ``IsaacLabArenaEnvironment``:
    :start-at: task = SuccessAfterNStepsTask(
    :dedent: 8
 
-``@register_environment`` registers the factory under its ``name``, ``franka_table``. With your
-package installed as a plugin, an Experiment selects the environment by that name, and the config
-fields set its values.
+``@register_environment`` registers the factory under its ``name``, ``my_package_franka_table``. With
+your package installed as a plugin, an Experiment selects the environment by that name, and the
+config fields set its values.
 
 The ``python`` commands on this page run in the
 :ref:`interactive shell <external-interactive-shell>` of your image, whose working directory is
@@ -123,7 +123,7 @@ Experiment file:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     runs.franka_table.environment.type=franka_table \
+     runs.franka_table.environment.type=my_package_franka_table \
      runs.franka_table.environment.object=tomato_soup_can \
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50
