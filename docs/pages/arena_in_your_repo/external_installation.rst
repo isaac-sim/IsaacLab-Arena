@@ -185,6 +185,9 @@ environment, so activate Arena's ``.venv`` before you install your package:
    source submodules/IsaacLab-Arena/.venv/bin/activate
    submodules/IsaacLab-Arena/docker/external_project/install_package.sh --editable .
 
+The activation lasts only for the current shell. In a new shell, run the ``source`` command again
+before you run an Experiment or ``install_package.sh``.
+
 To run the environment with a zero-action policy, put the Run in an
 :ref:`Experiment file <first-arena-experiment>`, for example ``experiments/franka_table.yaml``:
 
