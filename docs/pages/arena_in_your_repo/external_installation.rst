@@ -67,8 +67,9 @@ they run:
 
    git submodule update --init submodules/IsaacLab-Arena
 
-Leave out ``--recursive``. Arena's own submodules, ``submodules/IsaacLab`` and
+With Docker, leave out ``--recursive``. Arena's own submodules, ``submodules/IsaacLab`` and
 ``submodules/Isaac-GR00T``, can stay empty, because the Docker image below already has Isaac Lab.
+Without Docker, also fill ``submodules/IsaacLab``, as :ref:`external-native-install` shows.
 Only the GR00T policy client (``install_arena.sh --group gr00t-client``) installs from
 ``submodules/Isaac-GR00T``. To use it, fill that submodule before you build the image. Arena's
 ``.gitmodules`` gives it an SSH URL, so this needs a GitHub SSH key:
@@ -193,7 +194,8 @@ from the root of your repository.
 
 First install the prerequisites that :ref:`native-uv-setup` lists. Unlike the Docker image, the
 native install takes Isaac Lab from Arena's own ``submodules/IsaacLab``. Adding Arena as a submodule
-leaves that folder empty, so check it out first, then install Arena in its folder:
+leaves that folder empty, so check it out first. Arena's ``.gitmodules`` gives it an SSH URL, so this
+needs a GitHub SSH key. Then install Arena in its folder:
 
 .. code-block:: bash
 
