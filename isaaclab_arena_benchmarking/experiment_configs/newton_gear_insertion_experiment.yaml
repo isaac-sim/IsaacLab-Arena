@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Timing of DROID gear insertion, which runs on Newton, with zero_action and no cameras.
-kpi_exporters: [timing]
+kpi_exporters: [timing, resource_usage]
 
 shared:
   environment:
