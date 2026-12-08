@@ -73,3 +73,6 @@ Every script then finds the environment by its name, without a flag: ``experimen
      runs.eval.environment.object=tomato_soup_can \
      runs.eval.policy.type=zero_action \
      runs.eval.rollout_limit.num_steps=50
+
+Your environment keeps its name. The v0.5 command uses the name of the current example,
+``my_package_franka_table``.
