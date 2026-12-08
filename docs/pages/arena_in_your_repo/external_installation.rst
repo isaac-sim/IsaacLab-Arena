@@ -70,13 +70,16 @@ they run:
 With Docker, leave out ``--recursive``. Arena's own submodules, ``submodules/IsaacLab`` and
 ``submodules/Isaac-GR00T``, can stay empty, because the Docker image below already has Isaac Lab.
 Without Docker, also fill ``submodules/IsaacLab``, as :ref:`external-native-install` shows.
-Only the GR00T policy client (``install_arena.sh --group gr00t-client``) installs from
-``submodules/Isaac-GR00T``. To use it, fill that submodule before you build the image. Arena's
-``.gitmodules`` gives it an SSH URL, so this needs a GitHub SSH key:
+
+Only the GR00T policy client installs from ``submodules/Isaac-GR00T``. To use it, fill that
+submodule. Arena's ``.gitmodules`` gives it an SSH URL, so this needs a GitHub SSH key:
 
 .. code-block:: bash
 
    git -C submodules/IsaacLab-Arena submodule update --init submodules/Isaac-GR00T
+
+Then add ``--group gr00t-client`` to ``install_arena.sh`` in the Dockerfile below, or to the
+``uv sync`` command in :ref:`external-native-install`.
 
 Arena keeps its docs images and test data in Git LFS, several hundred megabytes that Arena does not
 need to run. To skip downloading them, put ``GIT_LFS_SKIP_SMUDGE=1`` in front of the command that
