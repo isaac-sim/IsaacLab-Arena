@@ -18,6 +18,10 @@ dependencies = [
     # Arena imports isaacteleop directly; keep it aligned with Isaac Lab's
     # supported 1.4 teleoperation stack.
     "isaacteleop[retargeters,ui,cloudxr]~=1.4.145",
+    # Arena imports Hydra directly. Experiment overrides use the Hydra 1.4 override
+    # parser (extend_list, Override.is_list_extend), which Hydra 1.3 does not have
+    # and Hydra 1.5 announces to remove.
+    "hydra-core>=1.4.0.dev10,<1.5",
     "websockets==16.1.1",
     "lightwheel-sdk",
     "pytest",
@@ -124,7 +128,7 @@ exclude-dependencies = ["argparse"]
 # Install the source-based sim stack (Isaac Lab editable from the submodule)
 # and the remote OpenPI client on a bare `uv sync`.
 default-groups = ["isaaclab-from-source", "openpi"]
-# The exact tinyobjloader and OpenCV release-candidate constraints opt those
+# The exact tinyobjloader and hydra-core prerelease constraints opt those
 # packages into prerelease selection without allowing unrelated packages to
 # float to prereleases.
 prerelease = "if-necessary-or-explicit"
@@ -176,6 +180,9 @@ constraint-dependencies = [
     "tinyobjloader==2.0.0rc13",
     "mujoco-usd-converter==0.6.1",
     "typer<0.26",
+    # Hydra 1.4 has only dev and rc releases. Use the 1.4.0.dev10 that Isaac Lab's lock
+    # and the Docker image install; the floor in [project] alone selects the newest rc.
+    "hydra-core==1.4.0.dev10",
 ]
 # Use a uv-managed CPython 3.12 rather than whatever happens to be on PATH.
 python-preference = "only-managed"
