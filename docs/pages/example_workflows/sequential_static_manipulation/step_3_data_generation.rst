@@ -60,7 +60,6 @@ To start the annotation process run the following command:
      --input_file $DATASET_DIR/ranch_bottle_into_fridge_recorded.hdf5 \
      --output_file $DATASET_DIR/ranch_bottle_into_fridge_annotated.hdf5 \
      --mimic \
-     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task put_item_in_fridge_and_close_door \
      --object ranch_dressing_hope_robolab \
      --embodiment gr1_pink
@@ -119,7 +118,6 @@ Generate the dataset:
      --output_file $DATASET_DIR/ranch_bottle_into_fridge_generated_100.hdf5 \
      --enable_cameras \
      --mimic \
-     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task put_item_in_fridge_and_close_door \
      --object ranch_dressing_hope_robolab \
      --embodiment gr1_pink
@@ -147,12 +145,11 @@ To do so, run the following command:
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/tools/replay_demos.py \
+   uv run isaaclab teleop replay \
      --viz kit \
      --device cpu \
      --enable_cameras \
      --dataset_file $DATASET_DIR/ranch_bottle_into_fridge_generated_100.hdf5 \
-     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task put_item_in_fridge_and_close_door \
      --object ranch_dressing_hope_robolab \
      --embodiment gr1_pink

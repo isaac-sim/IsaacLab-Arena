@@ -31,6 +31,21 @@ or you can download a pre-trained one as described below.
    use the default folder from the ``export`` command above.
 
 
+Preview the Trained Policy
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Isaac Lab's play command discovers the Arena task automatically:
+
+.. code-block:: bash
+
+   uv run isaaclab play \
+     --rl_library rsl_rl \
+     --task lift_object \
+     --checkpoint $MODELS_DIR/lift_object_checkpoint/model_1999.pt \
+     --num_envs 1 \
+     --viz kit
+
+
 Evaluation Methods
 ^^^^^^^^^^^^^^^^^^
 
