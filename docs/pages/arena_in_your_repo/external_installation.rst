@@ -122,13 +122,11 @@ For an interactive shell, where ``python`` runs the launcher:
 
    docker run --rm -it --gpus all -e ACCEPT_EULA=Y --workdir /opt/arena --entrypoint bash my_project
 
-.. _external-mount-src:
+.. _external-rebuild-image:
 
-The image holds a copy of ``src/``, so rebuild it after you change your code or YAML files. To try
-changes without a rebuild, mount your ``src/`` over the copy: add
-``-v "$PWD/src:/workspace/my_project/src"`` to ``docker run``, started from the root of your
-repository. Because of ``--editable``, Python then imports your package from the mounted folder.
-Changes to ``pyproject.toml``, such as new entry points, still need a rebuild.
+The image holds a copy of ``src/`` and ``pyproject.toml``. After you change your code, your YAML
+files or your entry points, rebuild the image with the ``docker build`` command above. Docker reuses
+the earlier steps, so the rebuild takes only seconds.
 
 Next Steps
 ----------

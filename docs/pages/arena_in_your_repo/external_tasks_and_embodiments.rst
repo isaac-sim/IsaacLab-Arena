@@ -137,10 +137,9 @@ task. It has no episode recorder terms, because they have no YAML form:
 
 ``cli_override_specs`` declares an ``object`` value that replaces the object's ``registry_name``,
 like the ``object`` field of the Python config. To run the YAML, copy it to
-``src/my_package/franka_table.yaml``. Then rebuild the image, or
-:ref:`mount src/ <external-mount-src>` as the installation page shows. An Experiment selects the
-YAML by its path. Give the full path in the image, because a relative path starts from the working
-directory, ``/opt/arena``:
+``src/my_package/franka_table.yaml``. Then :ref:`rebuild the image <external-rebuild-image>`. An
+Experiment selects the YAML by its path. Give the full path in the image, because a relative path
+starts from the working directory, ``/opt/arena``:
 
 .. code-block:: bash
 
