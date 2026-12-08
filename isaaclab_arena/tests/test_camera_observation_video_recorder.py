@@ -195,7 +195,7 @@ def test_frames_are_streamed_not_buffered(tmp_path):
         assert all(writer.frames_written == 3 for writer in writers)
 
 
-def test_inactive_environments_do_not_open_or_reopen_video_files(tmp_path):
+def test_inactive_environments_do_not_open_or_reopen_video_files(tmp_path, capsys):
     env = _make_env()
     with _patched_writers() as writers:
         recorder = CameraObsVideoRecorder(env, video_folder=str(tmp_path))
@@ -218,6 +218,7 @@ def test_inactive_environments_do_not_open_or_reopen_video_files(tmp_path):
         assert os.path.isfile(writer.filename)
         assert writer.filename.endswith("-episode-0.mp4")
     assert len(list(tmp_path.glob("*.mp4"))) == 2 * len(CAMERAS)
+    assert "unfinished episodes" not in capsys.readouterr().out
 
 
 def test_non_rgb_camera_observations_are_not_recorded(tmp_path):
@@ -245,6 +246,15 @@ def test_non_rgb_camera_observations_are_not_recorded(tmp_path):
 
     assert len(writers) == 1
     assert writers[0].filename.endswith("-exterior_color-episode-0.mp4")
+
+
+def test_env_without_camera_observation_group_is_rejected(tmp_path):
+    """An env with no ``camera_obs`` group, as when its cameras are off, fails with a message naming the setting."""
+    env = _make_env()
+    env.cfg = SimpleNamespace(observations=SimpleNamespace())
+
+    with pytest.raises(AssertionError, match="environment.enable_cameras: true"):
+        CameraObsVideoRecorder(env, video_folder=str(tmp_path))
 
 
 def test_malformed_rgb_observation_is_rejected(tmp_path):
@@ -307,7 +317,7 @@ def test_multiple_episodes_produce_sequential_filenames(tmp_path):
             assert os.path.join(str(tmp_path), f"robot-cam-env0-{cam}-episode-{episode}.mp4") in written_paths
 
 
-def test_partial_episode_dropped_on_close(tmp_path):
+def test_partial_episode_dropped_on_close(tmp_path, capsys):
     """Frames streamed without a termination leave no file behind on close()."""
     env = _make_env()
     with _patched_writers() as writers:
@@ -321,6 +331,7 @@ def test_partial_episode_dropped_on_close(tmp_path):
         # Every encoder was shut down and its incomplete file removed.
         assert writers and all(writer.closed for writer in writers)
         assert list(tmp_path.iterdir()) == []
+        assert capsys.readouterr().out.count("No camera video was saved for unfinished episodes.") == 1
 
 
 def test_no_video_written_for_empty_episode(tmp_path):

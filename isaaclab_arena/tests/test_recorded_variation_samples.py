@@ -7,16 +7,19 @@
 
 import json
 import torch
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
-from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler
-from isaaclab_arena.variations.choice_sampler import ChoiceSampler
+from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
+from isaaclab_arena.variations.choice_sampler import ChoiceSampler, ChoiceSamplerCfg
 from isaaclab_arena.variations.recorded_variation_replay import (
     _bind_variation_replay_samplers,
     _validate_variation_replay,
+    load_validated_variation_record,
 )
 from isaaclab_arena.variations.recorded_variation_samples import (
     EpisodeVariationRecord,
@@ -233,17 +236,17 @@ def test_variation_cannot_be_both_build_time_and_runtime() -> None:
 
 
 def test_replay_samplers_preserve_output_types() -> None:
-    continuous = UniformSamplerCfg(low=[0.0], high=[0.0]).build()
+    continuous = UniformSamplerCfg(low=[0.0], high=[1.0]).build()
     continuous.set_replay_sampler(lambda _count, _env_ids: [[0.25], [0.75]])
     torch.testing.assert_close(continuous.sample(2), torch.tensor([[0.25], [0.75]]))
 
-    choice = ChoiceSampler()
+    choice = ChoiceSampler(["live", "recorded"])
     choice.set_replay_sampler(lambda _count, _env_ids: ["recorded"])
-    assert choice.sample(1, choices=["live", "recorded"]) == ["recorded"]
+    assert choice.sample(1) == ["recorded"]
 
-    sequential = SequentialSampler()
+    sequential = SequentialSampler(["live", "recorded"])
     sequential.set_replay_sampler(lambda _count, _env_ids: ["recorded"])
-    assert sequential.sample(1, choices=["live", "recorded"], start_index=0) == ["recorded"]
+    assert sequential.sample(1, start_index=0) == ["recorded"]
 
     bernoulli = BernoulliSampler(probability=0.0)
     bernoulli.set_replay_sampler(lambda _count, _env_ids: [True, False])
@@ -256,28 +259,28 @@ def test_replay_samplers_preserve_public_preconditions() -> None:
     with pytest.raises(AssertionError, match="non-negative"):
         continuous.sample(-1)
 
-    choice = ChoiceSampler()
+    choice = ChoiceSampler([])
     choice.set_replay_sampler(lambda _count, _env_ids: ["recorded"])
     with pytest.raises(AssertionError, match="non-empty"):
-        choice.sample(1, choices=[])
+        choice.sample(1)
+    choice.set_choices(["live"])
     with pytest.raises(AssertionError, match="must belong"):
-        choice.sample(1, choices=["live"])
+        choice.sample(1)
 
-    sequential = SequentialSampler()
+    sequential = SequentialSampler(["live"])
     sequential.set_replay_sampler(lambda _count, _env_ids: ["recorded"])
     with pytest.raises(AssertionError, match=r"samples \['recorded'\] must belong to 'choices': \['live'\]"):
-        sequential.sample(1, choices=["live"], start_index=0)
+        sequential.sample(1, start_index=0)
 
 
 def test_sequential_sampler_takes_choices_in_order_from_the_start_index() -> None:
-    sampler = SequentialSamplerCfg().build()
-    choices = ["a", "b", "c"]
+    sampler = SequentialSamplerCfg(choices=["a", "b", "c"]).build()
 
-    assert sampler.sample(2, choices, start_index=0) == ["a", "b"]
+    assert sampler.sample(2, start_index=0) == ["a", "b"]
     # After the last choice, the items start over at the first.
-    assert sampler.sample(2, choices, start_index=2) == ["c", "a"]
+    assert sampler.sample(2, start_index=2) == ["c", "a"]
     # Start index 5 of 3 choices wraps around to index 2.
-    assert sampler.sample(1, choices, start_index=5) == ["c"]
+    assert sampler.sample(1, start_index=5) == ["c"]
 
 
 def test_variation_replay_scheduler_cycles_globally_across_partial_resets() -> None:
@@ -322,6 +325,7 @@ def test_replay_scheduler_aligns_placement_with_variations() -> None:
 
 def test_variation_replay_replays_present_variation_and_samples_absent_live() -> None:
     replayed = _RunTimeTestVariation("replayed", live_value=9.0)
+    replayed.apply_cfg(VariationBaseCfg(enabled=True, sampler_cfg=UniformSamplerCfg(low=[0.0], high=[10.0])))
     live = _RunTimeTestVariation("live", live_value=7.0)
     variation_record = RebuildVariationRecord(
         build_time_samples={},
@@ -347,6 +351,105 @@ def test_variation_replay_replays_present_variation_and_samples_absent_live() ->
         live.sampler.sample(2, env_ids=torch.tensor([1, 0])),
         torch.tensor([[7.0], [7.0]]),
     )
+
+
+@pytest.mark.parametrize(
+    ("sampler_cfg", "values", "error_type", "message"),
+    [
+        (BernoulliSamplerCfg(), [True, 0], AssertionError, "must be booleans"),
+        (UniformSamplerCfg(low=[0.0], high=[1.0]), [[0.1], [0.2, 0.3]], ValueError, ""),
+        (UniformSamplerCfg(low=[0.0], high=[1.0]), [[0.1, 0.2], [0.3, 0.4]], RuntimeError, "shape"),
+        (UniformSamplerCfg(low=[0.0], high=[1.0]), [[0.1], [1.1]], AssertionError, "within the configured bounds"),
+    ],
+)
+def test_replay_validation_checks_all_runtime_values(tmp_path, sampler_cfg, values, error_type, message):
+    variation = _RunTimeTestVariation("value", live_value=0.0)
+    variation.apply_cfg(VariationBaseCfg(enabled=True, sampler_cfg=sampler_cfg))
+    path = _write_jsonl(tmp_path, [{"variations": {"asset.value": value}} for value in values])
+
+    with pytest.raises(error_type, match=message or None) as exc_info:
+        load_validated_variation_record(path, {"asset": [variation]})
+    assert exc_info.value.__notes__ == ["Recorded values of variation 'asset.value'"]
+
+
+def test_replay_validation_does_not_modify_live_sampler():
+    variation = _RunTimeTestVariation("value", live_value=0.0)
+    variation.apply_cfg(VariationBaseCfg(enabled=True, sampler_cfg=UniformSamplerCfg(low=[0.0], high=[1.0])))
+    variation.configure_at_build_time(seed=5, variation_key="asset.value")
+    variation.set_replay_sampler(lambda _count, _env_ids: [[0.75]])
+    listener = Mock()
+    variation.add_sample_listener(listener)
+    generator_state = variation._generator.get_state()
+    global_state = torch.random.get_rng_state()
+    original_sampler = variation.sampler
+
+    variation.validate_replay_samples([[0.1], [0.2]])
+
+    assert variation.sampler is original_sampler
+    listener.assert_not_called()
+    assert torch.equal(variation._generator.get_state(), generator_state)
+    assert torch.equal(torch.random.get_rng_state(), global_state)
+    torch.testing.assert_close(variation.sampler.sample(1), torch.tensor([[0.75]]))
+
+
+def test_replay_validation_checks_build_time_bounds(tmp_path):
+    variation = _BuildTimeTestVariation("value", live_value=0.0)
+    path = _write_jsonl(tmp_path, [{"variations": {"asset.value": [0.1]}}])
+
+    with pytest.raises(AssertionError, match="within the configured bounds") as exc_info:
+        load_validated_variation_record(path, {"asset": [variation]})
+    assert exc_info.value.__notes__ == ["Recorded values of variation 'asset.value'"]
+
+
+@pytest.mark.parametrize("hdr_names", [[], ["studio"]])
+def test_replay_validation_checks_hdr_choices_without_loading_assets(monkeypatch, tmp_path, hdr_names):
+    from isaaclab_arena.assets import registries
+    from isaaclab_arena.variations.hdr_image_variation import HDRImageVariation, HDRImageVariationCfg
+
+    monkeypatch.setattr(registries, "ensure_assets_registered", lambda: None)
+    monkeypatch.setattr(registries.HDRImageRegistry(), "_components", {"studio": Mock()})
+    light = Mock()
+    variation = HDRImageVariation(
+        light, HDRImageVariationCfg(enabled=True, sampler_cfg=ChoiceSamplerCfg(choices=hdr_names))
+    )
+    path = _write_jsonl(tmp_path, [{"variations": {"light.hdr_image": "studio"}}])
+    assert load_validated_variation_record(path, {"light": [variation]}).build_time_samples == {
+        "light.hdr_image": "studio"
+    }
+    path = _write_jsonl(tmp_path, [{"variations": {"light.hdr_image": "outside_choices"}}])
+    with pytest.raises(AssertionError, match="must belong to 'choices'"):
+        load_validated_variation_record(path, {"light": [variation]})
+    light.add_hdr.assert_not_called()
+    assert variation.sampler.choices == ("studio",)
+    # Expanding the default pool does not overwrite the declarative configuration.
+    assert variation.cfg.sampler_cfg.choices == hdr_names
+
+
+def test_hdr_choices_override_is_lazy_and_keeps_registry_validation(monkeypatch):
+    from isaaclab_arena.assets import registries
+    from isaaclab_arena.variations.hdr_image_variation import HDRImageVariation
+    from isaaclab_arena.variations.variations_hydra import apply_overrides
+
+    ensure_registered = Mock()
+    monkeypatch.setattr(registries, "ensure_assets_registered", ensure_registered)
+    light = Mock()
+    variation = HDRImageVariation(light)
+    assert not variation.enabled
+    assert variation.sampler.choices == ()
+    apply_overrides(
+        {"light": [variation]},
+        ["light.hdr_image.enabled=true", "light.hdr_image.sampler_cfg.choices=[studio,missing]"],
+    )
+    ensure_registered.assert_not_called()
+    monkeypatch.setattr(registries.HDRImageRegistry(), "_components", {"studio": Mock()})
+
+    # Generic sampler membership accepts the value, but the variation rejects the unregistered pool entry.
+    variation.sampler.validate_samples(["studio"])
+    with pytest.raises(AssertionError, match="HDR name 'missing' is not registered"):
+        variation.validate_replay_samples(["studio"])
+    apply_overrides({"light": [variation]}, ["light.hdr_image.sampler_cfg.choices=[studio]"])
+    variation.validate_replay_samples(["studio"])
+    light.add_hdr.assert_not_called()
 
 
 @pytest.mark.parametrize("recorded_at_runtime", [False, True])
@@ -411,3 +514,133 @@ def _write_jsonl(tmp_path: Path, records: list[dict[str, Any]]) -> Path:
     path = tmp_path / "episodes.jsonl"
     path.write_text("\n".join(json.dumps(record) for record in records) + "\n")
     return path
+
+
+@pytest.mark.parametrize(
+    ("sampler_cfg", "valid_samples", "invalid_samples", "message"),
+    [
+        (
+            ChoiceSamplerCfg(choices=["a", "b"]),
+            ["b"],
+            ["outside"],
+            r"samples \['outside'\] must belong to 'choices': \['a', 'b'\]",
+        ),
+        (
+            SequentialSamplerCfg(choices=["a", "b"]),
+            ["b"],
+            ["outside"],
+            r"samples \['outside'\] must belong to 'choices': \['a', 'b'\]",
+        ),
+        (BernoulliSamplerCfg(), [True, False], [1], "must be booleans"),
+        (UniformSamplerCfg(low=[0.0], high=[1.0]), [[0.5]], [[2.0]], "within the configured bounds"),
+    ],
+)
+def test_validation_preserves_sampler_state(sampler_cfg, valid_samples, invalid_samples, message):
+    sampler = sampler_cfg.build()
+    generator = torch.Generator().manual_seed(123)
+    sampler.set_generator(generator)
+    listener = Mock()
+    sampler.add_listener(listener)
+    replay_callback = Mock(return_value=valid_samples)
+    sampler.set_replay_sampler(replay_callback)
+    generator_state = generator.get_state()
+    global_state = torch.random.get_rng_state()
+    original_samples = deepcopy(valid_samples)
+    original_cfg = deepcopy(sampler_cfg)
+
+    sampler.validate_samples(valid_samples)
+    with pytest.raises(AssertionError, match=message):
+        sampler.validate_samples(invalid_samples)
+
+    listener.assert_not_called()
+    replay_callback.assert_not_called()
+    assert torch.equal(generator.get_state(), generator_state)
+    assert torch.equal(torch.random.get_rng_state(), global_state)
+    assert valid_samples == original_samples
+    assert sampler_cfg == original_cfg
+
+    # Replay sampling applies the same checks before notifying listeners.
+    replay_callback.return_value = invalid_samples
+    sampling_kwargs = {"start_index": 0} if isinstance(sampler, SequentialSampler) else {}
+    with pytest.raises(AssertionError, match=message):
+        sampler.sample(len(invalid_samples), **sampling_kwargs)
+    listener.assert_not_called()
+
+    replay_callback.return_value = valid_samples
+    sampler.sample(len(valid_samples), **sampling_kwargs)
+    listener.assert_called_once()
+
+
+@pytest.mark.parametrize("via_replay", [False, True])
+@pytest.mark.parametrize(
+    "samples",
+    [
+        [[-1.01, 15.0]],
+        [[0.0, 20.01]],
+        [[0.0, 9.99]],
+        [[1.01, 15.0]],
+        [[0.0, 15.0], [0.0, 20.01]],
+        [[float("nan"), 15.0]],
+        [[float("inf"), 15.0]],
+        [[float("-inf"), 15.0]],
+    ],
+)
+def test_uniform_validation_rejects_out_of_range_samples(samples, via_replay):
+    sampler = UniformSamplerCfg(low=[-1.0, 10.0], high=[1.0, 20.0]).build()
+
+    with pytest.raises(AssertionError, match="within the configured bounds"):
+        if via_replay:
+            sampler.set_replay_sampler(lambda _count, _env_ids: samples)
+            sampler.sample(len(samples))
+        else:
+            sampler.validate_samples(samples)
+
+
+@pytest.mark.parametrize(
+    ("low", "high", "samples"),
+    [
+        ([-1.0, 10.0], [1.0, 20.0], [[-1.0, 10.0], [1.0, 20.0], [0.0, 15.0]]),
+        ([2.0], [2.0], [[2.0]]),
+        ([0.0], [1.0], []),
+    ],
+)
+def test_uniform_validation_accepts_boundaries_and_empty_samples(low, high, samples):
+    sampler = UniformSamplerCfg(low=low, high=high).build()
+    sampler.validate_samples(samples)
+    sampler.set_replay_sampler(lambda _count, _env_ids: samples)
+
+    expected = torch.tensor(samples, dtype=torch.float32).reshape(len(samples), len(low))
+    torch.testing.assert_close(sampler.sample(len(samples)), expected)
+
+
+@pytest.mark.parametrize("sampler_cfg", [ChoiceSamplerCfg(), SequentialSamplerCfg()])
+def test_categorical_validation_requires_choices(sampler_cfg):
+    with pytest.raises(AssertionError, match="non-empty"):
+        sampler_cfg.build().validate_samples(["a"])
+
+
+@pytest.mark.parametrize("sampler_cfg_type", [ChoiceSamplerCfg, SequentialSamplerCfg])
+def test_categorical_sampler_owns_choice_pool(sampler_cfg_type):
+    cfg = sampler_cfg_type(choices=["a", "b", "a"])
+    sampler = cfg.build()
+    cfg.choices.append("outside")
+
+    assert sampler.choices == ("a", "b", "a")
+    with pytest.raises(AssertionError, match="must belong"):
+        sampler.validate_samples(["outside"])
+
+    generator = torch.Generator().manual_seed(123)
+    sampler.set_generator(generator)
+    listener = Mock()
+    sampler.add_listener(listener)
+    replay_callback = Mock(return_value=["new"])
+    sampler.set_replay_sampler(replay_callback)
+    state = generator.get_state()
+    sampler.set_choices(["new"])
+    assert torch.equal(generator.get_state(), state)
+    replay_callback.assert_not_called()
+    listener.assert_not_called()
+    kwargs = {"start_index": 0} if isinstance(sampler, SequentialSampler) else {}
+    assert sampler.sample(1, **kwargs) == ["new"]
+    replay_callback.assert_called_once()
+    listener.assert_called_once()

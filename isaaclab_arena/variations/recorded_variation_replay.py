@@ -41,6 +41,25 @@ def configure_recorded_variation_replay(
     Returns:
         Scheduler configured to assign and replay the loaded sample records.
     """
+    variation_record = load_validated_variation_record(source, variations)
+    scheduler = VariationReplayScheduler(variation_record)
+    _bind_variation_replay_samplers(get_enabled_variations_by_key(variations), variation_record, scheduler)
+    return scheduler
+
+
+def load_validated_variation_record(
+    source: str | Path,
+    variations: dict[str, list[VariationBase]],
+) -> RebuildVariationRecord:
+    """Load replay records and check their keys and values against the enabled variations.
+
+    Args:
+        source: Episode-result JSONL containing recorded samples.
+        variations: Environment variations with the Run's overrides already applied.
+
+    Returns:
+        Validated records, without binding replay samplers or modifying assets.
+    """
     enabled = get_enabled_variations_by_key(variations)
     variation_record = load_rebuild_variation_record(
         source,
@@ -49,16 +68,14 @@ def configure_recorded_variation_replay(
         },
     )
     _validate_variation_replay(enabled, variation_record)
-    scheduler = VariationReplayScheduler(variation_record)
-    _bind_variation_replay_samplers(enabled, variation_record, scheduler)
-    return scheduler
+    return variation_record
 
 
 def _validate_variation_replay(
     enabled: dict[str, VariationBase],
     variation_record: RebuildVariationRecord,
 ) -> None:
-    """Validate sample keys, lifecycle phases, and the values recorded placement depends on."""
+    """Validate sample keys, lifecycle phases, and recorded values."""
     validate_recorded_variation_sample_keys(variation_record, set(enabled))
     for variation_key, variation in enabled.items():
         appears_at_runtime = any(
@@ -77,6 +94,17 @@ def _validate_variation_replay(
             assert (
                 variation_key not in variation_record.build_time_samples
             ), f"Run-time variation {variation_key!r} cannot appear in build-time samples."
+
+        try:
+            if variation_key in variation_record.build_time_samples:
+                variation.validate_replay_samples([variation_record.build_time_samples[variation_key]])
+            elif appears_at_runtime:
+                variation.validate_replay_samples(
+                    [record.runtime_samples[variation_key] for record in variation_record.episode_records]
+                )
+        except Exception as error:
+            error.add_note(f"Recorded values of variation {variation_key!r}")
+            raise
 
 
 def _bind_variation_replay_samplers(

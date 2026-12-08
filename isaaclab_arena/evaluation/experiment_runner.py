@@ -40,6 +40,32 @@ def _experiment_requires_cameras(untyped_experiment: dict[str, Any]) -> bool:
     )
 
 
+def _enable_cameras_for_camera_video(untyped_experiment: dict[str, Any]) -> None:
+    """Set ``environment.enable_cameras`` to true on every Run of the untyped Experiment.
+
+    Camera video records each Run's ``camera_obs`` observations, which exist only when the Run's environment spawns
+    its cameras, so recording spawns them as ``policy_runner.py`` does, also in a Run that sets the value to false.
+    Prints the Runs whose cameras it turns on.
+
+    Args:
+        untyped_experiment: Experiment from ``read_untyped_experiment``, with the shared values merged into each Run.
+            Its Runs are changed in place.
+    """
+    # A false value is not always the author's choice: an Experiment written from a typed config, such as the one
+    # an OSMO task runs, spells out every default, including enable_cameras: false.
+    run_names_with_cameras_turned_on = []
+    for run_name, run_values in untyped_experiment["runs"].items():
+        environment_values = run_values["environment"]
+        if environment_values.get("enable_cameras") is not True:
+            run_names_with_cameras_turned_on.append(run_name)
+            environment_values["enable_cameras"] = True
+    if run_names_with_cameras_turned_on:
+        print(
+            f"[INFO] --record_camera_video turns on the cameras of Runs {run_names_with_cameras_turned_on}.",
+            flush=True,
+        )
+
+
 def _assert_camera_support_enabled(experiment_cfg: ArenaExperimentCfg, enable_cameras: bool) -> None:
     """Check that AppLauncher enabled camera support requested by typed Runs."""
     camera_run_names = [run_cfg.name for run_cfg in experiment_cfg.runs.values() if run_cfg.environment.enable_cameras]
@@ -118,6 +144,8 @@ def main():
     # values fail before startup. The typed configs are built from the same values once the app runs. Viewport
     # recording needs the renderer that camera support loads.
     untyped_experiment = read_untyped_experiment(args_cli.experiment_config, experiment_overrides)
+    if args_cli.record_camera_video:
+        _enable_cameras_for_camera_video(untyped_experiment)
     if (
         args_cli.record_camera_video
         or args_cli.record_viewport_video

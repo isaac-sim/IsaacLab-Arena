@@ -345,18 +345,28 @@ runs:
         assert frame_means[-1] > 10, f"{video_path.name} is black"
 
 
-def test_experiment_runner_rejects_viewport_recording_with_viz_none_before_simulation_starts(monkeypatch, tmp_path):
-    """--viz none disables every visualizer, so viewport recording fails before Isaac Sim starts."""
+class SimulationStartedError(Exception):
+    """Raised in place of starting Isaac Sim, to stop a test once the checks before startup pass."""
+
+
+def _run_experiment_runner_main_until_simulation_starts(
+    monkeypatch, tmp_path: Path, experiment_yaml: str, cli_args: list[str]
+) -> None:
+    """Run ``experiment_runner.main()`` on an Experiment file, raising ``SimulationStartedError`` in place of startup.
+
+    Args:
+        monkeypatch: Pytest fixture that replaces ``sys.argv`` and ``SimulationAppContext``.
+        tmp_path: Directory for the Experiment file and the timestamped output directory.
+        experiment_yaml: Contents of the Experiment file.
+        cli_args: Further command-line arguments, such as flags and overrides.
+    """
     from isaaclab_arena.evaluation import experiment_runner
 
-    class SimulationStarted(Exception):
-        pass
-
     def fail_when_simulation_starts(_args_cli):
-        raise SimulationStarted
+        raise SimulationStartedError
 
     experiment_config_path = tmp_path / "experiment.yaml"
-    experiment_config_path.write_text("runs: {}\n", encoding="utf-8")
+    experiment_config_path.write_text(experiment_yaml, encoding="utf-8")
     monkeypatch.setattr(experiment_runner, "SimulationAppContext", fail_when_simulation_starts)
     monkeypatch.setattr(
         "sys.argv",
@@ -364,14 +374,60 @@ def test_experiment_runner_rejects_viewport_recording_with_viz_none_before_simul
             "experiment_runner.py",
             "--experiment_config",
             str(experiment_config_path),
-            "--viz",
-            "none",
-            "--record_viewport_video",
+            "--output_base_dir",
+            str(tmp_path / "outputs"),
+            *cli_args,
         ],
     )
+    experiment_runner.main()
 
+
+def test_experiment_runner_rejects_viewport_recording_with_viz_none_before_simulation_starts(monkeypatch, tmp_path):
+    """--viz none disables every visualizer, so viewport recording fails before Isaac Sim starts."""
     with pytest.raises(AssertionError, match="--viz none disables all visualizers"):
-        experiment_runner.main()
+        _run_experiment_runner_main_until_simulation_starts(
+            monkeypatch, tmp_path, "runs: {}\n", ["--viz", "none", "--record_viewport_video"]
+        )
+
+
+CAMERA_VIDEO_EXPERIMENT_YAML = """\
+shared:
+  environment: {type: kitchen_pick_and_place}
+  policy: {type: zero_action}
+runs:
+  cameras_unset: {}
+  cameras_on:
+    environment: {enable_cameras: true}
+  cameras_off:
+    environment: {enable_cameras: false}
+"""
+
+
+def test_experiment_runner_turns_on_every_runs_cameras_for_camera_video(monkeypatch, tmp_path, capsys):
+    """Camera video sets environment.enable_cameras on every Run before Isaac Sim starts, also on one set to false."""
+    from isaaclab_arena.evaluation import experiment_runner
+
+    untyped_experiments = []
+    read_untyped_experiment = experiment_runner.read_untyped_experiment
+
+    def read_and_keep_untyped_experiment(*args):
+        untyped_experiment = read_untyped_experiment(*args)
+        untyped_experiments.append(untyped_experiment)
+        return untyped_experiment
+
+    monkeypatch.setattr(experiment_runner, "read_untyped_experiment", read_and_keep_untyped_experiment)
+    with pytest.raises(SimulationStartedError):
+        _run_experiment_runner_main_until_simulation_starts(
+            monkeypatch, tmp_path, CAMERA_VIDEO_EXPERIMENT_YAML, ["--record_camera_video"]
+        )
+
+    (untyped_experiment,) = untyped_experiments
+    enable_cameras_by_run_name = {
+        run_name: run_values["environment"]["enable_cameras"]
+        for run_name, run_values in untyped_experiment["runs"].items()
+    }
+    assert enable_cameras_by_run_name == {"cameras_unset": True, "cameras_on": True, "cameras_off": True}
+    assert "turns on the cameras of Runs ['cameras_unset', 'cameras_off']" in capsys.readouterr().out
 
 
 @pytest.mark.with_subprocess

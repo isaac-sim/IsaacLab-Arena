@@ -132,7 +132,7 @@ class GearInsertionTask(TaskBase):
         }
 
     def get_viewer_cfg(self) -> ViewerCfg:
-        return ViewerCfg(eye=(1.45, 1.10, 0.90), lookat=(0.48, 0.02, 0.08))
+        return ViewerCfg(eye=(0.81, 0.46, 0.76), lookat=(0.48, 0.03, 0.105))
 
     def _make_termination_cfg(self) -> TaskTerminationCfg:
         criteria = self.success_criteria
