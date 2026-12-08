@@ -129,7 +129,8 @@ zero-action policy, with your package installed as an :ref:`Arena plugin <arena-
 The Experiment Runner writes its results to a new folder, ``outputs/<date>_<time>/``, in the
 working directory: ``arena_experiment_result.json``, the HTML report ``index.html``, and
 ``franka_table/episode_results_rebuild0.jsonl`` with one line per episode. ``--rm`` deletes the
-container when it exits, and ``-v`` keeps the results in ``outputs/`` of your repository.
+container when it exits, and ``-v`` keeps the results in ``outputs/`` of your repository. Add
+``outputs/`` to your ``.gitignore``.
 
 The image's user, ``isaaclab`` with user ID 1000, must be able to write to ``outputs/``. Create the
 folder before the run, because a folder that Docker creates belongs to root. If your own user ID
@@ -216,7 +217,8 @@ Accept the Isaac Sim EULA and run the Experiment:
    isaaclab_arena/hydra/untyped_experiment.py calls it for every command-line override.
 
 The results go to ``outputs/<date>_<time>/`` in your repository, with the
-:ref:`files listed above <external-run-results>`.
+:ref:`files listed above <external-run-results>`. Add ``outputs/`` to your ``.gitignore``, and also
+``src/my_package.egg-info/``, which the install creates.
 
 The install is editable, so changes to your code and YAML files apply on the next Run without a
 reinstall. After you change ``pyproject.toml``, for example to add an entry point, run
