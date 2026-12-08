@@ -73,6 +73,9 @@ register them as entry points in the ``isaaclab_arena.plugins`` group of your pa
    [project.entry-points."isaaclab_arena.plugins"]
    my_package_franka_table = "my_package.franka_table_environment"
 
+The entry point's name only identifies the plugin and sets its load order. The environment keeps the
+``name`` that its factory sets.
+
 Declare the entry points before you install the package with ``install_package.sh``, as shown in
 :doc:`external_installation`. Arena reads plugins from the metadata that the install writes, so
 putting your source folder on ``PYTHONPATH`` is not enough. If you change the entry points later,
