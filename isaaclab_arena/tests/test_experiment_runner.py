@@ -11,6 +11,7 @@ import subprocess
 import yaml
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import imageio.v2 as imageio
 import pytest
@@ -76,6 +77,31 @@ def test_experiment_runner_skips_kpi_export_when_the_experiment_selects_none(mon
 
     assert exported_selections == []
     assert "KPI export is skipped" in capsys.readouterr().out
+
+
+def test_experiment_runner_accepts_hyphenated_experiment_config():
+    args_cli, experiment_overrides = parse_experiment_runner_args([
+        "--experiment-config",
+        "experiment.yaml",
+    ])
+
+    assert args_cli.experiment_config == "experiment.yaml"
+    assert experiment_overrides == []
+
+
+def test_arena_cli_dispatches_evaluate_arguments(monkeypatch):
+    from isaaclab_arena.cli.entrypoint import main
+    from isaaclab_arena.evaluation import experiment_runner
+
+    run_experiment = mock.Mock()
+    monkeypatch.setattr(experiment_runner, "main", run_experiment)
+
+    assert main(["evaluate", "--experiment-config", "experiment.yaml", "runs.baseline.seed=3"]) == 0
+    run_experiment.assert_called_once_with([
+        "--experiment-config",
+        "experiment.yaml",
+        "runs.baseline.seed=3",
+    ])
 
 
 def test_experiment_runner_parses_timestamped_base_or_exact_output_directory(tmp_path):

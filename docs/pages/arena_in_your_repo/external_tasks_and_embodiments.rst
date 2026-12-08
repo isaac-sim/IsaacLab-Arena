@@ -115,7 +115,7 @@ fields set its values. For example, to run it with a zero-action policy, without
 
 .. code-block:: bash
 
-   python isaaclab_arena/evaluation/experiment_runner.py \
+   uv run isaaclab arena evaluate \
      runs.franka_table.environment.type=franka_table \
      runs.franka_table.environment.object=tomato_soup_can \
      runs.franka_table.policy.type=zero_action \
@@ -175,7 +175,7 @@ to the working directory. For a copy at ``my_package/franka_table.yaml``:
 
 .. code-block:: bash
 
-   python isaaclab_arena/evaluation/experiment_runner.py \
+   uv run isaaclab arena evaluate \
      runs.franka_table_yaml.environment.type=my_package/franka_table.yaml \
      runs.franka_table_yaml.environment.object=tomato_soup_can \
      runs.franka_table_yaml.policy.type=zero_action \
