@@ -110,6 +110,18 @@ def test_builder_configuration_defaults_to_the_embodiment_camera_resolution():
     assert ArenaEnvBuilderCfg().camera_resolution_mode is CameraResolutionMode.EMBODIMENT_DEFAULT
 
 
+def test_builder_configuration_defaults_to_an_unscaled_policy_camera_resolution():
+    """Render at the policy's own image size unless a Run asks for a multiple of it."""
+    assert ArenaEnvBuilderCfg().camera_resolution_scale == 1.0
+
+
+@pytest.mark.parametrize("camera_resolution_scale", [0, -1.0])
+def test_builder_configuration_rejects_a_non_positive_camera_resolution_scale(camera_resolution_scale):
+    """Reject scales that would give the cameras no pixels."""
+    with pytest.raises(AssertionError, match="camera_resolution_scale must be greater than zero"):
+        ArenaEnvBuilderCfg(camera_resolution_scale=camera_resolution_scale)
+
+
 @pytest.mark.parametrize("camera_resolution_mode", ["", "hd", "auto", "126x224", "POLICY_DEFAULT"])
 def test_builder_configuration_rejects_unknown_camera_resolution_modes(camera_resolution_mode):
     """Reject anything other than the two CameraResolutionMode values."""
@@ -184,6 +196,14 @@ def _test_builder_applies_camera_resolution_mode(simulation_app):
         assert policy_default_environment.embodiment.camera_config.calls == []
         policy_default_builder._apply_camera_resolution_mode()
         assert policy_default_environment.embodiment.camera_config.calls == [("fit", 224, 224)]
+
+        scaled_environment = arena_environment()
+        ArenaEnvBuilder(
+            scaled_environment,
+            ArenaEnvBuilderCfg(camera_resolution_mode="policy_default", camera_resolution_scale=3),
+            policy_cfg=ImagePolicyCfg(),
+        )._apply_camera_resolution_mode()
+        assert scaled_environment.embodiment.camera_config.calls == [("fit", 672, 672)]
 
         with pytest.raises(AssertionError, match="requires embodiment cameras to be enabled"):
             ArenaEnvBuilder(
