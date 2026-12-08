@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
-from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
+from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBase, get_enabled_variations_by_key
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg
@@ -32,17 +32,19 @@ def build_mdp2_env_cfg(
     task: TaskBase,
     scene_cfg: Any,
     placement_sampler: PlacementSampler | None,
+    enabled_variations: dict[str, VariationBase],
     seed: int | None,
     env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
 ) -> MDP2RLEnvCfg:
     """Build the MDP2 environment config from the configured embodiment, task, and merged scene config.
 
     Args:
-        scene: The Arena scene.
+        scene: The Arena scene, after its build-time variations.
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         scene_cfg: The merged scene config of the scene, embodiment, and task.
         placement_sampler: The live placement sampler, or None when no relations place objects.
+        enabled_variations: The enabled variations, by key.
         seed: The environment seed.
         env_cfg_callback: The environment's callback that tunes the config, or None.
 
@@ -58,7 +60,7 @@ def build_mdp2_env_cfg(
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
-        task=build_mdp2_task_cfg(embodiment, task, placement_sampler),
+        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, enabled_variations, seed),
         decimation=ARENA_DECIMATION,
         seed=seed,
     )
@@ -81,14 +83,20 @@ def build_mdp2_sim_cfg() -> SimulationCfg:
 
 
 def build_mdp2_task_cfg(
-    embodiment: EmbodimentBase, task: TaskBase, placement_sampler: PlacementSampler | None
+    embodiment: EmbodimentBase,
+    task: TaskBase,
+    placement_sampler: PlacementSampler | None,
+    enabled_variations: dict[str, VariationBase],
+    seed: int | None,
 ) -> mdp2.TaskCfg:
-    """Build the MDP2 task config by merging the embodiment's, the task's, and relation placement's parts, in order.
+    """Build the MDP2 task config by merging the parts of the embodiment, task, relation placement, and variations.
 
     Args:
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         placement_sampler: The live placement sampler, or None when no relations place objects.
+        enabled_variations: The enabled variations, by key.
+        seed: The environment seed, which seeds the variations' draws.
     """
     from isaaclab_experimental import mdp2
 
@@ -98,8 +106,10 @@ def build_mdp2_task_cfg(
     assert task_part is not None, f"The task '{type(task).__name__}' has no MDP2 version"
     parts = [embodiment_part, task_part]
     if placement_sampler is not None:
-        # Last, so that it places the assets after the reset events that set their defaults.
+        # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler))
+    # Variations reset after placement, since a variation can move an object that placement placed.
+    parts += build_variation_task_cfgs(enabled_variations, seed)
     task_cfg = mdp2.compose(*parts)
     _assert_terms_capturable(task_cfg)
     return task_cfg
@@ -136,6 +146,32 @@ def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCf
     return mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: make_layout_event(placement_sampler)})
 
 
+def build_variation_task_cfgs(enabled_variations: dict[str, VariationBase], seed: int | None) -> list[mdp2.TaskCfg]:
+    """Build a partial MDP2 task config per enabled run-time variation, whose reset event draws the variation's values.
+
+    Args:
+        enabled_variations: The enabled variations, by key. Build-time variations have no MDP2 task config.
+        seed: The environment's seed. Each variation's draws are seeded by it and the variation's key.
+    """
+    from isaaclab_arena.mdp2.variations import variation_seed
+
+    task_cfgs = []
+    for key, variation in enabled_variations.items():
+        if isinstance(variation, RunTimeVariationBase):
+            task_cfgs.append(variation.get_mdp2_task_cfg(seed=variation_seed(seed, key)))
+    return task_cfgs
+
+
+def get_enabled_mdp2_variations(builder: ArenaEnvBuilder) -> dict[str, VariationBase]:
+    """Return the builder's enabled variations by key, with its Hydra overrides, and assert that each runs in MDP2."""
+    enabled_variations = get_enabled_variations_by_key(builder.get_variations_with_overrides())
+    # Before anything is built: a variation that MDP2 cannot run or show says so, rather than drawing values that
+    # do not take effect.
+    for variation in enabled_variations.values():
+        variation.assert_supported_in_mdp2()
+    return enabled_variations
+
+
 def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
     """Assert that the builder's Arena environment and options can be built as an MDP2 environment."""
     # TODO(xyao, 2026-12-14): Enable OvPhysX, which Isaac Lab's MDP2 also runs on.
@@ -145,10 +181,6 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
         arena_env.embodiment is not None and arena_env.task is not None
     ), "An MDP2 environment needs an embodiment and a task"
     # MDP2 builds do not apply these yet. Reject them rather than build an environment without them.
-    # TODO(xyao, 2026-12-14): Remove once MDP2 builds apply variation overrides.
-    assert not builder.hydra_overrides, "MDP2 builds do not apply variation overrides yet"
-    # TODO(xyao, 2026-12-14): Remove once MDP2 builds run variations.
-    assert not get_enabled_variations_by_key(builder.get_all_variations()), "MDP2 builds do not run variations yet"
     # TODO(xyao, 2026-12-14): Remove once MDP2 builds replay recorded variation samples.
     assert builder.cfg.recorded_variation_samples_path is None, "MDP2 builds do not replay recorded variations yet"
     # TODO(xyao, 2026-12-14): Remove once MDP2 builds apply env_cfg_override.

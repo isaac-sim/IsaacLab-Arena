@@ -621,9 +621,16 @@ class ArenaEnvBuilder:
     def _build_mdp2_env_cfg(self) -> MDP2RLEnvCfg:
         """Build the Isaac Lab MDP2 environment config of the Arena environment."""
         # MDP2 is experimental, so its module loads only for MDP2 builds.
-        from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg
+        from isaaclab_arena.mdp2.env_builder import (
+            assert_mdp2_buildable,
+            build_mdp2_env_cfg,
+            get_enabled_mdp2_variations,
+        )
 
         assert_mdp2_buildable(self)
+        enabled_variations = get_enabled_mdp2_variations(self)
+        # Build-time variations can change object geometry, so relation placement runs after them.
+        self._apply_build_time_variations()
         placement_sampler = self._prepare_relation_placement(None)
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
         env_cfg = build_mdp2_env_cfg(
@@ -632,6 +639,7 @@ class ArenaEnvBuilder:
             task,
             scene_cfg,
             placement_sampler,
+            enabled_variations,
             self.cfg.seed,
             self.arena_env.env_cfg_callback,
         )
