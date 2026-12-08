@@ -594,13 +594,13 @@ container, on another GPU, or on another machine.</p>
 </pre></div>
 </div>
 <p>Arena includes clients for Cosmos (<code class="docutils literal notranslate"><span class="pre">CosmosRemotePolicy</span></code>), π0 and π0.5 from OpenPI
-(<code class="docutils literal notranslate"><span class="pre">Pi0RemotePolicy</span></code>), GR00T (<code class="docutils literal notranslate"><span class="pre">Gr00tRemoteClosedloopPolicy</span></code>), and DreamZero
-(<code class="docutils literal notranslate"><span class="pre">DreamZeroRemotePolicy</span></code>). The <a class="reference internal" href="../../quickstart/running_a_real_policy/openpi.html"><span class="doc">OpenPI</span></a>
+(<code class="docutils literal notranslate"><span class="pre">Pi0RemotePolicy</span></code>), FLUX 3 Action (<code class="docutils literal notranslate"><span class="pre">FluxRemotePolicy</span></code>), GR00T (<code class="docutils literal notranslate"><span class="pre">Gr00tRemoteClosedloopPolicy</span></code>),
+and DreamZero (<code class="docutils literal notranslate"><span class="pre">DreamZeroRemotePolicy</span></code>). The <a class="reference internal" href="../../quickstart/running_a_real_policy/openpi.html"><span class="doc">OpenPI</span></a>
 and <a class="reference internal" href="../../quickstart/running_a_real_policy/gr00t.html"><span class="doc">GR00T</span></a> quickstarts start a server and
 run its client end to end.</p>
 <section id="how-the-client-works">
 <h2>How the client works<a class="headerlink" href="#how-the-client-works" title="Link to this heading">#</a></h2>
-<p>The Cosmos and OpenPI clients share one implementation,
+<p>The OpenPI, Cosmos and FLUX Action clients share one implementation,
 <a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena/policy/remote_policy_base.py">remote_policy_base.py</a>,
 which separates <em>what</em> is sent from <em>how</em> it is sent.</p>
 <p>An <code class="docutils literal notranslate"><span class="pre">EmbodimentAdapter</span></code> decides what is sent for one robot and one server format. Its
