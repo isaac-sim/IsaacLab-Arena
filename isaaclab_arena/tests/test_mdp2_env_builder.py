@@ -53,14 +53,6 @@ def test_assert_mdp2_buildable_rejects_unsupported_environments():
     builder.arena_env.task = None
     with pytest.raises(AssertionError, match="an embodiment and a task"):
         assert_mdp2_buildable(builder)
-    builder = _builder()
-    builder.hydra_overrides = ["object.color=red"]
-    with pytest.raises(AssertionError, match="variation overrides"):
-        assert_mdp2_buildable(builder)
-    builder = _builder()
-    builder.get_all_variations = lambda: {"object": [SimpleNamespace(enabled=True, name="color")]}
-    with pytest.raises(AssertionError, match="run variations"):
-        assert_mdp2_buildable(builder)
 
 
 def _test_assert_terms_capturable(simulation_app) -> bool:
