@@ -5,15 +5,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from isaaclab_arena.assets.register import register_policy
 from isaaclab_arena.policy.policy_base import PolicyBase
 from isaaclab_arena.policy.remote_policy_base import RemoteChunkReplayPolicy
+from isaaclab_arena_flux.policy.droid_adapter import FluxDroidAdapter
 from isaaclab_arena_flux.policy.flux_remote_config import FluxRemotePolicyCfg
-
-if TYPE_CHECKING:
-    from isaaclab_arena_flux.policy.droid_adapter import FluxDroidAdapter
 
 # FLUX Action serves over openpi's WebsocketPolicyServer (flux-action serve-robolab), so this
 # reuses the shared openpi-protocol machinery (RemoteChunkReplayPolicy). Like Cosmos, the server
@@ -40,13 +36,7 @@ class FluxRemotePolicy(RemoteChunkReplayPolicy, PolicyBase[FluxRemotePolicyCfg])
 
 
 def _resolve_flux_embodiment_adapter(key: str) -> FluxDroidAdapter:
-    """Instantiate the adapter registered under ``key``.
-
-    Imports are deferred to call time so adapter modules can import the shared
-    ``EmbodimentAdapter`` at module top without creating a circular import.
-    """
+    """Instantiate the adapter registered under ``key``."""
     if key == "droid":
-        from isaaclab_arena_flux.policy.droid_adapter import FluxDroidAdapter
-
         return FluxDroidAdapter()
     raise ValueError(f"Unknown flux_embodiment_adapter {key!r}; expected 'droid'")

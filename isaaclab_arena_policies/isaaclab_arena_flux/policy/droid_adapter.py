@@ -15,5 +15,5 @@ class FluxDroidAdapter(CosmosDroidAdapter):
     540x640 ``observation/image`` composite (wrist above half-size left and right exterior views),
     7 joint positions in radians, the gripper closed fraction and the prompt. It returns 32 absolute
     joint targets plus a gripper closed fraction per step. Reference:
-    https://github.com/black-forest-labs/flux-action/blob/main/src/flux_action/serving/robolab.py
+    https://github.com/black-forest-labs/flux-action/blob/aea7863fbbbda1e282fa7bde2054e290bf09b3f8/src/flux_action/serving/robolab.py
     """

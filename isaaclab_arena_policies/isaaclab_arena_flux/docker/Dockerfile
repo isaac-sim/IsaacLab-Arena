@@ -17,6 +17,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.9.27 /uv /uvx /bin/
 
 ENV UV_PYTHON_INSTALL_DIR=/opt/python \
     UV_LINK_MODE=copy \
+    UV_NO_CACHE=1 \
     HF_HOME=/opt/huggingface
 
 ARG FLUX_ACTION_COMMIT
@@ -48,5 +49,3 @@ ENV HF_HUB_OFFLINE=1 \
     POLICY_REPO=${POLICY_REPO} \
     POLICY_REVISION=${POLICY_REVISION} \
     POLICY_SUBFOLDER=${POLICY_SUBFOLDER}
-
-CMD ["sh", "-c", "flux-action serve-robolab --checkpoint ${POLICY_REPO} --revision ${POLICY_REVISION} --subfolder ${POLICY_SUBFOLDER} --port 8000 --offload-text-encoder --no-compile-dit"]
