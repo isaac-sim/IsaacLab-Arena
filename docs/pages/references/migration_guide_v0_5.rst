@@ -44,9 +44,9 @@ External environments are Arena plugins
 
 ``--external_environment_class_path`` was removed from every script. Declare the module that defines
 your environment as an :ref:`Arena plugin <arena-plugins>` in your package's ``pyproject.toml``, and
-install the package with ``docker/external_project/install_package.sh``, as
-:doc:`../arena_in_your_repo/external_installation` shows. Arena plugins already work in ``v0.4.0``, so
-you can switch before you upgrade.
+install the package with ``docker/external_project/install_package.sh``, in a Docker image or
+:ref:`without Docker <external-native-install>`, as :doc:`../arena_in_your_repo/external_installation`
+shows. Arena plugins already work in ``v0.4.0``, so you can switch before you upgrade.
 
 Decorate every environment factory with ``@register_environment``, as
 :doc:`../arena_in_your_repo/external_environments` shows. The flag registered the class it named; a
