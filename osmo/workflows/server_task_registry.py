@@ -64,5 +64,6 @@ def ensure_server_tasks_registered() -> None:
         return
     _SERVER_TASKS_LOADED = True
     import osmo.tasks.cosmos_server_task  # noqa: F401
+    import osmo.tasks.flux_server_task  # noqa: F401
     import osmo.tasks.gr00t_server_task  # noqa: F401
     import osmo.tasks.pi0_server_task  # noqa: F401
