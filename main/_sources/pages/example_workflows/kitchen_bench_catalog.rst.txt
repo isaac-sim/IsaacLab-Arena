@@ -9,7 +9,9 @@ environment: the original 42 environments on October 28, 2026, the eight
 additional appliance environments on October 29–30, 2026, and the nine
 ``kitchen_bench_spatial_*`` placement environments on November 22, 2026. The
 eight ``kitchen_bench_press_*`` button environments were evaluated on 10 episodes
-per environment on November 27, 2026.
+per environment on November 27, 2026. The lemon and orange shelf-to-plate
+environments were re-evaluated on 100 episodes on December 7, 2026, after their
+layouts changed.
 
 .. list-table:: Task categories
    :header-rows: 1
@@ -37,7 +39,7 @@ per environment on November 27, 2026.
 
    * - Multi-level pick-and-place
      - 3
-     - 26.0%
+     - 21.0%
 
    * - Multi-object pick-and-place
      - 3
@@ -53,7 +55,7 @@ per environment on November 27, 2026.
 
    * - **Total**
      - **67**
-     - **38.8%**
+     - **38.6%**
 
 Each row links to the source YAML and shows a Pi policy execution recorded from
 the maintained DROID external camera. Rows are grouped by task category.
@@ -395,13 +397,15 @@ the maintained DROID external camera. Rows are grouped by task category.
           :width: 100%
    * - Multi-level pick-and-place
      - `kitchen_bench_lightwheel_pick_lemon_shelf_on_plate_u_shaped_with_island_farmhouse2.yaml <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_pick_lemon_shelf_on_plate_u_shaped_with_island_farmhouse2.yaml>`_
-     - 13%
-     - .. image:: ../../images/kitchen_bench/kitchen_bench_lightwheel_pick_lemon_shelf_on_plate_lightwheel_kitchen_u_shaped_with_island_farmhouse2.gif
-          :alt: Pi policy picking a lemon from a shelf onto a plate in the U-shaped farmhouse kitchen
+     - 17%
+     - .. image:: ../../images/kitchen_bench/kitchen_bench_lightwheel_pick_lemon_shelf_on_plate_u_shaped_with_island_farmhouse2_pi05.gif
+          :alt: Pi0.5 policy moving a lemon from the shelf to a plate in the U-shaped farmhouse kitchen
           :width: 100%
+
+       Pi0.5, 2x speed.
    * - Multi-level pick-and-place
      - `kitchen_bench_lightwheel_pick_orange_shelf_on_plate_u_shaped_with_island_farmhouse2.yaml <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_pick_orange_shelf_on_plate_u_shaped_with_island_farmhouse2.yaml>`_
-     - 38%
+     - 19%
      - .. image:: ../../images/kitchen_bench/kitchen_bench_lightwheel_pick_orange_shelf_on_plate_u_shaped_with_island_farmhouse2_pi05.gif
           :alt: Pi0.5 policy moving an orange from the shelf to a plate in the U-shaped farmhouse kitchen
           :width: 100%
