@@ -49,8 +49,8 @@ A minimal ``pyproject.toml`` for this layout:
    [project.entry-points."isaaclab_arena.plugins"]
    my_package_franka_table = "my_package.franka_table_environment"
 
-setuptools looks for packages only under ``src/``, so ``submodules/`` and ``docker/`` are not
-installed with your package. The last table declares the environment module as an
+Only ``src/my_package/`` is part of your package. The Dockerfile below installs Arena separately,
+from ``submodules/IsaacLab-Arena``. The last table declares the environment module as an
 :ref:`Arena plugin <arena-plugins>`, so that Arena's runners find its environment.
 
 Add the submodule with:
