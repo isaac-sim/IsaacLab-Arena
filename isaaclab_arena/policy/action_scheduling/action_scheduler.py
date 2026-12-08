@@ -23,16 +23,20 @@ class ActionScheduler(ABC):
     @abstractmethod
     def get_action(
         self,
-        fetch_action_tensor_fn: Callable[[], torch.Tensor],
+        fetch_action_tensor_fn: Callable[[torch.Tensor], torch.Tensor],
         hold_action: torch.Tensor | None = None,
+        active_env_mask: torch.Tensor | None = None,
     ) -> torch.Tensor:
         """Return one action per env for the current timestep.
 
         Args:
-            fetch_action_tensor_fn: Callable that queries the action and returns an action tensor.
-            hold_action: Optional ``(num_envs, action_dim)`` tensor used by schedulers
-                that need a fallback action for envs waiting on others. Schedulers that don't
-                need it accept ``None`` and ignore the argument so callers can use a uniform call site.
+            fetch_action_tensor_fn: Callable that receives a 1-D integer tensor of
+                environment indices requiring a new chunk and returns an action tensor
+                of shape ``(len(env_ids), horizon, action_dim)``.
+            hold_action: Optional ``(num_envs, action_dim)`` tensor used for environments
+                that are waiting for a synced fetch or are outside ``active_env_mask``.
+            active_env_mask: Optional ``(num_envs,)`` boolean tensor marking environments
+                with an active episode. When ``None``, every environment is active.
 
         Returns:
             Per-step action tensor of shape ``(num_envs, action_dim)``.

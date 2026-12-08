@@ -78,6 +78,8 @@ GR00T and DreamZero servers use their own protocols, so Arena keeps their native
 still implement ``PolicyBase``, and the runners treat them like any other policy. GR00T also
 converts chunks into per-step actions through a configurable ``ActionScheduler`` (see
 `action_scheduling/ <https://github.com/isaac-sim/IsaacLab-Arena/tree/main/isaaclab_arena/policy/action_scheduling>`__).
+The scheduler requests chunks only for active environments that need one, slicing each GR00T
+request to that subset and skipping idle environments once their last episode has ended.
 
 
 Add a model or a robot
