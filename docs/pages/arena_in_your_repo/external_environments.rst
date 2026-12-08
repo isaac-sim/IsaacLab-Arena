@@ -24,10 +24,28 @@ The factory also uses a custom task, embodiment and episode recorder terms from 
 
 ``@register_environment`` registers the factory under its ``name``, ``franka_table``, when the module is
 imported. Arena's runners import your module only when your package is installed as an
-:ref:`Arena plugin <arena-plugins>`. An Experiment then selects the environment by that name, as
-:ref:`putting_it_all_together` shows. Arena does not declare the example in its source tree as a plugin.
+:ref:`Arena plugin <arena-plugins>`, so run your copy, not the example in Arena's source tree.
 
-The environment looks like this:
+Running the Environment
+-----------------------
+
+With your package installed as :doc:`external_installation` shows, run the environment with a
+zero-action policy. Run the command in the :ref:`interactive shell <external-interactive-shell>` of
+your image:
+
+.. code-block:: bash
+
+   python isaaclab_arena/evaluation/experiment_runner.py \
+     runs.franka_table.environment.type=franka_table \
+     runs.franka_table.environment.object=tomato_soup_can \
+     runs.franka_table.policy.type=zero_action \
+     runs.franka_table.rollout_limit.num_steps=50
+
+Without Docker, :ref:`external-native-install` runs the same Run from an Experiment file.
+
+To watch the Run, add ``--viz kit``. The viewer opens a window, so it needs a display. It works
+without Docker on a desktop, but the ``docker run`` commands on the installation page do not give
+the container a display. The environment looks like this:
 
 .. image:: ../../images/externally_defined_environment.png
    :width: 50%
