@@ -122,11 +122,15 @@ For an interactive shell, where ``python`` runs the launcher:
 
    docker run --rm -it --gpus all -e ACCEPT_EULA=Y --workdir /opt/arena --entrypoint bash my_project
 
+.. TODO(cvolk, 2026-12-08): Mount src/ in the docker run commands, or declare the mounts once in a
+   compose.yaml, so that changes to code and YAML files need no rebuild. Only changes to
+   pyproject.toml, such as new entry points, would then need one.
+
 .. _external-rebuild-image:
 
-The image holds a copy of ``src/`` and ``pyproject.toml``. After you change your code, your YAML
-files or your entry points, rebuild the image with the ``docker build`` command above. Docker reuses
-the earlier steps, so the rebuild takes only seconds.
+The ``COPY`` lines in the Dockerfile put a copy of ``src/`` and ``pyproject.toml`` into the image.
+After you change your code, your YAML files or your entry points, rebuild the image with the
+``docker build`` command above. Docker reuses the earlier steps, so the rebuild takes only seconds.
 
 Next Steps
 ----------
