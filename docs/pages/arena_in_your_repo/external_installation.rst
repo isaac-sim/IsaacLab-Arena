@@ -9,6 +9,9 @@ published ``pip`` package, at which point the submodule will be replaced by a si
 ``pip install isaaclab_arena``. The environment and asset extension patterns below will
 remain unchanged.
 
+The Dockerfile and Build and Run sections install Arena and your package in a Docker image. To
+install them on your machine with ``uv`` instead, see :ref:`external-native-install`.
+
 
 Repository Layout
 -----------------
@@ -154,6 +157,69 @@ For an interactive shell, where ``python`` runs the launcher:
 The ``COPY`` lines in the Dockerfile put a copy of ``src/`` and ``pyproject.toml`` into the image.
 After you change your code, your YAML files or your entry points, rebuild the image with the
 ``docker build`` command above. Docker reuses the earlier steps, so the rebuild takes only seconds.
+
+
+.. _external-native-install:
+
+Installing Without Docker
+-------------------------
+
+You can also install Arena and your package on your machine with ``uv``. Run the commands below
+from the root of your repository.
+
+First install the prerequisites that :ref:`native-uv-setup` lists. Unlike the Docker image, the
+native install takes Isaac Lab from Arena's own ``submodules/IsaacLab``, so fill that submodule.
+Then install Arena in its folder:
+
+.. code-block:: bash
+
+   git -C submodules/IsaacLab-Arena submodule update --init submodules/IsaacLab
+   (cd submodules/IsaacLab-Arena && uv sync --extra dev)
+
+Copy the example environment to ``src/my_package/franka_table_environment.py``, as
+:doc:`external_environments` shows. ``install_package.sh`` installs into the active virtual
+environment, so activate Arena's ``.venv`` before you install your package:
+
+.. code-block:: bash
+
+   source submodules/IsaacLab-Arena/.venv/bin/activate
+   submodules/IsaacLab-Arena/docker/external_project/install_package.sh --editable .
+
+To run the environment with a zero-action policy, put the Run in an
+:ref:`Experiment file <first-arena-experiment>`, for example ``experiments/franka_table.yaml``:
+
+.. code-block:: yaml
+
+   runs:
+     franka_table:
+       environment:
+         type: franka_table
+         object: tomato_soup_can
+       policy:
+         type: zero_action
+       rollout_limit:
+         num_steps: 50
+
+Accept the Isaac Sim EULA and run the Experiment:
+
+.. code-block:: bash
+
+   export OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y
+   python submodules/IsaacLab-Arena/isaaclab_arena/evaluation/experiment_runner.py --viz none \
+     --experiment_config experiments/franka_table.yaml
+
+.. TODO(cvolk, 2026-12-08): Show the command-line Run from Build and Run here once it works natively.
+   uv.lock pins hydra-core 1.3.8, which has no Override.is_list_extend(), and
+   isaaclab_arena/hydra/untyped_experiment.py calls it for every command-line override.
+
+The results go to ``outputs/<date>_<time>/`` in your repository, with the
+:ref:`files listed above <external-run-results>`.
+
+The install is editable, so changes to your code and YAML files apply on the next Run without a
+reinstall. After you change ``pyproject.toml``, for example to add an entry point, run
+``install_package.sh --editable .`` again. Run it again also after each ``uv sync`` in Arena,
+because ``uv sync`` removes your package.
+
 
 Next Steps
 ----------

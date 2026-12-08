@@ -15,6 +15,8 @@ Hardware requirements for Isaac Lab Arena are shared with Isaac Sim, and are det
 Isaac Lab Arena requires NVIDIA driver 580 or newer, because it uses PyTorch built for CUDA 13.0.
 
 
+.. _native-uv-setup:
+
 Native uv developer setup
 -------------------------
 
