@@ -323,6 +323,9 @@ jobs:
           isaaclab.sh -p -m pytest -sv --durations=0 -m "not with_cameras and not with_subprocess and not with_newton and not live_remote" \
             isaaclab_arena/tests/ \
             isaaclab_arena_benchmarking/tests/ \
+            isaaclab_arena_policies/isaaclab_arena_cosmos/tests/ \
+            isaaclab_arena_policies/isaaclab_arena_flux/tests/ \
+            isaaclab_arena_policies/isaaclab_arena_openpi/tests/ \
             isaaclab_arena_policies/isaaclab_arena_vlm_agent/tests/
 
       - name: Run in-process PhysX tests with cameras
