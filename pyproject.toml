@@ -22,6 +22,8 @@ dependencies = [
     "lightwheel-sdk",
     "pytest",
     "pydantic>=2.0",
+    # Match Isaac Lab's lockfile so native uv and Docker use the same override parser.
+    "hydra-core==1.4.0.dev10",
     "openai>=2.0",
     "tqdm",
     # NVML binding for the resource usage tracker (VRAM and GPU utilization).
