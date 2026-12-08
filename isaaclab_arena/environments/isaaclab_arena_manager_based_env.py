@@ -22,6 +22,7 @@ from isaaclab_arena.recording.arena_recorder_manager import (
 )
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderManager
 from isaaclab_arena.tasks.predicates.object_settling import ObjectInitialRestPoseRecorder
+from isaaclab_arena.variations.predicate_triggered_variation import PREDICATE_TRIGGERED_EVENT_MODE
 from isaaclab_arena.variations.variation_recorder import VariationRecorder
 
 if TYPE_CHECKING:
@@ -245,8 +246,22 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
             observations, rewards, terminated, truncated, extras = super().step(action)
         finally:
             self.cfg.num_rerenders_on_reset = num_rerenders_on_reset
+        self._apply_predicate_triggered_events()
         # Report an episode's completion even if its environment became inactive during this step.
         return observations, rewards, terminated & active_before_step, truncated & active_before_step, extras
+
+    def _apply_predicate_triggered_events(self) -> None:
+        """Apply predicate-triggered event terms to the environments continuing their episode after this step.
+
+        Environments that started an episode during this step are skipped, so a trigger first sees a new
+        episode's state after its first control step.
+        """
+        if PREDICATE_TRIGGERED_EVENT_MODE not in self.event_manager.available_modes:
+            return
+        continuing_env_mask = self._active_episode_mask.clone()
+        continuing_env_mask[self._reset_env_ids] = False
+        continuing_env_ids = continuing_env_mask.nonzero(as_tuple=False).flatten()
+        self.event_manager.apply(mode=PREDICATE_TRIGGERED_EVENT_MODE, env_ids=continuing_env_ids)
 
     def _reset_idx(self, env_ids: Sequence[int] | torch.Tensor | slice) -> None:
         requested_env_ids = env_ids_to_tensor(env_ids, self.num_envs, self.device)
