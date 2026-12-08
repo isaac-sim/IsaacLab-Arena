@@ -16,7 +16,8 @@ and its config fields become Run fields::
         runs.franka_table.policy.type=zero_action \\
         runs.franka_table.rollout_limit.num_steps=50
 
-The name starts with ``my_package``, the package that the docs copy this file into, so that no other package uses it.
+The name starts with ``my_package``, the package the docs copy this file into, so that it does not clash with an
+environment from another package.
 """
 
 from __future__ import annotations
