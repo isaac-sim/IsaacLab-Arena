@@ -76,7 +76,7 @@ register them as entry points in the ``isaaclab_arena.plugins`` group of your pa
 Declare the entry points before you install the package with ``install_package.sh``, as shown in
 :doc:`external_installation`. Arena reads plugins from the metadata that the install writes, so
 putting your source folder on ``PYTHONPATH`` is not enough. If you change the entry points later,
-rebuild the image.
+rebuild the image. Without Docker, run ``install_package.sh`` again instead.
 
 Registration decorators such as ``@register_asset`` run only when their module is imported. Arena's
 runners and tools (``experiment_runner.py``, ``policy_runner.py``, ``environment_runner.py``, and
@@ -128,6 +128,8 @@ Experiment file:
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50
 
+Without Docker, :ref:`external-native-install` runs the same Run from an Experiment file.
+
 .. _external-environment-yaml:
 
 The Same Environment in YAML
@@ -154,3 +156,7 @@ starts from the working directory, ``/opt/arena``:
      runs.franka_table_yaml.environment.object=tomato_soup_can \
      runs.franka_table_yaml.policy.type=zero_action \
      runs.franka_table_yaml.rollout_limit.num_steps=50
+
+Without Docker, skip the rebuild. A relative path starts from your working directory, the
+repository root, and not from the Experiment file. In the Experiment file from
+:ref:`external-native-install`, set the environment's ``type`` to ``src/my_package/franka_table.yaml``.
