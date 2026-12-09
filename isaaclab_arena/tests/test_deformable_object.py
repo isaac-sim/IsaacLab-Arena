@@ -73,8 +73,8 @@ def _test_backend_specific_deformable_config(simulation_app) -> bool:
 
 def _test_deformable_validates_simulation_cfg(simulation_app) -> bool:
     from isaaclab.sim import SimulationCfg
-    from isaaclab_contrib.coupling import CouplerEntryCfg, CouplerProxyCfg
     from isaaclab_newton.physics import MJWarpSolverCfg, NewtonCfg, VBDSolverCfg
+    from isaaclab_newton.physics.coupling import CouplerEntryCfg, CouplerProxyCfg
     from isaaclab_physx.physics import PhysxCfg
 
     from isaaclab_arena.scene.scene import Scene

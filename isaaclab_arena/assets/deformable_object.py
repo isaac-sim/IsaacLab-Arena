@@ -56,8 +56,8 @@ class DeformableObject(ObjectBase):
 
     def validate_simulation_cfg(self, sim_cfg: SimulationCfg) -> None:
         """Validate the simulation backend and solver support this deformable."""
-        from isaaclab_contrib.coupling import CouplerCfg
         from isaaclab_newton.physics import NewtonCfg, VBDSolverCfg
+        from isaaclab_newton.physics.coupling import CouplerCfg
         from isaaclab_physx.physics import PhysxCfg
 
         physics_cfg = sim_cfg.physics
