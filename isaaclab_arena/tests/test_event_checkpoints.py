@@ -4,11 +4,12 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import json
-import subprocess
-import sys
 import yaml
 
 import pytest
+
+from isaaclab_arena.tests.utils.constants import TestConstants
+from isaaclab_arena.tests.utils.subprocess import run_subprocess
 
 
 def _step_two(env):
@@ -56,20 +57,15 @@ def test_checkpoint_branches_from_nonterminal_event(tmp_path):
         config = tmp_path / f"{name}.yaml"
         config.write_text(yaml.safe_dump({"runs": {"cube": run}}))
         output = tmp_path / name
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "isaaclab_arena.evaluation.experiment_runner",
-                "--experiment_config",
-                str(config),
-                "--experiment_output_directory",
-                str(output),
-            ],
-            capture_output=True,
-            text=True,
-        )
-        assert result.returncode == 0, result.stdout[-5000:] + result.stderr[-5000:]
+        run_subprocess([
+            TestConstants.python_path,
+            "-m",
+            "isaaclab_arena.evaluation.experiment_runner",
+            "--experiment_config",
+            str(config),
+            "--experiment_output_directory",
+            str(output),
+        ])
         folder = output / "cube"
         rows = (folder / "episode_results_rebuild0.jsonl").read_text().splitlines()
         return folder, [json.loads(row) for row in rows]
