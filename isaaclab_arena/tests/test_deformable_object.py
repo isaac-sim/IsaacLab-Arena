@@ -15,8 +15,8 @@ def _make_soft_cube(physics_backend: PhysicsBackend, initial_pose=None):
     import isaaclab.sim as sim_utils
     from isaaclab_newton.sim.schemas import NewtonDeformableBodyPropertiesCfg
     from isaaclab_newton.sim.spawners.materials import NewtonDeformableBodyMaterialCfg
-    from isaaclab_physx.sim.schemas import PhysxCollisionCfg, PhysxDeformableBodyPropertiesCfg
-    from isaaclab_physx.sim.spawners.materials import PhysxDeformableBodyMaterialCfg
+    from isaaclab_ov.sim.schemas import PhysxCollisionCfg, PhysxDeformableBodyPropertiesCfg
+    from isaaclab_ov.sim.spawners.materials import PhysxDeformableBodyMaterialCfg
 
     from isaaclab_arena.assets.deformable_object import DeformableObject
 
@@ -42,8 +42,8 @@ def _make_soft_cube(physics_backend: PhysicsBackend, initial_pose=None):
 
 def _test_backend_specific_deformable_config(simulation_app) -> bool:
     from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
-    from isaaclab_physx.sim.schemas import PhysxDeformableBodyPropertiesCfg
-    from isaaclab_physx.sim.spawners.materials import PhysxDeformableBodyMaterialCfg
+    from isaaclab_ov.sim.schemas import PhysxDeformableBodyPropertiesCfg
+    from isaaclab_ov.sim.spawners.materials import PhysxDeformableBodyMaterialCfg
 
     from isaaclab_arena.assets.deformable_object import DeformableObject
     from isaaclab_arena.utils.pose import Pose, PoseRange
@@ -319,8 +319,8 @@ def _test_droid_deformable_environment(simulation_app, physics_backend: str) -> 
 
     from isaaclab_newton.physics import NewtonCfg
     from isaaclab_newton.sim.schemas import NewtonDeformableBodyPropertiesCfg
+    from isaaclab_ov.sim.schemas import PhysxDeformableBodyPropertiesCfg
     from isaaclab_physx.physics import PhysxCfg
-    from isaaclab_physx.sim.schemas import PhysxDeformableBodyPropertiesCfg
 
     from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
     from isaaclab_arena.tasks.predicates.object_settling import get_object_initial_rest_state
