@@ -59,6 +59,18 @@ class TaskBase(ABC):
             The partial task config, or None if the task has no MDP2 version.
         """
 
+    def get_mdp2_tracked_events(self) -> dict[str, mdp2.TaskCfg]:
+        """Return the task's tracked events as MDP2 subtasks, by event name, as Arena's tracked events: each time one is
+        done, the environment records it, and neither success nor the score counts it. One of a single condition is
+        ``mdp2.Milestone(done, repeat=True, tracked=True)``, one of several in order
+        ``mdp2.sequence(..., repeat=True, tracked=True)``. Tasks compose them beside their completion criteria in
+        :meth:`get_mdp2_task_cfg`.
+
+        Returns:
+            The tracked events by name; none by default.
+        """
+        return {}
+
     def get_observation_cfg(self) -> Any:
         return None
 

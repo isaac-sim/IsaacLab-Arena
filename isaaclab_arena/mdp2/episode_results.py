@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 from isaaclab_arena.mdp2.placement import LAYOUT_ROW
 
 if TYPE_CHECKING:
+    from isaaclab_arena.mdp2.progress import MDP2Progress
     from isaaclab_arena.mdp2.variations import MDP2Variation
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample
 
@@ -29,9 +30,10 @@ class MDP2EpisodeResults:
     ``job_name``, ``env_id``, ``episode_in_env``, ``seed``, ``success``, ``episode_length``, ``language_instruction``,
     and, when the episode replayed a recorded one, ``replay_source_record_index``; the layout of relation placement
     under ``placement``; the samples of the variations under ``variations``, so that
-    ``ArenaEnvBuilderCfg.recorded_variation_samples_path`` replays them in either kind of environment; and each of the
-    task's episode recorder terms that the records hold as a recorded quantity of the same name. It holds no
-    ``timestamp``, since the records do not keep when each episode ended, and no ``progress``.
+    ``ArenaEnvBuilderCfg.recorded_variation_samples_path`` replays them; the task's progress under ``progress``, for a
+    task whose MDP2 config mirrors its completion criteria; and each of the task's episode recorder terms that the
+    records hold as a recorded quantity of the same name. It holds no ``timestamp``, since the records do not keep when
+    each episode ended.
     """
 
     seed: int
@@ -49,6 +51,10 @@ class MDP2EpisodeResults:
     language_instruction: str | None = None
     """Instruction of the task, the same for every episode."""
 
+    progress: MDP2Progress | None = None
+    """Builds the progress of the task's completion criteria, or None for a task whose MDP2 config does not mirror
+    them."""
+
     task_terms: tuple[str, ...] = ()
     """Names of the task's episode recorder terms. Each one whose name a record column has holds that column's value."""
 
@@ -57,17 +63,32 @@ class MDP2EpisodeResults:
     placement replays recorded layouts, and the row of each variation that replays recorded samples. They take the rows
     in the same order, so the columns of an episode agree."""
 
-    def from_records(self, records: dict[str, torch.Tensor], job_name: str = "default") -> list[dict[str, Any]]:
+    def from_records(
+        self,
+        records: dict[str, torch.Tensor],
+        job_name: str = "default",
+        events: dict[str, dict[str, torch.Tensor]] | None = None,
+    ) -> list[dict[str, Any]]:
         """Return the result of each recorded episode, in the order of the records.
 
         Args:
             records: The episode records, as ``MDP2RLEnv.episode_records()`` returns them.
             job_name: Name of the job that ran the episodes.
+            events: The times that tasks that repeat were done, as ``MDP2RLEnv.episode_events()`` returns them. Needed
+                when the task has tracked events.
 
         Returns:
             One JSON-serializable result per episode.
         """
+        from isaaclab_arena.mdp2.progress import tracked_events_by_episode
+
         columns = {name: values.tolist() for name, values in records.items()}
+        tracked_events = None
+        if self.progress is not None and self.progress.tracked_event_names:
+            assert events is not None, "The task has tracked events: pass MDP2RLEnv.episode_events()"
+            tracked_events = tracked_events_by_episode(
+                {name: events[name] for name in self.progress.tracked_event_names}
+            )
         results = []
         for k in range(len(columns["world"])):
             success = columns.get("termination/success")
@@ -93,6 +114,10 @@ class MDP2EpisodeResults:
                 samples[key] = variation.to_sample(*(columns[column][k] for column in variation.value_columns))
             if samples:
                 result["variations"] = samples
+            if self.progress is not None:
+                episode = (result["env_id"], result["episode_in_env"])
+                episode_events = None if tracked_events is None else tracked_events.get(episode, [])
+                result["progress"] = self.progress.episode_progress(columns, k, episode_events)
             for name in self.task_terms:
                 if name in columns:
                     # As the episode recorder writes a term's NaN or infinity.
@@ -102,7 +127,11 @@ class MDP2EpisodeResults:
         return results
 
     def write(
-        self, path: str | Path, records: dict[str, torch.Tensor], job_name: str = "default"
+        self,
+        path: str | Path,
+        records: dict[str, torch.Tensor],
+        job_name: str = "default",
+        events: dict[str, dict[str, torch.Tensor]] | None = None,
     ) -> list[dict[str, Any]]:
         """Write the result of each recorded episode to a JSONL file, one per line, replacing the file.
 
@@ -110,11 +139,12 @@ class MDP2EpisodeResults:
             path: Path of the JSONL file.
             records: The episode records, as ``MDP2RLEnv.episode_records()`` returns them.
             job_name: Name of the job that ran the episodes.
+            events: The times that tasks that repeat were done, see :meth:`from_records`.
 
         Returns:
             The results written.
         """
-        results = self.from_records(records, job_name)
+        results = self.from_records(records, job_name, events)
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("".join(json.dumps(result, allow_nan=False) + "\n" for result in results), encoding="utf-8")
