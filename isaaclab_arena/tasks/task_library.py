@@ -3,6 +3,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import isaaclab_arena.tasks.reinforcement_learning.lift_object_task  # noqa: F401
+
 # Importing these concrete task modules fires their @register_task decorators. This must
 # NOT live in tasks/__init__.py: that runs on any `from isaaclab_arena.tasks.X import Y`,
 # including at pytest-collection time, and the cascade pulls in pxr/USD modules before

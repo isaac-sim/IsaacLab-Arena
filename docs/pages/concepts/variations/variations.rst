@@ -38,15 +38,16 @@ Runner gives each rebuild its own seed. Set ``num_rebuilds`` in the Run; with th
 each enabled build-time variation draws one value for the whole Run. A run-time variation can
 produce a new value on each
 reset without rebuilding the scene. Both kinds draw their values from the variation's own
-generator, seeded from ``--seed`` (see :doc:`../environment/env_builder`).
+generator, seeded from the Run's ``environment_builder.seed`` (see
+:doc:`../environment/env_builder`).
 
 .. _asset-selection-variation:
 
 In-order asset selection (``RigidAssetSelectionVariation`` in :ref:`available-variations`) is the
-exception: rebuild k spawns the k-th name of its ``registry_names``, so set ``num_rebuilds`` to the
+exception: rebuild k spawns the k-th name of its ``sampler_cfg.choices``, so set ``num_rebuilds`` to the
 length of the list to spawn each name once. To give each name its own episode count, list the
 counts in the same order in ``rollout_limit.num_episodes_per_rebuild``; for example,
-``registry_names: [cracker_box, sugar_box]`` with ``num_rebuilds: 2`` and
+``sampler_cfg.choices: [cracker_box, sugar_box]`` with ``num_rebuilds: 2`` and
 ``num_episodes_per_rebuild: [20, 5]`` runs 20 episodes with the cracker box and 5 with the sugar box.
 
 A :doc:`RigidObjectSet <../scene/concept_rigid_object_set>` fits neither row: it assigns one member
@@ -59,22 +60,24 @@ build. It is part of the environment definition rather than a variation, so it h
 Discovering available variations
 ---------------------------------
 
-Pass ``--list_variations`` to print every Hydra-configurable variation for the selected
-environment and then exit before rollout:
+Pass ``--list_variations`` to ``experiment_runner.py`` to print every Hydra-configurable variation
+for the environment of each Run, and then exit before rollout. This command lists the variations of
+the example Experiment from :ref:`enabling-variations`:
 
 .. code-block:: bash
 
-   python isaaclab_arena/evaluation/policy_runner.py \
-     --policy_type zero_action \
+   python isaaclab_arena/evaluation/experiment_runner.py \
      --list_variations \
-     pick_and_place_maple_table
+     --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_variations_experiment.yaml
 
 The output lists each asset (scene asset or embodiment), the variation name, whether it is
-run-time or build-time, the Hydra path to enable it, and all tunable fields with their current
-defaults:
+run-time or build-time, the Hydra path to enable it, and all tunable fields. The printed values
+include the Run's own ``variations`` entries, so a variation that the Run enables shows
+``(default: True)``:
 
 .. code-block:: text
 
+   === Variations for run 'variations_demo' ===
    Variations (Hydra-configurable)
    ================================
 
@@ -93,74 +96,24 @@ defaults:
      asset_selection (RigidAssetSelectionVariation, build-time)
        Enable: pick_up_object.asset_selection.enabled=true  (default: False)
        Fields:
-         pick_up_object.asset_selection.registry_names = []
+         pick_up_object.asset_selection.sampler_cfg.choices = []
          pick_up_object.asset_selection.sampler_cfg.random_choice = False
 
    ...
 
+.. _enabling-variations:
+
 Enabling variations
 -------------------
 
-To enable a variation, with default control parameters append its ``enabled=true`` override token
-after the environment subcommand. For example, to enable the HDR image and camera extrinsics variations
-run:
-
-.. code-block:: bash
-
-   python isaaclab_arena/evaluation/policy_runner.py \
-     --viz kit \
-     --policy_type zero_action \
-     --num_steps 50 \
-     --enable_cameras \
-     pick_and_place_maple_table \
-     light.hdr_image.enabled=true \
-     droid_abs_joint_pos.camera_extrinsics_wrist_camera.enabled=true
-
-
-The same run with tunable variation control parameters spelled out:
-
-.. code-block:: bash
-
-   python isaaclab_arena/evaluation/policy_runner.py \
-     --viz kit \
-     --policy_type zero_action \
-     --num_steps 50 \
-     --enable_cameras \
-     pick_and_place_maple_table \
-     light.hdr_image.enabled=true \
-     "light.hdr_image.hdr_names=[home_office_robolab,billiard_hall_robolab,garage_robolab]" \
-     droid_abs_joint_pos.camera_extrinsics_wrist_camera.enabled=true \
-     "droid_abs_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.low=[-0.01,-0.01,-0.01]" \
-     "droid_abs_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.high=[0.01,0.01,0.01]"
-
-The ``hdr_names`` list restricts HDR sampling to the three named maps instead of the full
-registered set.  The ``sampler_cfg.low`` / ``sampler_cfg.high`` vectors widen the camera
-extrinsics jitter range to ±10 mm per axis.
-
-To see the available variations and control parameters for a specific environment,
-see :ref:`discovering-available-variations`.
-
-With Isaac Lab's ``record_demos.py`` and Arena's ``environment_registration_callback``,
-append the same variation overrides to the recording command, for example
-``pick_up_object.mass.enabled=true`` for ``pick_and_place_maple_table``.
-Arena consumes its variation overrides and returns the remaining arguments to the Isaac Lab script.
-See :doc:`Teleoperation Data Collection <../../example_workflows/sequential_static_manipulation/step_2_teleoperation>`
-for recording setup and the full command using the callback.
-
-
-Configuring variations in an experiment config
-----------------------------------------------
-
-When running experiments with ``experiment_runner.py``, variations are configured per run via a
-dedicated ``variations`` field instead of command-line override tokens.  The field maps each
-dotted Hydra path to its value.  For example, the entry ``light.hdr_image.enabled: true`` is
-equivalent to the command-line override ``light.hdr_image.enabled=true``.
-
-The example config ``isaaclab_arena_environments/experiment_configs/droid_pnp_variations_experiment.yaml``
-enables three variations on a single run:
+A Run enables variations in its ``variations`` field. The field maps each dotted Hydra path from the
+listing to its value. For example, the entry ``light.hdr_image.enabled: true`` matches the listed
+override ``light.hdr_image.enabled=true``. This Experiment enables the HDR image, light intensity,
+and wrist-camera extrinsics variations with default control parameters:
 
 .. literalinclude:: ../../../../isaaclab_arena_environments/experiment_configs/droid_pnp_variations_experiment.yaml
    :language: yaml
+   :start-after: SPDX-License-Identifier: Apache-2.0
 
 Run it with:
 
@@ -170,14 +123,35 @@ Run it with:
      --viz kit \
      --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_variations_experiment.yaml
 
-``--list_variations`` works with ``experiment_runner.py`` too, printing the variations catalogue for
-each run's environment:
+The same run with tunable variation control parameters spelled out as command-line overrides:
 
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --list_variations \
-     --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_variations_experiment.yaml
+     --viz kit \
+     --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_variations_experiment.yaml \
+     "runs.variations_demo.variations.light.hdr_image.sampler_cfg.choices=[home_office_robolab,billiard_hall_robolab,garage_robolab]" \
+     "runs.variations_demo.variations.droid_rel_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.low=[-0.01,-0.01,-0.01]" \
+     "runs.variations_demo.variations.droid_rel_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.high=[0.01,0.01,0.01]"
+
+The ``sampler_cfg.choices`` list restricts HDR sampling to the three named maps instead of the full
+registered set. The ``sampler_cfg.low`` / ``sampler_cfg.high`` vectors widen the camera extrinsics
+jitter range to ±10 mm per axis.
+
+A command-line override can't change an entry that the YAML writes as a dotted key, such as
+``light.hdr_image.enabled``, and fails with an error. If an override should change the entry, write
+it nested in the YAML, for example ``light: {hdr_image: {enabled: true}}``, or assign the Run's whole
+``variations`` mapping. To keep tuned values with the Run, add them to its ``variations`` field.
+
+To see the available variations and control parameters for a specific environment,
+see :ref:`discovering-available-variations`.
+
+With Isaac Lab's ``record_demos.py`` and Arena's ``environment_registration_callback``,
+append variation overrides as ``<path>=<value>`` tokens to the recording command, for example
+``pick_up_object.mass.enabled=true`` for ``pick_and_place_maple_table``.
+Arena consumes its variation overrides and returns the remaining arguments to the Isaac Lab script.
+See :doc:`Teleoperation Data Collection <../../example_workflows/sequential_static_manipulation/step_2_teleoperation>`
+for recording setup and the full command using the callback.
 
 .. _available-variations:
 
@@ -197,9 +171,11 @@ variations are sampled once and applied to asset configs before the environment 
      - Description
    * - ``RigidAssetSelectionVariation``
      - build-time
-     - Picks the registered asset a rigid object spawns from a list of names. Rebuild k spawns the
-       k-th name, or a random one with ``sampler_cfg.random_choice: true``. Episode rows record the
-       name. See the ``swap_objects`` Run of the :ref:`first Arena Experiment <first-arena-experiment>`.
+     - Picks the asset a rigid object spawns from a non-empty ``sampler_cfg.choices`` list.
+       The variation checks that names identify registered rigid objects; the sampler checks
+       recorded values against the choices. Rebuild k spawns the k-th name, or a random one with
+       ``sampler_cfg.random_choice: true``. Episode rows record the name. See the ``swap_objects``
+       Run of the :ref:`first Arena Experiment <first-arena-experiment>`.
    * - ``CameraExtrinsicsVariation``
      - run-time
      - Adds a small sampled offset to a camera's nominal local position on every reset.
@@ -211,7 +187,9 @@ variations are sampled once and applied to asset configs before the environment 
      - Perturbs a pinhole camera's focal lengths and principal point on every reset.
    * - ``HDRImageVariation``
      - build-time
-     - Samples a single HDR and attaches it to a dome light.
+     - Samples an HDR from ``sampler_cfg.choices`` and attaches it to a dome light. Empty choices
+       use all registered HDRs. The variation checks HDR registration; the sampler checks recorded
+       values against the choices.
    * - ``LightColorTemperatureVariation``
      - build-time
      - Samples a white-point color temperature (Kelvin) and applies it to a light.

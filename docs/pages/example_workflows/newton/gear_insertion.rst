@@ -85,7 +85,7 @@ Run a zero-action policy to preview the scene:
 
    python isaaclab_arena/evaluation/policy_runner.py \
      --policy_type zero_action \
-     --num_steps 1000 \
+     --num_episodes 1 \
      --num_envs 1 \
      --device cuda:0 \
      --viz kit \
@@ -95,8 +95,7 @@ Run a zero-action policy to preview the scene:
 You should see the DROID robot, the gear, and the peg assembly on the table. The simulation
 steps with zero actions so you can inspect the scene. Newton is selected automatically.
 
-The preview exits after 1,000 steps. Increase ``--num_steps`` for a longer preview, or press
-``Ctrl+C`` in the terminal to stop it. Finish the preview before starting recording.
+The preview exits automatically after one episode. Press ``Ctrl+C`` in the terminal to stop it early.
 
 .. image:: ../../../images/gear_insertion_env.png
    :align: center
@@ -120,7 +119,6 @@ Choose the tab for your input device.
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
            --viz kit \
-           --enable_cameras \
            --teleop_device keyboard \
            --num_demos 1 \
            --num_success_steps 1 \
@@ -138,7 +136,6 @@ Choose the tab for your input device.
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
            --viz kit \
-           --enable_cameras \
            --teleop_device spacemouse \
            --num_demos 1 \
            --num_success_steps 1 \
@@ -158,7 +155,10 @@ The script exits after saving ``--num_demos`` successful demonstrations. Increas
 ``--num_demos`` to record more demonstrations, or press ``Ctrl+C`` in the terminal to stop earlier.
 
 .. note::
-  It may take a few seconds for the environment to reset after a successful demonstration as it saves the episode to the HDF5 dataset.
+
+   The Isaac Sim window may pause while writing the HDF5 file. Wait for the terminal to confirm
+   that the demonstration was saved before closing the window. Force quitting while the HDF5 file
+   is being written can lose the recording.
 
 The recording options used here are:
 
@@ -187,6 +187,7 @@ After recording finishes, replay the saved dataset:
      --viz kit \
      --enable_cameras \
      --num_envs 1 \
+     --validate_success_rate \
      --dataset_file "${DATASET_DIR}/gear_insertion_teleop_demos.hdf5"
 
 You should see the recorded motions replayed. The script replays all
@@ -206,6 +207,9 @@ With the Kit window focused, press ``B`` to pause the replayed actions and ``N``
    during recording. Demonstrations with more aggressive actions and borderline grasps
    are more susceptible to this issue. All recorded demonstrations in the HDF5 remain
    valid with respect to the task's success condition.
+
+   The terminal prints ``Successfully replayed: N/M`` to show how many of the replayed
+   demonstrations met the task's success condition at the end of playback.
 
 
 .. _gear-insertion-vlm-agent:

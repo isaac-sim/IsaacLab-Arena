@@ -19,25 +19,28 @@ from isaaclab_arena.assets.registries import EnvironmentRegistry, PolicyRegistry
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_experiment_result import ARENA_SINGLE_RUN_PLACEMENT_DIAGNOSTICS_FILENAME
 from isaaclab_arena.evaluation.arena_run import ArenaRunCfg, ArenaRunResult
-from isaaclab_arena.evaluation.experiment_timings import write_run_timings
 from isaaclab_arena.evaluation.legacy_graph_environment_cli import (
     LegacyGraphEnvironmentCfg,
     build_arena_builder_from_legacy_graph,
+    load_graph_spec_from_graph,
 )
 from isaaclab_arena.evaluation.resource_cleanup import close_run_resources
 from isaaclab_arena.evaluation.rollout import rollout_policy
+from isaaclab_arena.evaluation.run_outputs import write_run_outputs
 from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.recording.episode_results import read_episode_records
 from isaaclab_arena.relations.placement_diagnostics import AggregatedPlacementDiagnostics
 from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError
 from isaaclab_arena.relations.runtime.placement_events import get_placement_diagnostics
+from isaaclab_arena.utils.compute_resource.resource_usage_tracker import ResourceUsageTrackerDaemon
 from isaaclab_arena.utils.timer import print_timer_stats, reset_timer_stats
 from isaaclab_arena.variations.variations_hydra import overrides_from_dict
-from isaaclab_arena.video.video_recording import VideoRecordingCfg, wrap_env_for_video
+from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport_visualizer, wrap_env_for_video
 
 if TYPE_CHECKING:
     import gymnasium as gym
 
+    from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
     from isaaclab_arena.relations.placement_diagnostics import PlacementDiagnostics
@@ -70,15 +73,18 @@ def execute_experiment(
         reset_timer_stats()
         start_timestamp_ns = time.time_ns()
         try:
-            result = build_and_run(
-                run_cfg,
-                output_dir=run_output_dir,
-                video_cfg=VideoRecordingCfg(
-                    record_viewport_video=record_viewport_video,
-                    record_camera_video=record_camera_video,
-                    video_base_dir=str(run_output_dir),
-                ),
-            )
+            # Load before the rollout, so a graph YAML edited or deleted during the Run fails this Run only.
+            graph_spec = _load_graph_spec(run_cfg)
+            with ResourceUsageTrackerDaemon() as resource_tracker:
+                result = build_and_run(
+                    run_cfg,
+                    output_dir=run_output_dir,
+                    video_cfg=VideoRecordingCfg(
+                        record_viewport_video=record_viewport_video,
+                        record_camera_video=record_camera_video,
+                        video_base_dir=str(run_output_dir),
+                    ),
+                )
         except Exception as error:
             results.append(
                 ArenaRunResult(
@@ -95,14 +101,16 @@ def execute_experiment(
             continue
 
         print_timer_stats()
-        _write_run_outputs(run_output_dir, result)
+        write_run_outputs(run_output_dir, result, graph_spec, resource_tracker.get_usage())
         results.append(result)
     return results
 
 
-def _write_run_outputs(run_output_dir: Path, result: ArenaRunResult) -> None:
-    """Write a completed Run's timings to its output directory."""
-    write_run_timings(run_output_dir)
+def _load_graph_spec(run_cfg: ArenaRunCfg) -> ArenaEnvGraphSpec | None:
+    """Return the graph spec a Run's environment is built from, or None for a Python environment."""
+    if not isinstance(run_cfg.environment, LegacyGraphEnvironmentCfg):
+        return None
+    return load_graph_spec_from_graph(run_cfg.environment)
 
 
 def build_and_run(
@@ -118,6 +126,7 @@ def build_and_run(
     placement_diagnostics_per_rebuild: list[PlacementDiagnostics] = []
     output_dir = str(output_dir)
     video_cfg = video_cfg or VideoRecordingCfg(video_base_dir=output_dir)
+    _validate_replay_files(cfg)
     episodes_per_rebuild = _episodes_per_rebuild(cfg)
 
     for rebuild_index, num_episodes in enumerate(episodes_per_rebuild):
@@ -128,11 +137,12 @@ def build_and_run(
                 video_cfg,
                 video_base_dir=output_dir,
                 camera_name_prefix=f"robot-cam-rebuild{rebuild_index}",
+                viewport_name_prefix=f"viewport-rebuild{rebuild_index}",
             )
             rebuild_cfg = _cfg_for_rebuild(cfg, rebuild_index)
             env = _build_environment_from_cfg(
                 rebuild_cfg,
-                rebuild_video_cfg.render_mode,
+                rebuild_video_cfg,
                 output_dir=output_dir,
                 rebuild_index=rebuild_index,
             )
@@ -201,7 +211,7 @@ def _cfg_for_rebuild(cfg: ArenaRunCfg, rebuild_index: int) -> ArenaRunCfg:
 
 def _build_environment_from_cfg(
     cfg: ArenaRunCfg,
-    render_mode: str | None,
+    video_cfg: VideoRecordingCfg,
     output_dir: str | Path,
     rebuild_index: int = 0,
 ) -> gym.Env:
@@ -209,7 +219,7 @@ def _build_environment_from_cfg(
 
     Args:
         cfg: The run whose environment is being built.
-        render_mode: Render mode required by the enabled video recorders.
+        video_cfg: Video recording options; viewport recording adds a visualizer to the environment.
         output_dir: Directory the run's recorded dataset is exported to.
         rebuild_index: Index of the rebuild this environment serves.
     """
@@ -219,7 +229,10 @@ def _build_environment_from_cfg(
     run_cfg.environment_builder.recorder_dataset_export_dir_path = str(output_dir)
     run_cfg.environment_builder.recorder_dataset_filename = f"dataset_{cfg.name}_rebuild{rebuild_index}"
     arena_builder = build_arena_builder_from_run_cfg(run_cfg, rebuild_index=rebuild_index)
-    return arena_builder.make_registered(render_mode=render_mode)
+    env_cfg, env_kwargs = arena_builder.build_env_cfg()
+    if video_cfg.record_viewport_video:
+        add_viewport_visualizer(env_cfg)
+    return arena_builder.make_registered(env_cfg, env_kwargs)
 
 
 def build_arena_builder_from_run_cfg(cfg: ArenaRunCfg, rebuild_index: int = 0) -> ArenaEnvBuilder:
@@ -297,6 +310,26 @@ def _resolve_rollout_limit(
         num_steps = policy.length()
         assert num_steps is not None and num_steps > 0, f"Policy for run '{cfg.name}' has no usable length"
     return num_steps, num_episodes
+
+
+def _validate_replay_files(cfg: ArenaRunCfg) -> None:
+    """Check multiple distinct replay files before building any simulation environments."""
+    replay_paths = cfg.recorded_variation_samples_paths
+    # The first rebuild already validates a single replay file before building the environment.
+    if replay_paths is None or len(set(replay_paths)) < 2:
+        return
+
+    # Variation classes import Isaac Lab modules, so defer this until SimulationApp is running.
+    from isaaclab_arena.variations.recorded_variation_replay import load_validated_variation_record
+
+    builder = build_arena_builder_from_run_cfg(_cfg_for_rebuild(cfg, 0))
+    variations = builder.get_variations_with_overrides()
+    for rebuild_index, replay_path in enumerate(replay_paths):
+        try:
+            load_validated_variation_record(replay_path, variations)
+        except Exception as error:
+            error.add_note(f"Run '{cfg.name}', replay file for rebuild {rebuild_index}: {replay_path}")
+            raise
 
 
 def _episodes_per_rebuild(cfg: ArenaRunCfg) -> list[int | None]:

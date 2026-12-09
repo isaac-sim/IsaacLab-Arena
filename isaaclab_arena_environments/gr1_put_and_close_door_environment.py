@@ -49,7 +49,6 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
     """
 
     name = "put_item_in_fridge_and_close_door"
-    _legacy_argparse_cfg_type = GR1PutAndCloseDoorEnvironmentCfg
 
     def build(self, cfg: GR1PutAndCloseDoorEnvironmentCfg) -> IsaacLabArenaEnvironment:
         """Build the environment from its typed configuration."""
@@ -117,6 +116,8 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
                 # Use default mimic datagen config parameters
                 for key, value in MIMIC_DATAGEN_CONFIG_DEFAULTS.items():
                     setattr(self.datagen_config, key, value)
+                # Keep retrying until the requested number of successful demos is saved.
+                self.datagen_config.max_num_failures = None
 
         camera_offset = Pose(position_xyz=(0.12515, 0.0, 0.06776), rotation_xyzw=(0.11204, -0.17712, -0.79108, 0.57469))
         assert (
@@ -129,6 +130,7 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
             convention="opengl",
         )
         kitchen_background = self.asset_registry.get_asset_by_name(cfg.kitchen_background)()
+        kitchen_background.object_min_z = 0.5
         kitchen_prim_path = f"{{ENV_REGEX_NS}}/{kitchen_background.name}"
 
         kitchen_counter_top = ObjectReference(

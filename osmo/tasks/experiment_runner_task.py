@@ -41,11 +41,15 @@ class ExperimentRunnerTaskCfg(TaskCfg):
     image: str = DEFAULT_EXPERIMENT_RUNNER_IMAGE
     """Container image that runs the Arena Experiment."""
 
-    record_camera_video: bool = True
-    """Record one mp4 per (env, camera, episode) from each Run's camera observations."""
+    record_camera_video: bool = False
+    """Record one mp4 per (env, camera, episode) from each Run's camera observations.
+
+    Off by default, so a Run that leaves its cameras off, such as a timing benchmark, does not render them. When on,
+    the Experiment Runner turns on the cameras of every Run, also one that sets ``environment.enable_cameras: false``.
+    """
 
     record_viewport_video: bool = False
-    """Record a viewport video for each Run."""
+    """Record a viewport video for each Run from a headless Kit visualizer; the runner then omits ``--viz none``."""
 
 
 class ExperimentRunnerTask(BaseTask):
@@ -116,10 +120,11 @@ class ExperimentRunnerTask(BaseTask):
             REMOTE_EXPERIMENT_PATH,
             "--experiment_output_directory",
             OSMO_TASK_OUTPUT_DIR,
-            "--viz",
-            "none",
             "--enable_cameras",
         ]
+        # Viewport recording adds a headless Kit visualizer, which --viz none would disable.
+        if not self.task_cfg.record_viewport_video:
+            experiment_runner_command_arguments += ["--viz", "none"]
         if self.task_cfg.record_camera_video:
             experiment_runner_command_arguments.append("--record_camera_video")
         if self.task_cfg.record_viewport_video:

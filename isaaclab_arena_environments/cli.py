@@ -8,14 +8,14 @@ from __future__ import annotations
 import argparse
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.assets.registries import EnvironmentRegistry
+from isaaclab_arena.assets.register import register_environment
+from isaaclab_arena.assets.registries import EnvironmentRegistry, ensure_assets_registered
 from isaaclab_arena.cli.dataclass_cli import add_dataclass_cli_args, dataclass_from_cli
 from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
 from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
 from isaaclab_arena.environment_spec.arena_env_graph_types import CliOverrideSpec
 from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg, ArenaEnvironmentFactory
 from isaaclab_arena.utils.class_path import import_class_from_path
-from isaaclab_arena_environments.example_environment_base import ExampleEnvironmentBase
 
 if TYPE_CHECKING:
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
@@ -27,43 +27,38 @@ def ensure_environments_registered():
 
     Importing the package fires the ``@register_environment`` decorator on each
     environment module, which handles registration.  The import is cached by
-    Python, so subsequent calls are free.
+    Python, so subsequent calls are free. The installed Arena plugins load too,
+    so the environments they register are found.
     """
     import isaaclab_arena_environments  # noqa: F401
+
+    ensure_assets_registered()
 
 
 # Legacy argparse compatibility
 #
-# First-party factories now expose only build(cfg). Until the argparse frontend is
-# retired, this section generates their environment-subcommand flags and reconstructs
-# the same typed config from the resulting Namespace. External factories that still
-# inherit ExampleEnvironmentBase continue using their own add_cli_args() and get_env().
-# TODO(cvolk, 2026-07-03): [typed-config-migration] Delete this section and the factories'
-# _legacy_argparse_cfg_type declarations when runners receive typed configs directly.
+# Environment factories expose only build(cfg). Until the argparse frontend is retired, this
+# section generates their environment-subcommand flags from the config that
+# @register_environment recorded in EnvironmentRegistry, and reconstructs that config
+# from the resulting Namespace.
+# TODO(cvolk, 2026-07-03): [typed-config-migration] Delete this section when runners
+# receive typed configs directly.
 _FIELDS_PROVIDED_BY_SHARED_PARSERS = {"auto", "enable_cameras", "mimic", "num_envs"}
 
 
-def _get_legacy_argparse_cfg_type(
+def _registered_environment_cfg_type(
     environment_factory_type: type[ArenaEnvironmentFactory],
 ) -> type[ArenaEnvironmentCfg]:
-    """Return the config dataclass used by a first-party factory's legacy CLI adapter."""
-    environment_cfg_type = getattr(environment_factory_type, "_legacy_argparse_cfg_type", None)
-    assert (
-        environment_cfg_type is not None
-    ), f"{environment_factory_type.__name__} must define _legacy_argparse_cfg_type while argparse is supported"
-    return environment_cfg_type
+    """Return the config type that ``@register_environment`` recorded for an environment factory."""
+    return EnvironmentRegistry().get_environment_cfg_types()[environment_factory_type.name]
 
 
 def add_environment_cli_args(
     parser: argparse.ArgumentParser,
     environment_factory_type: type[ArenaEnvironmentFactory],
 ) -> None:
-    """Add legacy CLI flags for a typed or external environment factory."""
-    if issubclass(environment_factory_type, ExampleEnvironmentBase):
-        environment_factory_type.add_cli_args(parser)
-        return
-
-    environment_cfg_type = _get_legacy_argparse_cfg_type(environment_factory_type)
+    """Add command-line flags generated from an environment factory's registered config."""
+    environment_cfg_type = _registered_environment_cfg_type(environment_factory_type)
     add_dataclass_cli_args(
         parser,
         environment_cfg_type,
@@ -80,7 +75,7 @@ def _environment_cfg_from_cli(
     args_cli: argparse.Namespace,
 ) -> ArenaEnvironmentCfg:
     """Create a typed environment config from matching legacy Namespace values."""
-    environment_cfg_type = _get_legacy_argparse_cfg_type(environment_factory_type)
+    environment_cfg_type = _registered_environment_cfg_type(environment_factory_type)
     return dataclass_from_cli(environment_cfg_type, args_cli)
 
 
@@ -88,28 +83,41 @@ def build_environment_from_cli(
     environment_factory_type: type[ArenaEnvironmentFactory],
     args_cli: argparse.Namespace,
 ) -> IsaacLabArenaEnvironment:
-    """Build an environment through its typed or external legacy CLI path."""
+    """Build an environment from the config reconstructed from command-line values."""
     environment_factory = environment_factory_type()
-    if isinstance(environment_factory, ExampleEnvironmentBase):
-        return environment_factory.get_env(args_cli)
     return environment_factory.build(_environment_cfg_from_cli(environment_factory_type, args_cli))
 
 
-def parse_and_return_external_environment_from_string(
-    environment_path: str,
-) -> tuple[str, type[ArenaEnvironmentFactory]]:
-    """Import the environment class named by a ``module_path:ClassName`` path.
+def import_external_environment_factory(environment_class_path: str) -> type[ArenaEnvironmentFactory]:
+    """Import an environment factory named by a ``module_path.ClassName`` path and register it under its name.
+
+    A factory that its module already registered with ``@register_environment`` is used as is. Built-in
+    environments are registered first, so a factory that reuses a built-in name is rejected.
+    Repeated calls return the same class.
 
     Args:
-        environment_path: Module path and class name of the environment, joined by ``:``.
+        environment_class_path: Module path and class name of the factory, joined by a dot.
 
     Returns:
-        A tuple containing the environment name and factory class.
+        The environment factory registered under its ``name``.
     """
-    environment_class = import_class_from_path(environment_path, separator=":")
-    name = getattr(environment_class, "name", environment_class.__name__)
-    assert name is not None, "Environment class must have a 'name' attribute"
-    return name, environment_class
+    ensure_environments_registered()
+    environment_factory_type = import_class_from_path(environment_class_path)
+    assert issubclass(
+        environment_factory_type, ArenaEnvironmentFactory
+    ), f"{environment_class_path!r} is not an ArenaEnvironmentFactory subclass"
+    environment_name = environment_factory_type.name
+    assert environment_name is not None, f"{environment_class_path!r} must set a name"
+
+    environment_registry = EnvironmentRegistry()
+    if not environment_registry.is_registered(environment_name):
+        register_environment(environment_factory_type)
+    registered_factory_type = environment_registry.get_component_by_name(environment_name)
+    assert registered_factory_type is environment_factory_type, (
+        f"{environment_class_path!r} uses the name {environment_name!r}, which is taken by"
+        f" {registered_factory_type.__module__}.{registered_factory_type.__qualname__}. Choose another name."
+    )
+    return environment_factory_type
 
 
 def add_cli_override_args(parser: argparse.ArgumentParser, override_specs: list[CliOverrideSpec]) -> None:
@@ -133,11 +141,10 @@ def add_example_environments_cli_args(args_parser: argparse.ArgumentParser) -> a
     env_registry = EnvironmentRegistry()
 
     args, unknown = args_parser.parse_known_args()
-    environment = getattr(args, "external_environment_class_path", None)
-    if environment is not None:
-        print(f"Adding external environment: {environment}")
-        name, cls = parse_and_return_external_environment_from_string(environment)
-        env_registry.register(cls, name)
+    external_environment_class_path = getattr(args, "external_environment_class_path", None)
+    if external_environment_class_path is not None:
+        print(f"Adding external environment: {external_environment_class_path}")
+        import_external_environment_factory(external_environment_class_path)
 
     # A graph spec YAML may declare its own swappable flags under `cli_override_specs`. Register them
     # here, before parsing, so they appear in --help and parse like any other flag.
@@ -159,9 +166,8 @@ def add_example_environments_cli_args(args_parser: argparse.ArgumentParser) -> a
     return args_parser
 
 
-# TODO(cvolk, 2026-07-03): [typed-config-migration] Delete this environment-subparser pipeline with the
-# per-environment add_cli_args() and get_env(args_cli) adapters after runner scripts
-# receive typed environment configs.
+# TODO(cvolk, 2026-07-03): [typed-config-migration] Delete this environment-subparser pipeline after
+# runner scripts receive typed environment configs.
 def get_isaaclab_arena_environments_cli_parser(
     args_parser: argparse.ArgumentParser | None = None,
 ) -> argparse.ArgumentParser:
@@ -208,12 +214,18 @@ def get_arena_builder_from_cli(
     return ArenaEnvBuilder(arena_env, builder_cfg, hydra_overrides=hydra_overrides)
 
 
-def arena_env_from_graph_spec(env_spec: str, args_cli: argparse.Namespace) -> IsaacLabArenaEnvironment:
-    """Build the arena env from a graph spec YAML, applying any CLI node overrides."""
+def load_graph_spec_with_cli_overrides(env_spec: str, args_cli: argparse.Namespace) -> ArenaEnvGraphSpec:
+    """Load a graph spec YAML and apply any CLI node overrides."""
     # Graph specs may reference components registered by extension packages, so register first.
     ensure_environments_registered()
     spec = ArenaEnvGraphSpec.from_yaml(env_spec)
     spec.apply_cli_override_args(args_cli)
+    return spec
+
+
+def arena_env_from_graph_spec(env_spec: str, args_cli: argparse.Namespace) -> IsaacLabArenaEnvironment:
+    """Build the arena env from a graph spec YAML, applying any CLI node overrides."""
+    spec = load_graph_spec_with_cli_overrides(env_spec, args_cli)
     # cameras are enabled in embodiment, need to pass along to the env
     return spec.to_arena_env(enable_cameras=args_cli.enable_cameras)
 

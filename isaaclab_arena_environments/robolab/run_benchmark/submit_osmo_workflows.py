@@ -28,7 +28,7 @@ VARIATIONS = (
     "droid_abs_joint_pos.camera_extrinsics_wrist_camera.enabled=true "
     "droid_abs_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.high=[0.05,0.05,0.05] "
     "droid_abs_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.low=[-0.05,-0.05,-0.05] "
-    "light.hdr_image.hdr_names=[home_office_robolab]"
+    "light.hdr_image.sampler_cfg.choices=[home_office_robolab]"
 )
 
 

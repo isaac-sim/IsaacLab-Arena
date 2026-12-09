@@ -10,6 +10,8 @@ This page reports reference measurements for two parts of evaluation execution:
 * **Independent Runs across GPUs:** using OSMO to execute Runs concurrently and reduce the time
   needed to finish an Experiment.
 
+It also reports how long :ref:`VLM agent policies <performance-vlm-agent>` wait for their model.
+
 An environment-step is one simulation step completed by one environment. A vectorized step
 advances every parallel environment in a Run once. For example, one vectorized step with 256
 parallel environments completes 256 environment-steps.
@@ -20,9 +22,8 @@ actions, and 300 vectorized steps per Run.
 
 .. note::
 
-   These are preliminary reference measurements collected for this release. They show how the
-   specified workloads performed on the named hardware; they are not performance
-   guarantees for other tasks or systems.
+   These are reference measurements. They show how the specified workloads performed on the named
+   hardware and Arena revisions; they are not performance guarantees for other tasks or systems.
 
 
 .. _performance-parallel-environments:
@@ -30,18 +31,13 @@ actions, and 300 vectorized steps per Run.
 Parallel environments within one Run
 ------------------------------------
 
-The single-GPU benchmark ran a fresh Arena process for each environment count on one NVIDIA RTX
-5880 Ada Generation GPU with 49,140 MiB of memory. Rollout throughput is the number of parallel
-environments divided by the mean time for one vectorized step. It excludes process startup,
-environment construction, report generation, and shutdown.
+NVIDIA's PerfLab team ran the single-GPU benchmark for Arena v0.4. Each environment count ran
+in a fresh Arena process on one NVIDIA RTX PRO 6000 Blackwell Server Edition GPU. Rollout
+throughput is the number of parallel environments divided by the mean time for one vectorized
+step. It excludes process startup, environment construction, report generation, and shutdown.
 
-The host also used an Intel Core i9-10920X CPU with 12 cores and 24 threads, 62 GiB of system
-memory, Ubuntu 22.04.5, and NVIDIA driver 560.35.05.
-
-.. figure:: ../../images/performance/parallel_environment_throughput.svg
-   :alt: Rollout throughput at 1, 64, 256, 512, and 1,024 parallel environments.
-   :width: 100%
-   :align: center
+The host also used an Intel Core Ultra 9 285K CPU, 64 GB of DDR5 memory at 6,800 MT/s,
+Ubuntu 24.04.5, and NVIDIA driver 610.67.
 
 .. list-table:: Single-GPU rollout results
    :header-rows: 1
@@ -51,20 +47,17 @@ memory, Ubuntu 22.04.5, and NVIDIA driver 560.35.05.
      - Mean vectorized step
      - Rollout throughput
    * - 1
-     - 185.0 ms
-     - 5.41 environment-steps/s
+     - 122.1 ms
+     - 8.19 environment-steps/s
    * - 64
-     - 200.0 ms
-     - 319.93 environment-steps/s
+     - 135.5 ms
+     - 472.41 environment-steps/s
    * - 256
-     - 234.4 ms
-     - 1,092.18 environment-steps/s
-   * - 512
-     - 280.6 ms
-     - 1,824.90 environment-steps/s
-   * - 1,024
-     - 428.4 ms
-     - 2,390.22 environment-steps/s
+     - 159.6 ms
+     - 1,604.39 environment-steps/s
+
+Going from 1 to 256 parallel environments increased rollout throughput 196 times, while each
+vectorized step took only 31% longer.
 
 
 .. _performance-distributed-runs:
@@ -72,9 +65,10 @@ memory, Ubuntu 22.04.5, and NVIDIA driver 560.35.05.
 Independent Runs across GPUs with OSMO
 --------------------------------------
 
-The distributed benchmark used one Experiment containing eight identical Runs. Each Run created
-256 parallel environments, advanced them for 300 steps, and used one NVIDIA L40 GPU. OSMO was
-configured to execute at most 1, 2, 4, or 8 Runs at once.
+The distributed benchmark was measured on an earlier Arena revision than the single-GPU
+benchmark; see :ref:`performance-tested-revisions`. It used one Experiment containing eight
+identical Runs. Each Run created 256 parallel environments, advanced them for 300 steps, and used
+one NVIDIA L40 GPU. OSMO was configured to execute at most 1, 2, 4, or 8 Runs at once.
 
 With fewer than eight GPUs, OSMO executed the Runs in consecutive groups. The active Arena
 execution time below is the sum of the active time for those groups, from the first Arena process
@@ -83,7 +77,8 @@ environment construction, rollout, and shutdown. It excludes OSMO queueing, cont
 downloads, inactive time between groups, and final output collection.
 
 .. figure:: ../../images/performance/distributed_run_speedup.svg
-   :alt: Arena execution speedup at 1, 2, 4, and 8 concurrent GPUs.
+   :alt: Arena execution speedup at 1, 2, 4, and 8 concurrent GPUs on a linear scale, on the ideal
+         line where speedup equals the number of GPUs.
    :width: 100%
    :align: center
 
@@ -135,29 +130,28 @@ and worker nodes.
 Rollout benchmark scope
 -----------------------
 
-* The single-GPU test ran on a local engineering workstation, not a controlled performance lab
-  system.
 * The workload did not render cameras or run policy inference. Cameras, policies, scene contents,
   and physics settings can change both throughput and capacity.
 * The single-GPU and OSMO benchmarks used different GPU models and software builds. Their absolute
   step times should not be compared directly.
 * Arena's component timers use CPU wall-clock time without explicit CUDA synchronization. They are
-  rollout diagnostics, not GPU kernel measurements.
+  rollout diagnostics, not GPU kernel measurements. The single-GPU step times are the mean of the
+  ``step/env_step`` timer, which covers one ``env.step`` call; with the ``zero_action`` policy,
+  the rest of the vectorized step is negligible.
 * Full OSMO submission time is not used for the distributed speedup because container-image cache
   state differed between submissions.
+
+.. _performance-tested-revisions:
 
 Tested revisions
 ----------------
 
-* **Single-GPU benchmark at 1, 64, and 256 environments, August 27, 2026:** Arena `b0cd0b38e
-  <https://github.com/isaac-sim/IsaacLab-Arena/commit/b0cd0b38e660637ee5bc7f8c962994cb1cac4852>`_,
-  Isaac Lab `af1bab4dc
-  <https://github.com/isaac-sim/IsaacLab/commit/af1bab4dc173ba69b08fab779c14ead61d13fd33>`_, and
-  the `camera-free benchmark configuration
-  <https://github.com/isaac-sim/IsaacLab-Arena/blob/b0cd0b38e660637ee5bc7f8c962994cb1cac4852/isaaclab_arena_environments/experiment_configs/perflab/camera_free_benchmark_experiment.yaml>`_.
-* **Single-GPU follow-up at 512 and 1,024 environments, September 9, 2026:** the same Arena and Isaac
-  Lab revisions and camera-free workload.
-* **OSMO benchmark, September 6, 2026:** Arena `4ee056866
+* **Single-GPU benchmark at 1, 64, and 256 environments, November 2026:** Arena ``main``
+  (commit pending from PerfLab), Isaac Lab `e3f7d9ff1
+  <https://github.com/isaac-sim/IsaacLab/commit/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4>`_,
+  Isaac Sim 6.2.0, and the `camera-free benchmark configuration
+  <https://github.com/isaac-sim/IsaacLab-Arena/blob/668bb80b97e8721e47e90fa8e305b4cd97369d79/isaaclab_arena_environments/performance/experiment_configs/camera_free_benchmark_experiment.yaml>`_.
+* **OSMO benchmark, September 6, 2026, on an earlier Arena revision:** Arena `4ee056866
   <https://github.com/isaac-sim/IsaacLab-Arena/commit/4ee056866b0f222fa166561ed46e2b5bace39445>`_,
   Isaac Lab `bb0c8e1b9
   <https://github.com/isaac-sim/IsaacLab/commit/bb0c8e1b9af381bf13064ec3303e17db79e4b6ef>`_, and
@@ -165,5 +159,46 @@ Tested revisions
   <https://github.com/isaac-sim/IsaacLab-Arena/blob/4ee056866b0f222fa166561ed46e2b5bace39445/isaaclab_arena_environments/experiment_configs/perflab/osmo/camera_free_scaling_validation_experiment.yaml>`_.
 
 The links above point to the exact configurations that were measured. The maintained PerfLab
-configurations on ``main`` live in ``isaaclab_arena_environments/performance/experiment_configs/``
-and may differ from them, for example in rollout length.
+configurations on ``main`` live in ``isaaclab_arena_environments/performance/experiment_configs/``.
+
+.. _performance-vlm-agent:
+
+VLM agent policies
+------------------
+
+PerfLab measured how long :doc:`VLM agent <../quickstart/running_a_real_policy/vlm_agent>` policies
+wait for their model on the DROID Rubik's-cube-into-bowl task, using ``openai/openai/gpt-6-astra``
+on NVIDIA's internal inference endpoint.
+
+.. list-table:: VLM agent results per episode
+   :header-rows: 1
+   :widths: 34 18 22 26
+
+   * - Policy and environments
+     - Model requests
+     - Mean time per request
+     - Time waiting on the model
+   * - Goal, 1 environment
+     - 14.5
+     - 9.9 s
+     - 2.4 min
+   * - Goal, 4 environments
+     - 14.7
+     - 10.4 s
+     - 2.3 min
+   * - Chunk of 3, 1 environment
+     - 38.7
+     - 13.0 s
+     - 8.4 min
+   * - Chunk of 3, 4 environments
+     - 44.5
+     - 13.3 s
+     - 6.7 min
+
+At least 99.6% of the policy's time is spent waiting on the model, so these numbers reflect the
+hosted model's response time, not Arena or the GPU. Four parallel environments cut the waiting per
+episode by only about 5% (goal) and 20% (chunk), because each step waits for all of its requests.
+
+Requests include failed episodes; for success rates, see :ref:`vlm-agent-strategies`. Measured on
+Arena ``main`` between November 17 and December 3, 2026, with these `configurations
+<https://github.com/isaac-sim/IsaacLab-Arena/tree/9b9e5b8350e81fecfbad25155f482632c5dfce46/isaaclab_arena_benchmarking/experiment_configs>`_.

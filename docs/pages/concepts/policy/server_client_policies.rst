@@ -17,8 +17,8 @@ container, on another GPU, or on another machine.
    └───────────────────────────────────────┘  response  └──────────────────────┘
 
 Arena includes clients for Cosmos (``CosmosRemotePolicy``), π0 and π0.5 from OpenPI
-(``Pi0RemotePolicy``), GR00T (``Gr00tRemoteClosedloopPolicy``), and DreamZero
-(``DreamZeroRemotePolicy``). The :doc:`OpenPI <../../quickstart/running_a_real_policy/openpi>`
+(``Pi0RemotePolicy``), FLUX 3 Action (``FluxRemotePolicy``), GR00T (``Gr00tRemoteClosedloopPolicy``),
+and DreamZero (``DreamZeroRemotePolicy``). The :doc:`OpenPI <../../quickstart/running_a_real_policy/openpi>`
 and :doc:`GR00T <../../quickstart/running_a_real_policy/gr00t>` quickstarts start a server and
 run its client end to end.
 
@@ -26,7 +26,7 @@ run its client end to end.
 How the client works
 --------------------
 
-The Cosmos and OpenPI clients share one implementation,
+The OpenPI, Cosmos and FLUX Action clients share one implementation,
 `remote_policy_base.py <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena/policy/remote_policy_base.py>`__,
 which separates *what* is sent from *how* it is sent.
 
@@ -41,6 +41,14 @@ replays the first ``open_loop_horizon`` actions, one per step, and then requests
 When an environment resets, or the connection drops and reconnects, the client discards the
 cached chunk so that it never replays stale actions. ``close()`` disconnects the client but
 leaves the server running.
+
+A Run with ``num_episodes`` stops assigning new episodes once the limit is reached, but the
+simulation keeps stepping every environment until the last assigned episode ends. The client
+requests no chunks for the environments whose episode is over and has no replacement; they apply
+the action that holds the robot in place until the Run ends. With many environments and few
+episodes per environment this removes a large share of the inference, since only environments
+whose results count reach the server. The client prints the number of held env-steps when it
+closes.
 
 Requests and responses are flat dictionaries of NumPy arrays and strings, packed with
 ``msgpack_numpy``. For example, the Cosmos DROID adapter sends:

@@ -282,6 +282,20 @@ with no code change. Below, ``--object`` replaces that node's ``registry_name``:
 Graph specs may also declare ``default_physics_backend`` and ``env_cfg_override``;
 see :doc:`env_cfg_override` and :doc:`physics_backend_selection`.
 
+**Assets from your own package.** A spec can name only registered assets, tasks, and relations.
+To name ones that your own package registers, install the package as an
+:ref:`Arena plugin <arena-plugins>`. The YAML needs no extra keys.
+
+**Tags.** ``tags`` is an optional list of labels, such as ``spatial_reasoning``, for
+properties the task does not already describe. Experiment results record them under each
+Run's ``environment``, so results can be grouped by them.
+
+.. code-block:: yaml
+
+   tags:
+   - spatial_reasoning
+   - multi_level
+
 Same key, different behavior
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

@@ -18,8 +18,8 @@ if TYPE_CHECKING:
 # Cosmos serves over openpi's WebsocketPolicyServer, so this reuses the shared
 # openpi-protocol machinery (RemoteChunkReplayPolicy). It differs only in the response key
 # (the server returns the chunk under the singular "action") and the DROID wire format
-# (see CosmosDroidAdapter); the open-loop horizon comes from the config rather than a
-# per-variant table because the released Cosmos policies are a single DROID family.
+# (see CosmosDroidAdapter). The open-loop horizon defaults per policy variant on the config
+# rather than per adapter, because all released Cosmos policies share the DROID adapter.
 
 
 @register_policy
@@ -31,7 +31,7 @@ class CosmosRemotePolicy(RemoteChunkReplayPolicy, PolicyBase[CosmosRemotePolicyC
 
     def __init__(self, config: CosmosRemotePolicyCfg) -> None:
         adapter = _resolve_cosmos_embodiment_adapter(config.cosmos_embodiment_adapter)
-        super().__init__(config, adapter, config.open_loop_horizon)
+        super().__init__(config, adapter, config.open_loop_horizon_or_variant_default())
 
     @classmethod
     def default_image_size(cls, config: CosmosRemotePolicyCfg) -> tuple[int, int]:

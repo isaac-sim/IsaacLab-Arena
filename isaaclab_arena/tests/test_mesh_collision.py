@@ -252,6 +252,18 @@ def test_warp_mesh_caching():
 
 
 @requires_warp
+def test_warp_mesh_cache_follows_mesh_content():
+    """Equal-content meshes share a Warp mesh, and an in-place vertex edit builds a new one."""
+    mesh = trimesh.creation.box(extents=(0.1, 0.1, 0.1))
+    manager = WarpMeshAndSphereCache(num_spheres=10, device="cpu")
+    warp_mesh = manager.get_warp_mesh(mesh)
+    assert manager.get_warp_mesh(mesh.copy()) is warp_mesh
+
+    mesh.vertices[:, 0] += 1.0
+    assert manager.get_warp_mesh(mesh) is not warp_mesh
+
+
+@requires_warp
 def test_warp_mesh_raw_mesh_flag_skips_convex_hull(monkeypatch):
     """Raw background meshes should bypass convex-hull repair when explicitly requested."""
     mesh = trimesh.Trimesh(

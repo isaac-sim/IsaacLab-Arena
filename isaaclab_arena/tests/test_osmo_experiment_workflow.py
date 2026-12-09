@@ -23,7 +23,10 @@ from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEn
 from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
 from isaaclab_arena.utils.git_stamp import GitStamp
+from isaaclab_arena_cosmos.policy import cosmos_remote_policy  # noqa: F401
+from isaaclab_arena_cosmos.policy.cosmos_remote_config import CosmosPolicyVariant, CosmosRemotePolicyCfg
 from isaaclab_arena_environments.pick_and_place_maple_table_environment import PickAndPlaceMapleTableEnvironmentCfg
+from isaaclab_arena_flux.policy.flux_remote_config import FluxRemotePolicyCfg
 from isaaclab_arena_gr00t.policy.gr00t_remote_closedloop_policy import Gr00tRemoteClosedloopPolicyCfg
 from isaaclab_arena_openpi.policy import pi0_remote_policy  # noqa: F401
 from isaaclab_arena_openpi.policy.pi0_remote_config import Pi0RemotePolicyCfg
@@ -42,14 +45,17 @@ from osmo.tasks.collect_experiment_outputs_task import (
     _REMOTE_EXPERIMENT_RUNNER_OUTPUT_DIRECTORIES_FILE_PATH,
     experiment_runner_output_directory_input_token,
 )
+from osmo.tasks.cosmos_server_task import CosmosServerTaskCfg
 from osmo.tasks.experiment_runner_task import (
     EXPERIMENT_RUNNER_RESULT_FILE_NAME,
     REMOTE_EXPERIMENT_PATH,
     ExperimentRunnerTask,
     ExperimentRunnerTaskCfg,
 )
+from osmo.tasks.flux_server_task import FluxServerTask, FluxServerTaskCfg
 from osmo.tasks.gr00t_server_task import Gr00tServerTask, Gr00tServerTaskCfg
 from osmo.tasks.pi0_server_task import Pi0ServerTask, Pi0ServerTaskCfg
+from osmo.tasks.policy_server_task import PolicyServerSubmissionCfg
 from osmo.workflows.arena_experiment_workflow import EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS, ArenaExperimentWorkflow
 from osmo.workflows.dreamzero_split_workflows import DreamZeroEvaluationTaskCfg, DreamZeroEvaluationWorkflow
 from osmo.workflows.workflow import WorkflowCfg, osmo_duration_to_seconds
@@ -192,7 +198,48 @@ def test_explicit_experiment_composes_typed_defaults():
     assert submission_cfg.experiment_runner.image == "nvcr.io/nvstaging/isaac-amr/isaaclab_arena:latest"
 
 
-@pytest.mark.parametrize("config_path", ["osmo.not_a_field", "experiment_runner.not_a_field", "servers"])
+def test_experiment_cfg_override_changes_a_run_type():
+    """Apply an ``experiment_cfg.runs`` override to the untyped Experiment, so it can change a Run's policy type."""
+    # The OpenPI policy keys do not exist on ZeroActionPolicyCfg, so the whole policy section is replaced.
+    submission_cfg = _compose_submission([f"experiment_cfg.runs.{OPENPI_RUN_NAME}.policy={{type:zero_action}}"])
+
+    assert isinstance(submission_cfg.experiment_cfg.runs[OPENPI_RUN_NAME].policy, ZeroActionPolicyCfg)
+
+
+def test_plus_on_experiment_cfg_shared_override_is_accepted(tmp_path):
+    """Treat ``+experiment_cfg.shared...`` as a plain assignment, even for a path the Experiment lacks."""
+    experiment_config_path = tmp_path / "experiment.yaml"
+    experiment_config_path.write_text("""
+shared:
+  environment:
+    type: pick_and_place_maple_table
+    embodiment: droid_rel_joint_pos
+  policy:
+    type: zero_action
+  rollout_limit:
+    num_episodes: 1
+runs:
+  first: {}
+  second: {}
+""")
+
+    submission_cfg = _compose_submission(
+        ["+experiment_cfg.shared.rollout_limit.num_steps=7", "~experiment_cfg.shared.rollout_limit.num_episodes"],
+        experiment_config_path,
+    )
+
+    assert {run.rollout_limit.num_steps for run in submission_cfg.experiment_cfg.runs.values()} == {7}
+
+
+def test_unknown_run_in_experiment_cfg_override_lists_the_runs():
+    """Reject an override for a Run the file does not declare, naming the declared Runs."""
+    with pytest.raises(AssertionError, match=f"not declared.*{OPENPI_RUN_NAME}"):
+        _compose_submission(["experiment_cfg.runs.no_such_run.rollout_limit.num_episodes=1"])
+
+
+@pytest.mark.parametrize(
+    "config_path", ["osmo.not_a_field", "experiment_runner.not_a_field", "servers", "policy_servers.not_a_policy.image"]
+)
 def test_hydra_rejects_unknown_typed_config_fields(config_path):
     """Let the structured Hydra root reject fields outside their owning config."""
     with pytest.raises(ConfigCompositionException, match=config_path.split(".", maxsplit=1)[-1]):
@@ -266,7 +313,9 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert f"--experiment_output_directory '{OSMO_TASK_OUTPUT_DIR}'" in experiment_runner_command
     assert "--output_base_dir" not in experiment_runner_command
     assert "--enable_cameras" in experiment_runner_command
-    assert "--record_camera_video" in experiment_runner_command
+    assert "--viz none" in experiment_runner_command
+    # Camera video is opt-in, so Runs that leave their cameras off keep them off.
+    assert "--record_camera_video" not in experiment_runner_command
     assert "--record_viewport_video" not in experiment_runner_command
     assert "--continue_on_error" not in experiment_runner_command
     assert "experiment_runner_process_exit_code=$?" in experiment_runner_command
@@ -289,8 +338,11 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert local_tasks[0]["outputs"] == []
 
     server_command = _task_file(first_tasks[1], "/tmp/entry.sh")["contents"]
-    assert f"scripts/serve_policy.py --port={POLICY_SERVER_PORT} policy:checkpoint" in server_command
+    assert (
+        f"python arena_server/serve_batched_policy.py --port={POLICY_SERVER_PORT} policy:checkpoint" in server_command
+    )
     assert "--policy.config=pi05_droid_jointpos_polaris" in server_command
+    assert [file["path"] for file in first_tasks[1]["files"]] == ["/tmp/entry.sh"], "the script ships in the image"
 
     experiment_output_task = groups[3]["tasks"][0]
     assert experiment_output_task["name"] == "collect-experiment-outputs"
@@ -314,8 +366,8 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert "def build_experiment_output" in experiment_output_script_file["contents"]
     assert "from isaaclab_arena.evaluation.arena_experiment_result import" in experiment_output_script_file["contents"]
     assert EXPERIMENT_RUNNER_RESULT_FILE_NAME in experiment_output_script_file["contents"]
-    assert "from isaaclab_arena.evaluation.experiment_timings import" in experiment_output_script_file["contents"]
-    assert "aggregate_experiment_timings(" in experiment_output_script_file["contents"]
+    assert "from isaaclab_arena.evaluation.experiment_outputs import" in experiment_output_script_file["contents"]
+    assert "aggregate_experiment_run_outputs(" in experiment_output_script_file["contents"]
     experiment_output_command = _task_file(experiment_output_task, "/tmp/entry.sh")["contents"]
     assert experiment_output_command.startswith("set -euo pipefail")
     assert _REMOTE_BUILD_EXPERIMENT_OUTPUT_SCRIPT_PATH in experiment_output_command
@@ -428,6 +480,64 @@ def test_mixed_pi0_variants_derive_per_run_server_checkpoints():
     assert "--policy.dir=gs://openpi-assets-simeval/pi05_droid_jointpos" in second_server_command
 
 
+def test_mixed_cosmos_variants_derive_per_run_server_checkpoints():
+    """Each Run's dedicated Cosmos server serves the checkpoint and prompt format of that Run's policy_variant."""
+    experiment_cfg = ArenaExperimentCfg(
+        runs={
+            variant: ArenaRunCfg(
+                name=variant,
+                environment=PickAndPlaceMapleTableEnvironmentCfg(),
+                policy=CosmosRemotePolicyCfg(policy_variant=variant),
+            )
+            for variant in ("cosmos3_edge", "cosmos3_nano")
+        },
+        name=EXPERIMENT_NAME,
+    )
+    workflow = ArenaExperimentWorkflow(
+        workflow_cfg=WorkflowCfg(workflow_name="mixed-cosmos-variants"),
+        experiment_cfg=experiment_cfg,
+    )
+
+    groups = _workflow_groups(workflow.generate_workflow())
+    edge_server_task = groups[0]["tasks"][1]
+    nano_server_task = groups[1]["tasks"][1]
+    assert edge_server_task["image"] == nano_server_task["image"] == CosmosServerTaskCfg().image
+    edge_server_command = _task_file(edge_server_task, "/tmp/entry.sh")["contents"]
+    nano_server_command = _task_file(nano_server_task, "/tmp/entry.sh")["contents"]
+    assert "--checkpoint_path /workspace/baked_checkpoint_edge " in edge_server_command
+    assert "--checkpoint_path /workspace/baked_checkpoint_nano " in nano_server_command
+    assert "--format-prompt-as-json True" in edge_server_command
+    assert "--format-prompt-as-json" not in nano_server_command
+    nano_policy = _embedded_experiment(groups[1]["tasks"][0])["runs"]["cosmos3_nano"]["policy"]
+    # The serializer writes enums by name; the typed loader accepts the name or the value.
+    assert nano_policy["policy_variant"] == CosmosPolicyVariant.NANO.name
+    assert nano_policy["open_loop_horizon"] is None
+
+
+def test_flux_run_co_schedules_flux_server():
+    """A FLUX Run gets a dedicated FLUX server task serving the baked policy on the policy-server port."""
+    experiment_cfg = ArenaExperimentCfg(
+        runs={
+            "flux": ArenaRunCfg(
+                name="flux",
+                environment=PickAndPlaceMapleTableEnvironmentCfg(),
+                policy=FluxRemotePolicyCfg(),
+            )
+        },
+        name=EXPERIMENT_NAME,
+    )
+    workflow = ArenaExperimentWorkflow(workflow_cfg=WorkflowCfg(workflow_name="flux"), experiment_cfg=experiment_cfg)
+
+    groups = _workflow_groups(workflow.generate_workflow())
+    server_task = groups[0]["tasks"][1]
+    assert server_task["image"] == FluxServerTaskCfg().image
+    server_command = _task_file(server_task, "/tmp/entry.sh")["contents"]
+    assert "flux-action serve-robolab" in server_command
+    assert f"--port {POLICY_SERVER_PORT}" in server_command
+    flux_policy = _embedded_experiment(groups[0]["tasks"][0])["runs"]["flux"]["policy"]
+    assert flux_policy["remote_host"] == FluxServerTask.host_token("policy-server-0")
+
+
 def test_mixed_pi0_and_gr00t_experiment_fans_out_per_run_servers():
     """Derive one pi0 server and one GR00T server from a mixed Experiment; leave the local Run server-free."""
     workflow = ArenaExperimentWorkflow(
@@ -458,6 +568,20 @@ def test_mixed_pi0_and_gr00t_experiment_fans_out_per_run_servers():
     assert gr00t_policy["remote_host"] == Gr00tServerTask.host_token("policy-server-1")
     assert gr00t_policy["remote_port"] == POLICY_SERVER_PORT
     assert "remote_host" not in _embedded_experiment(local_tasks[0])["runs"]["local"]["policy"]
+
+
+def test_workflow_tasks_name_no_osmo_credential():
+    """Submit without asking the user for OSMO credentials, since Arena's assets load without a login."""
+    workflow = ArenaExperimentWorkflow(
+        workflow_cfg=WorkflowCfg(workflow_name="no-credentials"),
+        experiment_cfg=_mixed_experiment_cfg(),
+    )
+
+    groups = _workflow_groups(workflow.generate_workflow())
+    credentials_by_task_name = {task["name"]: task["credentials"] for group in groups for task in group["tasks"]}
+    assert "policy-server-0" in credentials_by_task_name
+    assert "collect-experiment-outputs" in credentials_by_task_name
+    assert all(credentials == {} for credentials in credentials_by_task_name.values())
 
 
 def test_gr00t_cli_dry_run_renders_workflow(tmp_path, capsys):
@@ -596,7 +720,10 @@ def test_empty_kpi_exporters_override_gives_the_collector_no_exporters():
 def test_unknown_kpi_exporter_fails_submission_with_the_valid_names():
     """Reject an exporter name that is not in the registry, listing the valid names."""
     with pytest.raises(
-        AssertionError, match=r"Unknown KPI exporters \['latency'\].*\['placement_success', 'success_rate', 'timing'\]"
+        AssertionError,
+        match=(
+            r"Unknown KPI exporters \['latency'\].*\['placement_success', 'resource_usage', 'success_rate', 'timing'\]"
+        ),
     ):
         _compose_submission(
             ["experiment_cfg.kpi_exporters=[success_rate,latency]"],
@@ -621,7 +748,7 @@ def test_osmo_workflow_cfg_has_no_kpi_exporters_field():
 
 def test_null_experiment_name_fails_submission():
     """Reject experiment_cfg.name=null, because an Experiment must have a name."""
-    with pytest.raises(Exception, match="experiment_cfg.name=null"):
+    with pytest.raises(AssertionError, match="Experiment name must be a non-empty single-line string, got None"):
         _compose_submission(["experiment_cfg.name=null"])
 
 
@@ -649,7 +776,7 @@ def test_quoted_boolean_or_number_like_experiment_name_keeps_its_text(quoted_nam
 def test_result_wrapper_preserves_experiment_video_options():
     """Pass selected video options through the result-recording wrapper."""
     experiment_runner_task = ExperimentRunnerTask(
-        task_cfg=ExperimentRunnerTaskCfg(record_camera_video=False, record_viewport_video=True),
+        task_cfg=ExperimentRunnerTaskCfg(record_camera_video=True, record_viewport_video=True),
         experiment_cfg=_zero_action_experiment_cfg(),
         lead=True,
         task_name="experiment-runner",
@@ -657,8 +784,10 @@ def test_result_wrapper_preserves_experiment_video_options():
 
     experiment_runner_command = _task_file(experiment_runner_task.create_task_dict(), "/tmp/entry.sh")["contents"]
 
-    assert "--record_camera_video" not in experiment_runner_command
+    assert "--record_camera_video" in experiment_runner_command
     assert "--record_viewport_video" in experiment_runner_command
+    # Viewport recording needs a visualizer, which --viz none would disable.
+    assert "--viz" not in experiment_runner_command
     assert experiment_runner_command.startswith("# Record the application result without failing the OSMO task")
     assert experiment_runner_command.endswith("exit 0\n")
 
@@ -827,6 +956,68 @@ def test_submission_composes_defaults_experiment_and_overrides(tmp_path, capsys)
     server_command = _task_file(tasks[1], "/tmp/entry.sh")["contents"]
     assert "--policy.config=pi0_droid_jointpos_polaris" in server_command
     assert "--policy.dir=gs://openpi-assets-simeval/pi0_droid_jointpos" in server_command
+
+
+def test_policy_server_image_overrides_set_the_image_of_every_server_of_that_policy(tmp_path, capsys):
+    """Run every server of a client policy from its policy_servers image, and keep each Run's server checkpoint."""
+    experiment_path = tmp_path / "experiment.yaml"
+    experiment_path.write_text(
+        """runs:
+  pi0_first:
+    environment:
+      type: pick_and_place_maple_table
+    policy:
+      type: isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy
+  cosmos:
+    environment:
+      type: pick_and_place_maple_table
+    policy:
+      type: isaaclab_arena_cosmos.policy.cosmos_remote_policy.CosmosRemotePolicy
+  pi0_second:
+    environment:
+      type: pick_and_place_maple_table
+    policy:
+      type: isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy
+      policy_variant: pi0
+""",
+        encoding="utf-8",
+    )
+    return_code = main([
+        "--experiment_cfg",
+        str(experiment_path),
+        "--dry_run",
+        "experiment_runner.image=registry.example.com/arena:test",
+        "policy_servers.pi0_remote.image=registry.example.com/openpi:test",
+        "policy_servers.cosmos_remote.image=registry.example.com/cosmos:test",
+    ])
+
+    assert return_code == 0
+    groups = _workflow_groups(_rendered_workflow(capsys.readouterr().out))
+    images_by_task_name = {task["name"]: task["image"] for group in groups for task in group["tasks"]}
+    assert images_by_task_name == {
+        "experiment-runner-0": "registry.example.com/arena:test",
+        "policy-server-0": "registry.example.com/openpi:test",
+        "experiment-runner-1": "registry.example.com/arena:test",
+        "policy-server-1": "registry.example.com/cosmos:test",
+        "experiment-runner-2": "registry.example.com/arena:test",
+        "policy-server-2": "registry.example.com/openpi:test",
+        "collect-experiment-outputs": "registry.example.com/arena:test",
+    }
+    # Replacing the image keeps the checkpoint derived from each Run's policy variant.
+    pi0_second_server_command = _task_file(groups[2]["tasks"][1], "/tmp/entry.sh")["contents"]
+    assert "--policy.dir=gs://openpi-assets-simeval/pi0_droid_jointpos" in pi0_second_server_command
+
+
+def test_policy_servers_rejects_a_policy_without_a_server():
+    """Fail a submission whose policy_servers entry names a policy that starts no server."""
+    submission_cfg = ArenaExperimentSubmissionCfg(
+        experiment_cfg=_zero_action_experiment_cfg(),
+        osmo=WorkflowCfg(dry_run=True),
+        policy_servers={"zero_action": PolicyServerSubmissionCfg(image="registry.example.com/unused:test")},
+    )
+
+    with pytest.raises(AssertionError, match=r"policies without a policy server: \['zero_action'\]"):
+        submit_arena_experiment(submission_cfg)
 
 
 def test_submission_resolves_shared_override_before_run_override(tmp_path):
@@ -1053,9 +1244,15 @@ def test_submission_cfg_to_str_lists_every_override_section():
 
     values = yaml.safe_load(submission_cfg_to_str(submission_cfg))
 
-    assert set(values) == {"osmo", "experiment_runner", "experiment_cfg"}
+    assert set(values) == {"osmo", "experiment_runner", "policy_servers", "experiment_cfg"}
     assert values["osmo"]["pool"] == WorkflowCfg().pool
     assert values["experiment_runner"]["image"] == ExperimentRunnerTaskCfg().image
+    assert values["policy_servers"] == {
+        "cosmos_remote": {"image": CosmosServerTaskCfg().image},
+        "flux_remote": {"image": FluxServerTaskCfg().image},
+        "gr00t_remote_closedloop": {"image": Gr00tServerTaskCfg().image},
+        "pi0_remote": {"image": Pi0ServerTaskCfg().image},
+    }
     assert OPENPI_RUN_NAME in values["experiment_cfg"]["runs"]
 
 
@@ -1069,7 +1266,7 @@ def test_list_overrides_flag_prints_config_without_submitting(capsys):
 
     assert return_code == 0
     values = yaml.safe_load(capsys.readouterr().out)
-    assert set(values) == {"osmo", "experiment_runner", "experiment_cfg"}
+    assert set(values) == {"osmo", "experiment_runner", "policy_servers", "experiment_cfg"}
     assert OPENPI_RUN_NAME in values["experiment_cfg"]["runs"]
 
 
@@ -1229,3 +1426,28 @@ def test_dreamzero_timeout_on_runner_submit_hints_to_cancel_server_workflow(monk
         workflow.submit_workflow(timeout_s=1.0)
 
     assert "osmo workflow cancel arena-kpi-run-7" in capsys.readouterr().out
+
+
+def test_pi0_server_batch_sizes_follow_the_client():
+    """The client's batch_sizes become the server's --batch-sizes; the server keeps its default when none are set."""
+    task_cfg = Pi0ServerTask.task_cfg_for_policy(Pi0RemotePolicyCfg(batch_sizes=[8, 16]))
+    assert task_cfg.batch_sizes == [8, 16]
+    task = Pi0ServerTask(task_cfg, lead=False, task_name="policy-server-0")
+    server_command = _task_file(task.create_task_dict(), "/tmp/entry.sh")["contents"]
+    assert "python arena_server/serve_batched_policy.py --batch-sizes 8 16 --port=" in server_command
+
+    default_task_cfg = Pi0ServerTask.task_cfg_for_policy(Pi0RemotePolicyCfg())
+    assert default_task_cfg.batch_sizes is None, "no client batch_sizes leaves the server default"
+    task = Pi0ServerTask(default_task_cfg, lead=False, task_name="policy-server-0")
+    server_command = _task_file(task.create_task_dict(), "/tmp/entry.sh")["contents"]
+    assert "python arena_server/serve_batched_policy.py --port=" in server_command
+    assert "--batch-sizes" not in server_command
+
+
+def test_pi0_server_for_a_client_that_does_not_batch_compiles_only_shape_one():
+    """A client without batch_chunk_fetches sends single observations, so its server compiles shape 1 whatever batch_sizes says."""
+    task_cfg = Pi0ServerTask.task_cfg_for_policy(Pi0RemotePolicyCfg(batch_chunk_fetches=False, batch_sizes=[8]))
+    assert task_cfg.batch_sizes == [1]
+    task = Pi0ServerTask(task_cfg, lead=False, task_name="policy-server-0")
+    server_command = _task_file(task.create_task_dict(), "/tmp/entry.sh")["contents"]
+    assert "python arena_server/serve_batched_policy.py --batch-sizes 1 --port=" in server_command

@@ -10,9 +10,10 @@ its ``<run-name>/...`` output is included. Completed Run directories are copied 
 ``<experiment-output>/<run-name>`` layout, while failed results are preserved without partial Run artifacts. The
 ``arena_experiment_result.json`` and ``index.html`` report list every Run execution and include episode details only
 from completed Runs. ``arena_experiment_timings.json`` holds each completed Run's timings and their per-timer totals.
+``arena_experiment_resource_usage.json`` does the same for each Run's resource usage.
 ``kpis_*.json`` files hold the Experiment's KPIs as records ready for InfluxDB; they are written only when every Run
 completed. The Experiment name and the KPI exporters come from the ``arena_experiment_definition.yaml`` already in
-the Experiment output.
+the Experiment output. When every Run failed, the script exits with status 1 after the Experiment output is complete.
 """
 
 from __future__ import annotations
@@ -20,12 +21,17 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import sys
 import yaml
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from isaaclab_arena.evaluation.arena_experiment_result import ARENA_SINGLE_RUN_TIMINGS_FILENAME, ArenaExperimentResult
-from isaaclab_arena.evaluation.experiment_timings import aggregate_experiment_timings
+from isaaclab_arena.evaluation.arena_experiment_result import (
+    ARENA_SINGLE_RUN_RESOURCE_USAGE_FILENAME,
+    ARENA_SINGLE_RUN_TIMINGS_FILENAME,
+    ArenaExperimentResult,
+)
+from isaaclab_arena.evaluation.experiment_outputs import aggregate_experiment_run_outputs
 from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.utils.git_stamp import GitStamp
 from isaaclab_arena.visualization.report import RunExecutionReport, build_report
@@ -165,6 +171,10 @@ def collect_run_outputs_into_experiment_output(
         assert (
             source_run_timings_path.is_file()
         ), f"Completed Run '{run_name}' is missing its timings file: '{source_run_timings_path}'"
+        source_run_resource_usage_path = source_run_output_directory / ARENA_SINGLE_RUN_RESOURCE_USAGE_FILENAME
+        assert (
+            source_run_resource_usage_path.is_file()
+        ), f"Completed Run '{run_name}' is missing its resource usage file: '{source_run_resource_usage_path}'"
         shutil.copytree(
             source_run_output_directory,
             destination_run_output_directory,
@@ -207,11 +217,10 @@ def build_experiment_output(
     ArenaExperimentResult.from_run_outputs(
         experiment_output_directory, run_metadata_by_name, git_stamp, experiment_name=experiment_name
     ).write()
-    experiment_timings_path = aggregate_experiment_timings(
+    aggregate_experiment_run_outputs(
         experiment_output_directory,
         [report.run_name for report in run_execution_reports if report.status is RunStatus.COMPLETED],
     )
-    print(f"Wrote Arena Experiment timings to: {experiment_timings_path}")
     report_path = build_report(experiment_output_directory, run_executions=run_execution_reports)
     # Last step, so the Experiment output is complete when a raising exporter fails the collector and with it the
     # OSMO workflow.
@@ -246,7 +255,10 @@ def _parse_arguments() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Build one Experiment output from the Experiment Runner outputs described on the command line."""
+    """Build one Experiment output from the Experiment Runner outputs described on the command line.
+
+    Exits with status 1 once the Experiment output is complete if every Run failed.
+    """
     parsed_arguments = _parse_arguments()
     experiment_runner_output_directories_by_run_name = load_experiment_runner_output_directories_by_run_name(
         parsed_arguments.experiment_runner_output_directories_file
@@ -260,6 +272,16 @@ def main() -> None:
         experiment_name,
         kpi_exporters,
     )
+    # The Experiment Runner tasks exit 0 after a failed Run so that this collector still runs. Some failed Runs are
+    # accepted, and the report lists them. Failing here when no Run completed ends the OSMO workflow as failed; OSMO
+    # uploads this task's output whatever its exit code.
+    experiment_result = ArenaExperimentResult.from_experiment_output(parsed_arguments.experiment_output_directory)
+    run_statuses = [run_data["status"] for run_data in experiment_result.runs.values()]
+    if RunStatus.COMPLETED.value not in run_statuses:
+        sys.exit(
+            f"[ERROR] All {len(run_statuses)} Runs failed. The Experiment output lists them; the log of each Run's"
+            " Experiment Runner task shows its error."
+        )
 
 
 if __name__ == "__main__":

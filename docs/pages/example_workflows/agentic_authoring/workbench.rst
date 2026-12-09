@@ -96,7 +96,8 @@ Enter a prompt like the one below:
 .. code-block:: text
    :caption: Prompt in the host Codex session
 
-   Set up an environment for evaluation of a workbench cleanup task.
+   Set up an environment for evaluation of a workbench cleanup task at
+   isaaclab_arena_environments/agent_generated/workbench_cleanup_five_tools.yaml.
    Use the simready_central workbench assets registered in
    isaaclab_arena/assets/background_library.py and
    isaaclab_arena/assets/object_library.py.
@@ -120,3 +121,224 @@ After Codex finishes (expect 10~20 minutes), it should return a successful force
    :muted:
    :playsinline:
    :caption: Successful five-tool drawer cleanup using bounded forces and joint efforts.
+
+Evaluate a Policy
+~~~~~~~~~~~~~~~~~
+
+The new environment can be used to evaluate a policy straight away. Ask the
+agent to evaluate the pi05 DROID checkpoint on it through a local OpenPI
+server:
+
+.. code-block:: text
+   :caption: Prompt in the host Codex session
+
+   Evaluate the pi05 DROID policy on isaaclab_arena_environments/agent_generated/workbench_cleanup_five_tools.yaml
+   for 8 total episodes using 4 parallel environments.
+   Record camera videos, report full-task and subtask success rates, and open
+   the evaluation report in my browser when it finishes.
+
+The ``run-experiment`` and ``serve-openpi-policy`` skills guide the agent through
+writing the Experiment, starting or reusing the policy server, and checking the
+results. Expect **0/8 full successes (0%)** on this original six-subtask task:
+in our run, all eight episodes reached the 255-second simulation timeout.
+
+Next, simplify the scene to a single screwdriver and evaluate a VLM policy:
+
+.. code-block:: text
+   :caption: Follow-up prompt in the host Codex session
+
+   Simplify the scene to contain only one screwdriver. Require placing it fully
+   inside the open blue drawer, then closing the drawer.
+   Save the updated environment as isaaclab_arena_environments/agent_generated/workbench_cleanup_one_tool.yaml.
+   Evaluate VLMGoalPolicy with GPT-6 Astra for 8 episodes using 8 parallel environments.
+   Use isaaclab_arena_environments/workbench_cleanup/prompts/screwdriver_in_drawer_then_close.txt as the starting policy prompt.
+   Adapt the policy prompt's object names and the Experiment's object_poses to match
+   the object and reference ids in the generated environment YAML.
+   Update the prompt's geometry and robot-root waypoints if the tool scale or robot pose differs.
+   Record camera videos and report placement, drawer closure, and full-task success.
+
+The following environment and Experiment show the evaluated configuration. The policy prompt uses the
+``screwdriver_1``, ``top_drawer_body``, and ``tabletop`` reference names, the
+screwdriver's 0.75 scale, and the robot pose shown below. Adapt the policy prompt
+and Experiment to the generated environment's names, geometry, and robot pose.
+
+.. dropdown:: Single-screwdriver environment
+   :animate: fade-in
+
+   .. code-block:: yaml
+
+      env_name: workbench_screwdriver_in_drawer_then_close
+      embodiment:
+        id: droid
+        registry_name: droid_abs_joint_pos
+        params:
+          concatenate_observation_terms: false
+          initial_pose:
+            position_xyz:
+            - 0.78
+            - 0.0
+            - 0.668312669
+            rotation_xyzw:
+            - 0.0
+            - 0.0
+            - 1.0
+            - 0.0
+          stand_height_m: 0.668312669
+          stand_footprint_xy_m:
+          - 0.8
+          - 0.8
+          placement_bbox_stand_only: true
+      background:
+        id: workbench
+        registry_name: simready_central_workbench
+        params:
+          collision_mode: mesh
+      objects:
+      - id: light
+        registry_name: light
+        params:
+          hdr: aerodynamics_workshop_robolab
+      - id: screwdriver_1
+        registry_name: simready_central_slotted_screwdriver
+        params:
+          scale:
+          - 0.75
+          - 0.75
+          - 0.75
+      object_references:
+      - id: tabletop
+        parent_id: workbench
+        prim_path: Workbench/Geometry/table_01_obj_00/table_01_mesh_00/Tabletop
+        object_type: base
+        params: {}
+      - id: top_drawer
+        parent_id: workbench
+        prim_path: Workbench
+        object_type: articulation
+        params:
+          initial_joint_positions:
+            joint_drawersA_01_joint_00: 0.251816005
+          openable_joint_name: joint_drawersA_01_joint_00
+      - id: top_drawer_body
+        parent_id: top_drawer
+        prim_path: Geometry/drawersA_01_obj_01
+        object_type: base
+        params: {}
+      relations:
+      - kind: is_anchor
+        subject: tabletop
+      - kind: is_anchor
+        subject: droid
+      - kind: is_anchor
+        subject: top_drawer_body
+      - kind: 'on'
+        subject: screwdriver_1
+        reference: tabletop
+        params:
+          clearance_m: 0.003
+          edge_margin_m: 0.04
+      - kind: position_limits_box
+        subject: screwdriver_1
+        params:
+          x_limits:
+          - -0.1
+          - 0.2
+          y_limits:
+          - -0.17
+          - 0.17
+      placer_params:
+        random_yaw_init: true
+        resolve_on_reset: true
+        allow_best_loss_fallbacks: false
+      env_cfg_override:
+        sim:
+          render_interval: 8
+        viewer:
+          eye:
+          - 2.05
+          - 1.6
+          - 2.0
+          lookat:
+          - 0.05
+          - -0.2
+          - 0.8
+        task_progress:
+          desired_subtask_success_state:
+          - true
+          - true
+      task:
+        composition: sequential
+        description: Pick up the screwdriver, place it fully inside the open blue drawer,
+          then close the drawer.
+        subtasks:
+        - kind: ObjectInTask
+          params:
+            object: screwdriver_1
+            target: top_drawer_body
+            linear_velocity_threshold: 0.01
+            angular_velocity_threshold: 0.1
+            consecutive_success_steps: 15
+            minimum_contained_fraction: 1.0
+            episode_length_s: 45.0
+        - kind: CloseDoorTask
+          params:
+            openable_object: top_drawer
+            closedness_threshold: 0.05
+            reset_openness: 1.0
+            episode_length_s: 45.0
+      cli_override_specs:
+      - arg: robot_control
+        target_node_id: droid
+
+.. dropdown:: VLM Experiment
+   :animate: fade-in
+
+   .. code-block:: yaml
+
+      runs:
+        screwdriver_in_drawer_then_close:
+          environment:
+            type: isaaclab_arena_environments/agent_generated/workbench_cleanup_one_tool.yaml
+            enable_cameras: true
+            robot_control: droid_abs_ik
+          environment_builder:
+            num_envs: 8
+            seed: 42
+            placement_seed: 42
+            camera_resolution_mode: EMBODIMENT_DEFAULT
+            language_instruction: Pick up the screwdriver, place it fully inside the open
+              blue drawer, then close the drawer. Grasp the thick brown handle, NOT the
+              thin metal shaft.
+          policy:
+            type: isaaclab_arena_vlm_agent.vlm_agent_policy.VLMGoalPolicy
+            endpoint: internal
+            model: openai/openai/gpt-6-astra
+            vlm_embodiment_adapter: droid
+            observation_modality: image_state
+            image_max_width_or_height: 384
+            max_steps_per_goal: 90
+            position_tolerance_m: 0.003
+            rotation_tolerance_rad: 0.05
+            object_poses:
+            - screwdriver_1
+            - top_drawer_body
+            - tabletop
+            system_prompt_files:
+            - isaaclab_arena_environments/workbench_cleanup/prompts/screwdriver_in_drawer_then_close.txt
+            max_concurrent_requests: 8
+          rollout_limit:
+            num_episodes: 8
+
+See :doc:`VLM Agent <../../quickstart/running_a_real_policy/vlm_agent>` for VLM policy endpoint
+access and model selection.
+
+With the updated prompt and the YAML above, environment 2 succeeded after
+**9.9 minutes** of wall time (**13.13 simulated seconds**), and environment 4
+succeeded after **11.9 minutes** (**15.07 simulated seconds**).
+Full run might take over 1 hour depending on the VLM inference API response time.
+
+.. figure:: ../../../images/workbench_cleanup_assets/screwdriver_close_drawer_vlm_success.gif
+   :width: 100%
+   :alt: External, second external, and wrist views of the VLM placing the screwdriver and closing the drawer
+
+   Successful VLM rollout of the single-screwdriver environment. Both placement and drawer closure succeed.

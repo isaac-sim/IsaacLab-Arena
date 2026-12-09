@@ -88,4 +88,7 @@ possible between resets. An object varies along a relation's axis by about that 
 Wide bounds lower the share of candidates that pass, so the pool fills more slowly; the placement
 diagnostics' per-check pass counts show which relation or check rejects them. Keep the pool settings
 (`min_unique_layouts_per_env`, `max_placement_attempts`) at their defaults: every extra layout adds
-solving time to each build.
+solving time to each build. One exception: with `allow_best_loss_fallbacks: false`, a pool refill
+that finds too few valid layouts raises `PlacementPoolFillError`. The pool refills after
+`min_unique_layouts_per_env` resets, so if only a few percent of candidates pass, raise
+`max_placement_attempts`, for example to 30.

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import numpy as np
 import torch
 import types
@@ -12,7 +13,7 @@ import types
 import pytest
 
 from isaaclab_arena.policy.websocket_client import WebsocketClientPolicy
-from isaaclab_arena_cosmos.policy.cosmos_remote_config import CosmosRemotePolicyCfg
+from isaaclab_arena_cosmos.policy.cosmos_remote_config import CosmosPolicyVariant, CosmosRemotePolicyCfg
 from isaaclab_arena_cosmos.policy.cosmos_remote_policy import CosmosRemotePolicy
 from isaaclab_arena_cosmos.policy.droid_adapter import CosmosDroidAdapter
 
@@ -23,7 +24,9 @@ from isaaclab_arena_cosmos.policy.droid_adapter import CosmosDroidAdapter
 
 
 def _fake_env(num_envs: int = 1):
-    return types.SimpleNamespace(unwrapped=types.SimpleNamespace(num_envs=num_envs))
+    return types.SimpleNamespace(
+        unwrapped=types.SimpleNamespace(num_envs=num_envs, active_episode_mask=torch.ones(num_envs, dtype=torch.bool))
+    )
 
 
 def _fake_observation(num_envs: int = 1) -> dict:
@@ -81,3 +84,55 @@ def test_policy_reads_singular_action_response_key(monkeypatch):
     assert action.shape == (1, 8)
     assert action.dtype == torch.float32
     assert action[0, -1].item() == pytest.approx(0.123)
+
+
+def test_config_rejects_unknown_policy_variant():
+    """Only the released Cosmos3 DROID checkpoints are valid client variants."""
+    assert CosmosRemotePolicyCfg().policy_variant is CosmosPolicyVariant.EDGE
+    assert CosmosRemotePolicyCfg(policy_variant="cosmos3_nano").policy_variant is CosmosPolicyVariant.NANO
+    with pytest.raises(AssertionError, match="policy_variant"):
+        CosmosRemotePolicyCfg(policy_variant="cosmos3_super")
+
+
+def test_config_open_loop_horizon_defaults_per_variant():
+    """The open-loop horizon defaults to each variant's chunk length unless set explicitly."""
+    edge_cfg = CosmosRemotePolicyCfg(policy_variant="cosmos3_edge")
+    assert edge_cfg.open_loop_horizon_or_variant_default() == 16
+    assert CosmosRemotePolicyCfg(policy_variant="cosmos3_nano").open_loop_horizon_or_variant_default() == 32
+    explicit_cfg = CosmosRemotePolicyCfg(policy_variant="cosmos3_nano", open_loop_horizon=8)
+    assert explicit_cfg.open_loop_horizon_or_variant_default() == 8
+    # Switching the variant of an already-built config picks up the new variant's default.
+    nano_from_edge_cfg = dataclasses.replace(edge_cfg, policy_variant=CosmosPolicyVariant.NANO)
+    assert nano_from_edge_cfg.open_loop_horizon_or_variant_default() == 32
+
+
+def test_experiment_yaml_loads_policy_variant_value_and_override(tmp_path):
+    """Typed Experiment YAML accepts the documented variant spelling and Run overrides of it."""
+    from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
+
+    experiment_yaml_path = tmp_path / "cosmos_experiment.yaml"
+    experiment_yaml_path.write_text(
+        "runs:\n"
+        "  nano:\n"
+        "    environment:\n"
+        "      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_pick_and_place.yaml\n"
+        "    policy:\n"
+        "      type: cosmos_remote\n"
+        "      policy_variant: cosmos3_nano\n"
+        "  edge_overridden_to_nano:\n"
+        "    environment:\n"
+        "      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_pick_and_place.yaml\n"
+        "    policy:\n"
+        "      type: cosmos_remote\n",
+        encoding="utf-8",
+    )
+
+    experiment_cfg = load_arena_experiment_from_config_file(
+        experiment_yaml_path,
+        device="cpu",
+        overrides=["runs.edge_overridden_to_nano.policy.policy_variant=cosmos3_nano"],
+    )
+
+    for run_cfg in experiment_cfg.runs.values():
+        assert run_cfg.policy.policy_variant is CosmosPolicyVariant.NANO
+        assert run_cfg.policy.open_loop_horizon_or_variant_default() == 32

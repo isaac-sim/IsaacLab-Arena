@@ -19,8 +19,14 @@ from isaaclab_arena_openpi.policy.pi0_remote_config import Pi0RemotePolicyCfg
 from isaaclab_arena_openpi.policy.pi0_remote_policy import Pi0RemotePolicy
 
 
-def _fake_env(num_envs: int = 1):
-    return types.SimpleNamespace(unwrapped=types.SimpleNamespace(num_envs=num_envs))
+def _fake_env(num_envs: int = 1, action_dim: int = 8):
+    return types.SimpleNamespace(
+        unwrapped=types.SimpleNamespace(
+            num_envs=num_envs,
+            active_episode_mask=torch.ones(num_envs, dtype=torch.bool),
+            action_manager=types.SimpleNamespace(action=torch.zeros(num_envs, action_dim)),
+        )
+    )
 
 
 def _fake_observation(num_envs: int = 1) -> dict:
@@ -211,6 +217,36 @@ def test_call_server_with_retry_reconnects_on_drop(monkeypatch):
     assert policy._next_chunk_steps == [0]
 
 
+def test_get_action_refetches_envs_whose_chunk_a_reconnect_dropped(monkeypatch):
+    """A reconnect during one env's fetch drops the other env's chunk too; that env fetches again in the same step."""
+    call_count = {"n": 0}
+    drop_next_call = {"armed": False}
+
+    def infer_dropping_once(self, request):
+        if drop_next_call["armed"]:
+            drop_next_call["armed"] = False
+            raise websockets.exceptions.ConnectionClosedError(None, None)
+        call_count["n"] += 1
+        return {"actions": _synthetic_chunk()}
+
+    _patch_websocket_client(monkeypatch, infer_impl=infer_dropping_once)
+    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu"))
+    policy.set_task_description("pick up the block")
+    env = _fake_env(num_envs=2)
+    observation = _fake_observation(num_envs=2)
+    policy.get_action(env, observation)
+    assert call_count["n"] == 2
+    # Env 0 has replayed its whole chunk and requests; env 1 is in the middle of its chunk.
+    policy._next_chunk_steps = [15, 5]
+
+    drop_next_call["armed"] = True
+    action = policy.get_action(env, observation)
+
+    assert call_count["n"] == 4, "env 0 refetches after the reconnect, then env 1 fetches the chunk it lost"
+    assert action[:, -1].tolist() == pytest.approx([0.2, 0.2]), "both envs start a fresh chunk"
+    assert policy._next_chunk_steps == [1, 1]
+
+
 def test_call_server_with_retry_gives_up_after_max_attempts(monkeypatch):
     def always_drops(self, request):
         raise websockets.exceptions.ConnectionClosedError(None, None)
@@ -227,3 +263,165 @@ def test_pi0_remote_policy_declares_the_adapter_image_size():
     """Report the 224x224 box the DROID adapter resizes camera frames into, for camera_resolution_mode policy_default."""
     assert Pi0RemotePolicy.default_image_size(Pi0RemotePolicyCfg(openpi_embodiment_adapter="droid")) == (224, 224)
     assert Pi0DroidAdapter.target_image_size == (224, 224)
+
+
+def test_envs_that_finished_their_last_episode_hold_without_inference(monkeypatch):
+    """An env outside the Arena env's active episode mask requests no chunk and holds; a reset restarts it."""
+    infer_calls: list[int] = []
+
+    def counting_infer(self, request):
+        infer_calls.append(1)
+        return {"actions": _synthetic_chunk()}
+
+    _patch_websocket_client(monkeypatch, infer_impl=counting_infer)
+    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu"))
+    policy.set_task_description("pick up the block")
+    env = _fake_env(num_envs=2)
+    env.unwrapped.active_episode_mask = torch.tensor([True, True])
+    env.unwrapped.action_manager.action = torch.full((2, 8), -1.0)  # The env's last processed action.
+    obs = _fake_observation(num_envs=2)
+
+    policy.get_action(env, obs)  # Both envs fetch their first chunk.
+    assert len(infer_calls) == 2
+    env.unwrapped.active_episode_mask[1] = False  # Env 1 finished its last episode; no replacement started.
+    for _ in range(15):
+        action = policy.get_action(env, obs)  # Env 0 runs out of chunk on step 15 and refetches alone.
+    assert len(infer_calls) == 3
+    assert action[0, -1].item() == pytest.approx(0.2)
+    assert torch.all(action[1] == -1.0)
+    assert policy.idle_steps == [0, 15]
+
+    env.unwrapped.active_episode_mask[1] = True
+    policy.reset(env_ids=torch.tensor([1]))
+    action = policy.get_action(env, obs)
+    assert len(infer_calls) == 4
+    assert action[1, -1].item() == pytest.approx(0.2)
+    assert policy.idle_steps == [0, 15]
+
+
+OPEN_LOOP_HORIZON = 15
+
+
+def _patch_batching_server(monkeypatch, max_batch_size: int, calls: list[int]) -> None:
+    """Fake a server that advertises batch_inference and answers batched requests, recording each batch size."""
+    monkeypatch.setattr(
+        WebsocketClientPolicy,
+        "_wait_for_server",
+        lambda self: (None, {"batch_inference": True, "max_batch_size": max_batch_size}),
+    )
+
+    def batched_infer(self, request):
+        assert "batch" in request, "a batching server must receive batched requests"
+        calls.append(len(request["batch"]))
+        responses = []
+        for entry in request["batch"]:
+            chunk = _synthetic_chunk()
+            chunk[:, 0] = entry["observation/joint_position"][0]  # identifies the env
+            responses.append({"actions": chunk})
+        return {"batch": responses}
+
+    monkeypatch.setattr(WebsocketClientPolicy, "infer", batched_infer)
+
+
+def test_envs_requesting_on_the_same_step_share_one_request_when_the_server_batches(monkeypatch):
+    calls: list[int] = []
+    _patch_batching_server(monkeypatch, max_batch_size=32, calls=calls)
+    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu"))
+    policy.set_task_description("pick up the block")
+    env = _fake_env(num_envs=16)
+    observation = _fake_observation(num_envs=16)
+
+    assert policy.server_batches_requests()
+    actions = policy.get_action(env, observation)
+    assert calls == [16]
+    assert actions.shape == (16, 8)
+    assert actions[:, -1].tolist() == pytest.approx([0.2] * 16)
+    for _ in range(OPEN_LOOP_HORIZON - 1):
+        policy.get_action(env, observation)
+    assert calls == [16], "replaying the chunk sends nothing"
+    policy.get_action(env, observation)
+    assert calls == [16, 16]
+    assert policy.server_calls == 2
+    assert policy.chunk_requests == 32
+
+
+def test_the_whole_step_goes_in_one_request_whatever_the_server_advertises(monkeypatch):
+    calls: list[int] = []
+    _patch_batching_server(monkeypatch, max_batch_size=8, calls=calls)
+    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu"))
+    policy.set_task_description("pick up the block")
+    policy.get_action(_fake_env(num_envs=20), _fake_observation(num_envs=20))
+    assert calls == [20], "the server splits the request into its batch shapes itself"
+
+
+def test_each_env_gets_the_chunk_computed_from_its_own_observation(monkeypatch):
+    calls: list[int] = []
+    _patch_batching_server(monkeypatch, max_batch_size=32, calls=calls)
+    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu"))
+    policy.set_task_description("pick up the block")
+    observation = _fake_observation(num_envs=10)
+    observation["policy"]["joint_pos"][:, 0] = torch.arange(10, dtype=torch.float32)
+    actions = policy.get_action(_fake_env(num_envs=10), observation)
+    assert calls == [10]
+
+    assert actions[:, 0].tolist() == pytest.approx(list(range(10)))
+
+
+def test_only_the_envs_that_request_on_a_step_are_batched(monkeypatch):
+    """After a partial reset only the reset envs request, as one batch; the others keep replaying."""
+    calls: list[int] = []
+    _patch_batching_server(monkeypatch, max_batch_size=32, calls=calls)
+    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu"))
+    policy.set_task_description("pick up the block")
+    env = _fake_env(num_envs=4)
+    observation = _fake_observation(num_envs=4)
+    policy.get_action(env, observation)
+    policy.reset(env_ids=torch.tensor([1, 3]))
+    action = policy.get_action(env, observation)
+    assert calls == [4, 2]
+    assert action[:, -1].tolist() == pytest.approx([0.7, 0.2, 0.7, 0.2])
+
+
+def test_idle_envs_are_left_out_of_batched_requests(monkeypatch):
+    """Envs outside the active episode mask send nothing and repeat the env's last processed action."""
+    calls: list[int] = []
+    _patch_batching_server(monkeypatch, max_batch_size=32, calls=calls)
+    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu"))
+    policy.set_task_description("pick up the block")
+    env = _fake_env(num_envs=4)
+    env.unwrapped.active_episode_mask = torch.tensor([True, False, True, False])
+    env.unwrapped.action_manager.action = torch.full((4, 8), -1.0)
+
+    action = policy.get_action(env, _fake_observation(num_envs=4))
+    assert calls == [2]
+    assert action[[0, 2], -1].tolist() == pytest.approx([0.2, 0.2])
+    assert torch.all(action[[1, 3]] == -1.0)
+    assert policy.idle_steps == [0, 1, 0, 1]
+
+
+def test_batching_can_be_disabled_in_the_config(monkeypatch):
+    monkeypatch.setattr(
+        WebsocketClientPolicy, "_wait_for_server", lambda self: (None, {"batch_inference": True, "max_batch_size": 32})
+    )
+    single_calls = {"n": 0}
+
+    def single_infer(self, request):
+        assert "batch" not in request
+        single_calls["n"] += 1
+        return {"actions": _synthetic_chunk()}
+
+    monkeypatch.setattr(WebsocketClientPolicy, "infer", single_infer)
+    policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu", batch_chunk_fetches=False))
+    policy.set_task_description("pick up the block")
+    assert not policy.server_batches_requests()
+    policy.get_action(_fake_env(num_envs=3), _fake_observation(num_envs=3))
+    assert single_calls["n"] == 3
+
+
+def test_server_without_batch_metadata_gets_one_request_per_env(make_policy):
+    policy = make_policy()
+    assert not policy.server_batches_requests()
+    policy.set_task_description("pick up the block")
+    policy.get_action(_fake_env(num_envs=3), _fake_observation(num_envs=3))
+    assert policy.server_calls == 3
+    assert policy.chunk_requests == 3

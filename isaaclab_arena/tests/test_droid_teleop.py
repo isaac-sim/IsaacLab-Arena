@@ -11,8 +11,10 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 def _test_droid_teleop_device_commands(simulation_app):
     import numpy as np
     import torch
+    from contextlib import redirect_stdout
+    from io import StringIO
     from types import SimpleNamespace
-    from unittest.mock import patch
+    from unittest.mock import Mock, patch
 
     from isaaclab.devices import Se3Keyboard, Se3SpaceMouse
 
@@ -22,6 +24,11 @@ def _test_droid_teleop_device_commands(simulation_app):
     registry = DeviceRegistry()
 
     def initialize_buffers(device, cfg):
+        if isinstance(device, Se3Keyboard):
+            device._input = Mock()
+            device._keyboard = Mock()
+        else:
+            device._device = Mock()
         device.gripper_term = cfg.gripper_term
         device._sim_device = "cpu"
         device._close_gripper = False
@@ -43,7 +50,15 @@ def _test_droid_teleop_device_commands(simulation_app):
             patch.object(parent_class, "__init__", initialize_buffers),
             patch.object(parent_class, "__del__", lambda self: None),
         ):
-            controller = droid_cfg.class_type(droid_cfg)
+            output = StringIO()
+            with redirect_stdout(output):
+                controller = droid_cfg.class_type(droid_cfg)
+            controls = output.getvalue()
+            if name == "keyboard":
+                assert all(binding in controls for binding in ("W/S", "A/D", "Q/E", "Z/X", "T/G", "C/V", "K"))
+                assert "Press R to reset the current recording attempt" in controls
+            else:
+                assert "Right button: reset" in controls and "Left button: toggle gripper" in controls
             for close_gripper in (False, True, False):
                 controller._close_gripper = close_gripper
                 lab_action = parent_class.advance(controller)

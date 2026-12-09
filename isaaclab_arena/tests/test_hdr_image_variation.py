@@ -6,6 +6,7 @@
 """Tests for :class:`HDRImageVariation` wired through :class:`ArenaEnvBuilder`."""
 
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
+from isaaclab_arena.variations.choice_sampler import ChoiceSamplerCfg
 from isaaclab_arena.variations.hdr_image_variation import HDRImageVariationCfg
 
 HEADLESS = True
@@ -27,7 +28,7 @@ def get_test_environment(*, enabled: bool):
 
     variation = dome_light.get_variation("hdr_image")
     if enabled:
-        variation.apply_cfg(HDRImageVariationCfg(enabled=True, hdr_names=[TEST_HDR_NAME]))
+        variation.apply_cfg(HDRImageVariationCfg(enabled=True, sampler_cfg=ChoiceSamplerCfg(choices=[TEST_HDR_NAME])))
     assert variation.enabled is enabled
 
     return IsaacLabArenaEnvironment(

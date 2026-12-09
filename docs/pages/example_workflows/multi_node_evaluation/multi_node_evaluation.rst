@@ -19,11 +19,12 @@ against your cluster. The `OSMO User Guide <https://nvidia.github.io/OSMO/main/u
 covers this; follow its Getting Started pages in order:
 
 - `System Requirements <https://nvidia.github.io/OSMO/main/user_guide/getting_started/system_requirements.html>`_ — check your environment is supported.
-- `Install Client <https://nvidia.github.io/OSMO/main/user_guide/getting_started/install/index.html>`_ — install the ``osmo`` CLI.
+- `Install Client <https://nvidia.github.io/OSMO/main/user_guide/getting_started/install/index.html>`_ — install the ``osmo`` CLI and log in with ``osmo login``.
 - `Setup Profile <https://nvidia.github.io/OSMO/main/user_guide/getting_started/profile.html>`_ — point the client at your cluster.
-- `Setup Credentials <https://nvidia.github.io/OSMO/main/user_guide/getting_started/credentials.html>`_ — authenticate with ``osmo login``.
+- `Setup Credentials <https://nvidia.github.io/OSMO/main/user_guide/getting_started/credentials.html>`_ — store registry and data credentials. :ref:`osmo-before-you-submit` lists the ones an Arena submission needs.
 
-Once ``osmo`` is installed and you can log in, you are ready to submit an Experiment.
+Once ``osmo`` is installed and you can log in, prepare the container images and credentials described in
+:ref:`osmo-before-you-submit`.
 
 **Set up a cluster:** The steps above assume you already have a cluster running OSMO. If you need to stand one up, see the
 `OSMO Deployment Guide <https://nvidia.github.io/OSMO/main/deployment_guide/index.html>`_, which
@@ -61,15 +62,107 @@ Arena takes a simple approach to scheduling experiments across a cluster.
   an output bucket.
 
 
-Submit an Experiment
---------------------
+.. _osmo-before-you-submit:
 
-Submit an Experiment with ``osmo/submit_arena_experiment.py``. Point ``--experiment_cfg`` at an
-Experiment YAML file. The command uses an experiment file included in the Arena repository.
+Before you submit
+-----------------
+
+A submission needs container images your OSMO cluster can pull and a storage location for the results:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 40 30
+
+   * - What
+     - Used for
+     - Set with
+   * - Arena image
+     - Every Run, and the task that collects the results
+     - ``experiment_runner.image``
+   * - Policy server images
+     - Runs whose policy runs as a server, such as pi0 or Cosmos
+     - ``policy_servers.<policy>.image``
+   * - Registry credential
+     - Pulling images from a registry that requires a login
+     - ``osmo credential set --type REGISTRY``
+   * - Existing bucket and data credential
+     - Uploading the results to ``osmo.output_url``
+     - ``osmo credential set --type DATA``
+
+**Container images:** The default images are in a private NVIDIA registry. If your OSMO cluster can't pull from it,
+build the images your Experiment needs and push them to a registry it can pull from. Build the Arena image from the
+commit you submit from:
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   # Arena image: experiment_runner.image
+   ./docker/build_docker.sh -n <registry>/isaaclab_arena:<tag>
+   docker push <registry>/isaaclab_arena:<tag>
+
+   # OpenPI server, for pi0 Runs: policy_servers.pi0_remote.image
+   ./isaaclab_arena_policies/isaaclab_arena_openpi/docker/build_server_image.sh
+   docker tag isaaclab_arena:openpi_server <registry>/isaaclab_arena:openpi_server
+   docker push <registry>/isaaclab_arena:openpi_server
+
+   # Cosmos server, for Cosmos Runs: policy_servers.cosmos_remote.image
+   HF_TOKEN=<token> ./isaaclab_arena_policies/isaaclab_arena_cosmos/docker/build_server_image.sh
+   docker tag isaaclab_arena:cosmos_server <registry>/isaaclab_arena:cosmos_server
+   docker push <registry>/isaaclab_arena:cosmos_server
+
+The Cosmos build downloads its checkpoints with your Hugging Face token. Accept the license of
+`nvidia/Cosmos-Guardrail1 <https://huggingface.co/nvidia/Cosmos-Guardrail1>`_ with that account first.
+Pass each image at submission with the override in its comment, for example
+``policy_servers.pi0_remote.image=<registry>/isaaclab_arena:openpi_server``. ``--list_overrides`` prints the
+default images. This repository has no build script for the GR00T server image.
+
+**Registry credential:** If your registry requires a login, store a credential so that OSMO can pull the images.
+For NGC:
+
+.. code-block:: bash
+
+   osmo credential set my-ngc-cred --type REGISTRY \
+     --payload registry=nvcr.io username='$oauthtoken' auth=<NGC API key>
+
+**Results location:** The ``collect-experiment-outputs`` task uploads the results to ``osmo.output_url``.
+Use a bucket that already exists, store a data credential for it, and check that you can write to it.
+For S3:
+
+.. code-block:: bash
+
+   osmo credential set my-s3-cred --type DATA \
+     --payload endpoint=s3://<bucket> region=<region> access_key_id=<access key ID> access_key=<secret access key>
+   osmo data check s3://<bucket> --access-type WRITE
+
+OSMO's `Setup Credentials <https://nvidia.github.io/OSMO/main/user_guide/getting_started/credentials.html>`_ page
+lists the payload for other registries and storage types.
+
+**Check the submission:** Render the workflow with ``--dry_run`` and check the ``image`` of every task and the
+output ``url``. The getting-started Experiment needs only the Arena image, which makes it a good first submission
+on a new cluster:
+
+.. code-block:: bash
+
+   python -m osmo.submit_arena_experiment \
+     --experiment_cfg isaaclab_arena_environments/experiment_configs/getting_started_experiment.yaml \
+     osmo.pool=<pool> \
+     osmo.platform=<platform> \
+     'osmo.output_url="s3://<bucket>/arena/{{workflow_id}}"' \
+     experiment_runner.image=<registry>/isaaclab_arena:<tag> \
+     --dry_run
+
+Remove ``--dry_run`` to submit it.
+
+
+Submit an Experiment
+--------------------
+
+Submit an Experiment with the ``osmo.submit_arena_experiment`` module. Run the commands on this
+page from the root of the Arena repository. Point ``--experiment_cfg`` at an Experiment YAML file.
+The command uses an experiment file included in the Arena repository.
+
+.. code-block:: bash
+
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_2_tasks_pi0_and_cosmos.yaml \
      osmo.pool=isaac-dev-l40-03 \
      osmo.platform=ovx-l40 \
@@ -86,8 +179,13 @@ nodes.
 For these commands to work, you need a cluster running OSMO.
 Replace ``osmo.pool=isaac-dev-l40-03`` with your cluster name,
 ``osmo.platform=ovx-l40`` with the model of available compute nodes,
-and ``osmo.output_url`` with the Swift path where the results are published to (keep
+and ``osmo.output_url`` with the storage URL where the results are published to (keep
 ``{{workflow_id}}`` for a unique path per submission).
+If you built your own images, add the ``experiment_runner.image`` and ``policy_servers`` overrides
+from :ref:`osmo-before-you-submit`.
+
+To record one video per camera and episode, add ``experiment_runner.record_camera_video=true``.
+Recording turns on the cameras of every Run, which costs GPU time and memory.
 
 The submission script outputs:
 
@@ -97,6 +195,10 @@ The submission script outputs:
   Workflow ID        - robolab_2tasks_pi_and_cosmos_100ep-1
   Workflow Overview  - https://us-west-2-aws.osmo.nvidia.com/workflows/robolab_2tasks_pi_and_cosmos_100ep-1
   Workflow Dashboard - https://ovx-l40-03.osmo.nvidia.com/dashboard/#/search?namespace=osmo-prod&q=92795d52950048e8
+
+The workflow ID is the ``osmo.workflow_name`` value followed by ``-`` and a number. OSMO increases
+the number with every workflow submitted under that name, by any user, so your ID will likely end
+in a different number. You need this ID to download the results.
 
 In the OSMO dashboard, you can view the workflow and its runs:
 
@@ -112,6 +214,12 @@ In the OSMO dashboard, you can view the workflow and its runs:
 Viewing the Results
 -------------------
 
+If every Run fails, the workflow ends ``FAILED``. If only some Runs fail, it ends ``COMPLETED``. In
+both cases the ``collect-experiment-outputs`` task uploads the Experiment output, and the report lists
+each failed Run with its exit code. To see a Run's error, open the log of its ``experiment-runner-<N>``
+task, where ``<N>`` is the Run's position under ``runs``, counting from 0. That task shows
+``COMPLETED`` even when its Run failed, so that the collect task still runs.
+
 To view the results, we first need to download the results.
 
 - use the GUI to navigate to the ``collect-experiment-outputs`` task
@@ -119,11 +227,14 @@ To view the results, we first need to download the results.
 - click on the ``Logs`` button
 - scroll to the bottom of the logs and you will see the path to the upload bucket
   e.g. ``Uploaded swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_2tasks_pi_and_cosmos_100ep-1``
-- download the experiment data with
+- download the experiment data from that path:
 
 .. code-block:: bash
 
-   osmo data download swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_2tasks_pi_and_cosmos_100ep-1 <PATH_TO_DOWNLOAD_FOLDER>
+   osmo data download <UPLOADED_PATH> <PATH_TO_DOWNLOAD_FOLDER>
+
+``<UPLOADED_PATH>`` is your ``osmo.output_url`` with ``{{workflow_id}}`` replaced by the workflow ID
+printed at submission.
 
 To view the experiment results, double click on the ``index.html`` file in the downloaded folder.
 This will open the results in your browser.
@@ -166,7 +277,7 @@ To run ``pi0.5`` with the wrist camera extrinsics variations enabled run:
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0.yaml \
      osmo.pool=isaac-dev-l40-03 \
      osmo.platform=ovx-l40 \
@@ -174,15 +285,16 @@ To run ``pi0.5`` with the wrist camera extrinsics variations enabled run:
      osmo.workflow_name=robolab_20tasks_pi_extrinsics \
      experiment_cfg.shared.variations.droid_abs_joint_pos.camera_extrinsics_wrist_camera.enabled=true
 
-Note that you should replace ``isaac-dev-l40-03`` with your cluster name and ``ovx-l40`` with the model of available compute nodes.
+As for the first submission, replace the pool, platform and ``osmo.output_url`` with your own values. If you built your
+own images, add ``experiment_runner.image`` and ``policy_servers.pi0_remote.image`` from :ref:`osmo-before-you-submit`.
 
-Download the results as described above with a command of the form:
+Download the results as described above:
 
 .. code-block:: bash
 
-   osmo data download swift://pdx.s8k.io/AUTH_team-isaac/isaaclab_arena/workflows/robolab_20tasks_pi_extrinsics-1 <PATH_TO_DOWNLOAD_FOLDER>
+   osmo data download <UPLOADED_PATH> <PATH_TO_DOWNLOAD_FOLDER>
 
-Where ``robolab_20tasks_pi_extrinsics-1`` is the workflow name assigned by OSMO during submission.
+Here the workflow ID in ``<UPLOADED_PATH>`` starts with ``robolab_20tasks_pi_extrinsics-``.
 
 To analyze the results, for sensitivity to camera extrinsics variations, run:
 
@@ -226,7 +338,7 @@ to see which paths are declared below ``shared``.
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      --list_overrides
 
@@ -234,24 +346,21 @@ For example, to shorten every Run to four episodes, override the value declared 
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      experiment_cfg.shared.rollout_limit.num_episodes=4
-
-Do not add ``+`` to a shared override. If Hydra suggests ``+shared.<path>=<value>``, use the missing
-``experiment_cfg.`` prefix instead.
 
 To shorten only the banana in bowl ``pi0.5`` Run to four episodes:
 
 .. code-block:: bash
 
-   python osmo/submit_arena_experiment.py \
+   python -m osmo.submit_arena_experiment \
      --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
      experiment_cfg.runs.banana_in_bowl_pi0.rollout_limit.num_episodes=4
 
 Of particular note is the ability to override the way the experiment is executed.
-Overrides prefixed with ``osmo.`` set the workflow's scheduling and per-Run resources. The most
-common ones are:
+Overrides prefixed with ``osmo.`` set the workflow's scheduling and per-Run resources, and the image overrides
+choose the containers. The most common ones are:
 
 .. list-table::
    :header-rows: 1
@@ -287,18 +396,11 @@ common ones are:
      - Storage requested per Run.
    * - ``osmo.output_url``
      - ``swift://pdx.s8k.io/...``
-     - Swift path for collected results.
+     - Storage URL for collected results, such as ``s3://`` or ``swift://``.
        Use ``{{workflow_id}}`` for a unique path per workflow.
-
-
-Preview before submitting
--------------------------
-
-Add ``--dry_run`` to render the OSMO workflow YAML and print it instead of submitting it.
-
-.. code-block:: bash
-
-   python osmo/submit_arena_experiment.py \
-     --experiment_cfg isaaclab_arena_environments/robolab/experiment_configs/robolab_20_tasks_pi0_and_cosmos.yaml \
-     osmo.workflow_name=alex_arena_20tasks_pi_cosmos_robolab_100ep \
-     --dry_run
+   * - ``experiment_runner.image``
+     - ``nvcr.io/nvstaging/isaac-amr/isaaclab_arena:latest``
+     - Image of every Run and of the task that collects the results.
+   * - ``policy_servers.<policy>.image``
+     - One image per policy, listed by ``--list_overrides``
+     - Image of the policy servers of that policy, for example ``policy_servers.pi0_remote.image``.

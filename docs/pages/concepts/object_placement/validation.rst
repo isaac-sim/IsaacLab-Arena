@@ -163,6 +163,18 @@ such as ``PickAndPlaceTask`` stamp automatically. With no such relation, the
 check passes trivially. Grasp offset and IK tolerances are configurable; see
 :doc:`../environment/environment_definition`.
 
+.. note::
+
+   cuRobo launches its IK kernels on ``cuda:0`` whatever the ``--device``. With
+   ``--device cuda:N`` (N > 0), the check runs on GPU 0 and, depending on the
+   machine, can crash with CUDA illegal-memory-access or cuBLAS errors. To run
+   on another GPU, select it with ``CUDA_VISIBLE_DEVICES`` and keep
+   ``--device cuda:0``:
+
+   .. code-block:: bash
+
+      CUDA_VISIBLE_DEVICES=2 python isaaclab_arena/evaluation/policy_runner.py --device cuda:0 ...
+
 .. figure:: ../../../images/reachability_rerun_viz.gif
    :width: 100%
    :alt: Rerun view of IK reachability with green and red robot collision
@@ -302,9 +314,9 @@ limits.
    * - Failure
      - Action
    * - Unknown registry entry or unavailable asset
-     - Import the external package's registration modules before loading its
-       environment. Check the registry name, asset path and asset access from
-       the runtime that runs the recorder.
+     - Install the external package as an :ref:`Arena plugin <arena-plugins>`
+       in the runtime that runs the recorder. Check the registry name, asset path
+       and asset access from that runtime.
    * - Support can move during settling
      - Use static or kinematic collision geometry. ``IsAnchor`` fixes a support
        during placement only; a support placed through relations must be a

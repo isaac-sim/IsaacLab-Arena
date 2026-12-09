@@ -174,12 +174,42 @@ The CLI override root depends on the execution path:
            --dry_run \
            experiment_cfg.shared.rollout_limit.num_steps=100
 
-      If Hydra suggests ``+shared.<path>=<value>``, do not add ``+``. Use
-      ``experiment_cfg.shared.<path>=<value>`` instead.
+Both commands set the same ``shared.rollout_limit.num_steps`` field. A value written inside an
+individual Run still takes priority over the shared override.
 
-Both commands override the same ``shared.rollout_limit.num_steps`` field declared in the
-Experiment Definition. A value written inside an individual Run still takes priority over the
-shared override.
+.. _experiment-without-file:
+
+Run an Experiment without a file
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Overrides change the Experiment the same way editing its YAML file would. Without
+``--experiment_config``, they start from an empty Experiment. OSMO submission always needs a file.
+This command runs one Run named ``quick``:
+
+.. code-block:: bash
+
+   python isaaclab_arena/evaluation/experiment_runner.py \
+     runs.quick.environment.type=kitchen_pick_and_place \
+     runs.quick.environment.object=mustard_bottle \
+     runs.quick.policy.type=zero_action \
+     runs.quick.rollout_limit.num_steps=50
+
+The Experiment is named ``<timestamp>_experiment``, for example
+``2026-11-27_14-42-54_experiment``, unless you pass ``name=<name>``.
+
+Override rules
+~~~~~~~~~~~~~~
+
+* ``path=value`` sets a value and ``~path`` removes one, for example ``~runs.<name>`` drops a Run.
+  ``+path=value`` and ``++path=value`` mean the same as ``path=value``.
+* These Hydra forms are rejected: sweeps such as ``path=1,2``, ``~path=value``,
+  ``path@package=value``, and ``extend_list(...)``. Write a list as ``path=[1,2]``.
+* With a file, an override can set ``name``, ``kpi_exporters``, and any path below ``shared`` or
+  below a Run the file declares. It cannot add a Run, and a misspelled Run name fails with the list
+  of Runs in the file.
+* A mapping value replaces the whole mapping. Use it to switch a Run to another type, for example
+  ``'runs.x.policy={type:replay,replay_file_path:demo.hdf5}'``. Quote it, because the shell expands
+  braces.
 
 For remote policies, configure the policy client inside its Run like any other policy. Start the
 policy server separately for local execution. OSMO can co-schedule a server for supported policy
@@ -190,16 +220,11 @@ example.
 For OSMO setup and submission options, see :doc:`Multi-node Evaluation
 <../example_workflows/multi_node_evaluation/multi_node_evaluation>`.
 
-
 Reuse values with ``shared``
 ----------------------------
 
 ``shared`` removes repetition. Arena applies these values to every Run, then places each Run's
 own values on top. A Run only needs to declare what is different.
-
-A Run that declares ``rollout_limit`` replaces the shared one as a whole, so a Run can switch from a shared ``num_steps`` to ``num_episodes`` or
-``num_episodes_per_rebuild`` without clearing the shared field. A ``runs.<name>.rollout_limit.*``
-CLI override is applied after this step, so it is still merged with the Run's limit.
 
 Values are applied in this order, from lowest to highest priority:
 
@@ -221,9 +246,6 @@ Values are applied in this order, from lowest to highest priority:
    * A Run name starts with a letter or underscore. It can then contain letters, numbers,
      underscores, or hyphens.
    * Each ``kpi_exporters`` name must be a registered KPI exporter and appear once.
-   * An override can change a field on a Run declared in the YAML, but it cannot add another Run.
-   * A shared override must point to a field already present below ``shared`` in the Experiment
-     YAML. The Hydra operators ``+``, ``++``, and ``~`` are not supported for shared values.
 
 
 Choosing a runner
@@ -234,7 +256,8 @@ Choosing a runner
    Use the **Experiment Runner** for policy evaluations defined in YAML. Use the **Environment
    Runner** (``isaaclab_arena/scripts/environment_runner.py``) to inspect and physically manipulate
    an environment without a policy. The **Policy Runner** is currently needed only for policy
-   evaluation of an external environment loaded with ``--external_environment_class_path``.
+   evaluation of an external environment loaded with ``--external_environment_class_path``. An
+   environment that an :ref:`Arena plugin <arena-plugins>` registers runs in the Experiment Runner.
 
 
 Related concepts

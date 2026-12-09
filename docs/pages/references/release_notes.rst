@@ -123,6 +123,13 @@ Details below:
 **Limitations**
 
 - Installation from a published Python package is not yet supported; use the native ``uv`` source workflow or Docker.
+- With ``--device cuda:N`` (N > 0), the cuRobo ``ik_reachable`` placement check runs on GPU 0 and
+  can crash with CUDA errors. Select the GPU with ``CUDA_VISIBLE_DEVICES`` and keep
+  ``--device cuda:0``; see :ref:`ik-reachable-check`.
+- If Isaac Lab's ``replay_demos.py`` crashes on the first step with ``--validate_states``,
+  rerun the same command without that flag. Replay opens the recorded dataset read-only,
+  so you can reuse it. Use ``--validate_success_rate`` to report how many replayed
+  demonstrations meet the task's success condition.
 
 
 v0.3.1

@@ -249,6 +249,19 @@ class ArenaEnvBuilder:
         variations: dict[str, list[VariationBase]] = self.get_all_variations()
         return variations_printing.get_variations_catalogue_as_string(variations, hydra_overrides=self.hydra_overrides)
 
+    def get_variations_with_overrides(self) -> dict[str, list[VariationBase]]:
+        """Apply this builder's Hydra overrides and return its scene and embodiment variations.
+
+        Updates variation configs and samplers without sampling or applying their effects to assets.
+
+        Returns:
+            Variations grouped by asset name, with the configured overrides applied.
+        """
+        variations = self.get_all_variations()
+        if self.hydra_overrides:
+            variations_hydra.apply_overrides(variations, self.hydra_overrides)
+        return variations
+
     def _build_variation_events_cfg(self) -> Any | None:
         """Build a configclass with one EventTermCfg per enabled run-time variation.
 
@@ -359,9 +372,7 @@ class ArenaEnvBuilder:
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
         # Apply Hydra variation overrides. Needs to happen before build-time variations are applied.
-        variations = self.get_all_variations()
-        if self.hydra_overrides:
-            variations_hydra.apply_overrides(variations, self.hydra_overrides)
+        variations = self.get_variations_with_overrides()
 
         variation_replay_scheduler = None
         if self.cfg.recorded_variation_samples_path is not None:

@@ -8,10 +8,12 @@
 #   ./run_openpi_server.sh -v pi0                       # run the pi0 variant
 #   ./run_openpi_server.sh -m 0.75                      # reserve 75% of the GPU memory (default 0.5)
 #   ./run_openpi_server.sh -m 12GB                      # reserve 12 GiB of the GPU memory
+#   ./run_openpi_server.sh -b 2,8,20                    # run the model at batch shapes 2, 8 and 20 (3 compiled shapes)
 #   ./run_openpi_server.sh -h                           # help
 #
 # The pinned commit lives in the OPENPI_COMMIT file next to this script. To bump
-# it, edit that file. The same commit is also installed into the arena base
+# it, edit that file and re-check _infer_group in server/serve_batched_policy.py against openpi's
+# Policy.infer, which it copies. The same commit is also installed into the arena base
 # image (see docker/Dockerfile.isaaclab_arena) so the in-container client stays
 # wire-compatible with the server image built here.
 set -euo pipefail
@@ -24,6 +26,7 @@ VARIANT="pi05"
 PORT="8000"
 FORCE_REBUILD=false
 GPU_MEMORY="0.5"
+BATCH_SIZES=""
 SERVER_DIR="$(cd "${SCRIPT_DIR}/../server" && pwd)"
 
 print_help() {
@@ -40,16 +43,21 @@ Options:
   -m <memory>     GPU memory JAX reserves for the model: a fraction of the GPU such as 0.75, or a size
                   such as 12GB or 6000MB (read as GiB and MiB). Defaults to 0.5. The rest stays free for
                   a simulation on the same GPU.
+  -b <sizes>      Comma-separated batch shapes the model runs at, e.g. 2,8,20 (default: serve_batched_policy.py's
+                  --batch-sizes default, shape 1). A batched request is split into groups of the
+                  largest shape and the rest padded to the smallest shape that holds it. The server compiles
+                  every shape before it listens, minutes per shape, and bigger shapes need more GPU memory.
   -h              Show this help and exit.
 EOF
 }
 
-while getopts ":rp:v:m:h" opt; do
+while getopts ":rp:v:m:b:h" opt; do
     case "$opt" in
         r) FORCE_REBUILD=true ;;
         p) PORT="$OPTARG" ;;
         v) VARIANT="$OPTARG" ;;
         m) GPU_MEMORY="$OPTARG" ;;
+        b) BATCH_SIZES="$OPTARG" ;;
         h) print_help; exit 0 ;;
         \?) echo "unknown option: -$OPTARG" >&2; print_help; exit 1 ;;
         :) echo "option -$OPTARG requires an argument" >&2; exit 1 ;;
@@ -96,7 +104,11 @@ else
     echo "Image ${IMAGE_NAME}:${IMAGE_TAG} already exists. Not rebuilding (use -r to force)."
 fi
 
-echo "Running ${IMAGE_NAME}:${IMAGE_TAG} (variant: ${VARIANT}, port: ${PORT}, GPU memory: ${GPU_MEMORY} -> fraction ${MEM_FRACTION})"
+SERVE_COMMAND=(uv run python arena_server/serve_batched_policy.py)
+if [ -n "$BATCH_SIZES" ]; then
+    SERVE_COMMAND+=(--batch-sizes ${BATCH_SIZES//,/ })
+fi
+echo "Running ${IMAGE_NAME}:${IMAGE_TAG} (variant: ${VARIANT}, port: ${PORT}, batch sizes: ${BATCH_SIZES:-server default}, GPU memory: ${GPU_MEMORY} -> fraction ${MEM_FRACTION})"
 
 mkdir -p "$OPENPI_CACHE_DIR"
 SERVER_RAN=true
@@ -105,7 +117,8 @@ docker run --rm -it --gpus all --network=host \
     -e OPENPI_DATA_HOME=/cache/openpi \
     -e XLA_PYTHON_CLIENT_MEM_FRACTION="${MEM_FRACTION}" \
     -v "${OPENPI_CACHE_DIR}:/cache/openpi" \
+    -v "${SERVER_DIR}:/app/arena_server:ro" \
     "${IMAGE_NAME}:${IMAGE_TAG}" \
-    uv run scripts/serve_policy.py --port="${PORT}" policy:checkpoint \
+    "${SERVE_COMMAND[@]}" --port="${PORT}" policy:checkpoint \
         --policy.config="${POLICY_CONFIG}" \
         --policy.dir="${POLICY_DIR}"

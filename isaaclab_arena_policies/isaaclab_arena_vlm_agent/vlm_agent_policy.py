@@ -30,6 +30,7 @@ from isaaclab_arena.inference.backend import (
     InferenceUsage,
     build_strict_schema,
 )
+from isaaclab_arena.policy.idle_envs import idle_env_ids
 from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
 from isaaclab_arena.utils.timer import Timer
 from isaaclab_arena_vlm_agent.action_adapter import AgentActionAdapter, ChunkActionAdapter, GoalActionAdapter
@@ -234,8 +235,6 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         self._request_executor = ThreadPoolExecutor(
             max_workers=config.max_concurrent_requests, thread_name_prefix="vlm_inference"
         )
-        self._last_actions: dict[int, torch.Tensor] = {}
-        """Last action returned for each environment."""
 
     def get_inference_usage(self) -> InferenceUsage:
         """Return the endpoint, model, and the VLM requests and tokens since the policy was created."""
@@ -248,14 +247,6 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         self._request_executor.shutdown(wait=False, cancel_futures=True)
         self._inference_backend.client.close()
 
-    def reset(self, env_ids: torch.Tensor | None = None) -> None:
-        """Discard the last actions of selected environments, or all environments."""
-        if env_ids is None:
-            self._last_actions.clear()
-        else:
-            for env_id in env_ids.reshape(-1).tolist():
-                self._last_actions.pop(env_id, None)
-
     def get_action(self, env: gym.Env, observation: dict[str, Any]) -> torch.Tensor:
         """Return a batch of native actions using the policy execution strategy.
 
@@ -263,8 +254,8 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         max_concurrent_requests at a time; the step returns once every request is validated.
         A step that waits on the VLM records its wait under the "vlm_inference" timer.
         An environment without an active episode, whose rollout used up its episode budget, sends no
-        request and holds its last action until the rollout ends. Holding keeps the robot still only
-        when the adapter's actions are absolute targets.
+        request until the rollout ends; the env holds its robot and discards its actions, so its row
+        repeats the last action the env processed.
 
         Args:
             env: Arena environment, optionally gym-wrapped.
@@ -277,12 +268,10 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         assert self.action_adapter.is_robot_action_space_supported(
             env
         ), "Robot action space is unsupported by this adapter"
-        # An environment is inactive once its episode ended without a replacement; one that never acted still needs an action.
-        active_episode_mask = env.unwrapped.active_episode_mask.tolist()
-        inactive_env_ids = set()
-        for env_id in range(env.unwrapped.num_envs):
-            if not active_episode_mask[env_id] and env_id in self._last_actions:
-                inactive_env_ids.add(env_id)
+        # An environment is idle once its episode ended without a replacement, or if it never got one.
+        # The env holds its robot and discards its actions, so it sends no request.
+        inactive_env_ids = set(idle_env_ids(env))
+        last_actions = env.unwrapped.action_manager.action if inactive_env_ids else None
 
         # Build a request for every active environment whose current prediction is used up or finished.
         contents = {}
@@ -304,16 +293,14 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         actions = []
         for env_id in range(env.unwrapped.num_envs):
             if env_id in inactive_env_ids:
-                actions.append(self._last_actions[env_id])
+                actions.append(last_actions[env_id].to(device=env.unwrapped.device))
                 continue
             command = self._get_next_command(env, env_id)
             action = self.action_adapter.command_to_action(env, command)
             assert (
                 action.ndim == 1 and action.numel() > 0 and torch.isfinite(action).all()
             ), "Expected a finite action vector"
-            action = action.to(device=env.unwrapped.device)
-            self._last_actions[env_id] = action
-            actions.append(action)
+            actions.append(action.to(device=env.unwrapped.device))
         return torch.stack(actions)
 
     def _update_prediction_state(self, env: gym.Env, env_id: int) -> None:

@@ -92,8 +92,16 @@ def _sanitize_cam_key(camera_name: str) -> str:
 
 
 def _get_rgb_camera_observation_names(env: gym.Env) -> set[str]:
-    """Return camera observation term names configured with the RGB data type."""
-    camera_obs_cfg = getattr(env.unwrapped.cfg.observations, CAMERA_OBS_GROUP_KEY)
+    """Return camera observation term names configured with the RGB data type.
+
+    The env must have a ``camera_obs`` observation group, which exists only when its embodiment spawns cameras.
+    """
+    camera_obs_cfg = getattr(env.unwrapped.cfg.observations, CAMERA_OBS_GROUP_KEY, None)
+    assert camera_obs_cfg is not None, (
+        f"Camera video needs the env's '{CAMERA_OBS_GROUP_KEY}' observations, but the env has none, so its"
+        " embodiment spawned no cameras. Enable the environment's cameras (environment.enable_cameras: true in an"
+        " Experiment Run, or --enable_cameras), use an embodiment with cameras, or turn off camera video."
+    )
     return {
         field.name
         for field in fields(camera_obs_cfg)
@@ -213,6 +221,7 @@ class CameraObsVideoRecorder(gym.Wrapper):
     def close(self) -> None:
         # Partial episodes (cut off by num_steps before completion) are discarded: the
         # encoder is shut down and the incomplete file it was writing is removed.
+        dropped_partial_video = False
         for env_writers in self.writers.values():
             for env_idx, episode_writer in enumerate(env_writers):
                 if episode_writer is None:
@@ -221,4 +230,7 @@ class CameraObsVideoRecorder(gym.Wrapper):
                 if os.path.exists(episode_writer.path):
                     os.remove(episode_writer.path)
                 env_writers[env_idx] = None
+                dropped_partial_video = True
+        if dropped_partial_video:
+            print("[WARNING] Run ended mid-episode. No camera video was saved for unfinished episodes.")
         self.env.close()
