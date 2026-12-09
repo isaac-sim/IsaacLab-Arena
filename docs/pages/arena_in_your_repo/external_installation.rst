@@ -60,8 +60,8 @@ Add Arena as a submodule, at the Arena version that matches these docs:
 
 :isaaclab_arena_git_submodule_add_code_block:
 
-Anyone who clones your repository gets an empty ``submodules/IsaacLab-Arena`` folder. To fill it,
-they run:
+Anyone who clones your repository gets an empty ``submodules/IsaacLab-Arena`` folder. To check it
+out, they run:
 
 .. code-block:: bash
 
@@ -69,9 +69,9 @@ they run:
 
 With Docker, leave out ``--recursive``. Arena's own submodules, ``submodules/IsaacLab`` and
 ``submodules/Isaac-GR00T``, can stay empty, because the Docker image below already has Isaac Lab.
-Without Docker, also fill ``submodules/IsaacLab``, as :ref:`external-native-install` shows.
+Without Docker, also check out ``submodules/IsaacLab``, as :ref:`external-native-install` shows.
 
-Only the GR00T policy client installs from ``submodules/Isaac-GR00T``. To use it, fill that
+Only the GR00T policy client installs from ``submodules/Isaac-GR00T``. To use it, check out that
 submodule. Arena's ``.gitmodules`` gives it an SSH URL, so this needs a GitHub SSH key:
 
 .. code-block:: bash
@@ -83,7 +83,7 @@ Then add ``--group gr00t-client`` to ``install_arena.sh`` in the Dockerfile belo
 
 Arena keeps its docs images and test data in Git LFS, several hundred megabytes that Arena does not
 need to run. To skip downloading them, put ``GIT_LFS_SKIP_SMUDGE=1`` in front of the command that
-adds or fills ``submodules/IsaacLab-Arena``. Git then checks out small placeholder files instead.
+adds or checks out ``submodules/IsaacLab-Arena``. Git then checks out small placeholder files instead.
 
 
 Dockerfile
