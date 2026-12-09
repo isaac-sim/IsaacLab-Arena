@@ -117,20 +117,20 @@ def test_builder_configuration_rejects_unknown_camera_resolution_modes(camera_re
         ArenaEnvBuilderCfg(camera_resolution_mode=camera_resolution_mode)
 
 
-@pytest.mark.parametrize("camera_renderer", ["isaac_rtx", "newton_warp"])
+@pytest.mark.parametrize("camera_renderer", ["newton_warp"])
 def test_builder_configuration_accepts_camera_renderer_strings(camera_renderer):
     """Convert plain value strings into the CameraRenderer enum, as done for the physics backend."""
     assert ArenaEnvBuilderCfg(camera_renderer=camera_renderer).camera_renderer is CameraRenderer(camera_renderer)
 
 
-def test_builder_configuration_defaults_to_isaac_rtx_cameras():
-    """Keep rendering the cameras with Isaac RTX unless a Run opts into Newton Warp."""
-    assert ArenaEnvBuilderCfg().camera_renderer is CameraRenderer.ISAAC_RTX
+def test_builder_configuration_defaults_to_newton_warp_cameras():
+    """Render the cameras with Newton Warp, the only camera renderer since Isaac Lab removed Isaac RTX."""
+    assert ArenaEnvBuilderCfg().camera_renderer is CameraRenderer.NEWTON_WARP
 
 
-@pytest.mark.parametrize("camera_renderer", ["", "rtx", "warp", "NEWTON_WARP"])
+@pytest.mark.parametrize("camera_renderer", ["", "rtx", "warp", "NEWTON_WARP", "isaac_rtx"])
 def test_builder_configuration_rejects_unknown_camera_renderers(camera_renderer):
-    """Reject anything other than the two CameraRenderer values."""
+    """Reject anything other than a CameraRenderer value, including Isaac RTX, which Isaac Lab removed."""
     with pytest.raises(ValueError):
         ArenaEnvBuilderCfg(camera_renderer=camera_renderer)
 
@@ -223,22 +223,14 @@ def _test_builder_applies_camera_renderer(simulation_app):
             embodiment=SimpleNamespace(camera_config=FakeCameraRig()), default_physics_backend=default_physics_backend
         )
 
-    # Isaac RTX, the default, renders with either physics backend.
+    # Newton Warp, the default, renders with either physics backend.
     for physics_backend in PhysicsBackend:
         environment = arena_environment(physics_backend)
         ArenaEnvBuilder(environment, ArenaEnvBuilderCfg())._apply_camera_renderer()
-        assert environment.embodiment.camera_config.renderers == [CameraRenderer.ISAAC_RTX]
-
-    newton_warp_cfg = ArenaEnvBuilderCfg(camera_renderer="newton_warp")
-    newton_environment = arena_environment(PhysicsBackend.NEWTON)
-    ArenaEnvBuilder(newton_environment, newton_warp_cfg)._apply_camera_renderer()
-    assert newton_environment.embodiment.camera_config.renderers == [CameraRenderer.NEWTON_WARP]
-
-    with pytest.raises(AssertionError, match="requires the Newton physics backend"):
-        ArenaEnvBuilder(arena_environment(PhysicsBackend.PHYSX), newton_warp_cfg)._apply_camera_renderer()
+        assert environment.embodiment.camera_config.renderers == [CameraRenderer.NEWTON_WARP]
     return True
 
 
 def test_builder_applies_camera_renderer():
-    """Pass the selected renderer to the embodiment camera rig, and reject Newton Warp without Newton physics."""
+    """Pass the selected renderer to the embodiment camera rig, with either physics backend."""
     assert run_function_with_persistent_simulation_app(_test_builder_applies_camera_renderer)
