@@ -285,7 +285,7 @@ class EmbodimentBase(PlaceableAsset):
 
         for camera_name in camera_rig.camera_names():
             self.add_variation(CameraExtrinsicsVariation(camera_name=camera_name))
-            self.add_variation(CameraIntrinsicsVariation(camera_name=camera_name, camera_rig=camera_rig))
+            self.add_variation(CameraIntrinsicsVariation(camera_name=camera_name))
 
     def _update_scene_cfg_with_robot_initial_pose(self, scene_config: Any, pose: Pose) -> Any:
         assert scene_config is not None, "scene_config must be populated before setting the root pose"
