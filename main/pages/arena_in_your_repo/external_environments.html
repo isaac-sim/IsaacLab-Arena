@@ -586,7 +586,8 @@ and builds the environment in <code class="docutils literal notranslate"><span c
 </ul>
 <p>The example <code class="docutils literal notranslate"><span class="pre">isaaclab_arena_examples/external_environments/franka_table_environment.py</span></code> places one object on a
 table. Copy it into your package, for example as
-<code class="docutils literal notranslate"><span class="pre">my_package/isaaclab_arena_environments/franka_table_environment.py</span></code>. Here are its config and factory:</p>
+<code class="docutils literal notranslate"><span class="pre">src/my_package/franka_table_environment.py</span></code> in the
+<a class="reference internal" href="external_installation.html"><span class="doc">repository layout</span></a>. Here are its config and factory:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ExternalFrankaTableEnvironmentCfg</span><span class="p">(</span><span class="n">ArenaEnvironmentCfg</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Configure the external Franka table environment.&quot;&quot;&quot;</span>
@@ -655,14 +656,14 @@ its config fields as flags. For example, with a zero-action policy:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_steps<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.franka_table_environment.ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>franka_table<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
 </pre></div>
 </div>
 <p>The class path is the module path and the class name, joined by a dot as in a Python import. For the
-class <code class="docutils literal notranslate"><span class="pre">ExternalFrankaTableEnvironment</span></code> in <code class="docutils literal notranslate"><span class="pre">my_package/isaaclab_arena_environments/franka_table_environment.py</span></code>, it
-is <code class="docutils literal notranslate"><span class="pre">my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment</span></code>. Python must be
+class <code class="docutils literal notranslate"><span class="pre">ExternalFrankaTableEnvironment</span></code> in <code class="docutils literal notranslate"><span class="pre">src/my_package/franka_table_environment.py</span></code>, it
+is <code class="docutils literal notranslate"><span class="pre">my_package.franka_table_environment.ExternalFrankaTableEnvironment</span></code>. Python must be
 able to import the module, for example because your package is installed or on <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">&#64;register_environment</span></code> registers the factory under its <code class="docutils literal notranslate"><span class="pre">name</span></code> when the module is imported. If you
 install your package as an <a class="reference internal" href="external_tasks_and_embodiments.html#arena-plugins"><span class="std std-ref">Arena plugin</span></a>, every runner and Experiment finds

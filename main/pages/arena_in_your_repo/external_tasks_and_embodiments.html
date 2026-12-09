@@ -685,9 +685,10 @@ that builds up during the episode.</p></li>
 <span id="arena-plugins"></span><h2>Registering Your Package as an Arena Plugin<a class="headerlink" href="#registering-your-package-as-an-arena-plugin" title="Link to this heading">#</a></h2>
 <p>To make your custom components available to every Arena runner and tool, declare the modules that
 register them as entry points in the <code class="docutils literal notranslate"><span class="pre">isaaclab_arena.plugins</span></code> group of your package’s
-<code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>:</p>
+<code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>. This is the entry-point table from the
+<a class="reference internal" href="external_installation.html#external-package-pyproject"><span class="std std-ref">complete pyproject.toml</span></a>:</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[project.entry-points.</span><span class="s2">&quot;isaaclab_arena.plugins&quot;</span><span class="k">]</span>
-<span class="n">my_package_franka_table</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_package.isaaclab_arena_environments.franka_table_environment&quot;</span>
+<span class="n">my_package_franka_table</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_package.franka_table_environment&quot;</span>
 </pre></div>
 </div>
 <p>Declare the entry points before you install the package with <code class="docutils literal notranslate"><span class="pre">install_package.sh</span></code>, as shown in
@@ -792,10 +793,12 @@ task. It has no episode recorder terms, because they have no YAML form:</p>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">cli_override_specs</span></code> declares an <code class="docutils literal notranslate"><span class="pre">object</span></code> value that replaces the object’s <code class="docutils literal notranslate"><span class="pre">registry_name</span></code>,
-like the <code class="docutils literal notranslate"><span class="pre">object</span></code> field of the Python config. An Experiment selects the YAML by its path, relative
-to the working directory. For a copy at <code class="docutils literal notranslate"><span class="pre">my_package/franka_table.yaml</span></code>:</p>
+like the <code class="docutils literal notranslate"><span class="pre">object</span></code> field of the Python config. To run the YAML, copy it to
+<code class="docutils literal notranslate"><span class="pre">src/my_package/franka_table.yaml</span></code>. Then <a class="reference internal" href="external_installation.html#external-rebuild-image"><span class="std std-ref">rebuild the image</span></a>. An
+Experiment selects the YAML by its path. Give the full path in the image, because a relative path
+starts from the working directory, <code class="docutils literal notranslate"><span class="pre">/opt/arena</span></code>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>runs.franka_table_yaml.environment.type<span class="o">=</span>my_package/franka_table.yaml<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table_yaml.environment.type<span class="o">=</span>/workspace/my_project/src/my_package/franka_table.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.franka_table_yaml.environment.object<span class="o">=</span>tomato_soup_can<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.franka_table_yaml.policy.type<span class="o">=</span>zero_action<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.franka_table_yaml.rollout_limit.num_steps<span class="o">=</span><span class="m">50</span>
