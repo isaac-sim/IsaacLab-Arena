@@ -11,7 +11,8 @@ changing Arena. Like a built-in environment, it has two classes:
 
 The example ``isaaclab_arena_examples/external_environments/franka_table_environment.py`` places one object on a
 table. Copy it into your package, for example as
-``my_package/isaaclab_arena_environments/franka_table_environment.py``. Here are its config and factory:
+``src/my_package/franka_table_environment.py`` in the
+:doc:`repository layout <external_installation>`. Here are its config and factory:
 
 .. literalinclude:: ../../../isaaclab_arena_examples/external_environments/franka_table_environment.py
    :language: python
@@ -29,13 +30,13 @@ its config fields as flags. For example, with a zero-action policy:
    python isaaclab_arena/evaluation/policy_runner.py \
      --policy_type zero_action \
      --num_steps 50 \
-     --external_environment_class_path my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment \
+     --external_environment_class_path my_package.franka_table_environment.ExternalFrankaTableEnvironment \
      franka_table \
      --object tomato_soup_can
 
 The class path is the module path and the class name, joined by a dot as in a Python import. For the
-class ``ExternalFrankaTableEnvironment`` in ``my_package/isaaclab_arena_environments/franka_table_environment.py``, it
-is ``my_package.isaaclab_arena_environments.franka_table_environment.ExternalFrankaTableEnvironment``. Python must be
+class ``ExternalFrankaTableEnvironment`` in ``src/my_package/franka_table_environment.py``, it
+is ``my_package.franka_table_environment.ExternalFrankaTableEnvironment``. Python must be
 able to import the module, for example because your package is installed or on ``PYTHONPATH``.
 
 ``@register_environment`` registers the factory under its ``name`` when the module is imported. If you
