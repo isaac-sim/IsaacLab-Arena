@@ -58,11 +58,16 @@ if TYPE_CHECKING:
     import trimesh
 
 _DROID_ROBOT_PRIM = RobotPrimSpec(
-    robot_usd_path=f"{ARENA_NUCLEUS_DIR}/Arena/assets/robot_library/droid/franka_robotiq_2f_85_flattened.usd",
+    robot_usd_path=f"{ARENA_NUCLEUS_DIR}/Arena/assets/robot_library/droid/franka_robotiq_2f_85_flattened_v2.usd",
     root_prim_path="/panda",
     robot_base_prim_name="panda_link0",
     stand_prim_name="stand_instanceable",
 )
+"""DROID robot USD and prim layout for the on-stand compose.
+
+The Robotiq 2F-85 gripper in this USD authors its collision schemas on its meshes rather than on Xform groups, so
+Newton creates the gripper's shapes and PhysX applies the masses authored on the gripper meshes.
+"""
 _DROID_STAND_PRIM = StandPrimSpec(
     stand_usd_path=f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/robots/franka_stand_grey.usda",
     ref_prim_path="/World/franka_table",
@@ -148,7 +153,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             _DROID_STAND_PRIM,
             stand_height_m=stand_height_m,
             stand_footprint_xy_m=self.stand_footprint_xy_m,
-            output_basename="droid_franka_robotiq_on_stand",
+            output_basename="droid_franka_robotiq_v2_on_stand",
         )
         self.action_config = None
         self.camera_config = DroidCameraCfg()
@@ -641,8 +646,6 @@ def spawn_newton_droid(
     from isaaclab_newton.sim.schemas import MujocoCollisionCfg, MujocoRigidBodyPropertiesCfg
     from pxr import Sdf, Usd, UsdGeom, UsdPhysics
 
-    from isaaclab_arena.utils.usd.helpers import move_collision_schemas_to_meshes
-
     prim = spawn_from_usd.__wrapped__(
         prim_path,
         spawner_cfg,
@@ -650,7 +653,6 @@ def spawn_newton_droid(
         orientation=orientation,
         **kwargs,
     )
-    move_collision_schemas_to_meshes(prim)
     schemas.modify_rigid_body_properties(
         prim_path,
         MujocoRigidBodyPropertiesCfg(gravcomp=1.0),
