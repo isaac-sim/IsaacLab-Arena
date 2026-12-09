@@ -85,13 +85,13 @@ class NewtonArenaMJWarpSolver(MJWarpSolver):
         super().step(state_in, state_out, control, contacts, dt, observables=observables)
         self._buffer_monitor.record_solver_status()
 
-    def check_step(self, captured: bool, debug: bool) -> None:
-        """Abort on recorded buffer failures after each physics step, outside CUDA graph capture.
+    def check_step(self, debug: bool) -> None:
+        """Abort on recorded buffer failures after each physics step. Isaac Lab calls this outside CUDA graph capture.
 
         The monitor synchronizes a small status array to the host and asserts with capacity
         guidance if any monitored substep overflowed.
         """
-        super().check_step(captured, debug)
+        super().check_step(debug)
         assert self._buffer_monitor is not None, "Newton buffer monitor is not initialized"
         self._buffer_monitor.check()
 
