@@ -505,8 +505,12 @@ def _test_droid_newton_prim_physics(simulation_app) -> bool:
             assert prim.GetAttribute("mjc:condim").Get() == 4
             assert prim.GetAttribute("mjc:priority").Get() == 2
     assert len(pads) == 2
-    # Use a real collider after DROID's Newton setup has moved schemas to meshes.
-    collider = next(prim for prim in Usd.PrimRange(root) if prim.HasAPI(UsdPhysics.CollisionAPI))
+    # Newton builds no shape for a collider that is not geometry, so the robot USD must author collision on meshes.
+    colliders = [prim for prim in Usd.PrimRange(root) if prim.HasAPI(UsdPhysics.CollisionAPI)]
+    non_geometry_colliders = [str(prim.GetPath()) for prim in colliders if not prim.IsA(UsdGeom.Gprim)]
+    assert colliders, "DROID has no colliders"
+    assert not non_geometry_colliders, f"Colliders that are not geometry: {non_geometry_colliders}"
+    collider = colliders[0]
     collider_path = str(collider.GetPath().MakeRelativePath(root.GetPath()))
     robot.spawn_cfg_addon = {
         "robot": {
