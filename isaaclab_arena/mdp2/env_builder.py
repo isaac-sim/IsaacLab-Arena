@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.mdp2.episode_results import MDP2EpisodeResults
+    from isaaclab_arena.mdp2.progress import ProgressCriteria
     from isaaclab_arena.mdp2.variations import MDP2Variation
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample, PlacementSampler
     from isaaclab_arena.scene.scene import Scene
@@ -59,6 +60,12 @@ class MDP2TaskRecording:
 
     replay_rows: tuple[str, ...]
     """Record columns that hold the row of the replayed source record that each episode took."""
+
+    criteria: tuple[ProgressCriteria, ...]
+    """The task's completion criteria, when its MDP2 task config mirrors them and records their progress, or none."""
+
+    tracked_events: dict[str, mdp2.TaskCfg]
+    """The task's tracked events, by name, whose occurrences the episode events record."""
 
 
 def build_mdp2_env_cfg(
@@ -96,6 +103,8 @@ def build_mdp2_env_cfg(
         task=task_cfg,
         decimation=ARENA_DECIMATION,
         seed=seed,
+        # The episode results list when each tracked event occurred.
+        record_episode_events=bool(recording.tracked_events),
     )
     _assert_cameras_can_be_captured(env_cfg.scene)
     # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance.
@@ -119,7 +128,8 @@ def build_mdp2_task_cfg(
     variation_setup: MDP2VariationSetup,
     seed: int | None,
 ) -> tuple[mdp2.TaskCfg, MDP2TaskRecording]:
-    """Build the MDP2 task config by merging the parts of the embodiment, task, relation placement, and variations.
+    """Build the MDP2 task config by merging the parts of the embodiment, task, task progress, relation placement, and
+    variations, in this order.
 
     Args:
         embodiment: The embodiment, configured for the build.
@@ -140,6 +150,11 @@ def build_mdp2_task_cfg(
     # Without the task's terminations and time limit, episodes would never end.
     assert task_part is not None, f"The task '{type(task).__name__}' has no MDP2 version"
     parts = [embodiment_part, task_part]
+    # A task whose MDP2 config mirrors its completion criteria also records their progress.
+    criteria = _get_mirrored_progress_criteria(task, task_part)
+    if criteria:
+        parts.append(build_progress_task_cfg(task_part, criteria))
+    tracked_events = task.get_mdp2_tracked_events()
     layouts = None
     replay_rows = []
     if placement_sampler is not None:
@@ -155,7 +170,11 @@ def build_mdp2_task_cfg(
         if mdp2_variation.replay_row is not None:
             replay_rows.append(mdp2_variation.replay_row)
     recording = MDP2TaskRecording(
-        runtime_variations=runtime_variations, layouts=layouts, replay_rows=tuple(replay_rows)
+        runtime_variations=runtime_variations,
+        layouts=layouts,
+        replay_rows=tuple(replay_rows),
+        criteria=criteria,
+        tracked_events=tracked_events,
     )
     return mdp2.compose(*parts), recording
 
@@ -173,6 +192,21 @@ def build_embodiment_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
     return mdp2.TaskCfg(
         actions=actions, observations=embodiment.get_mdp2_observations(), events=embodiment.get_mdp2_events()
     )
+
+
+def build_progress_task_cfg(task_part: mdp2.TaskCfg, criteria: tuple[ProgressCriteria, ...]) -> mdp2.TaskCfg:
+    """Build the partial MDP2 task config that records how many consecutive steps the milestone of each
+    ``TrueForConsecutiveStepsCfg`` predicate of the task's completion criteria held.
+
+    Args:
+        task_part: The task's partial MDP2 task config, whose milestones mirror the criteria's predicates.
+        criteria: The task's completion criteria.
+    """
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.mdp2.progress import streak_quantities
+
+    return mdp2.TaskCfg(quantities=streak_quantities(task_part, criteria))
 
 
 def build_placement_task_cfg(
@@ -226,16 +260,21 @@ def set_up_mdp2_variations(builder: ArenaEnvBuilder) -> MDP2VariationSetup:
 
 
 def build_mdp2_episode_results(
-    builder: ArenaEnvBuilder, recording: MDP2TaskRecording, variation_setup: MDP2VariationSetup
+    builder: ArenaEnvBuilder,
+    env_cfg: MDP2RLEnvCfg,
+    recording: MDP2TaskRecording,
+    variation_setup: MDP2VariationSetup,
 ) -> MDP2EpisodeResults:
     """Return the episode results of an MDP2 environment, which turn its episode records into Arena's episode results.
 
     Args:
         builder: The builder whose Arena environment and options were built.
+        env_cfg: The environment's config, whose control step the progress of tracked events holds.
         recording: What the parts of the environment's task record in the episode records.
         variation_setup: The build's variations, after the build-time ones drew their samples.
     """
     from isaaclab_arena.mdp2.episode_results import MDP2EpisodeResults
+    from isaaclab_arena.mdp2.progress import MDP2Progress
 
     arena_env = builder.arena_env
     task = arena_env.task
@@ -249,6 +288,15 @@ def build_mdp2_episode_results(
         build_time_samples=_get_build_time_samples(variation_setup.recorder, recording.runtime_variations),
         layouts=layouts,
         language_instruction=builder.cfg.language_instruction or task.get_task_description(),
+        progress=(
+            MDP2Progress(
+                criteria=recording.criteria,
+                control_step_dt=env_cfg.sim.dt * env_cfg.decimation,
+                tracked_event_names=tuple(recording.tracked_events),
+            )
+            if recording.criteria
+            else None
+        ),
         task_terms=tuple(task.get_episode_recorder_terms()),
         replay_rows=recording.replay_rows,
     )
@@ -272,6 +320,21 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
         or builder.cfg.recorder_dataset_export_dir_path is not None
     ), "MDP2 builds do not record trajectories or datasets yet"
     assert builder.cfg.language_instruction is None, "MDP2 configs have no task description to set"
+
+
+def _get_mirrored_progress_criteria(task: TaskBase, task_part: mdp2.TaskCfg) -> tuple[ProgressCriteria, ...]:
+    """Return the task's completion criteria if its MDP2 task config has a milestone for each of their predicates, and
+    none otherwise."""
+    from isaaclab_arena.mdp2.progress import progress_criteria, task_path
+
+    criteria = progress_criteria(task.get_termination_cfg().success or [])
+    milestones = []
+    for criterion in criteria:
+        for predicates in criterion.sequences.values():
+            milestones += [predicate.path for predicate in predicates]
+    if milestones and all(task_path(task_part, path) is not None for path in milestones):
+        return criteria
+    return ()
 
 
 def _get_mdp2_variations(

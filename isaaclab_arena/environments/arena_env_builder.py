@@ -641,7 +641,7 @@ class ArenaEnvBuilder:
         env_cfg, recording = build_mdp2_env_cfg(
             self.arena_env.scene, embodiment, task, scene_cfg, placement_sampler, variation_setup, self.cfg.seed
         )
-        self.episode_results = build_mdp2_episode_results(self, recording, variation_setup)
+        self.episode_results = build_mdp2_episode_results(self, env_cfg, recording, variation_setup)
         self._apply_visualizer_selection(env_cfg)
         self._set_placement_diagnostics(placement_sampler)
         return env_cfg
