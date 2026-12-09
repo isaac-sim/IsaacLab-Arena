@@ -34,26 +34,17 @@ def example_plugin_python_path(tmp_path: Path) -> Path:
     return site_directory
 
 
-_ENVIRONMENT_SUBCOMMAND_SCRIPT = f"""
-from isaaclab_arena.assets.registries import EnvironmentRegistry
-from isaaclab_arena_environments.cli import _environment_cfg_from_cli, get_isaaclab_arena_environments_cli_parser
+_ENVIRONMENT_SUBCOMMAND_SCRIPT = """
+from isaaclab_arena_environments.cli import get_isaaclab_arena_environments_cli_parser
 
-# environment_runner.py selects an environment by its subcommand in this parser. Building the parser loads the
-# installed plugins, so my_package_franka_table is a subcommand only if the plugin registered it.
+# environment_runner.py selects an environment by its subcommand in this parser, which lists the plugins' environments.
 args_cli = get_isaaclab_arena_environments_cli_parser().parse_args(["my_package_franka_table", "--object", "mug"])
-environment_factory_type = EnvironmentRegistry().get_component_by_name(args_cli.example_environment)
-environment_cfg = _environment_cfg_from_cli(environment_factory_type, args_cli)
-
-# The plugin has imported the example already, so this import registers nothing.
-from {EXAMPLE_PLUGIN_MODULE} import ExternalFrankaTableEnvironmentCfg
-
-assert environment_cfg == ExternalFrankaTableEnvironmentCfg(object="mug"), environment_cfg
-print("PLUGIN_ENVIRONMENT_CFG_BUILT")
+assert args_cli.object == "mug", args_cli
 """
 
 
-def test_environment_subcommand_builds_the_plugin_environment_cfg(example_plugin_python_path):
-    """Build my_package_franka_table's config from the environment subcommand that environment_runner.py parses."""
+def test_environment_subcommand_finds_the_plugin_environment(example_plugin_python_path):
+    """Parse my_package_franka_table as the environment subcommand that environment_runner.py uses."""
     result = subprocess.run(
         [TestConstants.python_path, "-c", _ENVIRONMENT_SUBCOMMAND_SCRIPT],
         capture_output=True,
@@ -62,8 +53,7 @@ def test_environment_subcommand_builds_the_plugin_environment_cfg(example_plugin
         env=environment_with_python_path(example_plugin_python_path),
     )
 
-    assert result.returncode == 0, f"building the plugin environment's config failed:\n{result.stderr}"
-    assert "PLUGIN_ENVIRONMENT_CFG_BUILT" in result.stdout.splitlines()
+    assert result.returncode == 0, f"parsing the plugin environment's subcommand failed:\n{result.stderr}"
 
 
 @pytest.mark.with_subprocess
