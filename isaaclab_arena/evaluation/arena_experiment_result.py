@@ -11,7 +11,7 @@ import json
 from collections import defaultdict
 from collections.abc import Mapping
 from pathlib import Path, PureWindowsPath
-from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
 from isaaclab_arena.evaluation.episode_results_files import (
     find_episode_results_files,
@@ -34,6 +34,31 @@ ARENA_SINGLE_RUN_PLACEMENT_DIAGNOSTICS_FILENAME = "arena_run_placement_diagnosti
 ARENA_SINGLE_RUN_ENVIRONMENT_DEFINITION_FILENAME = "arena_run_environment_definition.yaml"
 
 
+class EventCheckpointReference(TypedDict):
+    """Source episode and file for a saved post-action event."""
+
+    run: str
+    rebuild: int
+    env_id: int
+    episode_in_env: int
+    step: int
+    events: list[str]
+    path: str
+    provenance: Literal["live_policy"]
+
+
+class SavedEventCheckpoint(EventCheckpointReference):
+    """Checkpoint file relative to the Run output directory, captured before any episode reset."""
+
+    terminal: bool
+
+
+class ResumedFromCheckpoint(EventCheckpointReference):
+    """Checkpoint used to initialize this rollout and whether its policy started fresh."""
+
+    fresh_policy: bool
+
+
 class ArenaEpisodeResultData(TypedDict):
     """Core data stored for one episode, with optional recorder data."""
 
@@ -47,6 +72,8 @@ class ArenaEpisodeResultData(TypedDict):
     timestamp: str
     variations: NotRequired[dict[str, Any]]
     progress: NotRequired[dict[str, Any]]
+    event_checkpoints: NotRequired[list[SavedEventCheckpoint]]
+    resumed_from: NotRequired[ResumedFromCheckpoint]
 
 
 class ArenaRebuildResultData(TypedDict):

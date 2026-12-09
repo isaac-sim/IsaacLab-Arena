@@ -40,6 +40,7 @@ from isaaclab_arena.environments.relation_solver_interface import (
     prepare_recorded_relation_placement,
 )
 from isaaclab_arena.progress_tracking.task_progress_cfg import TaskProgressCfg
+from isaaclab_arena.progress_tracking.tracked_event_cfg import events_from_factories
 from isaaclab_arena.recording.common_terms import PlacementEpisodeRecorderTermCfg, VariationEpisodeRecorderTermCfg
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
 from isaaclab_arena.recording.progress_terms import ProgressEpisodeRecorderTermCfg
@@ -462,7 +463,9 @@ class ArenaEnvBuilder:
         )
         termination_cfg = self._build_termination_manager_cfg(task_termination_cfg)
         task_progress_cfg = None
-        tracked_events = task.get_tracked_events()
+        tracked_events = task.get_tracked_events() + events_from_factories(
+            self.cfg.tracked_event_factories, self.arena_env
+        )
         assert not tracked_events or task_termination_cfg.success, "Tracked events require task success criteria."
         if task_termination_cfg.success:
             task_progress_cfg = TaskProgressCfg(

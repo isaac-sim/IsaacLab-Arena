@@ -174,6 +174,19 @@ def test_get_action_parallel_envs_loops_per_env(monkeypatch):
         assert second_action[env_id, -1].item() == pytest.approx(0.7)
 
 
+def test_resume_uses_next_cached_action_from_selected_env(make_policy):
+    source = make_policy()
+    source.set_task_description("pick up the block")
+    source.get_action(_fake_env(2), _fake_observation(2))
+    saved = source.checkpoint_state(1)
+    branch = make_policy()
+    branch.set_task_description("pick up the block")
+    branch.restore_checkpoint_state(0, saved)
+    action = branch.get_action(_fake_env(), _fake_observation())
+    assert action[0, -1].item() == pytest.approx(0.7)
+    assert branch.chunk_requests == 0
+
+
 def test_reset_honors_env_ids(monkeypatch):
     """reset(env_ids) clears only those envs' caches; others keep replaying."""
     _patch_websocket_client(monkeypatch)

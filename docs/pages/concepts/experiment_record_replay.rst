@@ -20,6 +20,84 @@ See :doc:`Run an Evaluation with Recorded Variations
 For independent placement recording and replay, see
 :ref:`placement-recording-replay`.
 
+.. _event-checkpoint-continuation:
+
+Continue a policy from a tracked event
+--------------------------------------
+
+An event checkpoint lets you branch a closed-loop evaluation from a specific
+occurrence. For example, if a cube settles outside the bowl on control step 84,
+the first action in the branch is step 85. Enable the tracked event on the
+source Run and add its name to the Run's ``checkpoint_events`` list. This
+recording is opt-in and works independently of trajectory and camera recording.
+For example, if a task defines a tracked event named ``cube_dropped`` in its
+``get_tracked_events()`` method, enable capture on a Run named ``pickup`` with
+this Experiment Runner override:
+
+.. code-block:: bash
+
+   'runs.pickup.checkpoint_events=[cube_dropped]'
+
+You can also supply events without editing the task. Set
+``runs.pickup.environment_builder.tracked_event_factories`` to a list of
+trusted ``module:function`` names. Each function takes the Arena environment
+definition and returns a list of ``TrackedEventCfg`` objects.
+
+Look in the Run's ``event_checkpoints/index-0.jsonl`` for rebuild zero, or in
+the completed episode's ``event_checkpoints`` field. Each entry gives the
+source Run, rebuild, parallel slot, episode, one-based post-action step, event
+names, terminal status, and checkpoint path relative to the Run directory.
+Simultaneous selected events share one file. The index is written at capture
+time, so a user can inspect a checkpoint even after interrupting an episode.
+Each occurrence stores the selected slot's tensors on disk. Camera observations
+can dominate file size. Capture reads the batched scene once per event-bearing
+phase of a step, so high-frequency events also add simulation overhead.
+
+To continue from an entry with ``terminal: false``, use the same environment
+and event definitions. For the same Run, append these overrides:
+
+.. code-block:: bash
+
+   runs.pickup.environment_builder.num_envs=1 \
+   runs.pickup.num_rebuilds=1 \
+   runs.pickup.rollout_limit.num_episodes_per_rebuild=null \
+   runs.pickup.rollout_limit.num_episodes=1 \
+   "runs.pickup.resume_checkpoint=$CHECKPOINT"
+
+Set ``CHECKPOINT`` to the full path from the source Run. The branch creates its
+own output directory, writes ``resume_origin_rebuild0.json`` at startup and
+records ``resumed_from`` when the episode finishes.
+Its step counter and timeout include the original prefix. A step budget limits
+the additional actions and also stops at the source episode's end. Policy Runner
+exposes the same controls through repeatable ``--checkpoint_event NAME``,
+``--resume_checkpoint PATH`` and ``--fresh_policy``.
+
+If trajectory recording is enabled, the branch's HDF5 demo starts in the restored
+scene and contains only the new actions. Its first action has source step
+``resumed_from.step + 1``. Camera video also covers the branch suffix. Keep the
+source evaluation for full-episode analysis.
+
+The file contains the Isaac Lab scene state relative to the slot origin, joint
+targets, last actions, episode clock, Arena progress and episode metrics,
+placement and variation samples, local random-number generator states and,
+for a nonterminal occurrence, the next policy observation. The zero-action and remote chunk policies have adapters.
+A π0.5 branch reuses its remaining action chunk, then requests a new one from
+the inference server. To try another policy from this point, explicitly set
+``fresh_policy=true``. Its first decision uses the saved observation.
+
+Use compatible environment definitions and assets. This version supports
+joint-action controllers, one destination slot and native Arena progress.
+Physics solver contact caches, sensor internals and remote server randomness can
+cause subsequent trajectories to differ. Tasks that randomize physical properties
+should record those settings with Arena variations so the branch can reconstruct them.
+A terminal occurrence can be inspected
+as a saved tensor dictionary with ``torch.load(path, map_location="cpu",
+weights_only=True)``. Choose an earlier occurrence to run a continuation.
+
+When the original ran in several slots, the branch places its relative scene
+in slot zero. The first policy input is the saved observation. Later observations
+that use absolute world positions use the destination origin.
+
 
 Complete and Partial Replay
 ---------------------------

@@ -44,6 +44,9 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
 
     cfg: IsaacLabArenaManagerBasedRLEnvCfg
 
+    event_checkpoints = None
+    """Optional per-rollout recorder for tracked event checkpoints."""
+
     _idle_robot_hold: IdleRobotHold | None = None
     """Joint-level hold of idle environments' robots, installed with the action manager in load_managers."""
 
@@ -245,6 +248,9 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
             observations, rewards, terminated, truncated, extras = super().step(action)
         finally:
             self.cfg.num_rerenders_on_reset = num_rerenders_on_reset
+        if self.event_checkpoints is not None and self.event_checkpoints.pending:
+            surviving = active_before_step & ~(terminated | truncated)
+            self.event_checkpoints.capture(self, surviving.nonzero(as_tuple=False).flatten(), terminal=False)
         # Report an episode's completion even if its environment became inactive during this step.
         return observations, rewards, terminated & active_before_step, truncated & active_before_step, extras
 
@@ -253,6 +259,8 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
         requested_env_ids = requested_env_ids.sort().values
         finishing_env_ids = requested_env_ids[self._active_episode_mask[requested_env_ids]]
         if len(finishing_env_ids) > 0:
+            if self.event_checkpoints is not None:
+                self.event_checkpoints.capture(self, finishing_env_ids, terminal=True)
             # Record the JSONL result with the finishing episode's index
             # before starting any replacements.
             self.episode_recorder_manager.record_pre_reset(finishing_env_ids)

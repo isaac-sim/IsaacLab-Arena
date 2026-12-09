@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from isaaclab_arena.utils.timer import Timer
 
 if TYPE_CHECKING:
+    from isaaclab_arena.evaluation.event_checkpoints import EventCheckpoints
     from isaaclab_arena.policy.policy_base import PolicyBase
 
 
@@ -21,6 +22,8 @@ def rollout_policy(
     policy: PolicyBase,
     num_steps: int | None,
     num_episodes: int | None,
+    *,
+    checkpoints: EventCheckpoints | None = None,
 ) -> None:
     import torch
 
@@ -29,11 +32,19 @@ def rollout_policy(
 
     pbar = None
     try:
-        if num_episodes is not None:
+        resuming = checkpoints is not None and checkpoints.source is not None
+        if resuming:
+            assert num_episodes in (None, 1), "Continue a single source episode with num_episodes=1 or num_steps."
+            env.unwrapped.configure_episode_limit(1)
+        elif num_episodes is not None:
             env.unwrapped.configure_episode_limit(num_episodes)
         obs, _ = env.reset()
         policy.reset()
         policy.set_task_description(env.unwrapped.get_language_instruction())
+        if checkpoints is not None:
+            checkpoints.attach(env.unwrapped, policy)
+            if resuming:
+                obs = checkpoints.restore(env.unwrapped)
 
         # Setup progress bar based on num_steps or num_episodes
         if num_steps is not None:
@@ -64,7 +75,7 @@ def rollout_policy(
                 num_steps_completed += 1
                 if num_steps is not None:
                     pbar.update(1)
-                    if num_steps_completed >= num_steps:
+                    if num_steps_completed >= num_steps or (resuming and env.unwrapped.completed_episode_count):
                         break
 
         pbar.close()
@@ -72,4 +83,7 @@ def rollout_policy(
     except Exception as e:
         if pbar is not None:
             pbar.close()
-        raise RuntimeError(f"Error rolling out policy: {e}")
+        raise RuntimeError(f"Error rolling out policy: {e}") from e
+    finally:
+        if checkpoints is not None:
+            checkpoints.detach(env.unwrapped)

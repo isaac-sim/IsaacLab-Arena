@@ -6,8 +6,13 @@
 """Definitions for recurring observations independent of task success."""
 
 from dataclasses import dataclass
+from importlib import import_module
+from typing import TYPE_CHECKING
 
 from isaaclab_arena.progress_tracking.progress_tracking_utils import Predicate, _is_predicate
+
+if TYPE_CHECKING:
+    from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
 
 
 @dataclass
@@ -50,3 +55,20 @@ class TrackedEventOccurrence:
 
     step: int
     """Episode control step when the event occurred."""
+
+
+def events_from_factories(factories: list[str], arena_env: "IsaacLabArenaEnvironment") -> list[TrackedEventCfg]:
+    """Build extra observations for this environment using factories named in the user's run configuration."""
+    events = []
+    for path in factories:
+        module_name, separator, function_name = path.partition(":")
+        assert (
+            separator and function_name.isidentifier()
+        ), f"Expected module:function for tracked event factory {path!r}"
+        factory = getattr(import_module(module_name), function_name)
+        new_events = factory(arena_env)
+        assert isinstance(new_events, list) and all(
+            isinstance(event, TrackedEventCfg) for event in new_events
+        ), f"Tracked event factory {path!r} must return a list of TrackedEventCfg instances"
+        events.extend(new_events)
+    return events

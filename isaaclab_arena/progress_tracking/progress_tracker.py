@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import copy
 import functools
+import inspect
 import torch
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Literal, TypedDict
 
 from isaaclab.managers import SceneEntityCfg, TerminationTermCfg
@@ -525,6 +526,7 @@ class ProgressTracker:
             for event_cfg in tracked_events or []
         ]
         self._tracked_event_occurrences: list[list[TrackedEventOccurrence]] = [[] for _ in range(num_envs)]
+        self.on_tracked_event: Callable[[TrackedEventOccurrence], None] | None = None
 
     @staticmethod
     def _group_runners_by_subtask(runners: list[CompletionCriteriaRunner]) -> list[list[CompletionCriteriaRunner]]:
@@ -618,9 +620,10 @@ class ProgressTracker:
             is_complete = runner.is_complete()
             newly_complete = is_complete & ~was_complete
             for env_idx in newly_complete.nonzero(as_tuple=False).flatten().tolist():
-                self._tracked_event_occurrences[env_idx].append(
-                    TrackedEventOccurrence(env_idx, runner.completion_criteria.name, int(step_index[env_idx].item()))
-                )
+                event = TrackedEventOccurrence(env_idx, runner.completion_criteria.name, int(step_index[env_idx]))
+                self._tracked_event_occurrences[env_idx].append(event)
+                if self.on_tracked_event:
+                    self.on_tracked_event(event)
             # Keep evaluating completed sequences so a persistent condition records only
             # once. Reset this runner alone; the full sequence starts on the next step.
             final_condition = runner.final_conditions_met(env, predicate_results_this_step)
@@ -817,6 +820,57 @@ class ProgressTracker:
     def get_tracked_event_occurrences(self) -> list[list[TrackedEventOccurrence]]:
         """Return recorded event occurrences per environment without advancing predicates."""
         return [list(events) for events in self._tracked_event_occurrences]
+
+    def _checkpoint_buffers(self):
+        for index, runner in enumerate([*self.runners, *self._tracked_event_runners]):
+            for field in ("current_predicate_index", "sequence_score", "sequence_complete"):
+                for name, tensor in getattr(runner, field).items():
+                    yield (index, runner.completion_criteria.name, field, name), tensor
+            for occurrence, term in enumerate(runner._consecutive_step_requirements):
+                yield (index, runner.completion_criteria.name, "streak", occurrence), term._consecutive_true_steps
+
+    def _checkpoint_predicates(self):
+        """Find callable instances with private history in the configured predicate chains."""
+        for i, runner in enumerate([*self.runners, *self._tracked_event_runners]):
+            for sequence, chain in runner.predicate_chains.items():
+                for j, (predicate, _) in enumerate(chain):
+                    if isinstance(predicate, _TrueForConsecutiveSteps):
+                        predicate = predicate.predicate
+                    if isinstance(predicate, functools.partial):
+                        predicate = predicate.func
+                    if not inspect.isroutine(predicate):
+                        assert hasattr(predicate, "checkpoint_state") and hasattr(
+                            predicate, "restore_checkpoint_state"
+                        ), f"Callable predicate {type(predicate).__name__} needs a per-env checkpoint adapter."
+                        yield (i, sequence, j), predicate
+
+    def checkpoint_state(self, env_id: int) -> dict:
+        """Capture native progress counters and both event histories for one environment."""
+        return {
+            "buffers": {key: buf[env_id].item() for key, buf in self._checkpoint_buffers()},
+            "predicates": {key: predicate.checkpoint_state(env_id) for key, predicate in self._checkpoint_predicates()},
+            "step": self._last_processed_step[env_id].item(),
+            "success": self._task_success[env_id].item(),
+            "events": [asdict(event) for event in self._events[env_id]],
+            "occurrences": [asdict(event) for event in self._tracked_event_occurrences[env_id]],
+        }
+
+    def restore_checkpoint_state(self, env_id: int, state: dict) -> None:
+        """Install a source environment's progress into the destination environment."""
+        buffers = dict(self._checkpoint_buffers())
+        assert buffers.keys() == state["buffers"].keys(), "Checkpoint progress criteria differ from the environment."
+        for key, buf in buffers.items():
+            buf[env_id] = state["buffers"][key]
+        predicates = dict(self._checkpoint_predicates())
+        assert predicates.keys() == state["predicates"].keys(), "Checkpoint predicate instances differ."
+        for key, predicate in predicates.items():
+            predicate.restore_checkpoint_state(env_id, state["predicates"][key])
+        self._last_processed_step[env_id] = state["step"]
+        self._task_success[env_id] = state["success"]
+        self._events[env_id] = [PredicateEvent(**(data | {"env_idx": env_id})) for data in state["events"]]
+        self._tracked_event_occurrences[env_id] = [
+            TrackedEventOccurrence(**(data | {"env_idx": env_id})) for data in state["occurrences"]
+        ]
 
     def get_progress_snapshot(self) -> dict[str, list]:
         """Return the current progress of every env without advancing predicates.

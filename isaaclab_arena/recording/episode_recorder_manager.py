@@ -122,6 +122,22 @@ class EpisodeRecorderManager(ManagerBase):
         for term_cfg in self._class_term_cfgs:
             term_cfg.func.post_step()
 
+    def checkpoint_state(self, env_id: int) -> dict:
+        """Collect the prefix accumulated by each stateful episode metric."""
+        state = {}
+        for name, cfg in zip(self._term_names, self._term_cfgs, strict=True):
+            if isinstance(cfg.func, EpisodeRecorderTerm):
+                assert hasattr(cfg.func, "checkpoint_state"), f"Episode metric {name!r} has no checkpoint adapter."
+                state[name] = cfg.func.checkpoint_state(env_id)
+        return state
+
+    def restore_checkpoint_state(self, env_id: int, state: dict) -> None:
+        """Continue episode metrics from the source rather than counting only the branch suffix."""
+        assert self.checkpoint_state(env_id).keys() == state.keys(), "Checkpoint episode metrics differ."
+        for name, cfg in zip(self._term_names, self._term_cfgs, strict=True):
+            if name in state:
+                cfg.func.restore_checkpoint_state(env_id, state[name])
+
     def reset(self, env_ids: Sequence[int] | torch.Tensor | None = None) -> dict[str, float]:
         """Clear the state of every class-based term for the envs that start a new episode."""
         for term_cfg in self._class_term_cfgs:
@@ -184,6 +200,9 @@ class EpisodeRecorderManager(ManagerBase):
             "timestamp": datetime.datetime.now().isoformat(),
         }
         scheduler = env.variation_replay_scheduler
+        checkpoints = getattr(env, "event_checkpoints", None)
+        if checkpoints is not None:
+            fields.update(checkpoints.episode_fields(env_id, env.get_episode_index(env_id)))
         if scheduler is not None:
             fields["replay_source_record_index"] = scheduler.source_record_index_for_env(env_id)
         return fields

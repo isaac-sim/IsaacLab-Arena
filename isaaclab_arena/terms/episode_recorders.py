@@ -33,6 +33,12 @@ class ObjectPeakSpeed(EpisodeRecorderTerm):
     def __call__(self, env, env_id: int) -> float:
         return float(self._peak_speed[env_id])
 
+    def checkpoint_state(self, env_id):
+        return self._peak_speed[env_id].item()
+
+    def restore_checkpoint_state(self, env_id, state):
+        self._peak_speed[env_id] = state
+
 
 class ObjectMaximumDisplacement(EpisodeRecorderTerm):
     """Records the largest distance [m] an object got from its position after the episode's first step."""
@@ -62,6 +68,20 @@ class ObjectMaximumDisplacement(EpisodeRecorderTerm):
     def __call__(self, env, env_id: int) -> float:
         return float(self._largest_displacement[env_id])
 
+    def checkpoint_state(self, env_id):
+        origin = self._env.scene.env_origins[env_id]
+        return {
+            "start": (self._start_position_w[env_id] - origin).cpu(),
+            "initialized": self._has_start_position[env_id].item(),
+            "maximum": self._largest_displacement[env_id].item(),
+        }
+
+    def restore_checkpoint_state(self, env_id, state):
+        origin = self._env.scene.env_origins[env_id]
+        self._start_position_w[env_id] = state["start"].to(origin) + origin
+        self._has_start_position[env_id] = state["initialized"]
+        self._largest_displacement[env_id] = state["maximum"]
+
 
 class RevoluteJointMaximumMovement(EpisodeRecorderTerm):
     """Records the largest change of a revolute joint's openness from its reset openness during the episode.
@@ -87,3 +107,9 @@ class RevoluteJointMaximumMovement(EpisodeRecorderTerm):
 
     def __call__(self, env, env_id: int) -> float:
         return float(self._largest_movement[env_id])
+
+    def checkpoint_state(self, env_id):
+        return self._largest_movement[env_id].item()
+
+    def restore_checkpoint_state(self, env_id, state):
+        self._largest_movement[env_id] = state

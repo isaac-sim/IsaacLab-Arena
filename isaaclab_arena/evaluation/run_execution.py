@@ -140,6 +140,15 @@ def build_and_run(
                 viewport_name_prefix=f"viewport-rebuild{rebuild_index}",
             )
             rebuild_cfg = _cfg_for_rebuild(cfg, rebuild_index)
+            checkpoints = None
+            if cfg.checkpoint_events or cfg.resume_checkpoint or cfg.fresh_policy:
+                from isaaclab_arena.evaluation.event_checkpoints import EventCheckpoints
+
+                assert not cfg.resume_checkpoint or cfg.num_rebuilds == 1, "Resume a checkpoint with a single rebuild."
+                checkpoints = EventCheckpoints(
+                    cfg.checkpoint_events, cfg.resume_checkpoint, cfg.fresh_policy, output_dir, cfg.name, rebuild_index
+                )
+                checkpoints.prepare_builder(rebuild_cfg.environment_builder)
             env = _build_environment_from_cfg(
                 rebuild_cfg,
                 rebuild_video_cfg,
@@ -161,7 +170,10 @@ def build_and_run(
                 num_episodes,
             )
             env = wrap_env_for_video(env, rebuild_video_cfg, num_steps, num_episodes)
-            rollout_policy(env, policy, num_steps=num_steps, num_episodes=num_episodes)
+            if checkpoints:
+                rollout_policy(env, policy, num_steps, num_episodes, checkpoints=checkpoints)
+            else:
+                rollout_policy(env, policy, num_steps=num_steps, num_episodes=num_episodes)
         except Exception as error:
             # A failed fill leaves no pool to read its diagnostics from, so they are taken from its error.
             if isinstance(error, PlacementPoolFillError):

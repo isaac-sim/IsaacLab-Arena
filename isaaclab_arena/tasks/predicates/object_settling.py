@@ -69,6 +69,22 @@ class ObjectInitialRestPoseRecorder:
             entry["settled"][ids] = False
             entry["position"][ids] = float("nan")
 
+    def checkpoint_state(self, env_id: int, origin: torch.Tensor) -> dict:
+        """Return settled object positions relative to the source environment origin."""
+        return {
+            name: (entry["position"][env_id] - origin).cpu()
+            for name, entry in self._entries.items()
+            if entry["settled"][env_id].item()
+        }
+
+    def restore_checkpoint_state(self, env_id: int, origin: torch.Tensor, state: dict) -> None:
+        """Recover initial rest positions in the destination environment's frame."""
+        self.reset([env_id])
+        for name, relative_position in state.items():
+            entry = self._entry(name)
+            entry["settled"][env_id] = True
+            entry["position"][env_id] = relative_position.to(origin) + origin
+
 
 def get_rest_pose_recorder(env: IsaacLabArenaManagerBasedRLEnv) -> ObjectInitialRestPoseRecorder:
     """Return the ``ObjectInitialRestPoseRecorder`` owned by the Arena environment."""

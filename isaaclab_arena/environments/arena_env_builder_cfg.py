@@ -54,6 +54,9 @@ class ArenaEnvBuilderCfg:
     recorded_variation_samples_path: str | None = None
     """Episode-result JSONL containing variation samples to replay; relative to the working directory."""
 
+    tracked_event_factories: list[str] = field(default_factory=list)
+    """Trusted ``module:function`` factories taking an Arena environment definition and returning tracked events."""
+
     camera_resolution_mode: CameraResolutionMode = CameraResolutionMode.EMBODIMENT_DEFAULT
     """Which component decides the image size the embodiment cameras render.
 
