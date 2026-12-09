@@ -91,7 +91,10 @@ environment for every Run, then closes that environment before starting the next
 
 By default, Arena saves the result as
 ``outputs/YYYY-MM-DD_HH-MM-SS/arena_experiment_result.json`` and prints the exact path. The file
-records the Experiment name, every Run, its status, and its episode results.
+records the Experiment name, every Run, its status, and its episode results. Each Run also records
+``requested_episodes_per_rebuild``. A null entry means the Run used a step limit or an implicit
+episode budget. The sibling ``arena_experiment_definition.yaml`` preserves the Run definitions
+with shared values, command-line overrides and camera selection applied.
 
 When episodes record string or boolean variation values, such as a selected asset, Arena also
 prints a table with one row for each completed Run, variation, and value. Each row shows the
@@ -133,6 +136,8 @@ some fields omitted.
 
 * ``success: false`` records the task outcome. The episode reached the time limit with the
   pick-and-place task still incomplete.
+* ``control_step_dt`` gives simulated seconds per control step. Multiply it by a predicate's
+  episode-local step to obtain its simulation time. MP4 frame rates describe video playback.
 * ``progress.events`` is empty and ``overall_score`` is ``0.0``: the cube was never lifted, so the episode
   completed neither of the two equally weighted stages.
 * ``active_predicates`` shows that lifting the cube was the next stage. The placement check in

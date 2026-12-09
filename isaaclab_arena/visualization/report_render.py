@@ -213,7 +213,7 @@ def render_index(summary: ExperimentSummary, task_hrefs: dict[str, str]) -> str:
         content += "<p>No results recorded yet.</p>"
     content += f'<p class="note">{_grouping_note(summary)}</p>'
 
-    return _render_page(
+    return render_page(
         title=html.escape(summary.title),
         heading=html.escape(summary.title),
         breadcrumb=f'<span class="current">{html.escape(summary.title)}</span>',
@@ -349,7 +349,7 @@ def render_task_page(
         context.append(_render_pill("comparing", ", ".join(policies), extra_class="policy"))
     footer = _render_footer_nav([_render_up_button(index_href, "Back to the overview")])
 
-    return _render_page(
+    return render_page(
         title=f"{html.escape(task.name)} &mdash; {html.escape(summary.title)}",
         heading=html.escape(task.name),
         breadcrumb=breadcrumb,
@@ -593,7 +593,7 @@ def render_job_page(
     pager = _render_page_nav(page_index, page_hrefs)
     content = f'<div class="tiles">{"".join(tiles)}</div>{issues}{pager}{controls}{cards}{footer}'
 
-    return _render_page(
+    return render_page(
         title=f"{html.escape(job.name)} &mdash; {html.escape(summary.title)}",
         heading=html.escape(job.policy or job.name or "results"),
         breadcrumb=breadcrumb,
@@ -615,7 +615,8 @@ def _render_page_nav(page_index: int, page_hrefs: list[str]) -> str:
     return f'<nav class="pagenav">{"".join(links)}</nav>'
 
 
-def _render_page(title: str, heading: str, breadcrumb: str, summary: str, content: str, context: str = "") -> str:
+def render_page(title: str, heading: str, breadcrumb: str, summary: str, content: str, context: str = "") -> str:
+    """Fill the shared Arena report template with HTML-escaped page fragments."""
     template = string.Template(_TEMPLATE_PATH.read_text(encoding="utf-8"))
     return template.substitute(
         title=title, heading=heading, breadcrumb=breadcrumb, summary=summary, content=content, context=context

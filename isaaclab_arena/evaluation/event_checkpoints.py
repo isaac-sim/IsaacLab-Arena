@@ -157,12 +157,15 @@ class EventCheckpoints:
         output_dir: str | Path,
         run: str,
         rebuild: int,
+        *,
+        replay_source: dict | None = None,
     ):
         self.events = set(events)
         self.output_dir = Path(output_dir)
         self.run = run
         self.rebuild = rebuild
         self.git_stamp = GitStamp.from_environment().to_dict()
+        self.replay_source = replay_source
         self.fresh_policy = fresh_policy
         self.references = {}
         self.pending = {}
@@ -259,8 +262,10 @@ class EventCheckpoints:
                 "episode_in_env": episode,
                 "step": step,
                 "events": names,
-                "provenance": "live_policy",
             }
+            source["provenance"] = "live_policy" if self.replay_source is None else "action_replay"
+            if self.replay_source is not None:
+                source["recorded_episode"] = self.replay_source
             samples = {}
             for key, value in (
                 ("variations", record_variation_samples(env, env_id)),

@@ -1,0 +1,404 @@
+<style>
+  .predicate-scroll { overflow-x: auto; }
+  #predicate-summary { width: 100%; }
+  #predicate-summary th { white-space: normal; }
+  #predicate-summary thead th { position: static; }
+  #predicate-summary td { font-variant-numeric: tabular-nums; }
+  .episode-bar { display: flex; min-width: 7rem; background: var(--grid); height: .55rem; border-radius: .4rem; overflow: hidden; }
+  .episode-bar .succeeded { background: var(--brand); }
+  .episode-bar .failed { background: var(--warning); }
+  .predicate-selector { display: flex; align-items: end; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+  .predicate-selector label { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; min-width: 0; max-width: 100%; color: var(--text-secondary); }
+  .predicate-selector select { min-width: 0; max-width: 100%; padding: .4rem .6rem; font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--axis); border-radius: .35rem; }
+  #views { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem,100%),1fr)); gap: .75rem; }
+  #views figure { margin: 0; min-width: 0; }
+  #views video, #views .no-frame { width: 100%; aspect-ratio: 16/10; background: #080808; object-fit: contain; border-radius: .4rem; }
+  #views video { display: block; }
+  #views .no-frame { display: grid; place-items: center; color: var(--text-secondary); }
+  #views [hidden] { display: none; }
+  #views figcaption { margin-top: .25rem; font-size: .8rem; }
+  #timeline-panel { margin-top: 1rem; border: 1px solid var(--axis); background: var(--page); border-radius: .6rem; }
+  .timeline-header { display: flex; align-items: center; gap: .85rem; flex-wrap: wrap; padding: .65rem 1rem; border-bottom: 1px solid var(--grid); }
+  .timeline-header h3 { margin: 0 auto 0 0; color: var(--text-primary); font-size: .95rem; }
+  #step { font-variant-numeric: tabular-nums; font-size: .85rem; }
+  .transport { display: flex; align-items: center; gap: .25rem; }
+  .transport button { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; padding: 0; border: 1px solid transparent; border-radius: 50%; color: var(--text-primary); background: transparent; cursor: pointer; }
+  .transport button:enabled:hover { background: var(--grid); }
+  .transport button:disabled { opacity: .3; cursor: default; }
+  .transport #play { color: var(--page); background: var(--brand); }
+  .transport #play:enabled:hover { background: #96d62b; }
+  .transport button:focus-visible, .hit:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+  .play-icon, .skip-icon { display: block; position: relative; width: 0; height: 0; border-block: .38rem solid transparent; border-left: .62rem solid currentColor; }
+  #play .play-icon { margin-left: .14rem; }
+  #play[data-playing] .play-icon { width: .65rem; height: .8rem; margin: 0; border: solid currentColor; border-width: 0 .23rem; }
+  .skip-icon::after { content: ""; position: absolute; top: -.38rem; left: .08rem; height: .76rem; border-left: 2px solid currentColor; }
+  #previous-hit .skip-icon { transform: rotate(180deg); }
+
+  #timeline { --ruler-height: 3.15rem; --rail-y: 2.35rem; position: relative; display: grid; grid-template-columns: minmax(0, min(28%, 15rem)) minmax(0, 1fr); column-gap: clamp(.65rem, 2vw, 2rem); align-items: center; margin: .25rem 1.4rem .65rem 1rem; isolation: isolate; }
+  .axis-label, .lane-label { grid-column: 1; font-size: .82rem; color: var(--text-secondary); }
+  .axis-label { font-weight: 600; }
+  .lane-label { display: flex; align-items: baseline; gap: .55rem; padding: .45rem 0; overflow-wrap: anywhere; }
+  .lane-label small { margin-left: auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .lane-label::before { content: ""; flex: 0 0 .48rem; height: .48rem; background: var(--event-color); border-radius: 2px; align-self: center; }
+  .ruler, .lane { position: relative; grid-column: 2; min-width: 0; }
+  .ruler { height: var(--ruler-height); }
+  .ruler::before { content: ""; position: absolute; left: 0; right: 0; top: var(--rail-y); transform: translateY(-50%); height: .32rem; border-radius: 1rem; background: linear-gradient(to right, var(--brand) var(--cursor), var(--axis) var(--cursor)); }
+  .ruler:focus-within::before { outline: 2px solid var(--text-primary); outline-offset: 3px; }
+  .tick { position: absolute; top: .24rem; transform: translateX(-50%); font-size: .75rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .tick:first-child { transform: none; }
+  .tick:last-child:not(:first-child) { transform: translateX(-100%); }
+  #scrub { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; appearance: none; opacity: 0; cursor: ew-resize; }
+  #scrub::-webkit-slider-thumb { appearance: none; width: 0; }
+  #scrub::-moz-range-thumb { width: 0; border: 0; }
+  .lane { min-height: 2.15rem; align-self: stretch; cursor: crosshair; touch-action: pan-y; }
+  .lane::before { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: var(--axis); }
+  .lane[data-unscored]::before { background: transparent; border-top: 1px dashed var(--axis); }
+  .plot-overlay { position: absolute; grid-column: 2; inset: var(--rail-y) 0 0; pointer-events: none; }
+  .guide { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--grid); }
+  #playhead { z-index: 1; }
+  #playhead::before { content: ""; position: absolute; inset-block: 0; left: var(--cursor); width: 1px; background: var(--brand); }
+  #playhead::after { content: ""; position: absolute; left: var(--cursor); top: 0; transform: translate(-50%, -50%); width: .7rem; height: .7rem; background: var(--brand); border-radius: 50%; box-shadow: 0 0 0 2px var(--page); }
+  .hit { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 1.5rem; height: 1.65rem; padding: 0; border: none; border-radius: .3rem; background: transparent; cursor: pointer; z-index: 2; }
+  .hit::before { content: ""; display: block; margin: auto; width: .58rem; height: .58rem; background: var(--event-color); transform: rotate(45deg); border: 1px solid var(--page); }
+  .hit-step { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); padding: 0 .12rem; background: var(--page); color: var(--text-secondary); pointer-events: none; font-size: .74rem; font-variant-numeric: tabular-nums; }
+  .hit-step.before { left: auto; right: 100%; }
+  .hit:hover::before, .hit:focus-visible::before, .hit[aria-current="step"]::before { box-shadow: 0 0 0 2px var(--text-primary); }
+  .hit[aria-current="step"] .hit-step { color: var(--text-primary); }
+  .hit:hover, .hit:focus-visible { z-index: 3; }
+  .hit:hover::after, .hit:focus-visible::after { content: attr(data-caption); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding: .15rem .4rem; border-radius: .25rem; background: var(--text-primary); color: var(--page); white-space: nowrap; font-size: .75rem; }
+  #observations p { margin: .3rem 0; }
+  @media (max-width: 600px) {
+    body { padding-inline: .8rem; }
+    .timeline-header { padding: .5rem; gap: .4rem; }
+    #timeline { margin-inline: .6rem .9rem; }
+    .lane-label { flex-wrap: wrap; column-gap: .3rem; row-gap: 0; }
+    .lane-label small { margin: 0; }
+    #step { font-size: .75rem; }
+  }
+</style>
+<h2>Which episodes were flagged?</h2>
+<div class="predicate-scroll"><table id="predicate-summary">
+  <thead><tr><th>Predicate</th><th>Flagged / scored</th><th>Task succeeded</th><th>Task failed</th><th>Occurrences</th><th>Unscored</th></tr></thead>
+  <tbody></tbody>
+</table></div>
+<h2>Episode review</h2>
+<div class="predicate-selector">
+  <label>Show episodes<select id="predicate-filter"><option value="">All episodes</option></select></label>
+  <label>Episode<select id="episode-select"></select></label>
+</div>
+<p id="empty" hidden>No episodes match this selection.</p>
+<article class="episode" id="review">
+  <div class="episode-head"><span class="id" id="identity"></span><span class="badge" id="outcome"></span></div>
+  <div id="views"></div>
+  <section id="timeline-panel" aria-labelledby="timeline-title">
+    <div class="timeline-header">
+      <h3 id="timeline-title">Episode timeline</h3>
+      <output id="step" for="scrub" aria-live="off"></output>
+      <div class="transport" role="group" aria-label="Episode playback">
+        <button type="button" id="previous-hit" aria-label="Previous detection" title="Previous detection"><span class="skip-icon" aria-hidden="true"></span></button>
+        <button type="button" id="play" aria-label="Play" title="Play"><span class="play-icon" aria-hidden="true"></span></button>
+        <button type="button" id="next-hit" aria-label="Next detection" title="Next detection"><span class="skip-icon" aria-hidden="true"></span></button>
+      </div>
+    </div>
+    <div id="timeline">
+      <label for="scrub" class="axis-label">Control step</label>
+      <div class="ruler"><div id="ticks"></div><input id="scrub" type="range" min="1" value="1" aria-label="Scrub all cameras by control step"></div>
+      <div id="guides" class="plot-overlay" aria-hidden="true"></div>
+      <div id="playhead" class="plot-overlay" aria-hidden="true"></div>
+    </div>
+  </section>
+  <div id="observations" class="meta"></div>
+</article>
+<script id="predicate-data" type="application/json">__PREDICATE_REPORT_DATA__</script>
+<script>
+(() => {
+  const {episodes, predicates} = JSON.parse(document.getElementById("predicate-data").textContent);
+  const get = id => document.getElementById(id);
+  const filter = get("predicate-filter"), select = get("episode-select"), scrub = get("scrub");
+  const timeline = get("timeline");
+  const laneColors = ["#ffbb56", "#78c5ff", "#c9a2fc", "#6ddbb5", "#f2a0af"];
+  let episode, players = [], detectionSteps = [], playing = false, animation = 0;
+
+  function eventLabel(name) {
+    const words = name.replaceAll("_", " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  function append(parent, tag, text, className) {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (className) element.className = className;
+    parent.append(element);
+    return element;
+  }
+
+  if (!Object.keys(predicates).length) {
+    const row = append(get("predicate-summary").tBodies[0], "tr");
+    append(row, "td", "No predicates were scored.").colSpan = 6;
+  }
+  for (const [name, {description, validation}] of Object.entries(predicates)) {
+    const scored = episodes.filter(e => e.scores[name].steps !== null);
+    const flagged = scored.filter(e => e.scores[name].steps.length);
+    const successes = flagged.filter(e => e.success).length;
+    const failures = flagged.length - successes;
+    const row = append(get("predicate-summary").tBodies[0], "tr");
+    const label = append(row, "th", eventLabel(name));
+    label.scope = "row";
+    label.title = name;
+    if (description) append(label, "div", description, "note");
+    if (validation) append(label, "div", validation, "note");
+    const total = append(row, "td", flagged.length + " / " + scored.length);
+    const bar = append(total, "div", undefined, "episode-bar");
+    for (const [group, count] of [["succeeded", successes], ["failed", failures]]) {
+      append(bar, "span", undefined, group).style.width = (100 * count / (scored.length || 1)) + "%";
+    }
+    for (const count of [successes, failures, flagged.reduce((sum,e) => sum + e.scores[name].steps.length, 0),
+                         episodes.length - scored.length]) append(row, "td", count);
+    filter.add(new Option(eventLabel(name) + " · " + flagged.length + " flagged", name));
+  }
+
+  function setPlaying(value) {
+    playing = value;
+    const button = get("play");
+    button.toggleAttribute("data-playing", value);
+    button.title = value ? "Pause" : "Play";
+    button.setAttribute("aria-label", button.title);
+  }
+
+  function stop() {
+    setPlaying(false);
+    cancelAnimationFrame(animation);
+    for (const {video} of players) video.pause();
+  }
+
+  function stepPosition(step) {
+    return (100 * (step - 1) / Math.max(episode.length - 1, 1)) + "%";
+  }
+
+  function drawRuler() {
+    const last = episode.length;
+    const target = Math.max(1, (last - 1) / 4);
+    const magnitude = 10 ** Math.floor(Math.log10(target));
+    const interval = Math.round([1, 2, 2.5, 5, 10].map(n => n * magnitude)
+      .reduce((a,b) => Math.abs(a - target) <= Math.abs(b - target) ? a : b));
+    const ticks = [1];
+    for (let step = interval; step < last; step += interval) {
+      if (Math.min(step - 1, last - step) >= 0.13 * (last - 1)) ticks.push(step);
+    }
+    if (last > 1) ticks.push(last);
+    for (const step of ticks) {
+      const position = stepPosition(step);
+      append(get("ticks"), "span", step, "tick").style.left = position;
+      append(get("guides"), "span", undefined, "guide").style.left = position;
+    }
+  }
+
+  // Keep exact steps visible when they fit between hits. Dense clusters also have keyboard and jump controls.
+  function fitStepLabels() {
+    for (const lane of timeline.querySelectorAll(".lane")) {
+      const hits = [...lane.children];
+      const centers = hits.map(hit => hit.offsetLeft);
+      let occupiedUntil = -Infinity;
+      hits.forEach((hit, i) => {
+        const label = hit.firstElementChild;
+        label.hidden = false;
+        const w = label.offsetWidth, x = centers[i], gap = hit.offsetWidth / 2;
+        const rightLimit = i + 1 < hits.length ? centers[i + 1] - gap : lane.clientWidth;
+        const leftLimit = Math.max(occupiedUntil, i > 0 ? centers[i - 1] + gap : 0);
+        const before = x + gap + w > rightLimit;
+        label.classList.toggle("before", before);
+        label.hidden = before && x - gap - w < leftLimit;
+        if (!label.hidden) occupiedUntil = before ? x - gap : x + gap + w;
+      });
+    }
+  }
+  new ResizeObserver(fitStepLabels).observe(timeline);
+
+  function displayStep(step) {
+    scrub.value = step;
+    const readout = "Step " + step + " / " + episode.length +
+      (episode.dt ? " · " + (step * episode.dt).toFixed(2) + " s" : "");
+    get("step").textContent = readout;
+    scrub.setAttribute("aria-valuetext", readout);
+    timeline.style.setProperty("--cursor", stepPosition(step));
+    get("previous-hit").disabled = !detectionSteps.length || step <= detectionSteps[0];
+    get("next-hit").disabled = !detectionSteps.length || step >= detectionSteps[detectionSteps.length - 1];
+    for (const marker of timeline.querySelectorAll("[data-step]")) {
+      if (Number(marker.dataset.step) === step) marker.setAttribute("aria-current", "step");
+      else marker.removeAttribute("aria-current");
+    }
+    for (const {camera, video, missing} of players) {
+      video.hidden = step > camera.frames || Boolean(video.error);
+      missing.hidden = !video.hidden;
+    }
+  }
+
+  function seekCamera(camera, video, step) {
+    if (step <= camera.frames && video.readyState >= 1) {
+      // Control step 1 is frame 0. Seek inside the frame to avoid timestamp rounding at its boundary.
+      video.currentTime = (step - 0.5) / camera.fps;
+    }
+  }
+
+  function seek(step) {
+    stop();
+    displayStep(step);
+    for (const {camera, video} of players) seekCamera(camera, video, step);
+  }
+
+  async function play() {
+    if (playing) { stop(); return; }
+    const available = players.filter(p => p.video.readyState >= 1 && !p.video.error);
+    if (!available.length) return;
+    const master = available.reduce((a,b) => a.camera.frames >= b.camera.frames ? a : b);
+    if (Number(scrub.value) >= master.camera.frames) seek(1);
+    const activeEpisode = episode;
+    setPlaying(true);
+    try {
+      await Promise.all(available.map(({camera,video}) => {
+        video.playbackRate = master.camera.fps / camera.fps;
+        return video.play();
+      }));
+    } catch (error) {
+      if (episode === activeEpisode && playing && error.name !== "AbortError") {
+        stop();
+        get("step").textContent += " · Playback unavailable. Use the slider or open a camera recording.";
+      }
+      return;
+    }
+    function tick() {
+      if (!playing || episode !== activeEpisode) return;
+      const step = Math.min(master.camera.frames, 1 + Math.floor(master.video.currentTime * master.camera.fps));
+      if (step !== Number(scrub.value)) displayStep(step);
+      for (const {camera,video} of available) {
+        if (video !== master.video && Math.abs(video.currentTime * camera.fps - master.video.currentTime * master.camera.fps) > 1.5) {
+          seekCamera(camera, video, step);
+        }
+      }
+      if (master.video.ended) stop();
+      else animation = requestAnimationFrame(tick);
+    }
+    tick();
+  }
+
+  function showEpisode() {
+    stop();
+    for (const {video} of players) { video.removeAttribute("src"); video.load(); }
+    players = [];
+    episode = episodes[Number(select.value)];
+    get("empty").hidden = select.options.length > 0;
+    get("review").hidden = !select.options.length;
+    for (const id of ["views", "ticks", "guides", "observations"]) get(id).replaceChildren();
+    for (const lane of timeline.querySelectorAll(".lane, .lane-label")) lane.remove();
+    if (!select.options.length) return;
+    get("identity").textContent = episode.label;
+    const outcome = get("outcome");
+    outcome.textContent = episode.success ? "Task succeeded" : "Task failed";
+    outcome.className = "badge " + (episode.success ? "success" : "fail");
+    scrub.max = episode.length;
+    drawRuler();
+    get("play").disabled = true;
+    function updatePlayButton() {
+      const working = players.filter(p => !p.video.error);
+      get("play").disabled = !working.length || working.some(p => p.video.readyState < 1);
+    }
+    for (const camera of episode.cameras) {
+      const figure = append(get("views"), "figure");
+      const video = append(figure, "video");
+      const missing = append(figure, "div", "No recorded frame at this step", "no-frame");
+      const link = append(append(figure, "figcaption"), "a", camera.name + " ↗");
+      link.href = camera.url; link.target = "_blank"; link.rel = "noopener";
+      video.muted = true; video.playsInline = true; video.preload = "auto";
+      const current = episode;
+      video.addEventListener("loadedmetadata", () => {
+        if (current !== episode) return;
+        seekCamera(camera, video, Number(scrub.value));
+        updatePlayButton();
+      }, {once:true});
+      video.addEventListener("error", () => {
+        if (current !== episode) return;
+        missing.textContent = "Recording unavailable"; video.hidden = true; missing.hidden = false;
+        updatePlayButton();
+      });
+      video.src = camera.url;
+      players.push({camera, video, missing});
+    }
+    if (!players.length) append(get("views"), "p", "No original camera recording for this episode.");
+    const steps = new Set();
+    for (const [index, name] of Object.keys(predicates).entries()) {
+      const score = episode.scores[name];
+      const label = eventLabel(name);
+      const caption = append(timeline, "div", undefined, "lane-label");
+      append(caption, "span", label);
+      append(caption, "small", score.steps === null ? "Unscored" : String(score.steps.length));
+      const track = append(timeline, "div", undefined, "lane");
+      track.toggleAttribute("data-unscored", score.steps === null);
+      track.setAttribute("role", "group");
+      track.setAttribute("aria-label", label);
+      const color = laneColors[index % laneColors.length];
+      caption.style.setProperty("--event-color", color);
+      track.style.setProperty("--event-color", color);
+      for (const step of score.steps || []) {
+        steps.add(step);
+        const mark = append(track, "button", undefined, "hit");
+        mark.dataset.step = step;
+        mark.dataset.caption = "Step " + step;
+        mark.style.left = stepPosition(step);
+        mark.setAttribute("aria-label", label + " · step " + step);
+        mark.addEventListener("click", () => seek(step));
+        append(mark, "span", step, "hit-step").setAttribute("aria-hidden", "true");
+      }
+      if (score.note) append(get("observations"), "p", label + " · " + score.note);
+    }
+    detectionSteps = [...steps].sort((a,b) => a - b);
+    fitStepLabels();
+    const initial = filter.value ? episode.scores[filter.value].steps : detectionSteps;
+    seek(initial[0] || 1);
+  }
+
+  function selectEpisodes(initialEpisode) {
+    const old = select.value;
+    select.replaceChildren();
+    for (const [index,e] of episodes.entries()) {
+      if (filter.value && !e.scores[filter.value].steps?.length) continue;
+      const flagged = Object.values(e.scores).some(score => score.steps?.length);
+      select.add(new Option(e.label + (flagged ? " · flagged" : ""), index));
+    }
+    if (Number.isInteger(initialEpisode) && initialEpisode >= 0) select.value = String(initialEpisode);
+    else if ([...select.options].some(o => o.value === old)) select.value = old;
+    else if (!filter.value) {
+      let initial = episodes.findIndex(e => e.success && Object.values(e.scores).some(s => s.note && s.steps?.length));
+      if (initial < 0) initial = episodes.findIndex(e => Object.values(e.scores).some(s => s.steps?.length));
+      if (initial >= 0) select.value = String(initial);
+    }
+    showEpisode();
+  }
+
+  select.addEventListener("change", showEpisode);
+  filter.addEventListener("change", selectEpisodes);
+  scrub.addEventListener("input", () => seek(Number(scrub.value)));
+  function seekInLane(event) {
+    const bounds = event.target.getBoundingClientRect();
+    const fraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+    seek(1 + Math.round(fraction * (episode.length - 1)));
+  }
+  timeline.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || !event.isPrimary || !event.target.classList.contains("lane")) return;
+    event.target.setPointerCapture(event.pointerId);
+    seekInLane(event);
+  });
+  timeline.addEventListener("pointermove", event => {
+    if (event.target.classList.contains("lane") && event.target.hasPointerCapture(event.pointerId)) seekInLane(event);
+  });
+  get("previous-hit").addEventListener("click", () => seek(detectionSteps.findLast(s => s < Number(scrub.value))));
+  get("next-hit").addEventListener("click", () => seek(detectionSteps.find(s => s > Number(scrub.value))));
+  get("play").addEventListener("click", play);
+  const target = new URLSearchParams(location.hash.slice(1));
+  const requestedEpisode = episodes.findIndex(e => e.id === target.get("episode"));
+  selectEpisodes(requestedEpisode);
+  const requestedStep = Number(target.get("step"));
+  if (requestedEpisode >= 0 && Number.isInteger(requestedStep) && requestedStep >= 1 && requestedStep <= episode.length) {
+    seek(requestedStep);
+  }
+})();
+</script>

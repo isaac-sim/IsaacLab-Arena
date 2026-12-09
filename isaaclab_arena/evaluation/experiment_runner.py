@@ -5,10 +5,12 @@
 
 from __future__ import annotations
 
+import yaml
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_arena.evaluation.arena_experiment_config_loader import build_arena_experiment_cfg
+from isaaclab_arena.evaluation.arena_experiment_result import ARENA_EXPERIMENT_DEFINITION_FILENAME
 from isaaclab_arena.evaluation.experiment_runner_cli import parse_experiment_runner_args
 from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
@@ -167,6 +169,9 @@ def main():
     else:
         experiment_output_directory = Path(timestamped_run_dir(args_cli.output_base_dir))
     experiment_output_directory.mkdir(parents=True, exist_ok=True)
+    # Preserve the source Run definitions after shared values, CLI overrides and camera selection have been applied.
+    with (experiment_output_directory / ARENA_EXPERIMENT_DEFINITION_FILENAME).open("x", encoding="utf-8") as stream:
+        yaml.safe_dump(untyped_experiment, stream, sort_keys=False)
 
     with SimulationAppContext(args_cli):
         from isaaclab_arena.evaluation.arena_experiment_result import ArenaExperimentResult

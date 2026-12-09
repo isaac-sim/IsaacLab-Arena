@@ -32,6 +32,7 @@ CORE_KEYS = {
     "seed",
     "success",
     "episode_length",
+    "control_step_dt",
     "language_instruction",
     "timestamp",
 }
@@ -218,6 +219,7 @@ def _test_core_terms(simulation_app, output_dir):  # noqa: ARG001
             assert record["job_name"] == JOB_NAME
             assert record["language_instruction"] == LANGUAGE_INSTRUCTION
             assert isinstance(record["episode_length"], int)
+            assert record["control_step_dt"] == float(env.unwrapped.step_dt)
 
             env_id = record["env_id"]
             assert env_id in (0, 1)

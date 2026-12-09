@@ -1,0 +1,176 @@
+{
+  "collection": "cube_into_bowl_v1.tar",
+  "sha256": "be0c69f1c81cf0ae8abc5dfa5f8159c29ca4365babcf497e7541abd20239e475",
+  "run": "droid_cube_into_bowl",
+  "control_frequency_hz": 15,
+  "step_convention": "Source control 1 is the post-action state for actions[0] and original video frame 0.",
+  "source_scoring": "The published Arena tracked events consumed original recorded post-action states. Recorded-action replays start in a separately constructed single-slot simulation and can diverge.",
+  "cube_candidate_origin": "An earlier ETL cube pilot motivated and fixed the cube thresholds. The windows below are from the distributed Arena corpus.",
+  "episodes": [
+    {
+      "event": "cube_settled_outside_bowl_after_lift",
+      "rebuild": 0,
+      "env_id": 0,
+      "episode_in_env": 2,
+      "demo": "demo_19",
+      "source_trajectory": "droid_cube_into_bowl/dataset_droid_cube_into_bowl_rebuild0.hdf5",
+      "source_video": "droid_cube_into_bowl/robot-cam-rebuild0-env0-external_camera_2_rgb-episode-2.mp4",
+      "task_success": false,
+      "source_window": [132, 165],
+      "visual_observation": "The original cube leaves the gripper after 132. By 145 it rests on the tabletop beyond the bowl. This window was inspected after scoring to explain the checkpoint example.",
+      "visual_label": "positive",
+      "original_state_event_steps": [145, 487, 682],
+      "recorded_action_replay": {
+        "report_in_worked_archive": "replays/slot0_ep2.json",
+        "event_steps": [142, 488, 915],
+        "state_agreement": "diverged",
+        "checkpoint_control_used_for_fresh_policy": 142
+      }
+    },
+    {
+      "event": "cube_settled_outside_bowl_after_lift",
+      "rebuild": 0,
+      "env_id": 2,
+      "episode_in_env": 1,
+      "demo": "demo_9",
+      "source_trajectory": "droid_cube_into_bowl/dataset_droid_cube_into_bowl_rebuild0.hdf5",
+      "source_video": "droid_cube_into_bowl/robot-cam-rebuild0-env2-external_camera_2_rgb-episode-1.mp4",
+      "task_success": true,
+      "source_window": [
+        203,
+        250
+      ],
+      "visual_observation": "The cube bounces outside the bowl after release and is clearly resting on the tabletop with the hand separated in both external views at 217, 225, 236 and 250. It is subsequently retrieved.",
+      "visual_label": "positive",
+      "original_state_event_steps": [
+        210
+      ],
+      "recorded_action_replay": {
+        "report_in_worked_archive": "replays/slot2_ep1.json",
+        "event_steps": [],
+        "state_agreement": "diverged"
+      }
+    },
+    {
+      "event": "cube_settled_outside_bowl_after_lift",
+      "rebuild": 1,
+      "env_id": 3,
+      "episode_in_env": 2,
+      "demo": "demo_10",
+      "source_trajectory": "droid_cube_into_bowl/dataset_droid_cube_into_bowl_rebuild1.hdf5",
+      "source_video": "droid_cube_into_bowl/robot-cam-rebuild1-env3-external_camera_2_rgb-episode-2.mp4",
+      "task_success": true,
+      "source_window": [
+        242,
+        296
+      ],
+      "visual_observation": "Lead-nominated held-out example from the second collection seed. Both external views show the cube leaving the fingers and coming to rest at the far end of the tabletop, well clear of the bowl. It stays in the same place from 263 through 296 with the gripper withdrawn, is approached again at 316, and ends in the bowl by 455. The original wrist view corroborates release and recovery. Selected visually before source scoring.",
+      "visual_label": "positive",
+      "original_state_event_steps": [
+        140,
+        249
+      ]
+    },
+    {
+      "event": "cube_settled_outside_bowl_after_lift",
+      "rebuild": 0,
+      "env_id": 1,
+      "episode_in_env": 0,
+      "demo": "demo_0",
+      "source_trajectory": "droid_cube_into_bowl/dataset_droid_cube_into_bowl_rebuild0.hdf5",
+      "source_video": "droid_cube_into_bowl/robot-cam-rebuild0-env1-external_camera_2_rgb-episode-0.mp4",
+      "task_success": true,
+      "source_window": [
+        88,
+        158
+      ],
+      "visual_observation": "The first completed successful source episode is a normal-placement comparison. The hand closes around the cube, lifts it from the table, carries it over the bowl, and withdraws with the cube in the bowl. All three original cameras support the placement sequence.",
+      "visual_label": "negative",
+      "original_state_event_steps": []
+    },
+    {
+      "event": "cube_settled_outside_bowl_after_lift",
+      "rebuild": 0,
+      "env_id": 3,
+      "episode_in_env": 0,
+      "demo": "demo_3",
+      "source_trajectory": "droid_cube_into_bowl/dataset_droid_cube_into_bowl_rebuild0.hdf5",
+      "source_video": "droid_cube_into_bowl/robot-cam-rebuild0-env3-external_camera_2_rgb-episode-0.mp4",
+      "task_success": false,
+      "source_window": [
+        197,
+        219
+      ],
+      "visual_observation": "After release the cube flies past the edge. It never rests on the tabletop in this window. The bowl itself briefly tips. A tipped bowl would be a separate candidate for future analysis.",
+      "visual_label": "negative",
+      "original_state_event_steps": [],
+      "recorded_action_replay": {
+        "report_in_worked_archive": "replays/slot3_ep0.json",
+        "event_steps": [],
+        "state_agreement": "diverged"
+      }
+    },
+    {
+      "event": "cube_settled_outside_bowl_after_lift",
+      "rebuild": 0,
+      "env_id": 3,
+      "episode_in_env": 2,
+      "demo": "demo_7",
+      "source_trajectory": "droid_cube_into_bowl/dataset_droid_cube_into_bowl_rebuild0.hdf5",
+      "source_video": "droid_cube_into_bowl/robot-cam-rebuild0-env3-external_camera_2_rgb-episode-2.mp4",
+      "task_success": false,
+      "source_window": [
+        157,
+        179
+      ],
+      "visual_observation": "The released cube lands on the table to the side of the bowl and sits there while the open gripper is above it at 165 and 171, before regrasp. The landing lies close to the rim. Rotation of the conservative bounding boxes and the gripper clearance threshold could affect the exact detector timing.",
+      "visual_label": "positive",
+      "original_state_event_steps": [
+        167
+      ],
+      "recorded_action_replay": {
+        "report_in_worked_archive": "replays/slot3_ep2.json",
+        "event_steps": [],
+        "state_agreement": "diverged"
+      }
+    },
+    {
+      "event": "bowl_tipped",
+      "rebuild": 0,
+      "env_id": 3,
+      "episode_in_env": 0,
+      "demo": "demo_3",
+      "source_trajectory": "droid_cube_into_bowl/dataset_droid_cube_into_bowl_rebuild0.hdf5",
+      "source_video": "droid_cube_into_bowl/robot-cam-rebuild0-env3-external_camera_2_rgb-episode-0.mp4",
+      "task_success": false,
+      "source_window": [
+        210,
+        219
+      ],
+      "visual_observation": "During the cube's off-table drop, the bowl rocks onto its side and recovers.",
+      "visual_label": "positive",
+      "original_state_event_steps": [
+        216
+      ]
+    },
+    {
+      "event": "bowl_tipped",
+      "rebuild": 1,
+      "env_id": 2,
+      "episode_in_env": 8,
+      "demo": "demo_31",
+      "source_trajectory": "droid_cube_into_bowl/dataset_droid_cube_into_bowl_rebuild1.hdf5",
+      "source_video": "droid_cube_into_bowl/robot-cam-rebuild1-env2-external_camera_2_rgb-episode-8.mp4",
+      "task_success": false,
+      "source_window": [
+        184,
+        199
+      ],
+      "visual_observation": "Both the original external and wrist cameras show a previously upright bowl roll onto its side by 187 and recover by 199.",
+      "visual_label": "positive",
+      "original_state_event_steps": [
+        188
+      ]
+    }
+  ]
+}

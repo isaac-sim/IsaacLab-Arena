@@ -120,7 +120,7 @@ class EpisodeSummary:
     @property
     def control_step_dt(self) -> float | None:
         """Return recorded simulation seconds per control step, when available."""
-        value = _as_float(_progress(self.record).get("control_step_dt"))
+        value = _as_float(self.record.get("control_step_dt", _progress(self.record).get("control_step_dt")))
         return value if value is not None and math.isfinite(value) and value > 0 else None
 
     @property

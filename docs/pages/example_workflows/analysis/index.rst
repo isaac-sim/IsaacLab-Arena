@@ -12,6 +12,8 @@ HTML report. The :doc:`Sensitivity Analysis <../sensitivity_analysis/sensitivity
 workflow then uses the same results to show which camera offsets were associated with success.
 For deterministic comparisons across different parallel environment counts, follow
 :doc:`Run an Evaluation with Recorded Variations <recorded_variations>`.
+To discover manipulation mistakes in a completed evaluation and detect them in future policy runs,
+see :doc:`Generate failure predicates from a cube evaluation <generate_failure_predicates>`.
 
 :runtime_setup_tabs:
 
@@ -42,3 +44,4 @@ Arena requires the workflow directory to be empty.
    Sensitivity Analysis <../sensitivity_analysis/sensitivity_analysis>
    Multi-Node Evaluation <../multi_node_evaluation/multi_node_evaluation>
    Run an Evaluation with Recorded Variations <recorded_variations>
+   generate_failure_predicates

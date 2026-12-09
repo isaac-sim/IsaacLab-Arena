@@ -22,6 +22,7 @@ from isaaclab_arena.evaluation.arena_experiment_result import (
     ArenaExperimentResult,
     build_arena_run_result_metadata,
 )
+from isaaclab_arena.evaluation.arena_run import ArenaRunCfg, RolloutLimitCfg
 from isaaclab_arena.utils.git_stamp import GitStamp
 
 START_TIMESTAMP_NS = 1792799000000000000
@@ -61,6 +62,28 @@ def test_collects_declared_runs_rebuilds_and_rank_files_without_changing_episode
             "episode_in_env": 3,
             "success": True,
             "custom": {"score": 0.75, "labels": ["kept", "raw"]},
+            "event_checkpoints": [{
+                "run": "completed",
+                "rebuild": 1,
+                "env_id": 7,
+                "episode_in_env": 3,
+                "step": 84,
+                "events": ["drop"],
+                "terminal": False,
+                "provenance": "live_policy",
+                "path": "event_checkpoints/drop.pt",
+            }],
+            "resumed_from": {
+                "run": "source",
+                "rebuild": 0,
+                "env_id": 0,
+                "episode_in_env": 1,
+                "step": 32,
+                "events": ["slip"],
+                "fresh_policy": True,
+                "provenance": "live_policy",
+                "path": "source/event_checkpoints/slip.pt",
+            },
         },
         {"anything": "is preserved", "nested": [{"value": None}]},
     ]
@@ -77,7 +100,10 @@ def test_collects_declared_runs_rebuilds_and_rank_files_without_changing_episode
     result = ArenaExperimentResult.from_run_outputs(
         tmp_path,
         {
-            "completed": _metadata("completed_task", tags=["pick_and_place"]),
+            "completed": {
+                **_metadata("completed_task", tags=["pick_and_place"]),
+                "requested_episodes_per_rebuild": [1, 3, 1],
+            },
             "failed": _metadata("failed_task", status="failed"),
         },
         experiment_name=EXPERIMENT_NAME,
@@ -95,6 +121,7 @@ def test_collects_declared_runs_rebuilds_and_rank_files_without_changing_episode
                 },
                 "policy_variant": "pi05",
                 "status": "completed",
+                "requested_episodes_per_rebuild": [1, 3, 1],
                 "start_timestamp_ns": START_TIMESTAMP_NS,
                 "end_timestamp_ns": END_TIMESTAMP_NS,
                 "rebuilds": [
@@ -249,21 +276,18 @@ class _PolicyCfg:
     policy_variant: object = None
 
 
-@dataclass
-class _RunCfg:
-    environment: object
-    policy: object
-
-
 def test_builds_graph_environment_metadata_and_preserves_an_explicit_policy_variant(monkeypatch):
     monkeypatch.setattr(
         arena_env_graph_yaml_loader,
         "load_env_graph_spec_dict",
         lambda path: {"env_name": "banana_in_bowl", "tags": ["pick_and_place"]},
     )
-    run_cfg = _RunCfg(
+    run_cfg = ArenaRunCfg(
+        name="test",
         environment=_GraphEnvironmentCfg("configs/../tasks/banana_in_bowl.yaml"),
         policy=_PolicyCfg(policy_variant="Pi0.5-Exact"),
+        num_rebuilds=2,
+        rollout_limit=RolloutLimitCfg(num_episodes=5),
     )
 
     assert build_arena_run_result_metadata(run_cfg) == {
@@ -273,12 +297,15 @@ def test_builds_graph_environment_metadata_and_preserves_an_explicit_policy_vari
             "tags": ["pick_and_place"],
         },
         "policy_variant": "Pi0.5-Exact",
+        "requested_episodes_per_rebuild": [3, 2],
     }
 
 
 def test_records_empty_tags_for_a_graph_environment_without_tags(monkeypatch):
     monkeypatch.setattr(arena_env_graph_yaml_loader, "load_env_graph_spec_dict", lambda path: {"env_name": "untagged"})
-    run_cfg = _RunCfg(environment=_GraphEnvironmentCfg("untagged.yaml"), policy=_PolicyCfg(policy_variant="pi05"))
+    run_cfg = ArenaRunCfg(
+        name="test", environment=_GraphEnvironmentCfg("untagged.yaml"), policy=_PolicyCfg(policy_variant="pi05")
+    )
 
     assert build_arena_run_result_metadata(run_cfg)["environment"]["tags"] == []
 
@@ -302,13 +329,14 @@ def test_builds_registered_environment_and_policy_metadata(monkeypatch):
         lambda registry, policy_cfg: _Policy,
     )
 
-    assert build_arena_run_result_metadata(_RunCfg(_EnvironmentCfg(), _PolicyCfg())) == {
+    assert build_arena_run_result_metadata(ArenaRunCfg("test", _EnvironmentCfg(), _PolicyCfg())) == {
         "environment": {
             "name": "registered_environment",
             "definition": "registered_environment",
             "tags": ["open_door"],
         },
         "policy_variant": "registered_policy",
+        "requested_episodes_per_rebuild": [None],
     }
 
 

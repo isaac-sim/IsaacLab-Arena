@@ -27,6 +27,7 @@ def _make_env(variation_replay_scheduler=None):
         cfg=SimpleNamespace(seed=7),
         termination_manager=SimpleNamespace(active_terms=["success"], get_term=lambda name: success),
         episode_length_buf=torch.tensor([5, 9]),
+        step_dt=0.05,
         get_episode_index=lambda env_id: 0,
         get_language_instruction=lambda: "do the task",
         variation_replay_scheduler=variation_replay_scheduler,
@@ -71,6 +72,7 @@ def _test_term_output_is_stored_under_term_name(simulation_app, output_dir):
     assert records[0]["success"] is True
     assert records[1]["success"] is False
     assert records[0]["episode_length"] == 5
+    assert records[0]["control_step_dt"] == 0.05
     assert set(records[0]) == {
         "job_name",
         "env_id",
@@ -78,6 +80,7 @@ def _test_term_output_is_stored_under_term_name(simulation_app, output_dir):
         "seed",
         "success",
         "episode_length",
+        "control_step_dt",
         "language_instruction",
         "timestamp",
         "bucket",

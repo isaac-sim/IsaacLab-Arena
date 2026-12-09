@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
+from isaaclab_arena.evaluation.episode_budget import requested_episodes_per_rebuild
 from isaaclab_arena.evaluation.episode_results_files import (
     find_episode_results_files,
     parse_episode_results_filename,
@@ -26,12 +27,26 @@ if TYPE_CHECKING:
     from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
 
 ARENA_EXPERIMENT_RESULT_FILENAME = "arena_experiment_result.json"
+ARENA_EXPERIMENT_DEFINITION_FILENAME = "arena_experiment_definition.yaml"
+"""Local and OSMO Experiment Definition bundled with results. The standalone OSMO collector uses this filename."""
 ARENA_SINGLE_RUN_TIMINGS_FILENAME = "arena_run_timings.json"
 ARENA_AGGREGATED_TIMINGS_FILENAME = "arena_experiment_timings.json"
 ARENA_SINGLE_RUN_RESOURCE_USAGE_FILENAME = "arena_run_resource_usage.json"
 ARENA_AGGREGATED_RESOURCE_USAGE_FILENAME = "arena_experiment_resource_usage.json"
 ARENA_SINGLE_RUN_PLACEMENT_DIAGNOSTICS_FILENAME = "arena_run_placement_diagnostics.json"
 ARENA_SINGLE_RUN_ENVIRONMENT_DEFINITION_FILENAME = "arena_run_environment_definition.yaml"
+
+
+class ReplayedEpisodeIdentity(TypedDict):
+    """Original HDF5 demo supplying the actions that led to a replay-derived checkpoint."""
+
+    experiment: str
+    run: str
+    rebuild: int
+    env_id: int
+    episode_in_env: int
+    dataset: str
+    demo: str
 
 
 class EventCheckpointReference(TypedDict):
@@ -44,7 +59,8 @@ class EventCheckpointReference(TypedDict):
     step: int
     events: list[str]
     path: str
-    provenance: Literal["live_policy"]
+    provenance: Literal["live_policy", "action_replay"]
+    recorded_episode: NotRequired[ReplayedEpisodeIdentity]
 
 
 class SavedEventCheckpoint(EventCheckpointReference):
@@ -68,6 +84,8 @@ class ArenaEpisodeResultData(TypedDict):
     seed: int | None
     success: bool | None
     episode_length: int
+    control_step_dt: NotRequired[float]
+    """Simulated seconds per control step. Older results may store it under progress or omit it."""
     language_instruction: str | None
     timestamp: str
     variations: NotRequired[dict[str, Any]]
@@ -101,6 +119,8 @@ class ArenaExperimentRunData(TypedDict):
     start_timestamp_ns: int
     end_timestamp_ns: int
     rebuilds: list[ArenaRebuildResultData]
+    requested_episodes_per_rebuild: NotRequired[list[int | None]]
+    """Explicit episode budgets in rebuild order. A step-limited or implicit budget has a null entry."""
 
 
 class ArenaExperimentResultData(TypedDict):
@@ -292,7 +312,7 @@ class ArenaExperimentResult:
             if run_output_directory.is_dir()
             else []
         )
-        return {
+        run: ArenaExperimentRunData = {
             "environment": {
                 "name": environment["name"],
                 "definition": environment["definition"],
@@ -304,6 +324,9 @@ class ArenaExperimentResult:
             "end_timestamp_ns": end_timestamp_ns,
             "rebuilds": rebuilds,
         }
+        if "requested_episodes_per_rebuild" in run_metadata:
+            run["requested_episodes_per_rebuild"] = list(run_metadata["requested_episodes_per_rebuild"])
+        return run
 
     def to_dict(self) -> ArenaExperimentResultData:
         """Return the JSON-compatible Experiment result."""
@@ -365,4 +388,7 @@ def build_arena_run_result_metadata(run_cfg: ArenaRunCfg) -> dict[str, Any]:
             "tags": environment_tags,
         },
         "policy_variant": policy_variant,
+        "requested_episodes_per_rebuild": requested_episodes_per_rebuild(
+            run_cfg.num_rebuilds, run_cfg.rollout_limit.num_episodes, run_cfg.rollout_limit.num_episodes_per_rebuild
+        ),
     }

@@ -201,6 +201,14 @@ def test_experiment_runner_runs_an_experiment_given_only_on_the_command_line(tmp
     )
 
     assert read_run_statuses(experiment_output_directory) == {"quick": "completed"}
+    from isaaclab_arena.evaluation.arena_experiment_result import ARENA_EXPERIMENT_DEFINITION_FILENAME
+    from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
+
+    recorded_run = read_untyped_experiment(experiment_output_directory / ARENA_EXPERIMENT_DEFINITION_FILENAME)["runs"][
+        "quick"
+    ]
+    assert recorded_run["environment"]["type"] == "cube_goal_pose"
+    assert recorded_run["rollout_limit"]["num_steps"] == 2
 
 
 def test_written_experiment_result_has_integer_end_timestamp_for_every_run(monkeypatch, tmp_path):

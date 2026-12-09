@@ -196,6 +196,7 @@ class EpisodeRecorderManager(ManagerBase):
             "seed": env.cfg.seed,
             "success": success,
             "episode_length": int(env.episode_length_buf[env_id].item()),
+            "control_step_dt": float(env.step_dt),
             "language_instruction": env.get_language_instruction(),
             "timestamp": datetime.datetime.now().isoformat(),
         }

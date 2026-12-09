@@ -19,6 +19,7 @@ from isaaclab_arena.assets.registries import EnvironmentRegistry, PolicyRegistry
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_experiment_result import ARENA_SINGLE_RUN_PLACEMENT_DIAGNOSTICS_FILENAME
 from isaaclab_arena.evaluation.arena_run import ArenaRunCfg, ArenaRunResult
+from isaaclab_arena.evaluation.episode_budget import requested_episodes_per_rebuild
 from isaaclab_arena.evaluation.legacy_graph_environment_cli import (
     LegacyGraphEnvironmentCfg,
     build_arena_builder_from_legacy_graph,
@@ -346,17 +347,17 @@ def _validate_replay_files(cfg: ArenaRunCfg) -> None:
 
 def _episodes_per_rebuild(cfg: ArenaRunCfg) -> list[int | None]:
     """Resolve one rollout episode budget per environment rebuild."""
-    if cfg.rollout_limit.num_episodes_per_rebuild is not None:
-        return list(cfg.rollout_limit.num_episodes_per_rebuild)
+    counts = requested_episodes_per_rebuild(
+        cfg.num_rebuilds, cfg.rollout_limit.num_episodes, cfg.rollout_limit.num_episodes_per_rebuild
+    )
+    if cfg.rollout_limit.num_episodes is not None or cfg.rollout_limit.num_episodes_per_rebuild is not None:
+        return counts
     if cfg.recorded_variation_samples_paths is not None:
-        if cfg.rollout_limit.num_episodes is None:
-            return [_recorded_episode_count(path) for path in cfg.recorded_variation_samples_paths]
-
-    total_num_episodes = cfg.rollout_limit.num_episodes
+        return [_recorded_episode_count(path) for path in cfg.recorded_variation_samples_paths]
     replay_path = cfg.environment_builder.recorded_variation_samples_path
-    if replay_path is not None and total_num_episodes is None:
+    if replay_path is not None:
         return [_recorded_episode_count(replay_path)] * cfg.num_rebuilds
-    return _split_episodes_across_rebuilds(total_num_episodes, cfg.num_rebuilds, cfg.name)
+    return counts
 
 
 def _recorded_episode_count(path: str) -> int:
@@ -364,19 +365,3 @@ def _recorded_episode_count(path: str) -> int:
     records = read_episode_records(path)
     assert records, f"Recorded variation samples must list at least one episode: {path}"
     return len(records)
-
-
-def _split_episodes_across_rebuilds(
-    num_episodes: int | None,
-    num_rebuilds: int,
-    run_name: str,
-) -> list[int | None]:
-    """Split a run's episode budget as evenly as possible across rebuilds."""
-    if num_episodes is None:
-        return [None] * num_rebuilds
-    assert num_episodes >= num_rebuilds, (
-        f"Run '{run_name}': num_episodes ({num_episodes}) must be >= num_rebuilds "
-        f"({num_rebuilds}) so each rebuild runs at least one episode"
-    )
-    base, remainder = divmod(num_episodes, num_rebuilds)
-    return [base + int(rebuild_index < remainder) for rebuild_index in range(num_rebuilds)]

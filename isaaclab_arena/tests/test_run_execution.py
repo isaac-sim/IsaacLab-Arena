@@ -169,6 +169,17 @@ def test_build_arena_builder_from_run_cfg_preserves_environment_callback(monkeyp
     assert arena_env.env_cfg_callback is environment_callback
 
 
+@pytest.mark.parametrize("one_path_per_rebuild", [True, False])
+def test_explicit_episode_budget_takes_precedence_over_replay_paths(one_path_per_rebuild):
+    run = _run(rollout_limit=RolloutLimitCfg(num_episodes_per_rebuild=[3, 1]), num_rebuilds=2)
+    # Exercise the resolver on a run with replay sources attached after initial config validation.
+    if one_path_per_rebuild:
+        run.recorded_variation_samples_paths = ["first.jsonl", "second.jsonl"]
+    else:
+        run.environment_builder.recorded_variation_samples_path = "recorded.jsonl"
+    assert run_execution._episodes_per_rebuild(run) == [3, 1]
+
+
 def test_build_and_run_splits_episode_budget_without_mutating_config(monkeypatch, tmp_path):
     run = _run()
     rollout_limits = []
