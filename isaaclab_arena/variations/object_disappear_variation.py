@@ -31,7 +31,7 @@ from isaaclab_experimental.mdp2 import State, Term
 from isaaclab_arena.terms.events import set_object_pose
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
-from isaaclab_arena.variations.mdp2_variation import recorded_state
+from isaaclab_arena.variations.mdp2_variation import recorded_state, replay_inputs
 from isaaclab_arena.variations.sampler_base import SamplerBase
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
@@ -113,18 +113,18 @@ class ObjectDisappearVariation(RunTimeVariationBase):
             ),
         )
 
-    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+    def get_mdp2_task_cfg(self, replay_sample: mdp2.FieldSelector | None = None) -> mdp2.TaskCfg:
         assert len(self.cfg.away_position_xyz) == 3, "away_position_xyz must hold three values"
         event = f"{self.asset_name}_{self.name}"
         park = Term(
             torch=_park_object_in_mdp2,
-            random=True,
+            random=replay_sample is None,
             state={"value": State(persistent=True)},
         )
         entity = mdp2.Entity(self.asset_name)
         event_cfg = mdp2.Event(
             park,
-            inputs={"env_origins": mdp2.Entity("scene").env_origins},
+            inputs={"env_origins": mdp2.Entity("scene").env_origins, **replay_inputs(replay_sample)},
             outputs={"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w},
             params={
                 "sampler": self.sampler,
@@ -133,6 +133,11 @@ class ObjectDisappearVariation(RunTimeVariationBase):
         )
         return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
 
+    @staticmethod
+    def mdp2_sample_from_values(values: list[float]) -> bool:
+        """Return the disappearance flag as a JSON boolean."""
+        return bool(values[0])
+
 
 def _park_object_in_mdp2(
     mask: torch.Tensor,
@@ -140,14 +145,14 @@ def _park_object_in_mdp2(
     root_link_pose_w: torch.Tensor,
     root_com_vel_w: torch.Tensor,
     value: torch.Tensor,
-    rng: torch.Tensor,
     *,
+    rng: torch.Tensor | None = None,
+    replay_sample: torch.Tensor | None = None,
     sampler: SamplerBase,
     away_position_xyz: tuple[float, float, float],
 ) -> None:
-    """MDP2 reset event: move the object, at rest, to ``away_position_xyz`` in its world's frame in the episodes whose
-    draw from ``sampler`` is 1, and keep the draw, 1 or 0, as the state ``value``."""
-    drawn = sampler.sample_from_mdp2_rng(rng)
+    """Park the object at rest in each resetting world whose sampled or replayed flag is true."""
+    drawn = sampler.sample_from_mdp2_rng(rng) if replay_sample is None else replay_sample[:, 0]
     value.copy_(torch.where(mask, drawn, value))
     away = (mask & (value > 0.5))[:, None]
     # The away position in each world's frame, unrotated: element by element, so that no host data is copied while a

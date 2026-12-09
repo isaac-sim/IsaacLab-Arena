@@ -31,7 +31,6 @@ def test_assert_mdp2_buildable_accepts_default_options():
 @pytest.mark.parametrize(
     "cfg_options, message",
     [
-        ({"recorded_variation_samples_path": "samples.jsonl"}, "replay recorded variations"),
         ({"env_cfg_override": {"decimation": 2}}, "env_cfg_override"),
         ({"record_trajectories": True}, "record trajectories"),
         ({"recorder_dataset_filename": "dataset"}, "record trajectories"),
