@@ -172,8 +172,8 @@ You can also install Arena and your package on your machine with ``uv``. Run the
 from the root of your repository.
 
 First install the prerequisites that :ref:`native-uv-setup` lists. Unlike the Docker image, the
-native install takes Isaac Lab from Arena's own ``submodules/IsaacLab``, so fill that submodule.
-Then install Arena in its folder:
+native install takes Isaac Lab from Arena's own ``submodules/IsaacLab``. Adding Arena as a submodule
+leaves that folder empty, so check it out first, then install Arena in its folder:
 
 .. code-block:: bash
 
