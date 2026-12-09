@@ -36,19 +36,24 @@ class _FakeSampler:
 
 
 def _fields() -> dict[str, torch.Tensor]:
-    """Return the root pose and velocity fields of scene root ``box`` in three worlds, set to sentinel values."""
-    return {"pose_0": torch.full((3, 7), -1.0), "vel_0": torch.full((3, 6), 5.0)}
+    """Return the root pose and velocity fields of scene root ``box`` in three worlds, and the placement event's state
+    ``row``, set to sentinel values."""
+    return {"pose_0": torch.full((3, 7), -1.0), "vel_0": torch.full((3, 6), 5.0), "row": torch.full((3,), -1.0)}
 
 
 def test_layout_placement_writes_the_samples_of_the_reset_worlds():
-    """Reset worlds get their sample's root pose, moved to their origin, and zero velocity; other worlds keep theirs."""
+    """Reset worlds get their sample's root pose, moved to their origin, and zero velocity, and keep the row of their
+    sample in the hook's layouts; other worlds keep theirs."""
     from isaaclab_arena.mdp2.placement import LayoutPlacement
 
     sampler = _FakeSampler()
+    placement = LayoutPlacement(sampler, ["box"])
     fields = _fields()
-    LayoutPlacement(sampler, ["box"])(mask=torch.tensor([True, False, True]), env_origins=ORIGINS, **fields)
+    placement(mask=torch.tensor([True, False, True]), env_origins=ORIGINS, **fields)
 
     assert sampler.calls == [[0, 2]]
+    assert [layout.layout_id for layout in placement.layouts] == ["layout_0", "layout_2"]
+    torch.testing.assert_close(fields["row"], torch.tensor([0.0, -1.0, 1.0]))
     torch.testing.assert_close(fields["pose_0"][0], torch.tensor([0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]))
     torch.testing.assert_close(fields["pose_0"][2], torch.tensor([22.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]))
     torch.testing.assert_close(fields["pose_0"][1], torch.full((7,), -1.0))
@@ -80,6 +85,41 @@ def test_layout_placement_draws_nothing_without_reset_worlds():
 
     assert sampler.calls == []
     torch.testing.assert_close(fields["pose_0"], torch.full((3, 7), -1.0))
+
+
+def test_layout_placement_replays_recorded_episodes_as_manager_based_envs_assign_them():
+    """Replaying, the episodes that start take the next recorded episodes in world order, and a finishing episode
+    releases its recorded episode first, as the manager-based env's resets drive the replay scheduler."""
+    from isaaclab_arena.mdp2.placement import LayoutPlacement
+    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample, RecordedPlacementSampler
+    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
+
+    recorded = [
+        PlacementSample(
+            layout_id=f"recorded_{k}",
+            poses={"box": Pose(position_xyz=(0.0, float(k), 1.0), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))},
+        )
+        for k in range(3)
+    ]
+    record = SimpleNamespace(num_recorded_episodes=3, episode_records=[None] * 3)
+    sampler = RecordedPlacementSampler(
+        recorded_samples=recorded, scheduler=VariationReplayScheduler(record), write_assets=[]
+    )
+    placement = LayoutPlacement(sampler, ["box"])
+    fields = _fields()
+
+    placement(mask=torch.ones(3, dtype=torch.bool), env_origins=ORIGINS, **fields)
+    torch.testing.assert_close(fields["row"], torch.tensor([0.0, 1.0, 2.0]))
+    # World 1's episode ends, and its next episode takes the next recorded episode, the first again.
+    placement(mask=torch.tensor([False, True, False]), env_origins=ORIGINS, **fields)
+    torch.testing.assert_close(fields["row"], torch.tensor([0.0, 0.0, 2.0]))
+    torch.testing.assert_close(fields["pose_0"][1], torch.tensor([10.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]))
+    # Then world 2's, which takes the recorded episode after that.
+    placement(mask=torch.tensor([False, False, True]), env_origins=ORIGINS, **fields)
+    torch.testing.assert_close(fields["row"], torch.tensor([0.0, 0.0, 1.0]))
+    torch.testing.assert_close(fields["pose_0"][2], torch.tensor([20.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0]))
+    assert placement.layouts is recorded
 
 
 def test_get_placement_sampler_finds_the_sampler_of_an_mdp2_env():

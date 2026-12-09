@@ -71,6 +71,7 @@ if TYPE_CHECKING:
     from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
+    from isaaclab_arena.mdp2.episode_results import MDP2EpisodeResults
     from isaaclab_arena.policy.policy_base import PolicyCfg
     from isaaclab_arena.tasks.task_base import TaskBase
 
@@ -110,6 +111,8 @@ class ArenaEnvBuilder:
         # How live relation placement filled its pool in the last build_env_cfg(), or None when that build solved no
         # relations or failed.
         self.placement_diagnostics: PlacementDiagnostics | None = None
+        self.episode_results: MDP2EpisodeResults | None = None
+        """Converts the last MDP2 build's episode records to Arena results."""
 
     def _apply_camera_resolution_mode(self) -> None:
         """Resize the embodiment camera rig as selected by ``cfg.cameras.resolution_mode``."""
@@ -331,6 +334,7 @@ class ArenaEnvBuilder:
         """
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
+        self.episode_results = None
         is_mdp2 = self.cfg.env_type is EnvType.MDP2
         if is_mdp2:
             from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg
@@ -351,36 +355,40 @@ class ArenaEnvBuilder:
                 variations,
             )
 
-        # Only manager-based environments bind Arena's recorder. MDP2 records samples as task quantities.
-        if not is_mdp2:
-            variation_recorder = VariationRecorder()
-            variation_recorder.attach(variations)
+        # Both builders record build-time samples. MDP2 records run-time samples as task quantities.
+        variation_recorder = VariationRecorder()
+        variation_recorder.attach(variations)
 
         # Build-time variations can change geometry. Apply them before placement and scene construction.
         for key, variation in enabled_variations.items():
             variation.configure_at_build_time(seed=self.cfg.seed, variation_key=key, rebuild_index=self.rebuild_index)
-        runtime_variations = [v for v in enabled_variations.values() if isinstance(v, RunTimeVariationBase)]
+        runtime_variations = {k: v for k, v in enabled_variations.items() if isinstance(v, RunTimeVariationBase)}
         placement_sampler = self._prepare_relation_placement(variation_replay_scheduler)
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
 
         env_kwargs: dict[str, Any] = {}
         if is_mdp2:
+            from isaaclab_arena.mdp2.episode_results import MDP2EpisodeResults
+            from isaaclab_arena.variations.mdp2_variation import build_variation_configs
+
+            variation_configs, recordings = build_variation_configs(runtime_variations, variation_replay_scheduler)
             env_cfg = build_mdp2_env_cfg(
                 self.arena_env.scene,
                 embodiment,
                 task,
                 scene_cfg,
                 placement_sampler,
-                runtime_variations,
+                variation_configs,
                 self.cfg.seed,
                 self.arena_env.env_cfg_callback,
             )
+            self.episode_results = MDP2EpisodeResults.from_builder(self, env_cfg.task, variation_recorder, recordings)
         else:
             # A RigidObjectSet's selected member is absent from pose-only samples, so skip unreplayable records.
             if placement_sampler is not None and supports_recorded_placement(self.arena_env.get_placement_assets()):
                 variation_recorder.attach_placement_sampler(placement_sampler, serialize_placement_samples)
             env_cfg = self._build_manager_based_env_cfg(
-                embodiment, task, scene_cfg, placement_sampler, runtime_variations
+                embodiment, task, scene_cfg, placement_sampler, list(runtime_variations.values())
             )
             env_kwargs = {
                 "variation_recorder": variation_recorder,
