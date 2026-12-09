@@ -25,8 +25,6 @@ from isaaclab_arena.variations.variation_base import RunTimeVariationBase, Varia
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
 
-    from isaaclab_arena.utils.cameras import ArenaCameraCfg
-
 
 @configclass
 class CameraIntrinsicsVariationCfg(VariationBaseCfg):
@@ -51,16 +49,14 @@ class CameraIntrinsicsVariation(RunTimeVariationBase):
     Each reset samples one fractional focal-length perturbation per environment and applies it
     to both ``fx`` and ``fy`` relative to the nominal intrinsic matrices. This preserves the
     centered, square-pixel projection required by Isaac Lab pinhole cameras.
-    Because tiled configurations do not support independent rendered projections for
-    per-environment runtime intrinsics, this variation makes ``camera_rig`` untiled at build
-    time.
+    Newton Warp, the renderer of Arena's cameras, renders every environment with the same intrinsics, so this
+    variation runs with one environment only.
 
     This uses the runtime calibration API introduced by
     https://github.com/isaac-sim/IsaacLab/pull/7916.
 
     Args:
         camera_name: Scene-entity name of the target camera.
-        camera_rig: The camera-rig cfg to force untiled. Pass the embodiment's ``camera_config``.
         cfg: Tunable parameters. Override the perturbation distribution via ``cfg.sampler_cfg``.
         name: Identifier under which this variation is registered on the asset.
             Defaults to ``"camera_intrinsics_{camera_name}"``.
@@ -71,7 +67,6 @@ class CameraIntrinsicsVariation(RunTimeVariationBase):
     def __init__(
         self,
         camera_name: str,
-        camera_rig: ArenaCameraCfg,
         cfg: CameraIntrinsicsVariationCfg | None = None,
         name: str | None = None,
     ):
@@ -79,11 +74,6 @@ class CameraIntrinsicsVariation(RunTimeVariationBase):
         name = name if name is not None else f"camera_intrinsics_{camera_name}"
         super().__init__(cfg=cfg, name=name)
         self.camera_name = camera_name
-        self._camera_rig = camera_rig
-
-    def _prepare_at_build_time(self) -> None:
-        """Force the target camera's rig untiled so the per-env perturbation takes effect."""
-        self._camera_rig.set_use_tiled_camera(False)
 
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
         assert self._sampler is not None, (
@@ -111,6 +101,14 @@ class apply_camera_intrinsics_from_sampler(ManagerTermBase):
         asset_cfg: SceneEntityCfg = cfg.params["asset_cfg"]
         sampler: ContinuousSampler = cfg.params["sampler"]
 
+        # TODO(xyao, 2026-12-09): Isaac Lab removed the Isaac RTX camera renderer (isaac-sim/IsaacLab#9428), which
+        #   rendered each environment's camera with its own intrinsics. Newton Warp, the camera renderer that runs with
+        #   Kit, renders every environment with the same intrinsics. Allow several environments again when a renderer
+        #   that Arena can run renders different intrinsics per environment.
+        assert env.num_envs == 1, (
+            f"The intrinsics variation of camera '{asset_cfg.name}' draws intrinsics per environment, but Newton Warp"
+            f" renders every environment with the same intrinsics. Run it with one environment, not {env.num_envs}."
+        )
         camera = env.scene[asset_cfg.name]
         assert isinstance(camera, (Camera, TiledCamera)), (
             "apply_camera_intrinsics_from_sampler expects a Camera or TiledCamera at "

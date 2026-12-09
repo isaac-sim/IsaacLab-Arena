@@ -41,11 +41,11 @@ class EmbodimentCamerasCfg:
     resolution_scale: float = 1.0
     """Multiplier on the policy's image size when ``resolution_mode`` is ``POLICY_DEFAULT``."""
 
-    renderer: CameraRenderer = CameraRenderer.ISAAC_RTX
+    renderer: CameraRenderer = CameraRenderer.NEWTON_WARP
     """Which renderer draws the embodiment cameras.
 
-    ``ISAAC_RTX`` renders through Kit. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
-    cameras and the Newton physics backend: with PhysX, cameras on robot links stay at their start pose.
+    ``NEWTON_WARP`` renders tiled cameras with Newton's Warp ray tracer, with either physics backend. It is the only
+    one: Isaac Lab removed the Isaac RTX camera renderer.
     """
 
     def __post_init__(self) -> None:

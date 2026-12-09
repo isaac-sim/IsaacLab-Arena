@@ -9,14 +9,15 @@ from enum import Enum
 
 
 class CameraRenderer(str, Enum):
-    """Renderers that draw the embodiment cameras in Arena."""
+    """Renderers that draw the embodiment cameras in Arena.
 
-    ISAAC_RTX = "isaac_rtx"
-    """Isaac Sim's RTX renderer, through Kit. Renders tiled and untiled cameras with either physics backend."""
+    Isaac Lab removed the Isaac RTX camera renderer (isaac-sim/IsaacLab#9428), and its OVRTX renderer cannot run with
+    Kit, which Arena runs on, so Newton Warp is the only one.
+    """
 
     NEWTON_WARP = "newton_warp"
-    """Newton's Warp ray tracer, which renders Newton's model of the scene on the GPU. Requires tiled cameras and,
-    in Arena, the Newton physics backend: with PhysX, cameras on robot links stay at their start pose."""
+    """Newton's Warp ray tracer, which renders Newton's model of the scene on the GPU, with either physics backend.
+    Renders tiled cameras only."""
 
     def __str__(self) -> str:
         return self.value
