@@ -58,7 +58,6 @@ from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 from isaaclab_arena.tasks.terminations import task_success_from_progress
 from isaaclab_arena.terms.events import ResetBackgroundPhysics
 from isaaclab_arena.terms.recorders import ArenaEnvRecorderManagerCfg
-from isaaclab_arena.utils.camera_renderer import CameraRenderer
 from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
 from isaaclab_arena.utils.isaaclab_utils.warp_patch import install_empty_cpu_warp_to_torch_patch
 from isaaclab_arena.utils.multiprocess import get_local_rank
@@ -152,14 +151,6 @@ class ArenaEnvBuilder:
 
     def _apply_camera_renderer(self) -> None:
         """Select the renderer of the embodiment camera rig as ``cfg.camera_renderer`` asks."""
-        if self.cfg.camera_renderer is CameraRenderer.NEWTON_WARP:
-            # Isaac Lab also pairs Newton Warp with PhysX, but in Arena that leaves cameras on robot links at their
-            # start pose and does not draw the DROID gripper.
-            assert self.resolved_physics_backend is PhysicsBackend.NEWTON, (
-                "camera_renderer 'newton_warp' requires the Newton physics backend, but this build uses"
-                f" '{self.resolved_physics_backend}'. With PhysX, Newton Warp leaves cameras on robot links at their"
-                " start pose."
-            )
         embodiment = self.arena_env.embodiment
         if embodiment is not None and embodiment.camera_config is not None:
             # Set the default too: the rig belongs to the environment, which a later build may reuse.
@@ -612,6 +603,13 @@ class ArenaEnvBuilder:
             assert isinstance(
                 env_cfg.sim.physics, NewtonCfg
             ), "Environment configuration changed the physics backend away from Newton."
+        # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance, including
+        # the cameras that the environment callback adds.
+        from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import (
+            render_newton_warp_cameras_with_arena_lighting,
+        )
+
+        render_newton_warp_cameras_with_arena_lighting(env_cfg.scene)
 
         env_kwargs: dict[str, Any] = {
             "variation_recorder": variation_recorder,

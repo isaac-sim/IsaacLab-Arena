@@ -108,11 +108,8 @@ def add_isaaclab_arena_cli_args(parser: argparse.ArgumentParser) -> None:
         "--camera_renderer",
         type=CameraRenderer,
         choices=list(CameraRenderer),
-        default=CameraRenderer.ISAAC_RTX,
-        help=(
-            "Renderer of the embodiment cameras: 'isaac_rtx' or 'newton_warp'. 'newton_warp' requires Newton physics:"
-            " with PhysX, cameras on robot links stay at their start pose."
-        ),
+        default=CameraRenderer.NEWTON_WARP,
+        help="Renderer of the embodiment cameras: 'newton_warp', the only one since Isaac Lab removed Isaac RTX.",
     )
     arena_group.add_argument(
         "--resolve_on_reset",

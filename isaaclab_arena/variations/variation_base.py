@@ -111,7 +111,7 @@ class VariationBase(ABC):
         """Configure prerequisites required before environment construction. Default: no-op.
 
         A run-time variation overrides this when its later event needs a build-time
-        precondition (e.g. forcing its camera untiled so per-env edits take effect).
+        precondition.
         """
 
     def _realize_at_build_time(self) -> None:
