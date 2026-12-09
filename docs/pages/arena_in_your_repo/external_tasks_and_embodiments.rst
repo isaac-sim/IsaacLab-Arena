@@ -17,7 +17,7 @@ This task can be passed to the ``ArenaEnvBuilder`` to create an environment
 
 .. code-block:: python
 
-   # my_package/isaaclab_arena_environments/my_environment_with_task.py
+   # src/my_package/my_environment_with_task.py
 
    class SuccessAfterNStepsTask(TaskBase):
        """Minimal task: the episode succeeds after a fixed number of steps."""
@@ -64,7 +64,7 @@ arm:
 
 .. code-block:: python
 
-   # my_package/isaaclab_arena_environments/my_environment_with_task.py
+   # src/my_package/my_environment_with_task.py
 
 
    @register_asset
@@ -91,12 +91,13 @@ Registering Your Package as an Arena Plugin
 
 To make your custom components available to every Arena runner and tool, declare the modules that
 register them as entry points in the ``isaaclab_arena.plugins`` group of your package's
-``pyproject.toml``:
+``pyproject.toml``. Add this table to the
+:ref:`minimal pyproject.toml <external-package-pyproject>`:
 
 .. code-block:: toml
 
    [project.entry-points."isaaclab_arena.plugins"]
-   my_package_task = "my_package.isaaclab_arena_environments.my_environment_with_task"
+   my_package_task = "my_package.my_environment_with_task"
 
 Declare the entry points before you install the package with ``install_package.sh``, as shown in
 :doc:`external_installation`. Arena reads plugins from the metadata that the install writes, so
@@ -133,7 +134,7 @@ that composes the custom task and custom embodiment.
 
 .. code-block:: python
 
-   # my_package/isaaclab_arena_environments/my_environment_with_task.py
+   # src/my_package/my_environment_with_task.py
 
    class ExternalFrankaTableWithTaskEnvironment(ExampleEnvironmentBase):
 
@@ -185,7 +186,7 @@ externally-defined environment like this:
    python isaaclab_arena/evaluation/policy_runner.py \
      --policy_type zero_action \
      --num_episodes 1 \
-     --external_environment_class_path my_package.isaaclab_arena_environments.my_environment:ExternalFrankaTableWithTaskEnvironment \
+     --external_environment_class_path my_package.my_environment:ExternalFrankaTableWithTaskEnvironment \
      franka_table_with_task \
      --object tomato_soup_can
 
