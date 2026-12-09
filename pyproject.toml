@@ -158,7 +158,7 @@ override-dependencies = [
     # Match Isaac Lab in submodules/IsaacLab: Newton from git and MuJoCo 4.1.
     "mujoco~=4.1.0",
     "mujoco-warp~=4.1.0",
-    "newton[sim] @ git+https://github.com/newton-physics/newton.git@838ddf544927333559af894dfba0edb1a9efba04",
+    "newton[sim] @ git+https://github.com/newton-physics/newton.git@cdd7d297e9b185840c03b94002f4e235b8adf5f4",
     "newton-usd-schemas>=0.8.0",
     # As in Isaac Lab: Isaac Sim 6.2 pins scipy 1.17.0, whose bundled OpenBLAS crashes when threads fork concurrently.
     "scipy>=1.18.0",
