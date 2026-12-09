@@ -48,7 +48,8 @@ your image:
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50
 
-Without Docker, :ref:`external-native-install` runs the same Run from an Experiment file.
+Without Docker, run the same command from the root of your repository, with
+``submodules/IsaacLab-Arena/`` in front of the script path, as :ref:`external-native-install` shows.
 
 To watch the Run, add ``--viz kit``. The viewer opens a window, so it needs a display. It works
 without Docker on a desktop, but the ``docker run`` commands on the installation page do not give

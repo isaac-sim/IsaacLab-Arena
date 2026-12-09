@@ -192,32 +192,17 @@ environment, so activate Arena's ``.venv`` before you install your package:
 The activation lasts only for the current shell. In a new shell, run the ``source`` command again
 before you run an Experiment or ``install_package.sh``.
 
-To run the environment with a zero-action policy, put the Run in an
-:ref:`Experiment file <first-arena-experiment>`, for example ``experiments/franka_table.yaml``:
-
-.. code-block:: yaml
-
-   runs:
-     franka_table:
-       environment:
-         type: my_package_franka_table
-         object: tomato_soup_can
-       policy:
-         type: zero_action
-       rollout_limit:
-         num_steps: 50
-
-Accept the Isaac Sim EULA and run the Experiment:
+To run the environment with a zero-action policy, accept the Isaac Sim EULA and run the same Run as
+the ``docker run`` command above:
 
 .. code-block:: bash
 
    export OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y
    python submodules/IsaacLab-Arena/isaaclab_arena/evaluation/experiment_runner.py --viz none \
-     --experiment_config experiments/franka_table.yaml
-
-.. TODO(cvolk, 2026-12-08): Show the command-line Run from Build and Run here once it works natively.
-   uv.lock pins hydra-core 1.3.8, which has no Override.is_list_extend(), and
-   isaaclab_arena/hydra/untyped_experiment.py calls it for every command-line override.
+     runs.franka_table.environment.type=my_package_franka_table \
+     runs.franka_table.environment.object=tomato_soup_can \
+     runs.franka_table.policy.type=zero_action \
+     runs.franka_table.rollout_limit.num_steps=50
 
 The results go to ``outputs/<date>_<time>/`` in your repository, with the
 :ref:`files listed above <external-run-results>`. Add ``outputs/`` to your ``.gitignore``, and also

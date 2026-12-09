@@ -131,7 +131,8 @@ Experiment file:
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50
 
-Without Docker, :ref:`external-native-install` runs the same Run from an Experiment file.
+Without Docker, run the same command from the root of your repository, with
+``submodules/IsaacLab-Arena/`` in front of the script path, as :ref:`external-native-install` shows.
 
 .. _external-environment-yaml:
 
@@ -160,6 +161,6 @@ starts from the working directory, ``/opt/arena``:
      runs.franka_table_yaml.policy.type=zero_action \
      runs.franka_table_yaml.rollout_limit.num_steps=50
 
-Without Docker, skip the rebuild. A relative path starts from your working directory, the
-repository root, and not from the Experiment file. In the Experiment file from
-:ref:`external-native-install`, set the environment's ``type`` to ``src/my_package/franka_table.yaml``.
+Without Docker, skip the rebuild and run the command from the root of your repository, with
+``submodules/IsaacLab-Arena/`` in front of the script path. A relative path then starts from the
+repository root, so set ``runs.franka_table_yaml.environment.type=src/my_package/franka_table.yaml``.
