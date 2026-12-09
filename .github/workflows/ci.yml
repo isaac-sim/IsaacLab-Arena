@@ -324,6 +324,7 @@ jobs:
             isaaclab_arena/tests/ \
             isaaclab_arena_benchmarking/tests/ \
             isaaclab_arena_policies/isaaclab_arena_cosmos/tests/ \
+            isaaclab_arena_policies/isaaclab_arena_dreamzero/tests/ \
             isaaclab_arena_policies/isaaclab_arena_flux/tests/ \
             isaaclab_arena_policies/isaaclab_arena_openpi/tests/ \
             isaaclab_arena_policies/isaaclab_arena_vlm_agent/tests/
