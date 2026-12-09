@@ -170,6 +170,7 @@ def build_and_run(
             raise
         finally:
             close_run_resources(policy, env)
+        _print_episode_records(results_path, rebuild_index)
 
     placement_diagnostics = _aggregate_and_write_placement_diagnostics(placement_diagnostics_per_rebuild, output_dir)
     return ArenaRunResult(
@@ -179,6 +180,17 @@ def build_and_run(
         end_timestamp_ns=time.time_ns(),
         placement_diagnostics=placement_diagnostics,
     )
+
+
+def _print_episode_records(results_path: str | Path, rebuild_index: int) -> None:
+    """Print one line per finished episode (env id, episode in env, success, length) to the run log."""
+    if not os.path.exists(results_path):
+        return
+    for record in read_episode_records(results_path):
+        print(
+            f"[episode-record] rebuild={rebuild_index} env={record.get('env_id')} ep={record.get('episode_in_env')}"
+            f" success={int(bool(record.get('success')))} len={record.get('episode_length')}"
+        )
 
 
 def _aggregate_and_write_placement_diagnostics(
