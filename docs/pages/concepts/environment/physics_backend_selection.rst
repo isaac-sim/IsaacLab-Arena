@@ -92,23 +92,26 @@ Isaac Lab and could lead to errors when running with ``num_envs > 1``.
 Camera renderer
 ---------------
 
-The embodiment cameras render with Isaac RTX by default, with either backend.
-``ArenaEnvBuilderCfg.camera_renderer`` selects Newton's Warp ray tracer instead,
-which renders Newton's model of the scene on the GPU. Isaac Lab pairs Newton Warp with PhysX as well, but Arena
-requires the Newton backend for it: with PhysX, cameras mounted on robot links stay at their start pose.
-
-In an Experiment Run, set it under ``environment_builder`` by enum name, as with ``presets``:
+The cameras render with Newton's Warp ray tracer, which renders Newton's model of the scene on the GPU, with either
+backend. It is the only camera renderer: Isaac Lab removed the Isaac RTX camera renderer, and its OVRTX renderer
+cannot run with Kit, which Arena runs on. ``ArenaEnvBuilderCfg.camera_renderer`` selects it. In an Experiment Run,
+set it under ``environment_builder`` by enum name, as with ``presets``:
 
 .. code-block:: yaml
 
    environment_builder:
-     presets: NEWTON
      camera_renderer: NEWTON_WARP
 
 ``build_env_cfg`` passes the choice to the embodiment's camera rig before it reads the camera configuration.
-Newton Warp keeps each camera's segmentation and depth-clipping settings; the Isaac RTX quality settings have no
-Newton Warp counterpart. Newton Warp renders tiled cameras only; untiled cameras, such as those of the camera
-intrinsics variation, need Isaac RTX.
+
+Newton Warp takes a light's intensity as linear radiance, while Arena's lights are set for Isaac RTX. Arena therefore
+renders every Newton Warp camera with ``ArenaNewtonWarpRenderer``, which divides the intensities of the scene's lights
+by 1000; the USD lights keep their intensities for the Kit viewport. Newton Warp lights a scene with its untextured
+dome lights, as ambient light, and at most one distant light. It ignores textured (HDR) dome lights, other kinds of
+lights, and lights inside an environment.
+
+Newton Warp renders tiled cameras only, with the same intrinsics in every environment, so the camera intrinsics
+variation runs with one environment only.
 
 Embodiment backend hooks
 ------------------------

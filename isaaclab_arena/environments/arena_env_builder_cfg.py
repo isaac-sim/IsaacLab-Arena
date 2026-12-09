@@ -62,11 +62,11 @@ class ArenaEnvBuilderCfg:
     ``PolicyBase.default_image_size``.
     """
 
-    camera_renderer: CameraRenderer = CameraRenderer.ISAAC_RTX
+    camera_renderer: CameraRenderer = CameraRenderer.NEWTON_WARP
     """Which renderer draws the embodiment cameras.
 
-    ``ISAAC_RTX`` renders through Kit. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
-    cameras and the Newton physics backend: with PhysX, cameras on robot links stay at their start pose.
+    ``NEWTON_WARP`` renders tiled cameras with Newton's Warp ray tracer, with either physics backend. It is the only
+    one: Isaac Lab removed the Isaac RTX camera renderer.
     """
 
     env_cfg_override: dict[str, Any] = field(default_factory=dict)
