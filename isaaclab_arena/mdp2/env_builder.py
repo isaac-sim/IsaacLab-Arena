@@ -7,25 +7,60 @@
 
 from __future__ import annotations
 
+import torch
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.envs import MDP2RLEnvCfg
 
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
+from isaaclab_arena.relations.runtime.placement_sampler import RecordedPlacementSampler, supports_recorded_placement
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations.mdp2_variation import MDP2Variation, variation_seed
+from isaaclab_arena.variations.recorded_variation_replay import configure_recorded_variation_replay
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBase, get_enabled_variations_by_key
+from isaaclab_arena.variations.variation_recorder import VariationRecorder
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
-    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
+    from isaaclab_arena.mdp2.episode_results import MDP2EpisodeResults
+    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample, PlacementSampler
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.task_base import TaskBase
+    from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
+
+
+@dataclass(frozen=True)
+class MDP2VariationSetup:
+    """The variations of an MDP2 build, set up before anything is built."""
+
+    enabled: dict[str, VariationBase]
+    """The enabled variations, by key, with the builder's Hydra overrides."""
+
+    scheduler: VariationReplayScheduler | None
+    """The replay of recorded variation samples, or None when the build draws its variations' values."""
+
+    recorder: VariationRecorder
+    """Records the build-time draws. The episode records hold the run-time ones, which the MDP2 events draw."""
+
+
+@dataclass(frozen=True)
+class MDP2TaskRecording:
+    """What the parts of an MDP2 task record in the episode records, which the episode results read."""
+
+    runtime_variations: dict[str, MDP2Variation]
+    """The MDP2 run-time variations, by key."""
+
+    layouts: list[PlacementSample] | None
+    """The layouts that the recorded rows of relation placement index, or None when it places nothing."""
+
+    replay_rows: tuple[str, ...]
+    """Record columns that hold the row of the replayed source record that each episode took."""
 
 
 def build_mdp2_env_cfg(
@@ -33,11 +68,11 @@ def build_mdp2_env_cfg(
     embodiment: EmbodimentBase,
     task: TaskBase,
     scene_cfg: Any,
-    placement_sampler: PlacementSampler | None,
-    enabled_variations: dict[str, VariationBase],
+    placement_sampler: PlacementSampler | RecordedPlacementSampler | None,
+    variation_setup: MDP2VariationSetup,
     seed: int | None,
     env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
-) -> MDP2RLEnvCfg:
+) -> tuple[MDP2RLEnvCfg, MDP2TaskRecording]:
     """Build the MDP2 environment config from the configured embodiment, task, and merged scene config.
 
     Args:
@@ -45,23 +80,25 @@ def build_mdp2_env_cfg(
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         scene_cfg: The merged scene config of the scene, embodiment, and task.
-        placement_sampler: The live placement sampler, or None when no relations place objects.
-        enabled_variations: The enabled variations, by key.
+        placement_sampler: The live or recorded placement sampler, or None when no relations place objects.
+        variation_setup: The build's variations.
         seed: The environment seed.
         env_cfg_callback: The environment's callback that tunes the config, or None.
 
     Returns:
-        The environment config for ``MDP2RLEnv``, after ``env_cfg_callback`` tunes it.
+        The environment config for ``MDP2RLEnv``, after ``env_cfg_callback`` tunes it, and what its task records in
+        the episode records.
     """
     from isaaclab_newton.physics import NewtonCfg
 
     from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
 
     _assert_scene_resets_supported(scene)
+    task_cfg, recording = build_mdp2_task_cfg(embodiment, task, placement_sampler, variation_setup, seed)
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
-        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, enabled_variations, seed),
+        task=task_cfg,
         decimation=ARENA_DECIMATION,
         seed=seed,
     )
@@ -71,7 +108,7 @@ def build_mdp2_env_cfg(
     _assert_cameras_can_be_captured(env_cfg.scene)
     # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance.
     configure_arena_newton_warp_renderer(env_cfg.scene)
-    return env_cfg
+    return env_cfg, recording
 
 
 def build_mdp2_sim_cfg() -> SimulationCfg:
@@ -86,34 +123,50 @@ def build_mdp2_sim_cfg() -> SimulationCfg:
 def build_mdp2_task_cfg(
     embodiment: EmbodimentBase,
     task: TaskBase,
-    placement_sampler: PlacementSampler | None,
-    enabled_variations: dict[str, VariationBase],
+    placement_sampler: PlacementSampler | RecordedPlacementSampler | None,
+    variation_setup: MDP2VariationSetup,
     seed: int | None,
-) -> mdp2.TaskCfg:
+) -> tuple[mdp2.TaskCfg, MDP2TaskRecording]:
     """Build the MDP2 task config by merging the parts of the embodiment, task, relation placement, and variations.
 
     Args:
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
-        placement_sampler: The live placement sampler, or None when no relations place objects.
-        enabled_variations: The enabled variations, by key.
+        placement_sampler: The live or recorded placement sampler, or None when no relations place objects.
+        variation_setup: The build's variations.
         seed: The environment seed, which seeds the variations' draws.
+
+    Returns:
+        The task config, and what its parts record in the episode records.
     """
+
+    from isaaclab_arena.mdp2.placement import LAYOUT_ROW
 
     embodiment_part = build_embodiment_task_cfg(embodiment)
     task_part = task.get_mdp2_task_cfg()
     # Without the task's terminations and time limit, episodes would never end.
     assert task_part is not None, f"The task '{type(task).__name__}' has no MDP2 version"
     parts = [embodiment_part, task_part]
+    layouts = None
+    replay_rows = []
     if placement_sampler is not None:
         # After the reset events that set the defaults of the assets.
-        parts.append(build_placement_task_cfg(placement_sampler))
+        placement_part, layouts = build_placement_task_cfg(placement_sampler)
+        parts.append(placement_part)
+        if isinstance(placement_sampler, RecordedPlacementSampler):
+            replay_rows.append(LAYOUT_ROW)
     # Variations reset after placement, since a variation can move an object that placement placed.
-    for mdp2_variation in _get_mdp2_variations(enabled_variations, seed).values():
+    runtime_variations = _get_mdp2_variations(variation_setup.enabled, seed, variation_setup.scheduler)
+    for mdp2_variation in runtime_variations.values():
         parts.append(build_variation_task_cfg(mdp2_variation))
+        if mdp2_variation.replay_row is not None:
+            replay_rows.append(mdp2_variation.replay_row)
+    recording = MDP2TaskRecording(
+        runtime_variations=runtime_variations, layouts=layouts, replay_rows=tuple(replay_rows)
+    )
     task_cfg = mdp2.compose(*parts)
     _assert_terms_capturable(task_cfg)
-    return task_cfg
+    return task_cfg, recording
 
 
 def build_embodiment_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
@@ -133,16 +186,28 @@ def build_embodiment_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
     )
 
 
-def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCfg:
-    """Build the partial MDP2 task config of relation placement: a reset event that places each reset world's assets.
+def build_placement_task_cfg(
+    placement_sampler: PlacementSampler | RecordedPlacementSampler,
+) -> tuple[mdp2.TaskCfg, list[PlacementSample]]:
+    """Build the partial MDP2 task config of relation placement: a reset event that places each reset world's assets,
+    and the recorded row of each episode's layout.
 
     Args:
-        placement_sampler: The live placement sampler, which gives each reset world its next solved layout.
+        placement_sampler: The live placement sampler, which gives each reset world its next solved layout, or the
+            recorded one, which gives it the layout of the recorded episode that it replays.
+
+    Returns:
+        The task config, and the layouts that the recorded rows index. Placing assets adds the layouts of a live
+        sampler to the list.
     """
 
-    from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, make_layout_event
+    from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, LAYOUT_ROW, make_layout_event, make_layout_row_quantity
 
-    return mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: make_layout_event(placement_sampler)})
+    layout_event = make_layout_event(placement_sampler)
+    task_cfg = mdp2.TaskCfg(
+        events={LAYOUT_EVENT_NAME: layout_event}, quantities={LAYOUT_ROW: make_layout_row_quantity()}
+    )
+    return task_cfg, layout_event.term.torch.compute.layouts
 
 
 def build_variation_task_cfg(mdp2_variation: MDP2Variation) -> mdp2.TaskCfg:
@@ -151,14 +216,51 @@ def build_variation_task_cfg(mdp2_variation: MDP2Variation) -> mdp2.TaskCfg:
     return mdp2.TaskCfg(events={mdp2_variation.event_name: mdp2_variation.event}, quantities=mdp2_variation.quantities)
 
 
-def get_enabled_mdp2_variations(builder: ArenaEnvBuilder) -> dict[str, VariationBase]:
-    """Return the builder's enabled variations by key, with its Hydra overrides, and assert that each runs in MDP2."""
-    enabled_variations = get_enabled_variations_by_key(builder.get_variations_with_overrides())
+def set_up_mdp2_variations(builder: ArenaEnvBuilder) -> MDP2VariationSetup:
+    """Apply the builder's Hydra overrides to its variations, assert that the enabled ones run in MDP2, and set up the
+    replay of recorded samples and the recording of build-time draws."""
+    variations = builder.get_variations_with_overrides()
+    enabled_variations = get_enabled_variations_by_key(variations)
     # Before anything is built: a variation that MDP2 cannot run or show says so, rather than drawing values that
     # do not take effect.
     for variation in enabled_variations.values():
         variation.assert_supported_in_mdp2()
-    return enabled_variations
+    # The recorded samples must match the enabled variations. Build-time variations and relation placement take them.
+    scheduler = None
+    if builder.cfg.recorded_variation_samples_path is not None:
+        scheduler = configure_recorded_variation_replay(builder.cfg.recorded_variation_samples_path, variations)
+    recorder = VariationRecorder()
+    recorder.attach(variations)
+    return MDP2VariationSetup(enabled=enabled_variations, scheduler=scheduler, recorder=recorder)
+
+
+def build_mdp2_episode_results(
+    builder: ArenaEnvBuilder, recording: MDP2TaskRecording, variation_setup: MDP2VariationSetup
+) -> MDP2EpisodeResults:
+    """Return the episode results of an MDP2 environment, which turn its episode records into Arena's episode results.
+
+    Args:
+        builder: The builder whose Arena environment and options were built.
+        recording: What the parts of the environment's task record in the episode records.
+        variation_setup: The build's variations, after the build-time ones drew their samples.
+    """
+    from isaaclab_arena.mdp2.episode_results import MDP2EpisodeResults
+
+    arena_env = builder.arena_env
+    task = arena_env.task
+    layouts = recording.layouts
+    # Poses alone do not say which member of an object set a layout placed, so such layouts are not recorded.
+    if layouts is not None and not supports_recorded_placement(arena_env.get_placement_assets()):
+        layouts = None
+    return MDP2EpisodeResults(
+        seed=builder.cfg.seed,
+        variations=recording.runtime_variations,
+        build_time_samples=_get_build_time_samples(variation_setup.recorder, recording.runtime_variations),
+        layouts=layouts,
+        language_instruction=builder.cfg.language_instruction or task.get_task_description(),
+        task_terms=tuple(task.get_episode_recorder_terms()),
+        replay_rows=recording.replay_rows,
+    )
 
 
 def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
@@ -170,8 +272,6 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
         arena_env.embodiment is not None and arena_env.task is not None
     ), "An MDP2 environment needs an embodiment and a task"
     # MDP2 builds do not apply these yet. Reject them rather than build an environment without them.
-    # TODO(xyao, 2026-12-14): Remove once MDP2 builds replay recorded variation samples.
-    assert builder.cfg.recorded_variation_samples_path is None, "MDP2 builds do not replay recorded variations yet"
     # TODO(xyao, 2026-12-14): Remove once MDP2 builds apply env_cfg_override.
     assert not builder.cfg.env_cfg_override, "MDP2 builds do not apply env_cfg_override yet"
     # TODO(xyao, 2026-12-14): Remove once MDP2 builds record trajectories and datasets.
@@ -183,18 +283,45 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
     assert builder.cfg.language_instruction is None, "MDP2 configs have no task description to set"
 
 
-def _get_mdp2_variations(enabled_variations: dict[str, VariationBase], seed: int | None) -> dict[str, MDP2Variation]:
+def _get_mdp2_variations(
+    enabled_variations: dict[str, VariationBase], seed: int | None, scheduler: VariationReplayScheduler | None
+) -> dict[str, MDP2Variation]:
     """Return the MDP2 versions of the enabled run-time variations, by key.
 
     Args:
         enabled_variations: The enabled variations, by key. Build-time variations have no MDP2 version.
         seed: The environment's seed. Each variation's draws are seeded by it and the variation's key.
+        scheduler: The replay of recorded variation samples, or None. A variation replays its recorded samples when
+            every source record holds them, and otherwise draws its values.
     """
+    source_records = [] if scheduler is None else scheduler.variation_record.episode_records
     mdp2_variations = {}
     for key, variation in enabled_variations.items():
         if isinstance(variation, RunTimeVariationBase):
-            mdp2_variations[key] = variation.get_mdp2_variation(seed=variation_seed(seed, key))
+            replay_samples = None
+            if source_records and all(key in record.runtime_samples for record in source_records):
+                replay_samples = [record.runtime_samples[key] for record in source_records]
+            mdp2_variations[key] = variation.get_mdp2_variation(
+                seed=variation_seed(seed, key), replay_samples=replay_samples
+            )
     return mdp2_variations
+
+
+def _get_build_time_samples(
+    variation_recorder: VariationRecorder, runtime_variations: dict[str, MDP2Variation]
+) -> dict[str, Any]:
+    """Return the samples that the build-time variations drew, by key, with tensors as lists.
+
+    Args:
+        variation_recorder: The recorder of the variations, attached before the build-time variations applied.
+        runtime_variations: The MDP2 run-time variations, by key, whose samples the episode records hold instead.
+    """
+    build_time_samples = {}
+    for key, record in variation_recorder.records.items():
+        sample = record.sample_for_episode(0, 0)
+        if key not in runtime_variations and sample is not None:
+            build_time_samples[key] = sample.tolist() if isinstance(sample, torch.Tensor) else sample
+    return build_time_samples
 
 
 def _assert_scene_resets_supported(scene: Scene) -> None:

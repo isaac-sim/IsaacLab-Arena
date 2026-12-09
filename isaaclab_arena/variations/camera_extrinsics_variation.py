@@ -29,7 +29,16 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import State, Term, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state, start_episodes
+from isaaclab_arena.variations.mdp2_variation import (
+    MDP2Variation,
+    fill_replay_table,
+    recorded_quantities,
+    replay_params,
+    replay_row_quantity,
+    replay_rows,
+    replay_state,
+    start_episodes,
+)
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
@@ -101,11 +110,15 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
         )
         return event_name, event_cfg
 
-    def get_mdp2_variation(self, seed: int) -> MDP2Variation:
+    def get_mdp2_variation(self, seed: int, replay_samples: list[Any] | None = None) -> MDP2Variation:
         assert isinstance(self.sampler, ContinuousSampler) and tuple(self.sampler.shape_per_sample) == (3,), (
             f"CameraExtrinsicsVariation on '{self.camera_name}' draws a three-axis offset per episode; got"
             f" {type(self.sampler).__name__} with another shape."
         )
+        replay_values = None
+        if replay_samples is not None:
+            self.sampler.validate_samples(replay_samples)
+            replay_values = [float(value) for sample in replay_samples for value in sample]
         event = f"{self.camera_name}_extrinsics_variation"
         offset_camera = Term(
             torch=_offset_camera_in_mdp2,
@@ -114,7 +127,8 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
                 "value_x": State(persistent=True),
                 "value_y": State(persistent=True),
                 "value_z": State(persistent=True),
-                "started": State((1,), persistent=True),
+                **replay_state(),
+                "table": State(("num_values", 3), persistent=True),
                 "nominal_pos": State(("worlds", 3), persistent=True),
                 "nominal_quat": State(("worlds", 4), persistent=True),
             },
@@ -125,10 +139,20 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
                 "camera_name": self.camera_name,
                 "sampler": self.sampler,
                 "seed": seed,
+                **replay_params(replay_values, width=3),
             },
         )
-        quantities = {f"{event}_{axis}": recorded_state(event, f"value_{axis}") for axis in "xyz"}
-        return MDP2Variation(event_name=event, event=event_cfg, quantities=quantities)
+        replay = replay_values is not None
+        axes = {f"{event}_{axis}": f"value_{axis}" for axis in "xyz"}
+        # Samples are three-element lists, as the sampler's are.
+        return MDP2Variation(
+            event_name=event,
+            event=event_cfg,
+            quantities=recorded_quantities(event, axes, replay),
+            value_columns=tuple(axes),
+            to_sample=lambda x, y, z: [x, y, z],
+            replay_row=replay_row_quantity(event) if replay else None,
+        )
 
 
 _ROS_TO_CAMERA = (1.0, -1.0, -1.0)
@@ -143,15 +167,23 @@ def _offset_camera_in_mdp2(
     value_y: torch.Tensor,
     value_z: torch.Tensor,
     started: torch.Tensor,
+    table: torch.Tensor,
+    row: torch.Tensor,
+    taken: torch.Tensor,
     nominal_pos: torch.Tensor,
     nominal_quat: torch.Tensor,
     *,
     sampler: ContinuousSampler,
     seed: int,
+    values: tuple[float, ...],
 ) -> None:
     """MDP2 reset event: move the camera from its nominal mount by an offset in its ROS optical frame [m], which
-    ``sampler`` draws per episode, and keep it as the states ``value_x``, ``value_y``, and ``value_z``."""
-    offsets = sampler.sample_for_episodes(start_episodes(mask, started), seed)
+    ``sampler`` draws per episode, or the next three of the recorded ``values``, and keep it as the states ``value_x``,
+    ``value_y``, and ``value_z``."""
+    if values:
+        offsets = table[replay_rows(mask, table.shape[0], row, taken)]
+    else:
+        offsets = sampler.sample_for_episodes(start_episodes(mask, started), seed)
     t_C_Cnew = []
     for axis, value in enumerate((value_x, value_y, value_z)):
         value.copy_(torch.where(mask, offsets[:, axis], value))
@@ -166,8 +198,9 @@ def _offset_camera_in_mdp2(
     site_local[wp.to_torch(view._site_indices).long(), :3] = t_P_Cnew
 
 
-def _init_camera_offset_in_mdp2(ctx: TermContext, camera_name: str, **_) -> None:
-    """Keep the nominal mount of the camera on its parent in every world."""
+def _init_camera_offset_in_mdp2(ctx: TermContext, camera_name: str, values: tuple[float, ...] = (), **_) -> None:
+    """Fill the table of recorded offsets, and keep the nominal mount of the camera on its parent in every world."""
+    fill_replay_table(ctx, values)
     # MDP2 lets only observations bind cameras, so the event finds its camera by name.
     view = ctx.scene_data.entity(camera_name)._view
     assert hasattr(view, "_site_local"), (

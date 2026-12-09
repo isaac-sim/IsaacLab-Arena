@@ -22,7 +22,16 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import State, Term, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state, start_episodes
+from isaaclab_arena.variations.mdp2_variation import (
+    MDP2Variation,
+    fill_replay_table,
+    recorded_quantities,
+    replay_params,
+    replay_row_quantity,
+    replay_rows,
+    replay_state,
+    start_episodes,
+)
 from isaaclab_arena.variations.uniform_sampler import UniformSampler, UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
@@ -87,7 +96,7 @@ class ObjectMassVariation(RunTimeVariationBase):
         )
         return event_name, event_cfg
 
-    def get_mdp2_variation(self, seed: int) -> MDP2Variation:
+    def get_mdp2_variation(self, seed: int, replay_samples: list[Any] | None = None) -> MDP2Variation:
         sampler = self.sampler
         assert isinstance(sampler, ContinuousSampler) and tuple(sampler.shape_per_sample) == (1,), (
             f"ObjectMassVariation on '{self.asset_name}' draws one mass per episode; got {type(sampler).__name__}"
@@ -98,13 +107,17 @@ class ObjectMassVariation(RunTimeVariationBase):
             f"ObjectMassVariation on '{self.asset_name}' would draw masses below the minimum physical mass"
             f" ({_MIN_PHYSICAL_MASS_KG} kg); constrain sampler_cfg.low."
         )
+        replay_values = None
+        if replay_samples is not None:
+            sampler.validate_samples(replay_samples)
+            replay_values = [sample[0] for sample in replay_samples]
         event = f"{self.asset_name}_mass_variation"
         set_mass = Term(
             torch=_set_object_mass_in_mdp2,
             init=_init_object_mass_in_mdp2,
             state={
                 "value": State(persistent=True),
-                "started": State((1,), persistent=True),
+                **replay_state(),
                 "mass": State(("worlds", "body_ids"), persistent=True),
                 "inertia": State(("worlds", "body_ids", 9), persistent=True),
             },
@@ -119,9 +132,19 @@ class ObjectMassVariation(RunTimeVariationBase):
                 "sampler": sampler,
                 "seed": seed,
                 "recompute_inertia": self.cfg.recompute_inertia,
+                **replay_params(replay_values),
             },
         )
-        return MDP2Variation(event_name=event, event=event_cfg, quantities={event: recorded_state(event, "value")})
+        replay = replay_values is not None
+        # Samples are one-element lists, as the sampler's are.
+        return MDP2Variation(
+            event_name=event,
+            event=event_cfg,
+            quantities=recorded_quantities(event, {event: "value"}, replay),
+            value_columns=(event,),
+            to_sample=lambda mass: [mass],
+            replay_row=replay_row_quantity(event) if replay else None,
+        )
 
 
 def _set_object_mass_in_mdp2(
@@ -129,15 +152,24 @@ def _set_object_mass_in_mdp2(
     asset: Any,
     value: torch.Tensor,
     started: torch.Tensor,
+    table: torch.Tensor,
+    row: torch.Tensor,
+    taken: torch.Tensor,
     mass: torch.Tensor,
     inertia: torch.Tensor,
     *,
     sampler: ContinuousSampler,
     seed: int,
+    values: tuple[float, ...],
     recompute_inertia: bool,
 ) -> None:
-    """MDP2 reset event: set the mass [kg] of every body of ``asset``, which ``sampler`` draws per episode, and keep it as the state ``value``; with ``recompute_inertia``, scale the inertias with it."""
-    drawn = sampler.sample_for_episodes(start_episodes(mask, started), seed)[:, 0]
+    """MDP2 reset event: set the mass [kg] of every body of ``asset``, which ``sampler`` draws per episode, or the next
+    of the recorded ``values``, and keep it as the state ``value``; with ``recompute_inertia``, scale the inertias with
+    it."""
+    if values:
+        drawn = table[replay_rows(mask, table.shape[0], row, taken)]
+    else:
+        drawn = sampler.sample_for_episodes(start_episodes(mask, started), seed)[:, 0]
     value.copy_(torch.where(mask, drawn, value))
     # The mask setters take every world and body, and write the masked worlds without reading the mask on the host, so
     # that a graph can capture them. They also tell the solver that the masses changed, which every replay repeats.
@@ -149,8 +181,9 @@ def _set_object_mass_in_mdp2(
         asset.set_inertias_mask(inertias=inertia * (masses / mass)[..., None], env_mask=env_mask)
 
 
-def _init_object_mass_in_mdp2(ctx: TermContext, **_) -> None:
-    """Keep the startup masses and inertias of the asset's bodies."""
+def _init_object_mass_in_mdp2(ctx: TermContext, values: tuple[float, ...] = (), **_) -> None:
+    """Fill the table of recorded masses, and keep the startup masses and inertias of the asset's bodies."""
+    fill_replay_table(ctx, values)
     asset = ctx.entity("body_ids")
     ctx.state["mass"].copy_(asset.data.body_mass.torch)
     ctx.state["inertia"].copy_(asset.data.body_inertia.torch)

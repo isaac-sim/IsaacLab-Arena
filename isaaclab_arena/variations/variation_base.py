@@ -210,15 +210,18 @@ class RunTimeVariationBase(VariationBase):
             " which does not draw per episode yet."
         )
 
-    def get_mdp2_variation(self, seed: int) -> MDP2Variation:
-        """Return this variation in MDP2: a reset event that draws its value for every episode and applies it, and
-        recorded quantities that hold the value in the record of every episode.
+    def get_mdp2_variation(self, seed: int, replay_samples: list[Any] | None = None) -> MDP2Variation:
+        """Return this variation in MDP2: a reset event that draws its value for every episode, or takes the next
+        recorded sample, and applies it, and recorded quantities that hold the value in the record of every episode.
 
         Args:
             seed: Seed of the draws, derived from the environment's seed and the variation's key.
+            replay_samples: Recorded samples of this variation, as Arena's episode results hold them, that the
+                episodes take in the order they start, or None to draw the values.
 
         Returns:
-            The variation's reset event, its name, and its recorded quantities.
+            The variation's reset event, its name, and its recorded quantities, the record columns that hold the
+            value, and how they convert to a sample.
         """
         raise NotImplementedError(f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet.")
 

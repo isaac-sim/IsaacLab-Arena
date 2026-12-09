@@ -71,6 +71,7 @@ if TYPE_CHECKING:
     from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
+    from isaaclab_arena.mdp2.episode_results import MDP2EpisodeResults
     from isaaclab_arena.policy.policy_base import PolicyCfg
     from isaaclab_arena.tasks.task_base import TaskBase
 
@@ -110,6 +111,9 @@ class ArenaEnvBuilder:
         # How live relation placement filled its pool in the last build_env_cfg(), or None when that build solved no
         # relations or failed.
         self.placement_diagnostics: PlacementDiagnostics | None = None
+        # Turns the episode records of the last MDP2 environment built into Arena's episode results, or None before
+        # an MDP2 build.
+        self.episode_results: MDP2EpisodeResults | None = None
 
     def _apply_camera_resolution_mode(self) -> None:
         """Resize the embodiment camera rig as selected by ``cfg.cameras.resolution_mode``."""
@@ -624,25 +628,27 @@ class ArenaEnvBuilder:
         from isaaclab_arena.mdp2.env_builder import (
             assert_mdp2_buildable,
             build_mdp2_env_cfg,
-            get_enabled_mdp2_variations,
+            build_mdp2_episode_results,
+            set_up_mdp2_variations,
         )
 
         assert_mdp2_buildable(self)
-        enabled_variations = get_enabled_mdp2_variations(self)
+        variation_setup = set_up_mdp2_variations(self)
         # Build-time variations can change object geometry, so relation placement runs after them.
         self._apply_build_time_variations()
-        placement_sampler = self._prepare_relation_placement(None)
+        placement_sampler = self._prepare_relation_placement(variation_setup.scheduler)
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
-        env_cfg = build_mdp2_env_cfg(
+        env_cfg, recording = build_mdp2_env_cfg(
             self.arena_env.scene,
             embodiment,
             task,
             scene_cfg,
             placement_sampler,
-            enabled_variations,
+            variation_setup,
             self.cfg.seed,
             self.arena_env.env_cfg_callback,
         )
+        self.episode_results = build_mdp2_episode_results(self, recording, variation_setup)
         self._apply_visualizer_selection(env_cfg)
         self._set_placement_diagnostics(placement_sampler)
         return env_cfg

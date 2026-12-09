@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import torch
 from dataclasses import field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from isaaclab.managers import EventTermCfg, SceneEntityCfg
 from isaaclab.utils.configclass import configclass
@@ -32,7 +32,16 @@ from isaaclab_experimental.mdp2 import State, Term
 from isaaclab_arena.terms.events import set_object_pose
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state, start_episodes
+from isaaclab_arena.variations.mdp2_variation import (
+    MDP2Variation,
+    fill_replay_table,
+    recorded_quantities,
+    replay_params,
+    replay_row_quantity,
+    replay_rows,
+    replay_state,
+    start_episodes,
+)
 from isaaclab_arena.variations.sampler_base import SamplerBase
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
@@ -114,12 +123,17 @@ class ObjectDisappearVariation(RunTimeVariationBase):
             ),
         )
 
-    def get_mdp2_variation(self, seed: int) -> MDP2Variation:
+    def get_mdp2_variation(self, seed: int, replay_samples: list[Any] | None = None) -> MDP2Variation:
         assert len(self.cfg.away_position_xyz) == 3, "away_position_xyz must hold three values"
+        replay_values = None
+        if replay_samples is not None:
+            self.sampler.validate_samples(replay_samples)
+            replay_values = [float(sample) for sample in replay_samples]
         event = f"{self.asset_name}_{self.name}"
         park = Term(
             torch=_park_object_in_mdp2,
-            state={"value": State(persistent=True), "started": State((1,), persistent=True)},
+            init=fill_replay_table,
+            state={"value": State(persistent=True), **replay_state()},
         )
         entity = mdp2.Entity(self.asset_name)
         event_cfg = mdp2.Event(
@@ -130,9 +144,19 @@ class ObjectDisappearVariation(RunTimeVariationBase):
                 "sampler": self.sampler,
                 "away_position_xyz": tuple(map(float, self.cfg.away_position_xyz)),
                 "seed": seed,
+                **replay_params(replay_values),
             },
         )
-        return MDP2Variation(event_name=event, event=event_cfg, quantities={event: recorded_state(event, "value")})
+        replay = replay_values is not None
+        # Samples are booleans, as the Bernoulli sampler's are.
+        return MDP2Variation(
+            event_name=event,
+            event=event_cfg,
+            quantities=recorded_quantities(event, {event: "value"}, replay),
+            value_columns=(event,),
+            to_sample=lambda draw: draw > 0.5,
+            replay_row=replay_row_quantity(event) if replay else None,
+        )
 
 
 def _park_object_in_mdp2(
@@ -142,14 +166,21 @@ def _park_object_in_mdp2(
     root_com_vel_w: torch.Tensor,
     value: torch.Tensor,
     started: torch.Tensor,
+    table: torch.Tensor,
+    row: torch.Tensor,
+    taken: torch.Tensor,
     *,
     sampler: SamplerBase,
     away_position_xyz: tuple[float, float, float],
     seed: int,
+    values: tuple[float, ...],
 ) -> None:
     """MDP2 reset event: move the object, at rest, to ``away_position_xyz`` in its world's frame in the episodes whose
-    draw from ``sampler`` is 1, and keep the draw, 1 or 0, as the state ``value``."""
-    drawn = sampler.sample_for_episodes(start_episodes(mask, started), seed)
+    draw from ``sampler``, or next recorded value, is 1, and keep the draw, 1 or 0, as the state ``value``."""
+    if values:
+        drawn = table[replay_rows(mask, table.shape[0], row, taken)]
+    else:
+        drawn = sampler.sample_for_episodes(start_episodes(mask, started), seed)
     value.copy_(torch.where(mask, drawn, value))
     away = (mask & (value > 0.5))[:, None]
     # The away position in each world's frame, unrotated: element by element, so that no host data is copied while a
