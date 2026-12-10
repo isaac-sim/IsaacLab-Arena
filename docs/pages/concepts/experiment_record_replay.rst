@@ -45,48 +45,53 @@ definition and returns a list of ``TrackedEventCfg`` objects.
 
 Look in the Run's ``event_checkpoints/index-0.jsonl`` for rebuild zero, or in
 the completed episode's ``event_checkpoints`` field. Each entry gives the
-source Run, rebuild, parallel slot, episode, one-based post-action step, event
+source Run, rebuild, environment ID (``env_id``), episode, one-based post-action step, event
 names, terminal status, and checkpoint path relative to the Run directory.
-Simultaneous selected events share one file. The index is written at capture
+Selected events in the same environment on the same step share one file. The index is written at capture
 time, so a user can inspect a checkpoint even after interrupting an episode.
-Each occurrence stores the selected slot's tensors on disk. Camera observations
+
+In the evaluation report, open a Run and find **Tracked occurrences** on an
+episode card. Select the step to seek the camera videos. Select **Copy resume
+command** beside that step and paste it into a terminal in your Arena checkout.
+Kit opens, Arena restores the environment and task progress, and the policy
+starts fresh from the saved observation. It runs until the episode ends.
+**Copy checkpoint path** gives the local file path separately.
+Terminal occurrences show **Episode ended here** and can be inspected.
+Keep the checkpoint under ``<run>/event_checkpoints/`` and keep
+``arena_experiment_definition.yaml`` in the evaluation folder. If you move the
+evaluation, rebuild its HTML report locally so the commands use the new paths.
+
+Each checkpoint stores the selected environment's tensors on disk. Camera observations
 can dominate file size. Capture reads the batched scene once per event-bearing
 phase of a step, so high-frequency events also add simulation overhead.
 
-To continue from an entry with ``terminal: false``, use the same environment
-and event definitions. For the same Run, append these overrides:
+To run the same continuation from a terminal, set ``CHECKPOINT`` to the copied
+path and run:
 
 .. code-block:: bash
 
-   runs.pickup.environment_builder.num_envs=1 \
-   runs.pickup.num_rebuilds=1 \
-   runs.pickup.rollout_limit.num_episodes_per_rebuild=null \
-   runs.pickup.rollout_limit.num_episodes=1 \
-   "runs.pickup.resume_checkpoint=$CHECKPOINT"
+   uv run --frozen python -m isaaclab_arena.evaluation.experiment_runner \
+     --viz kit --resume_checkpoint "$CHECKPOINT"
 
-Set ``CHECKPOINT`` to the full path from the source Run. The branch creates its
-own output directory, writes ``resume_origin_rebuild0.json`` at startup and
+Experiment Runner loads the saved Run definition and continues one episode in
+one environment. It creates a new output directory, writes
+``resume_origin_rebuild0.json`` at startup and
 records ``resumed_from`` when the episode finishes.
 Its step counter and timeout include the original prefix. A step budget limits
-the additional actions and also stops at the source episode's end. Policy Runner
-exposes the same controls through repeatable ``--checkpoint_event NAME``,
-``--resume_checkpoint PATH`` and ``--fresh_policy``.
+the additional actions and also stops at the source episode's end.
 
 If trajectory recording is enabled, the branch's HDF5 demo starts in the restored
 scene and contains only the new actions. Its first action has source step
 ``resumed_from.step + 1``. Camera video also covers the branch suffix. Keep the
 source evaluation for full-episode analysis.
 
-The file contains the Isaac Lab scene state relative to the slot origin, joint
+The file contains the Isaac Lab scene state relative to the environment's origin, joint
 targets, last actions, episode clock, Arena progress and episode metrics,
 placement and variation samples, local random-number generator states and,
-for a nonterminal occurrence, the next policy observation. The zero-action and remote chunk policies have adapters.
-A π0.5 branch reuses its remaining action chunk, then requests a new one from
-the inference server. To try another policy from this point, explicitly set
-``fresh_policy=true``. Its first decision uses the saved observation.
+for a nonterminal occurrence, the next policy observation.
 
 Use compatible environment definitions and assets. This version supports
-joint-action controllers, one destination slot and native Arena progress.
+joint-action controllers, a single environment on restore, and native Arena progress.
 Physics solver contact caches, sensor internals and remote server randomness can
 cause subsequent trajectories to differ. Tasks that randomize physical properties
 should record those settings with Arena variations so the branch can reconstruct them.
@@ -94,9 +99,9 @@ A terminal occurrence can be inspected
 as a saved tensor dictionary with ``torch.load(path, map_location="cpu",
 weights_only=True)``. Choose an earlier occurrence to run a continuation.
 
-When the original ran in several slots, the branch places its relative scene
-in slot zero. The first policy input is the saved observation. Later observations
-that use absolute world positions use the destination origin.
+If the source Run used parallel environments, the saved environment is restored as
+``env_id=0`` in the new Run. The first policy input is the saved observation.
+Later observations that use absolute world positions use the new environment's origin.
 
 
 Complete and Partial Replay
@@ -152,8 +157,8 @@ separately for each environment ID. The first started episode receives source
 row 0, then row 1, and wraps after the final row. The
 ``replay_source_record_index`` output field identifies the assigned source row.
 
-``environment_builder.num_envs`` only controls concurrency. If fewer episodes
-are requested than there are environment slots, only the needed slots start.
+``environment_builder.num_envs`` controls how many episodes can run in parallel.
+If fewer episodes are requested, only that many environments start an episode.
 
 .. list-table::
    :header-rows: 1

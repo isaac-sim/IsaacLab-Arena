@@ -108,6 +108,31 @@ def test_experiment_runner_parses_timestamped_base_or_exact_output_directory(tmp
     assert exact_output_experiment_overrides == []
 
 
+@pytest.mark.parametrize(
+    ("extra_args", "error"),
+    [
+        (["--experiment_config", "other.yaml"], "not allowed with argument --resume_checkpoint"),
+        (["runs.pickup.environment_builder.seed=123"], "cannot be combined with experiment overrides"),
+    ],
+)
+def test_checkpoint_resume_rejects_experiment_configuration(extra_args, error):
+    result = subprocess.run(
+        [
+            TestConstants.python_path,
+            "-m",
+            "isaaclab_arena.evaluation.experiment_runner",
+            "--resume_checkpoint",
+            "a.pt",
+            *extra_args,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 2
+    assert error in result.stderr
+
+
 def test_experiment_runner_rejects_timestamped_base_with_exact_output_directory(tmp_path):
     """Reject mutually exclusive output directory flags in a fresh process."""
     result = subprocess.run(

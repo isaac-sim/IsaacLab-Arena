@@ -31,6 +31,7 @@ if TYPE_CHECKING:
         IsaacArenaManagerBasedMimicEnvCfg,
         IsaacLabArenaManagerBasedRLEnvCfg,
     )
+    from isaaclab_arena.evaluation.event_checkpoints import EventCheckpointHandler
     from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
 
 
@@ -44,8 +45,8 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
 
     cfg: IsaacLabArenaManagerBasedRLEnvCfg
 
-    event_checkpoints = None
-    """Optional per-rollout recorder for tracked event checkpoints."""
+    event_checkpoint_handler: EventCheckpointHandler | None = None
+    """Optional handler for saving and restoring event checkpoints during a rollout."""
 
     _idle_robot_hold: IdleRobotHold | None = None
     """Joint-level hold of idle environments' robots, installed with the action manager in load_managers."""
@@ -248,9 +249,10 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
             observations, rewards, terminated, truncated, extras = super().step(action)
         finally:
             self.cfg.num_rerenders_on_reset = num_rerenders_on_reset
-        if self.event_checkpoints is not None and self.event_checkpoints.pending:
+        # Capture and save event checkpoints for non-terminal steps
+        if self.event_checkpoint_handler is not None and self.event_checkpoint_handler.pending:
             surviving = active_before_step & ~(terminated | truncated)
-            self.event_checkpoints.capture(self, surviving.nonzero(as_tuple=False).flatten(), terminal=False)
+            self.event_checkpoint_handler.capture(self, surviving.nonzero(as_tuple=False).flatten(), terminal=False)
         # Report an episode's completion even if its environment became inactive during this step.
         return observations, rewards, terminated & active_before_step, truncated & active_before_step, extras
 
@@ -259,8 +261,9 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
         requested_env_ids = requested_env_ids.sort().values
         finishing_env_ids = requested_env_ids[self._active_episode_mask[requested_env_ids]]
         if len(finishing_env_ids) > 0:
-            if self.event_checkpoints is not None:
-                self.event_checkpoints.capture(self, finishing_env_ids, terminal=True)
+            # Capture and save event checkpoints for terminal steps
+            if self.event_checkpoint_handler is not None:
+                self.event_checkpoint_handler.capture(self, finishing_env_ids, terminal=True)
             # Record the JSONL result with the finishing episode's index
             # before starting any replacements.
             self.episode_recorder_manager.record_pre_reset(finishing_env_ids)

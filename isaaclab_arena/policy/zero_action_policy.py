@@ -22,14 +22,6 @@ class ZeroActionPolicy(PolicyBase[ZeroActionPolicyCfg]):
 
     name = "zero_action"
 
-    def checkpoint_state(self, env_id: int) -> dict:
-        """The zero-action policy has no state between actions."""
-        return {}
-
-    def restore_checkpoint_state(self, env_id: int, state: dict) -> None:
-        """Check that the saved policy state is empty."""
-        assert state == {}, "Unexpected state for zero-action policy."
-
     def __init__(self, config: ZeroActionPolicyCfg):
         """
         Initialize ZeroActionPolicy.

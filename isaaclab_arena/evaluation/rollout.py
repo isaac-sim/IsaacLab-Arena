@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from isaaclab_arena.utils.timer import Timer
 
 if TYPE_CHECKING:
-    from isaaclab_arena.evaluation.event_checkpoints import EventCheckpoints
+    from isaaclab_arena.evaluation.event_checkpoints import EventCheckpointHandler
     from isaaclab_arena.policy.policy_base import PolicyBase
 
 
@@ -22,8 +22,7 @@ def rollout_policy(
     policy: PolicyBase,
     num_steps: int | None,
     num_episodes: int | None,
-    *,
-    checkpoints: EventCheckpoints | None = None,
+    checkpoint_handler: EventCheckpointHandler | None = None,
 ) -> None:
     import torch
 
@@ -32,19 +31,21 @@ def rollout_policy(
 
     pbar = None
     try:
-        resuming = checkpoints is not None and checkpoints.source is not None
+        # Check if the run is resuming from a checkpoint recorded after an event occurred.
+        resuming = checkpoint_handler is not None and checkpoint_handler.loaded_checkpoint is not None
         if resuming:
             assert num_episodes in (None, 1), "Continue a single source episode with num_episodes=1 or num_steps."
             env.unwrapped.configure_episode_limit(1)
         elif num_episodes is not None:
             env.unwrapped.configure_episode_limit(num_episodes)
         obs, _ = env.reset()
+        # If restoring from a checkpoint, use the handler to restore the environment and Arena states.
+        if checkpoint_handler is not None:
+            checkpoint_handler.attach(env.unwrapped)
+            if resuming:
+                obs = checkpoint_handler.restore(env.unwrapped)
         policy.reset()
         policy.set_task_description(env.unwrapped.get_language_instruction())
-        if checkpoints is not None:
-            checkpoints.attach(env.unwrapped, policy)
-            if resuming:
-                obs = checkpoints.restore(env.unwrapped)
 
         # Setup progress bar based on num_steps or num_episodes
         if num_steps is not None:
@@ -85,5 +86,5 @@ def rollout_policy(
             pbar.close()
         raise RuntimeError(f"Error rolling out policy: {e}") from e
     finally:
-        if checkpoints is not None:
-            checkpoints.detach(env.unwrapped)
+        if checkpoint_handler is not None:
+            checkpoint_handler.detach(env.unwrapped)

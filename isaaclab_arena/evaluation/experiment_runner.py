@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_arena.evaluation.arena_experiment_config_loader import build_arena_experiment_cfg
+from isaaclab_arena.evaluation.episode_results_files import EXPERIMENT_DEFINITION_FILENAME
 from isaaclab_arena.evaluation.experiment_runner_cli import parse_experiment_runner_args
 from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
@@ -135,6 +136,28 @@ def _export_selected_kpis(experiment_output_directory: Path, experiment_cfg: Are
     export_kpis(experiment_output_directory, experiment_cfg.kpi_exporters)
 
 
+def _read_checkpoint_run(checkpoint: Path) -> dict:
+    """Return an experiment configuration for continuing an episode from a given recorded event checkpoint.
+
+    For a checkpoint in ``pickup/event_checkpoints/``, read the Run named ``pickup`` from the
+    evaluation's saved experiment YAML. Set up one environment to finish that episode.
+    """
+    checkpoint = checkpoint.absolute()
+    source_run = checkpoint.parent.parent
+    experiment = read_untyped_experiment(source_run.parent / EXPERIMENT_DEFINITION_FILENAME)
+    assert source_run.name in experiment["runs"], f"Experiment does not define the checkpoint's Run {source_run.name!r}"
+    run = experiment["runs"][source_run.name]
+    experiment["runs"] = {source_run.name: run}
+    run.update(
+        num_rebuilds=1,
+        rollout_limit={"num_episodes": 1},
+        recorded_variation_samples_paths=None,
+        resume_checkpoint=str(checkpoint),
+    )
+    run.setdefault("environment_builder", {}).update(num_envs=1, recorded_variation_samples_path=None)
+    return experiment
+
+
 def main():
     args_cli, experiment_overrides = parse_experiment_runner_args()
     if args_cli.record_viewport_video:
@@ -143,7 +166,10 @@ def main():
     # Read the Experiment before SimulationApp starts: AppLauncher must know whether a Run needs cameras, and invalid
     # values fail before startup. The typed configs are built from the same values once the app runs. Viewport
     # recording needs the renderer that camera support loads.
-    untyped_experiment = read_untyped_experiment(args_cli.experiment_config, experiment_overrides)
+    if args_cli.resume_checkpoint:
+        untyped_experiment = _read_checkpoint_run(args_cli.resume_checkpoint)
+    else:
+        untyped_experiment = read_untyped_experiment(args_cli.experiment_config, experiment_overrides)
     if args_cli.record_camera_video:
         _enable_cameras_for_camera_video(untyped_experiment)
     if (
@@ -180,6 +206,11 @@ def main():
         for run_name in experiment_cfg.runs:
             ArenaExperimentResult.assert_run_name_is_safe_path_component(run_name)
         _assert_camera_support_enabled(experiment_cfg, args_cli.enable_cameras)
+        if any(run.checkpoint_events for run in experiment_cfg.runs.values()):
+            from isaaclab_arena.hydra.typed_experiment_serializer import serialize_arena_experiment_to_yaml
+
+            with (experiment_output_directory / EXPERIMENT_DEFINITION_FILENAME).open("x", encoding="utf-8") as stream:
+                stream.write(serialize_arena_experiment_to_yaml(experiment_cfg))
 
         print(build_runs_info_table(experiment_cfg.runs.values(), []))
 

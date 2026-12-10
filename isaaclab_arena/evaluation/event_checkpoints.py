@@ -14,7 +14,7 @@ import random
 import tempfile
 import torch
 import uuid
-from dataclasses import asdict, fields, is_dataclass
+from dataclasses import fields, is_dataclass
 from enum import Enum
 from functools import partial
 from pathlib import Path
@@ -27,11 +27,11 @@ if TYPE_CHECKING:
 
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env import IsaacLabArenaManagerBasedRLEnv
-    from isaaclab_arena.policy.policy_base import PolicyBase
     from isaaclab_arena.progress_tracking.tracked_event_cfg import TrackedEventOccurrence
 
 
 def _tensor_row(tree, env_id):
+    """Copy one environment's tensors to CPU, keeping the batch dimension for restore."""
     if isinstance(tree, dict):
         return {name: _tensor_row(value, env_id) for name, value in tree.items()}
     # Retaining a view here would serialize the backing storage of every parallel env.
@@ -73,11 +73,11 @@ def _config_data(value):
 
 
 def _environment_signature(env):
-    """Identify the loaded assets, action interpretation, observations and task configuration."""
+    """Describe the scene, controls and task settings that must be compatible on restore."""
     scene = _config_data(env.cfg.scene)
     scene.pop("num_envs", None)
-    # The builder can put slot zero's sampled placement into the spawn config. The
-    # selected slot's own live pose and velocity are restored from the checkpoint.
+    # The spawn config may contain the placement sampled for env 0. On restore,
+    # the checkpoint supplies the actual pose and velocity from the saved environment.
     for assets in (
         env.scene.articulations,
         env.scene.rigid_objects,
@@ -110,6 +110,9 @@ def _environment_signature(env):
 
 
 def _check_configuration(expected, actual, path="environment"):
+    # PhysX enables scene queries for picking in the Kit viewer. A headless checkpoint can gain that capability.
+    if path == "environment.physics.enable_scene_query_support" and expected is False and actual is True:
+        return
     if isinstance(expected, dict) and isinstance(actual, dict):
         assert (
             expected.keys() == actual.keys()
@@ -118,13 +121,6 @@ def _check_configuration(expected, actual, path="environment"):
             _check_configuration(expected[key], actual[key], f"{path}.{key}")
     else:
         assert expected == actual, f"Checkpoint mismatch at {path}: expected {expected!r}, got {actual!r}"
-
-
-def _policy_signature(policy):
-    config = asdict(policy.config)
-    for key in ("num_envs", "policy_device", "remote_port", "remote_host"):
-        config.pop(key, None)
-    return [type(policy).__module__, type(policy).__qualname__, json.dumps(config, sort_keys=True, default=str)]
 
 
 def _rng_state(device):
@@ -146,14 +142,13 @@ def _restore_rng(state, device):
         torch.cuda.set_rng_state(state["cuda"], device)
 
 
-class EventCheckpoints:
-    """Per-rollout checkpoint writer and optional single-episode branch origin."""
+class EventCheckpointHandler:
+    """Handle capturing and restoring events through checkpoints."""
 
     def __init__(
         self,
         events: Iterable[str],
         resume_path: str | Path | None,
-        fresh_policy: bool,
         output_dir: str | Path,
         run: str,
         rebuild: int,
@@ -163,25 +158,23 @@ class EventCheckpoints:
         self.run = run
         self.rebuild = rebuild
         self.git_stamp = GitStamp.from_environment().to_dict()
-        self.fresh_policy = fresh_policy
         self.references = {}
         self.pending = {}
         self.resume_path = Path(resume_path).resolve() if resume_path else None
         self.origin = None
-        self.source = None
+        self.loaded_checkpoint = None
         if self.resume_path:
-            self.source = torch.load(self.resume_path, map_location="cpu", weights_only=True)
-            assert self.source["format"] == "arena-event-v1", "Unsupported Arena event checkpoint format."
-            assert not self.source["terminal"], "A terminal checkpoint has no next policy step."
-        assert not fresh_policy or self.source, "A fresh-policy restart requires a checkpoint."
+            self.loaded_checkpoint = torch.load(self.resume_path, map_location="cpu", weights_only=True)
+            assert self.loaded_checkpoint["format"] == "arena-event-v1", "Unsupported Arena event checkpoint format."
+            assert not self.loaded_checkpoint["terminal"], "A terminal checkpoint has no next policy step."
 
     def prepare_builder(self, cfg: ArenaEnvBuilderCfg) -> None:
-        """Reproduce the source episode's build and reset samples before constructing the scene."""
-        if self.source is None:
+        """Give the builder the source episode's seed, variations and placement before it constructs the scene."""
+        if self.loaded_checkpoint is None:
             return
         assert cfg.num_envs == 1, "Restore a single occurrence with num_envs=1."
-        samples = self.source["samples"]
-        cfg.seed = self.source["seed"]
+        samples = self.loaded_checkpoint["samples"]
+        cfg.seed = self.loaded_checkpoint["seed"]
         cfg.recorded_variation_samples_path = None
         if samples:
             self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -191,8 +184,8 @@ class EventCheckpoints:
                 stream.write(json.dumps(samples) + "\n")
                 cfg.recorded_variation_samples_path = stream.name
 
-    def attach(self, env: IsaacLabArenaManagerBasedRLEnv, policy: PolicyBase | None) -> None:
-        """Connect the occurrence listener only for rollouts that request checkpoint files."""
+    def attach(self, env: IsaacLabArenaManagerBasedRLEnv) -> None:
+        """Check that the live environment supports checkpointing and register a listener for selected events."""
         from isaaclab.actuators.actuator_pd import DCMotor, IdealPDActuator, ImplicitActuator
         from isaaclab.envs.mdp.actions.binary_joint_actions import BinaryJointAction
         from isaaclab.envs.mdp.actions.joint_actions import JointAction
@@ -223,13 +216,12 @@ class EventCheckpoints:
                     DCMotor,
                 ), f"Actuator {name!r} ({actuator_type.__name__}) has no checkpoint adapter."
         self.environment_signature = _environment_signature(env)
-        self.policy_signature = _policy_signature(policy) if policy is not None else None
-        self.policy = policy
         if self.events:
             tracker.on_tracked_event = self._on_event
-        env.event_checkpoints = self
+        env.event_checkpoint_handler = self
 
     def _on_event(self, event: TrackedEventOccurrence) -> None:
+        """Queue the occurrence until the environment reaches the capture point for this step."""
         if event.name in self.events:
             self.pending.setdefault(event.env_idx, []).append(event)
 
@@ -237,30 +229,41 @@ class EventCheckpoints:
         """Remove the checkpoint listener when a rollout ends or raises."""
         if env.progress_tracker is not None:
             env.progress_tracker.on_tracked_event = None
-        env.event_checkpoints = None
+        env.event_checkpoint_handler = None
 
     def capture(self, env: IsaacLabArenaManagerBasedRLEnv, env_ids: torch.Tensor, terminal: bool) -> None:
-        """Persist simultaneous matching events in one file, before a terminal slot can be reused."""
+        """Save one checkpoint for each environment where a selected event occurred.
+
+        If the episode ends, capture the environment just before reset. If not,
+        capture it once Isaac Lab has computed the observation for the next action.
+        """
         from isaaclab_arena.recording.common_terms import record_placement_sample, record_variation_samples
 
+        # Check if there are any pending events that have not been processed/captured yet.
         if not self.pending:
             return
-        slots = set(env_ids.tolist()).intersection(self.pending)
-        scene = env.scene.get_state(is_relative=True) if slots else None
-        for env_id in sorted(slots):
+
+        # Determine which environments have events to capture.
+        env_ids_to_capture = set(env_ids.tolist()).intersection(self.pending)
+        scene = env.scene.get_state(is_relative=True) if env_ids_to_capture else None
+
+        for env_id in sorted(env_ids_to_capture):
             occurrences = self.pending.pop(env_id)
             step = occurrences[0].step
             names = sorted(event.name for event in occurrences)
             episode = env.get_episode_index(env_id)
-            source = {
+
+            # Record source information for the checkpoint being recorded came from.
+            checkpoint_source = {
                 "run": self.run,
                 "rebuild": self.rebuild,
                 "env_id": env_id,
                 "episode_in_env": episode,
                 "step": step,
                 "events": names,
-                "provenance": "live_policy",
             }
+
+            # Record samples data for the checkpoint.
             samples = {}
             for key, value in (
                 ("variations", record_variation_samples(env, env_id)),
@@ -268,17 +271,20 @@ class EventCheckpoints:
             ):
                 if value is not None:
                     samples[key] = value
+
+            # Record target joint data for the checkpoint.
             targets = {}
             for name, robot in env.scene.articulations.items():
                 targets[name] = {
                     key: _tensor_row(getattr(robot.data, key).torch, env_id)
                     for key in ("joint_pos_target", "joint_vel_target", "joint_effort_target")
                 }
-            get_policy_state = getattr(self.policy, "checkpoint_state", None)
+
+            # Assemble the data that will be saved to the checkpoint file.
             payload = {
                 "format": "arena-event-v1",
                 "git_stamp": self.git_stamp,
-                "source": source,
+                "source": checkpoint_source,
                 "terminal": terminal,
                 "seed": env.cfg.seed,
                 "samples": samples,
@@ -301,28 +307,29 @@ class EventCheckpoints:
                     float(timer[0 if timer.numel() == 1 else env_id])
                     for timer in env.event_manager._interval_term_time_left
                 ],
-                "policy": self.policy_signature,
-                "policy_state": get_policy_state(env_id) if get_policy_state else None,
             }
+
+            # Save the checkpoint to a temporary file and then link it to the final path.
             directory = self.output_dir / "event_checkpoints"
             directory.mkdir(parents=True, exist_ok=True)
             path = directory / f"r{self.rebuild}-env{env_id}-ep{episode}-step{step}-{uuid.uuid4().hex}.pt"
             with tempfile.NamedTemporaryFile(dir=directory) as stream:
                 torch.save(payload, stream)
                 stream.flush()
+                # Make the final path visible only after the whole checkpoint has been written.
                 os.link(stream.name, path)
-            reference = {**source, "terminal": terminal, "path": str(path.relative_to(self.output_dir))}
+            reference = {**checkpoint_source, "terminal": terminal, "path": str(path.relative_to(self.output_dir))}
             self.references.setdefault((env_id, episode), []).append(reference)
             # The index is useful even if the rollout stops before its JSONL episode record is written.
             with (directory / f"index-{self.rebuild}.jsonl").open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(reference) + "\n")
             print(f"Saved event checkpoint for {', '.join(names)} at episode step {step}: {path}", flush=True)
         if not terminal:
-            # Idle slots also advance physics and can emit tracker events. They have no assigned episode.
+            # Idle environments also advance physics and can emit tracker events. They have no assigned episode.
             self.pending.clear()
 
     def episode_fields(self, env_id: int, episode: int) -> dict:
-        """Collect an episode's saved checkpoint references and optional branch origin."""
+        """Hand a finished episode's checkpoint references and optional resume origin to the results writer."""
         fields = {}
         if references := self.references.pop((env_id, episode), []):
             fields["event_checkpoints"] = references
@@ -331,19 +338,21 @@ class EventCheckpoints:
         return fields
 
     def restore(self, env: IsaacLabArenaManagerBasedRLEnv) -> dict:
-        """Restore the first episode in the freshly reset destination and return its policy observation."""
+        """Restore the scene and episode state from the checkpoint and return the observation for the next policy action."""
+
         from isaaclab_arena.recording.common_terms import record_variation_samples
 
-        state = self.source
+        state = self.loaded_checkpoint
+        checkpoint_source = state["source"]
+
+        # Check that the new environment has compatible settings and the same sampled variations.
         _check_configuration(state["environment"], self.environment_signature)
         _check_configuration(state["samples"].get("variations"), record_variation_samples(env, 0), "variations")
-        if not self.fresh_policy:
-            assert self.policy_signature == state["policy"], "Checkpoint policy differs. Select a fresh-policy restart."
-            assert (
-                state["policy_state"] is not None
-            ), "This policy has no checkpoint adapter. Select a fresh-policy restart."
-            self.policy.restore_checkpoint_state(0, state["policy_state"])
+
+        # Put the robot and objects back where they were.
         env.scene.reset_to(_to_device(state["scene"], env.device), is_relative=True)
+
+        # Restore the actions and the joint targets the controller was following.
         env.action_manager.process_action(state["action"].to(env.device))
         env.action_manager.prev_action.copy_(state["prev_action"])
         for name, targets in state["joint_targets"].items():
@@ -355,26 +364,35 @@ class EventCheckpoints:
         env.sim.forward()
         if env.has_rtx_sensors:
             env.sim.render()
-        env.episode_length_buf[0] = state["source"]["step"]
+
+        # Continue counting from the saved step so the episode keeps its original time limit.
+        env.episode_length_buf[0] = checkpoint_source["step"]
         env.common_step_counter = state["common_step"]
         env._task_progress_step = state["common_step"]
         env._sim_step_counter = state["sim_step"]
+
+        # Restore what Arena had already measured, including task progress and each object's initial rest position.
         env.object_initial_rest_pose_recorder.restore_checkpoint_state(
             0, env.scene.env_origins[0], state["rest_positions"]
         )
         env.progress_tracker.restore_checkpoint_state(0, state["progress"])
         env.episode_recorder.restore_checkpoint_state(0, state["episode_metrics"])
+
+        # Restore the remaining time until the next scheduled event is suppose to run.
         for timer, value in zip(env.event_manager._interval_term_time_left, state["interval_timers"], strict=True):
             timer.fill_(value)
         env.extras["progress_tracking"] = env.progress_tracker.get_progress_snapshot()
         _restore_rng(state["rng"], env.device)
+
+        # Give the policy the observation recorded at this step for its first action.
         env.obs_buf = _to_device(state["observation"], env.device)
-        # The wrapped initial reset recorded a newly spawned scene. Start the branch's
-        # HDF5 trajectory with the restored state, preserving the source prefix only
-        # in the episode clock and origin metadata.
+
+        # The initial reset already recorded the spawn pose. Start the new trajectory at the restored pose.
         env.recorder_manager.reset(env.reset_env_ids)
         env.recorder_manager.record_post_reset(env.reset_env_ids)
-        self.origin = state["source"] | {"path": str(self.resume_path), "fresh_policy": self.fresh_policy}
+
+        # Record which checkpoint this run started from so it can be traced back to the original episode.
+        self.origin = checkpoint_source | {"path": str(self.resume_path)}
         self.output_dir.mkdir(parents=True, exist_ok=True)
         with (self.output_dir / f"resume_origin_rebuild{self.rebuild}.json").open("x", encoding="utf-8") as stream:
             json.dump(self.origin, stream, indent=2)

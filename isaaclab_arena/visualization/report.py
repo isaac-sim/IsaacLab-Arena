@@ -84,6 +84,7 @@ def _write_pages(
                     index_href="../index.html",
                     # Videos are recorded relative to the results root, one level above the pages.
                     video_prefix="../",
+                    run_directory=video_dir / job.name,
                     episodes=page_episodes,
                     page_index=page_index,
                     num_pages=len(pages),

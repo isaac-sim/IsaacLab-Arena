@@ -34,12 +34,50 @@ def build_events(environment):
     ]
 
 
+def test_headless_checkpoint_accepts_viewer_scene_queries_and_still_checks_physics():
+    from isaaclab_arena.evaluation.event_checkpoints import _check_configuration
+
+    headless = {"physics": {"enable_scene_query_support": False, "solver_type": 1}}
+    viewer = {"physics": {"enable_scene_query_support": True, "solver_type": 1}}
+    _check_configuration(headless, viewer)
+    with pytest.raises(AssertionError, match="enable_scene_query_support"):
+        _check_configuration(viewer, headless)
+    viewer["physics"]["solver_type"] = 0
+    with pytest.raises(AssertionError, match="solver_type"):
+        _check_configuration(headless, viewer)
+
+
+def test_checkpoint_command_selects_only_its_source_run(tmp_path):
+    from isaaclab_arena.evaluation.experiment_runner import _read_checkpoint_run
+
+    experiment = {
+        "shared": {"environment": {"type": "cube_goal_pose"}, "policy": {"type": "zero_action"}},
+        "runs": {
+            "other": {},
+            "pickup": {
+                "environment_builder": {"num_envs": 4, "seed": 17},
+                "num_rebuilds": 2,
+                "rollout_limit": {"num_episodes_per_rebuild": [8, 8]},
+                "recorded_variation_samples_paths": ["first.jsonl", "second.jsonl"],
+            },
+        },
+    }
+    (tmp_path / "arena_experiment_definition.yaml").write_text(yaml.safe_dump(experiment))
+    path = tmp_path / "pickup/event_checkpoints/state.pt"
+    runs = _read_checkpoint_run(path)["runs"]
+    assert list(runs) == ["pickup"]
+    assert runs["pickup"]["environment_builder"] == {"num_envs": 1, "seed": 17, "recorded_variation_samples_path": None}
+    assert runs["pickup"]["recorded_variation_samples_paths"] is None
+    assert runs["pickup"]["num_rebuilds"] == 1 and runs["pickup"]["rollout_limit"] == {"num_episodes": 1}
+    assert runs["pickup"]["resume_checkpoint"] == str(path)
+
+
 @pytest.mark.with_subprocess
 def test_checkpoint_branches_from_nonterminal_event(tmp_path):
     import h5py
     import torch
 
-    from isaaclab_arena.evaluation.event_checkpoints import EventCheckpoints
+    from isaaclab_arena.evaluation.event_checkpoints import EventCheckpointHandler
 
     run = {
         "environment": {
@@ -47,7 +85,11 @@ def test_checkpoint_branches_from_nonterminal_event(tmp_path):
             "episode_length_s": 0.3,
             "embodiment": "droid_abs_joint_pos",
         },
-        "environment_builder": {"num_envs": 2, "tracked_event_factories": [f"{__name__}:build_events"]},
+        "environment_builder": {
+            "num_envs": 2,
+            "tracked_event_factories": [f"{__name__}:build_events"],
+            "record_trajectories": True,
+        },
         "policy": {"type": "zero_action"},
         "checkpoint_events": ["step_two", "step_three", "timeout"],
         "rollout_limit": {"num_episodes": 2},
@@ -76,12 +118,19 @@ def test_checkpoint_branches_from_nonterminal_event(tmp_path):
     assert terminal["terminal"] and terminal["step"] == source["episode_length"]
     assert torch.load(original / terminal["path"], weights_only=True)["observation"] is None
     with pytest.raises(AssertionError, match="terminal"):
-        EventCheckpoints([], original / terminal["path"], True, tmp_path, "branch", 0)
-    run["resume_checkpoint"] = str(original / step_two["path"])
-    run["environment_builder"]["num_envs"] = 1
-    run["environment_builder"]["record_trajectories"] = True
-    run["rollout_limit"]["num_episodes"] = 1
-    branch, (resumed,) = evaluate("branch")
+        EventCheckpointHandler([], original / terminal["path"], tmp_path, "branch", 0)
+    # The checkpoint path selects the saved Run, including its trajectory recording setting.
+    run_subprocess([
+        TestConstants.python_path,
+        "-m",
+        "isaaclab_arena.evaluation.experiment_runner",
+        "--resume_checkpoint",
+        str(original / step_two["path"]),
+        "--experiment_output_directory",
+        str(tmp_path / "branch"),
+    ])
+    branch = tmp_path / "branch/cube"
+    resumed = json.loads((branch / "episode_results_rebuild0.jsonl").read_text())
     assert resumed["resumed_from"]["env_id"] == 1
     assert resumed["resumed_from"]["step"] == 2
     assert resumed["episode_length"] == source["episode_length"]

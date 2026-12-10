@@ -10,10 +10,11 @@ from __future__ import annotations
 import html
 import pathlib
 import re
+import shlex
 import string
 from urllib.parse import quote
 
-from isaaclab_arena.evaluation.episode_results_files import REPORT_DIRNAME, DataIssue
+from isaaclab_arena.evaluation.episode_results_files import EXPERIMENT_DEFINITION_FILENAME, REPORT_DIRNAME, DataIssue
 from isaaclab_arena.evaluation.report_data import (
     CompletionCriteriaFunnel,
     ExperimentSummary,
@@ -453,7 +454,54 @@ def _render_consecutive_step_summary(episode) -> str:
     )
 
 
-def _render_tracked_event_occurrences(episode) -> str:
+def _checkpoint_actions(episode, run_directory: pathlib.Path) -> dict[tuple[str, int], str]:
+    """Index saved checkpoints in this episode by the event and step shown on its timeline."""
+    actions = {}
+    references = episode.record.get("event_checkpoints")
+    if not isinstance(references, list) or not references:
+        return actions
+    has_definition = (run_directory.parent / EXPERIMENT_DEFINITION_FILENAME).is_file()
+    for ref in references:
+        if not isinstance(ref, dict) or not isinstance(ref.get("path"), str):
+            continue
+        relative = pathlib.Path(ref["path"])
+        if relative.parent != pathlib.Path("event_checkpoints") or relative.suffix != ".pt":
+            continue
+        if not isinstance(ref.get("events"), list) or type(ref.get("step")) is not int:
+            continue
+        path = run_directory / relative
+        if not path.is_file():
+            controls = '<span class="note">Checkpoint file missing</span>'
+        else:
+            controls = f'<button type="button" data-copy="{html.escape(str(path))}">Copy checkpoint path</button>'
+            if ref.get("terminal") is True:
+                controls = '<span class="note">Episode ended here</span> ' + controls
+            elif has_definition and ref.get("terminal") is False:
+                argv = [
+                    "uv",
+                    "run",
+                    "--frozen",
+                    "python",
+                    "-m",
+                    "isaaclab_arena.evaluation.experiment_runner",
+                    "--viz",
+                    "kit",
+                    "--resume_checkpoint",
+                    str(path),
+                ]
+                if any(pathlib.Path(video).name.startswith("robot-cam") for video in episode.video_by_camera.values()):
+                    argv.append("--record_camera_video")
+                command = html.escape(shlex.join(argv))
+                controls = f'<button type="button" data-copy="{command}">Copy resume command</button> ' + controls
+            elif not has_definition:
+                controls = '<span class="note">Original launch settings unavailable</span> ' + controls
+        for name in ref["events"]:
+            if isinstance(name, str):
+                actions[name, ref["step"]] = controls
+    return actions
+
+
+def _render_tracked_event_occurrences(episode, run_directory: pathlib.Path) -> str:
     """Render recurring observations as timelines and a table of occurrence steps."""
     occurrences_by_event = episode.tracked_event_occurrences
     if not occurrences_by_event:
@@ -467,6 +515,15 @@ def _render_tracked_event_occurrences(episode) -> str:
         last_step = episode_length
     last_step = max(1, last_step)
     dt = episode.control_step_dt
+    checkpoints = _checkpoint_actions(episode, run_directory)
+    origin = episode.record.get("resumed_from")
+    first_step = origin["step"] + 1 if isinstance(origin, dict) and type(origin.get("step")) is int else 1
+    video_note = (
+        f'<p class="note">Continuation video starts at step {first_step}. Earlier events belong to the source'
+        " episode.</p>"
+        if first_step > 1 and episode.video_by_camera
+        else ""
+    )
     timelines = []
     rows = []
     for name, steps in occurrences_by_event.items():
@@ -477,16 +534,27 @@ def _render_tracked_event_occurrences(episode) -> str:
             seconds = step * dt if dt is not None else None
             time_label = f" ({seconds:.3f} s)" if seconds is not None else ""
             title = f"{label}: step {step}{time_label}"
-            # Camera videos start with step 1 at time zero; keep labels in simulation time.
-            seek_seconds = max(0, step - 1) * dt if dt is not None else None
-            seek = (
-                f' data-seek-time="{seek_seconds:.9g}"' if seek_seconds is not None and episode.video_by_camera else ""
-            )
+            controls = checkpoints.get((name, step))
+            if controls:
+                title += " · checkpoint"
+            # The camera recorder skips the terminal frame and starts a resumed clip after the checkpoint.
+            seek = ""
+            if episode.video_by_camera and step >= first_step:
+                if dt is not None:
+                    seek = f' data-seek-time="{(step - first_step) * dt:.9g}"'
+                if isinstance(episode_length, int) and episode_length > first_step:
+                    frames = episode_length - first_step
+                    seek += f' data-video-fraction="{min(step - first_step, frames - 1) / frames:.12g}"'
+            marker_class = "event-marker checkpoint-marker" if controls else "event-marker"
             markers.append(
-                f'<button class="event-marker" style="left:{100 * step / last_step:.4f}%"'
+                f'<button class="{marker_class}" style="left:{100 * step / last_step:.4f}%"'
                 f' title="{title}" aria-label="{title}"{seek}></button>'
             )
-            links.append(f'<button class="event-step"{seek}>step {step}{time_label}</button>')
+            step_label = f"step {step}{time_label}"
+            step_button = f'<button class="event-step"{seek}>{step_label}</button>' if seek else step_label
+            links.append(
+                f'<span class="checkpoint-actions">{step_button} {controls}</span>' if controls else step_button
+            )
         timelines.append(
             f'<div class="event-row"><span>{label} ({len(steps)})</span>'
             f'<div class="event-track">{"".join(markers)}</div></div>'
@@ -496,13 +564,15 @@ def _render_tracked_event_occurrences(episode) -> str:
         '<details class="signals" open><summary>Tracked occurrences</summary>'
         f'{"".join(timelines)}<p class="note">Timeline: step 0 to {last_step}. Each marker is one'
         " recorded occurrence. These observations do not affect task success. Select an occurrence to seek"
-        " recorded video when timing is available.</p>"
+        f" recorded video when timing is available.</p>{video_note}"
         "<table><thead><tr><th>Event</th><th>Count</th><th>Occurrences</th></tr></thead>"
         f'<tbody>{"".join(rows)}</tbody></table></details>'
     )
 
 
-def _render_episode_card(episode, cameras: list[str], video_prefix: str, policy: str = "", criteria_sets=None) -> str:
+def _render_episode_card(
+    episode, cameras: list[str], video_prefix: str, run_directory: pathlib.Path, policy: str = "", criteria_sets=None
+) -> str:
     outcome = _episode_outcome(episode)
     progress = episode.progress_fraction
     progress_text = "" if progress is None else f'<span class="sub">progress {progress * 100:.0f}%</span>'
@@ -518,7 +588,7 @@ def _render_episode_card(episode, cameras: list[str], video_prefix: str, policy:
         slots.append(f'<div class="videoslot"><div class="camera">{html.escape(camera)}</div>{body}</div>')
 
     signals_html = _render_consecutive_step_summary(episode) + _render_signals(criteria_sets or [])
-    signals_html += _render_tracked_event_occurrences(episode)
+    signals_html += _render_tracked_event_occurrences(episode, run_directory)
     if episode.outcome_disagrees_with_progress:
         reached = (
             "all completion criteria met" if episode.all_criteria_complete else "completion criteria are incomplete"
@@ -527,7 +597,11 @@ def _render_episode_card(episode, cameras: list[str], video_prefix: str, policy:
         signals_html += (
             f'<p class="disagree">&#9888; {reached}, but the task\'s success term says this episode {verdict}.</p>'
         )
-    metadata = "".join(_render_metadata_entry(key, value) for key, value in episode.metadata.items())
+    metadata = "".join(
+        _render_metadata_entry(key, value)
+        for key, value in episode.metadata.items()
+        if key != "event_checkpoints" or not episode.tracked_event_occurrences
+    )
     metadata_html = f'<div class="meta">{metadata}</div>' if metadata else ""
     return (
         f'<article class="episode" id="{episode_anchor(episode)}" data-outcome="{outcome}">'
@@ -549,6 +623,7 @@ def render_job_page(
     page_index: int,
     num_pages: int,
     page_hrefs: list[str],
+    run_directory: pathlib.Path,
 ) -> str:
     """Render one Run page holding one page of episodes."""
     tiles = [
@@ -566,7 +641,12 @@ def render_job_page(
     )
     cards = "".join(
         _render_episode_card(
-            episode, job.cameras, video_prefix, policy=job.policy, criteria_sets=job.criteria_for(episode)
+            episode,
+            job.cameras,
+            video_prefix,
+            run_directory,
+            policy=job.policy,
+            criteria_sets=job.criteria_for(episode),
         )
         for episode in episodes
     )

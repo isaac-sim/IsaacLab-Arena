@@ -7,8 +7,10 @@
 
 import json
 import re
+import shlex
 import subprocess
 import sys
+from html import unescape
 
 from isaaclab_arena.evaluation.episode_results_files import format_episode_video_filename, parse_episode_video_filename
 from isaaclab_arena.visualization.report import RunExecutionReport, _resolve_results_dir, build_report
@@ -90,6 +92,73 @@ def test_tracked_event_report_preserves_occurrences_and_escapes_names(tmp_path):
     assert "step 1 (0.020 s)" in text
     assert "step 20 (0.400 s)" in text
     assert "step 80 (1.600 s)" in text
+
+
+def test_checkpoint_controls_match_only_saved_occurrences(tmp_path):
+    run = tmp_path / "cube & bowl"
+    _write_run(tmp_path, run.name, num_episodes=1)
+    directory = run / "event_checkpoints"
+    directory.mkdir()
+    (tmp_path / "arena_experiment_definition.yaml").write_text("runs: {}")
+    live = directory / "drop's state.pt"
+    terminal = directory / "timeout.pt"
+    live.touch()
+    terminal.touch()
+    record = {
+        "env_id": 0,
+        "episode_in_env": 0,
+        "episode_length": 20,
+        "progress": {"tracked_events": [{"name": "drop", "step": step} for step in [4, 9, 15, 20]]},
+        "event_checkpoints": [
+            {"events": ["drop"], "step": 9, "terminal": False, "path": str(live.relative_to(run))},
+            {"events": ["drop"], "step": 15, "terminal": False, "path": "event_checkpoints/missing.pt"},
+            {"events": ["drop"], "step": 20, "terminal": True, "path": str(terminal.relative_to(run))},
+        ],
+    }
+    (run / "episode_results_rebuild0.jsonl").write_text(json.dumps(record) + "\n")
+    build_report(tmp_path)
+    page = next((tmp_path / "report").glob("job_*.html")).read_text()
+    (command,) = re.findall(r'data-copy="([^"]+)">Copy resume command', page)
+    assert shlex.split(unescape(command)) == [
+        "uv",
+        "run",
+        "--frozen",
+        "python",
+        "-m",
+        "isaaclab_arena.evaluation.experiment_runner",
+        "--viz",
+        "kit",
+        "--resume_checkpoint",
+        str(live),
+        "--record_camera_video",
+    ]
+    assert page.count(">Copy checkpoint path</button>") == 2
+    assert "Episode ended here" in page and "Checkpoint file missing" in page
+
+
+def test_legacy_checkpoint_offers_path_and_seeks_within_resumed_video(tmp_path):
+    _write_run(tmp_path, "legacy", num_episodes=1)
+    run = tmp_path / "legacy"
+    checkpoint = run / "event_checkpoints/step15.pt"
+    checkpoint.parent.mkdir()
+    checkpoint.touch()
+    record = {
+        "env_id": 0,
+        "episode_in_env": 0,
+        "episode_length": 21,
+        "resumed_from": {"step": 10},
+        "progress": {"tracked_events": [{"name": "drop", "step": 4}, {"name": "drop", "step": 15}]},
+        "event_checkpoints": [
+            {"events": ["drop"], "step": 15, "terminal": False, "path": "event_checkpoints/step15.pt"}
+        ],
+    }
+    (run / "episode_results_rebuild0.jsonl").write_text(json.dumps(record) + "\n")
+    build_report(tmp_path)
+    page = next((tmp_path / "report").glob("job_*.html")).read_text()
+    assert ">Copy resume command</button>" not in page
+    assert "Original launch settings unavailable" in page and str(checkpoint) in page
+    assert "Continuation video starts at step 11" in page and "step 4" in page
+    assert 'data-video-fraction="0.4">step 15' in page
 
 
 def test_resolve_results_dir_uses_the_latest_timestamped_child(tmp_path):

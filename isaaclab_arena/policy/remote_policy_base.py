@@ -153,24 +153,6 @@ class RemoteChunkReplayPolicy:
             self._cached_action_chunks[env_id] = None
             self._next_chunk_steps[env_id] = 0
 
-    def checkpoint_state(self, env_id: int) -> dict:
-        """Capture the local action chunk after the action for this step was consumed."""
-        chunk = self._cached_action_chunks[env_id]
-        return {
-            "chunk": torch.as_tensor(chunk).clone(),
-            "next_step": self._next_chunk_steps[env_id],
-            "horizon": self._open_loop_horizon,
-        }
-
-    def restore_checkpoint_state(self, env_id: int, state: dict) -> None:
-        """Resume a single-environment rollout at its next cached action."""
-        assert env_id == 0 and self._open_loop_horizon == state["horizon"], "Incompatible policy action horizon."
-        assert state["chunk"].ndim == 2 and state["chunk"].shape[1] == self._adapter.action_dim
-        assert 0 <= state["next_step"] <= self._open_loop_horizon <= len(state["chunk"])
-        self._maybe_init_per_env_state(1)
-        self._cached_action_chunks[0] = state["chunk"].cpu().numpy()
-        self._next_chunk_steps[0] = state["next_step"]
-
     def close(self) -> None:
         """Release the local websocket connection to the server.
 

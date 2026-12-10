@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPORT_DIRNAME = "report"
+EXPERIMENT_DEFINITION_FILENAME = "arena_experiment_definition.yaml"
 
 # Matches the per-episode results filename written by EpisodeRecorderManager.write.
 EPISODE_RESULTS_FILENAME_PATTERN = re.compile(

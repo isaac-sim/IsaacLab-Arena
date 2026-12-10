@@ -14,14 +14,20 @@ _DEFAULT_EXPERIMENT_OUTPUT_BASE_DIRECTORY = "outputs"
 
 def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
     """Add Experiment Runner specific arguments to the parser."""
-    parser.add_argument(
+    experiment_source = parser.add_mutually_exclusive_group()
+    experiment_source.add_argument(
+        "--resume_checkpoint",
+        type=Path,
+        help="Continue one episode using the experiment YAML saved with the checkpoint.",
+    )
+    experiment_source.add_argument(
         "--experiment_config",
         type=str,
         default=None,
         help=(
             "Path to a typed YAML Experiment. Use shared.<path>=<value> to change a default for every Run, or "
             "runs.<name>.<path>=<value> to set a value in one Run; overrides cannot add a Run to the file. "
-            "Without this option, the overrides start from an empty Experiment."
+            "For a new evaluation without a config file, the overrides start from an empty Experiment."
         ),
     )
     parser.add_argument(
@@ -89,7 +95,7 @@ def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def parse_experiment_runner_args(argv: list[str] | None = None) -> tuple[argparse.Namespace, list[str]]:
-    """Parse experiment-runner arguments and return native Hydra override tokens separately.
+    """Parse runner flags and return Hydra overrides for a new evaluation. A resume uses the saved Run settings.
 
     Args:
         argv: Arguments to parse, or None to read the process arguments.
@@ -99,5 +105,9 @@ def parse_experiment_runner_args(argv: list[str] | None = None) -> tuple[argpars
     parser.allow_abbrev = False
     args_cli, experiment_overrides = parser.parse_known_args(argv)
     assert_hydra_overrides(experiment_overrides, parser)
+    if args_cli.resume_checkpoint and experiment_overrides:
+        parser.error(
+            "--resume_checkpoint uses the saved Run settings and cannot be combined with experiment overrides."
+        )
     assert not args_cli.distributed, "Distributed evaluation is not supported yet"
     return args_cli, experiment_overrides

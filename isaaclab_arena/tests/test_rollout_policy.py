@@ -6,6 +6,7 @@
 import io
 import torch
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from isaaclab_arena.evaluation import rollout
 
@@ -88,6 +89,21 @@ def test_episode_rollout_waits_for_every_completion_and_resets_only_replacements
     assert policy.observed_steps == [0, 1, 2, 3]
     assert policy.task_description == "Complete the task."
     assert progress_bar.n == 4
+
+
+def test_resumed_rollout_starts_policy_with_the_restored_observation():
+    environment = _RolloutEnvironment([(1, [], [0], [])])
+    checkpoint_handler = Mock(loaded_checkpoint={"source": {"step": 84}})
+    checkpoint_handler.restore.return_value = {"step": 84}
+    policy = _Policy()
+
+    rollout.rollout_policy(
+        _wrap_environment(environment), policy, num_steps=None, num_episodes=1, checkpoint_handler=checkpoint_handler
+    )
+
+    checkpoint_handler.restore.assert_called_once_with(environment)
+    assert policy.reset_calls == [None]
+    assert policy.observed_steps == [84]
 
 
 def test_step_rollout_keeps_its_step_limit_and_resets_actual_reset_environments(monkeypatch):

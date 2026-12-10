@@ -207,6 +207,11 @@
                  transform: translateX(-50%); border-radius: 50%; background: var(--warning); cursor: pointer; }
   .event-step { background: transparent; color: inherit; border: 0; padding: 0.15rem; cursor: pointer;
                 font: inherit; text-decoration: underline; }
+  .checkpoint-actions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin: 0.2rem 0; }
+  .checkpoint-marker { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  [data-copy] { font: inherit; color: var(--text-secondary); background: transparent; border: 1px solid var(--axis);
+                padding: 0.2rem 0.45rem; border-radius: 0.3rem; cursor: pointer; }
+  .manual-copy { width: 100%; font: inherit; }
 </style>
 </head>
 <body>
@@ -216,6 +221,31 @@ $context
 <div class="summary">$summary</div>
 $content
 <script>
+  document.addEventListener("click", async function (event) {
+    var button = event.target.closest("[data-copy]");
+    if (!button) return;
+    var feedback = button.parentNode.querySelector(".copy-feedback");
+    if (!feedback) {
+      feedback = document.createElement("span");
+      feedback.className = "copy-feedback";
+      feedback.setAttribute("role", "status");
+      button.parentNode.appendChild(feedback);
+    }
+    try {
+      await navigator.clipboard.writeText(button.dataset.copy);
+      feedback.textContent = "Copied";
+    } catch {
+      var field = document.createElement("textarea");
+      field.className = "manual-copy";
+      field.readOnly = true;
+      field.value = button.dataset.copy;
+      field.setAttribute("aria-label", button.textContent);
+      feedback.textContent = "Select and copy manually";
+      feedback.appendChild(field);
+      field.focus();
+      field.select();
+    }
+  });
   (function () {
     var slots = document.querySelectorAll("[data-video-src]");
     if (!slots.length) return;
@@ -245,15 +275,20 @@ $content
       slot.textContent = "video";
     }
     document.addEventListener("click", function (event) {
-      var button = event.target.closest("[data-seek-time]");
+      var button = event.target.closest("[data-seek-time], [data-video-fraction]");
       if (!button) return;
       var episode = button.closest(".episode");
       var seconds = Number(button.dataset.seekTime);
-      if (!episode || !Number.isFinite(seconds)) return;
+      if (!episode) return;
+      episode.querySelector(".videos").scrollIntoView({block: "nearest"});
       episode.querySelectorAll("[data-video-src]").forEach(function (slot) {
         mount(slot);
         var player = slot.querySelector("video");
-        function seek() { player.pause(); player.currentTime = seconds; }
+        function seek() {
+          var fraction = Number(button.dataset.videoFraction);
+          var time = Number.isFinite(fraction) && Number.isFinite(player.duration) ? fraction * player.duration : seconds;
+          if (Number.isFinite(time)) { player.pause(); player.currentTime = time; }
+        }
         if (player.readyState >= 1) seek();
         else player.addEventListener("loadedmetadata", seek, { once: true });
       });
@@ -264,14 +299,11 @@ $content
     }
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          mount(entry.target);
-        } else {
-          unmount(entry.target);
-        }
+        // A long episode card can show its event controls while its cameras are off screen.
+        entry.target.querySelectorAll("[data-video-src]").forEach(entry.isIntersecting ? mount : unmount);
       });
     }, { rootMargin: "300px" });
-    slots.forEach(function (slot) { observer.observe(slot); });
+    document.querySelectorAll(".episode").forEach(function (episode) { observer.observe(episode); });
   })();
 
   (function () {

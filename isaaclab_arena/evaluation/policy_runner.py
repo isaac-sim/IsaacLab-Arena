@@ -119,20 +119,6 @@ def main():
         arena_builder = get_arena_builder_from_cli(args_cli, hydra_overrides=hydra_overrides)
 
         output_dir = timestamped_run_dir(args_cli.output_base_dir)
-        checkpoints = None
-        if args_cli.checkpoint_event or args_cli.resume_checkpoint or args_cli.fresh_policy:
-            from isaaclab_arena.evaluation.event_checkpoints import EventCheckpoints
-
-            assert not args_cli.distributed, "Use a single process for policy-runner event checkpoints."
-            checkpoints = EventCheckpoints(
-                args_cli.checkpoint_event,
-                args_cli.resume_checkpoint,
-                args_cli.fresh_policy,
-                output_dir,
-                "policy_runner",
-                local_rank,
-            )
-            checkpoints.prepare_builder(arena_builder.cfg)
         video_cfg = VideoRecordingCfg(
             record_viewport_video=args_cli.record_viewport_video,
             record_camera_video=args_cli.record_camera_video,
@@ -172,7 +158,7 @@ def main():
 
         steps_str = f"{num_steps} steps" if num_steps is not None else f"{num_episodes} episodes"
         print(f"[Rank {local_rank}/{world_size}] Starting rollout ({steps_str})")
-        rollout_policy(env, policy, num_steps, num_episodes, checkpoints=checkpoints)
+        rollout_policy(env, policy, num_steps, num_episodes)
 
         # NOTE(huikang, 2025-12-30)Explicitly clean up the remote policy client / server.
         # Do NOT rely on a __del__ destructor in policy for this, since destructors are

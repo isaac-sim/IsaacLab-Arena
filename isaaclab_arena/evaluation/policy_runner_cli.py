@@ -69,13 +69,6 @@ def build_policy_from_cli(
 def add_policy_runner_arguments(parser: argparse.ArgumentParser) -> None:
     """Add policy runner specific arguments to the parser."""
     parser.add_argument(
-        "--checkpoint_event", action="append", default=[], help="Save state when this tracked event fires (repeatable)."
-    )
-    parser.add_argument("--resume_checkpoint", help="Continue one episode from this Arena event checkpoint.")
-    parser.add_argument(
-        "--fresh_policy", action="store_true", help="Reset the policy when continuing from a checkpoint."
-    )
-    parser.add_argument(
         "--policy_type",
         type=str,
         default=None,
@@ -92,14 +85,6 @@ def add_policy_runner_arguments(parser: argparse.ArgumentParser) -> None:
         type=int,
         default=None,
         help="Number of episodes to run the policy (if num_steps is not provided)",
-    )
-    parser.add_argument(
-        "--event_factory",
-        dest="tracked_event_factories",
-        action="append",
-        default=[],
-        metavar="MODULE:FUNCTION",
-        help="Add tracked events from a trusted Python factory. Repeat to add several factories.",
     )
     parser.add_argument(
         "--language_instruction",

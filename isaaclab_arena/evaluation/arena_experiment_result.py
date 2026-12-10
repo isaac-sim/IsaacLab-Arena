@@ -11,7 +11,7 @@ import json
 from collections import defaultdict
 from collections.abc import Mapping
 from pathlib import Path, PureWindowsPath
-from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
 from isaaclab_arena.evaluation.episode_results_files import (
     find_episode_results_files,
@@ -44,19 +44,12 @@ class EventCheckpointReference(TypedDict):
     step: int
     events: list[str]
     path: str
-    provenance: Literal["live_policy"]
 
 
 class SavedEventCheckpoint(EventCheckpointReference):
     """Checkpoint file relative to the Run output directory, captured before any episode reset."""
 
     terminal: bool
-
-
-class ResumedFromCheckpoint(EventCheckpointReference):
-    """Checkpoint used to initialize this rollout and whether its policy started fresh."""
-
-    fresh_policy: bool
 
 
 class ArenaEpisodeResultData(TypedDict):
@@ -73,7 +66,7 @@ class ArenaEpisodeResultData(TypedDict):
     variations: NotRequired[dict[str, Any]]
     progress: NotRequired[dict[str, Any]]
     event_checkpoints: NotRequired[list[SavedEventCheckpoint]]
-    resumed_from: NotRequired[ResumedFromCheckpoint]
+    resumed_from: NotRequired[EventCheckpointReference]
 
 
 class ArenaRebuildResultData(TypedDict):

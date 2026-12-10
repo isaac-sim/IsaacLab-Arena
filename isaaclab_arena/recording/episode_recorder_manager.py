@@ -200,9 +200,9 @@ class EpisodeRecorderManager(ManagerBase):
             "timestamp": datetime.datetime.now().isoformat(),
         }
         scheduler = env.variation_replay_scheduler
-        checkpoints = getattr(env, "event_checkpoints", None)
-        if checkpoints is not None:
-            fields.update(checkpoints.episode_fields(env_id, env.get_episode_index(env_id)))
+        checkpoint_handler = getattr(env, "event_checkpoint_handler", None)
+        if checkpoint_handler is not None:
+            fields.update(checkpoint_handler.episode_fields(env_id, env.get_episode_index(env_id)))
         if scheduler is not None:
             fields["replay_source_record_index"] = scheduler.source_record_index_for_env(env_id)
         return fields

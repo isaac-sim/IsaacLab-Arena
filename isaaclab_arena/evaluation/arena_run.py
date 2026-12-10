@@ -97,9 +97,6 @@ class ArenaRunCfg:
     resume_checkpoint: str | None = None
     """Checkpoint from which to continue one episode in a fresh single-environment run."""
 
-    fresh_policy: bool = False
-    """Start the policy anew when resuming a scene instead of restoring its saved policy state."""
-
     def __post_init__(self) -> None:
         assert self.name, "run name must not be empty"
         if self.recorded_variation_samples_paths is not None:
