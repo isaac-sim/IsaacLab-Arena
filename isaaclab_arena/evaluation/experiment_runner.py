@@ -177,8 +177,10 @@ def main():
         from isaaclab_arena.visualization.report import build_report, serve_until_ctrl_c
 
         experiment_cfg = build_arena_experiment_cfg(untyped_experiment, device=args_cli.device)
-        for run_name in experiment_cfg.runs:
+        for run_name, run in experiment_cfg.runs.items():
             ArenaExperimentResult.assert_run_name_is_safe_path_component(run_name)
+            if args_cli.visualizer is not None:
+                run.environment_builder.visualizer = args_cli.visualizer
         _assert_camera_support_enabled(experiment_cfg, args_cli.enable_cameras)
 
         print(build_runs_info_table(experiment_cfg.runs.values(), []))

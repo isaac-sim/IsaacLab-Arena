@@ -82,7 +82,6 @@ def _test_registered_environment_preserves_runtime_recorders(
     monkeypatch.setattr(builder, "get_entry_point", lambda: entry_point)
     monkeypatch.setattr(arena_env_builder, "install_empty_cpu_warp_to_torch_patch", lambda: None)
     monkeypatch.setattr(arena_env_builder, "apply_arena_global_settings", lambda: None)
-    monkeypatch.setattr(arena_env_builder, "_configure_arena_visualizer_defaults", lambda cfg: None)
     monkeypatch.setattr(arena_env_builder, "parse_env_cfg", lambda *args, **kwargs: cfg)
     env_kwargs = {
         "variation_recorder": recorder,
