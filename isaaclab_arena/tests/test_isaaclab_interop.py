@@ -173,7 +173,6 @@ def _test_registration_callback_points_an_unknown_task_to_arena_plugins(_simulat
     from isaaclab_arena.environments import isaaclab_interop
 
     monkeypatch.setattr(isaaclab_interop, "is_simulation_app_running", lambda: True)
-    monkeypatch.setattr(isaaclab_interop, "_purge_leaked_isaaclab_assets_presets", lambda: None)
     monkeypatch.setattr(sys, "argv", ["train.py", "--task", "not_a_registered_environment"])
 
     with pytest.raises(
