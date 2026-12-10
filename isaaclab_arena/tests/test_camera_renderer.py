@@ -91,6 +91,8 @@ def test_camera_rig_rejects_renderer_strings():
 
 def _test_newton_warp_cameras_render_with_arena_lighting(simulation_app):
     from isaaclab.scene import InteractiveSceneCfg
+    from isaaclab.utils import tensor_processors
+    from isaaclab.utils.tensor_processors import TensorProcessorCfg
 
     from isaaclab_arena.embodiments.droid.droid import DroidCameraCfg
     from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import (
@@ -118,6 +120,11 @@ def _test_newton_warp_cameras_render_with_arena_lighting(simulation_app):
     scene_cfg.wrist_camera.data_types = ["rgb", "motion_vectors"]
     with pytest.raises(AssertionError, match="motion_vectors.*wrist_camera.*Isaac RTX"):
         render_newton_warp_cameras_with_arena_lighting(scene_cfg)
+    # An output that a tensor processor produces needs only the processor's inputs from Newton Warp.
+    scene_cfg.wrist_camera.tensor_processors = [
+        TensorProcessorCfg(func=tensor_processors.scale, inputs=["rgb"], outputs=["motion_vectors"])
+    ]
+    render_newton_warp_cameras_with_arena_lighting(scene_cfg)
     return True
 
 
