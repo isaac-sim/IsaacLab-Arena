@@ -112,6 +112,58 @@ def _test_prismatic_joint_translates_child_link(simulation_app) -> bool:
     return True
 
 
+def _test_joint_targeting_scaled_mesh_preserves_rigid_motion(simulation_app) -> bool:
+    """A joint attached beneath a body moves its geometry without changing its dimensions."""
+    from pxr import Gf, UsdGeom, UsdPhysics
+
+    from isaaclab_arena.utils.usd.articulation import compute_posed_prim_world_deltas, resolve_prim_world_delta
+
+    stage = _build_two_link_arm()
+    mesh = UsdGeom.Xformable(stage.GetPrimAtPath("/root/forearm/box"))
+    mesh.AddScaleOp().Set(Gf.Vec3f(2.0, 0.5, 3.0))
+    joint = UsdPhysics.RevoluteJoint(stage.GetPrimAtPath("/root/elbow"))
+    joint.GetBody1Rel().SetTargets(["/root/forearm/box"])
+    joint.GetLocalPos1Attr().Set(Gf.Vec3f(-0.5, 0.0, 0.0))
+    handle = UsdGeom.Xform.Define(stage, "/root/handle")
+    handle.AddTranslateOp().Set(Gf.Vec3d(1.25, 0.0, 0.0))
+    UsdPhysics.RigidBodyAPI.Apply(handle.GetPrim())
+    fixed = UsdPhysics.FixedJoint.Define(stage, "/root/handle_joint")
+    fixed.CreateBody0Rel().SetTargets(["/root/forearm"])
+    fixed.CreateBody1Rel().SetTargets(["/root/handle"])
+    fixed.CreateLocalPos0Attr(Gf.Vec3f(0.25, 0.0, 0.0))
+
+    for angle in (0.0, math.pi / 4.0, math.pi / 2.0):
+        deltas = compute_posed_prim_world_deltas(stage, "/root", {"elbow": angle})
+        delta = resolve_prim_world_delta("/root/forearm/box", deltas)
+        origin = np.array([1.0, 0.0, 0.0, 1.0]) @ delta
+        np.testing.assert_allclose(origin[:3], [math.cos(angle), math.sin(angle), 0.0], atol=1e-9)
+        np.testing.assert_allclose(delta[:3, :3] @ delta[:3, :3].T, np.eye(3), atol=1e-9)
+        np.testing.assert_allclose(deltas["/root/forearm"], delta, atol=1e-9)
+        handle_origin = np.array([1.25, 0.0, 0.0, 1.0]) @ deltas["/root/handle"]
+        np.testing.assert_allclose(handle_origin[:3], [1.25 * math.cos(angle), 1.25 * math.sin(angle), 0.0], atol=1e-9)
+    return True
+
+
+def _test_scaled_mesh_target_preserves_prismatic_metres(simulation_app) -> bool:
+    """A slider's travel remains in metres when its body0 target is a scaled mesh beneath the body."""
+    from pxr import Gf, UsdGeom, UsdPhysics
+
+    from isaaclab_arena.utils.usd.articulation import (
+        adjust_prismatic_joint_positions_for_spawn_scale,
+        articulation_joint_prims,
+    )
+
+    # Physics moves the target's rigid owner, so the mesh's scale must not scale the travel.
+    stage = _build_two_link_arm(joint_type="prismatic")
+    UsdGeom.Xformable(stage.GetPrimAtPath("/root/base/box")).AddScaleOp().Set(Gf.Vec3f(2.0, 3.0, 4.0))
+    UsdPhysics.PrismaticJoint(stage.GetPrimAtPath("/root/elbow")).GetBody0Rel().SetTargets(["/root/base/box"])
+    positions = adjust_prismatic_joint_positions_for_spawn_scale(
+        articulation_joint_prims(stage.GetDefaultPrim()), {"elbow": 0.25}, (1.0, 1.0, 1.0)
+    )
+    np.testing.assert_allclose(_posed_forearm_origin(stage, positions), [1.25, 0.0, 0.0], atol=1e-9)
+    return True
+
+
 def _test_spawn_scale_keeps_prismatic_travel_of_posed_geometry(simulation_app) -> bool:
     """Posed bounds and meshes slide by the prismatic position in metres, which the spawn scale does not scale."""
     import tempfile
@@ -410,6 +462,18 @@ def test_zero_joint_position_preserves_authored_pose():
 
 def test_prismatic_joint_translates_child_link():
     assert run_function_with_persistent_simulation_app(_test_prismatic_joint_translates_child_link, headless=HEADLESS)
+
+
+def test_joint_targeting_scaled_mesh_preserves_rigid_motion():
+    assert run_function_with_persistent_simulation_app(
+        _test_joint_targeting_scaled_mesh_preserves_rigid_motion, headless=HEADLESS
+    )
+
+
+def test_scaled_mesh_target_preserves_prismatic_metres():
+    assert run_function_with_persistent_simulation_app(
+        _test_scaled_mesh_target_preserves_prismatic_metres, headless=HEADLESS
+    )
 
 
 def test_spawn_scale_keeps_prismatic_travel_of_posed_geometry():
