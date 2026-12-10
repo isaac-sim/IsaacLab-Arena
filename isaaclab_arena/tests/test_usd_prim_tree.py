@@ -127,7 +127,7 @@ def test_kitchen_physics_prim_trees():
 
 
 def _test_prim_tree_spatial_metadata(_, meters_per_unit: float | None) -> bool:
-    from pxr import Gf, PhysxSchema, Sdf, Usd, UsdGeom, UsdPhysics
+    from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "metadata.usda"
@@ -150,8 +150,10 @@ def _test_prim_tree_spatial_metadata(_, meters_per_unit: float | None) -> bool:
         collider = UsdGeom.Cube.Define(stage, "/Asset/MovingBody/Collider")
         collider.AddScaleOp().Set(Gf.Vec3f(0.5, 1.0, 1.5))
         UsdPhysics.CollisionAPI.Apply(collider.GetPrim())
-        PhysxSchema.PhysxCollisionAPI.Apply(collider.GetPrim()).CreateContactOffsetAttr(0.01)
-        PhysxSchema.PhysxCollisionAPI(collider.GetPrim()).CreateRestOffsetAttr(0.002)
+        collider_prim = collider.GetPrim()
+        collider_prim.AddAppliedSchema("PhysxCollisionAPI")
+        collider_prim.CreateAttribute("physxCollision:contactOffset", Sdf.ValueTypeNames.Float, custom=False).Set(0.01)
+        collider_prim.CreateAttribute("physxCollision:restOffset", Sdf.ValueTypeNames.Float, custom=False).Set(0.002)
 
         joint = UsdPhysics.RevoluteJoint.Define(stage, "/Asset/MovingBody/Hinge")
         joint.CreateBody0Rel().SetTargets([Sdf.Path("/Asset/FixedBody")])

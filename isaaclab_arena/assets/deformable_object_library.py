@@ -18,11 +18,15 @@ from isaaclab_newton.sim.spawners.materials import (
     NewtonDeformableBodyMaterialCfg,
     NewtonSurfaceDeformableBodyMaterialCfg,
 )
-from isaaclab_physx.sim.schemas import PhysxCollisionCfg, PhysxDeformableBodyPropertiesCfg
-from isaaclab_physx.sim.spawners.materials import PhysxDeformableBodyMaterialCfg, PhysxSurfaceDeformableBodyMaterialCfg
 
 from isaaclab_arena.assets.deformable_object import DeformableObject
 from isaaclab_arena.assets.register import register_asset
+from isaaclab_arena.utils.isaaclab_utils.physx_schema_configs import (
+    PhysxCollisionCfg,
+    PhysxDeformableBodyMaterialCfg,
+    PhysxDeformableBodyPropertiesCfg,
+    PhysxSurfaceDeformableBodyMaterialCfg,
+)
 from isaaclab_arena.utils.pose import Pose, PosePerEnv
 
 _DEFORMABLE_CUBE_TETMESH_USD_PATH = (

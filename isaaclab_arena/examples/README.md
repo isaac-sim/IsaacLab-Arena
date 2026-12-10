@@ -9,22 +9,21 @@ Right now these environments are
 
 Please check the relevant environment files to see what CLI arguments are supported.
 
-Examples are launched with a zero action runner (with some example arguments) like:
+Run these examples with the zero-action policy from an activated Arena runtime.
+The default physics backend is OVPhysX. These commands open the Newton OpenGL viewer.
 
 ```bash
-python isaaclab_arena/examples/policy_runner.py --policy_type zero_action kitchen_pick_and_place --object cracker_box --embodiment gr1_joint
+isaaclab -p isaaclab_arena/evaluation/policy_runner.py --policy_type zero_action --viz newton \
+  kitchen_pick_and_place --object cracker_box --embodiment gr1_joint
 ```
 
 or
 
 ```bash
-python isaaclab_arena/examples/policy_runner.py --policy_type zero_action gr1_open_microwave --object tomato_soup_can
+isaaclab -p isaaclab_arena/evaluation/policy_runner.py --policy_type zero_action --viz newton \
+  gr1_open_microwave --object tomato_soup_can
 ```
 
-**NOTE:** CLI arguments are sensitive to order. They must appear in the following order:
-
-```
-python isaaclab_arena/examples/policy_runner.py <--global flags> <example app name> <--app specific flags>
-```
-
-App specific flags must appear after the first argument with `--` which must be the example app name.
+Put global flags before the environment name and environment arguments after it.
+Use `--viz newton_rtx` for an OVRTX viewport, or `--viz none` for a headless run.
+With `--enable_cameras`, the robot cameras use OVRTX by default.

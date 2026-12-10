@@ -101,7 +101,7 @@ class TestSimPreviewParams:
         assert cfg.device == "cpu"
         assert cfg.disable_fabric
         # The environment opens in the Kit visualizer that the SimApp boots with.
-        assert cfg.visualizer == ["kit"]
+        assert cfg.visualizer == ["none"]
 
     def test_parse_sim_preview_params_requires_all_keys(self):
         with pytest.raises(ValueError, match="missing required sim preview params"):

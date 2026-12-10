@@ -106,8 +106,10 @@ def _find_single_rigid_body_prim_in_subtree(root_prim: Usd.Prim, rigid_object_na
     return rigid_body_prims_in_subtree[0]
 
 
-def get_representative_rigid_body_prims(scene: InteractiveScene, scene_key: str) -> list[Usd.Prim]:
-    """Return the single rigid body of each spawned variant of a rigid object.
+def get_representative_rigid_body_prim_groups(
+    scene: InteractiveScene, scene_key: str
+) -> list[tuple[Usd.Prim, tuple[int, ...]]]:
+    """Return the rigid body of each spawned variant and the environments that use it.
 
     Args:
         scene: Scene containing the cloned rigid objects.
@@ -115,9 +117,14 @@ def get_representative_rigid_body_prims(scene: InteractiveScene, scene_key: str)
     """
     assert scene_key in scene.rigid_objects, f"Scene key {scene_key!r} is not a rigid object"
     return [
-        _find_single_rigid_body_prim_in_subtree(prim, scene_key)
-        for prim, _ in get_representative_geometry_prim_groups(scene, scene_key)
+        (_find_single_rigid_body_prim_in_subtree(prim, scene_key), env_ids)
+        for prim, env_ids in get_representative_geometry_prim_groups(scene, scene_key)
     ]
+
+
+def get_representative_rigid_body_prims(scene: InteractiveScene, scene_key: str) -> list[Usd.Prim]:
+    """Return the rigid body of each spawned variant."""
+    return [prim for prim, _ in get_representative_rigid_body_prim_groups(scene, scene_key)]
 
 
 def _compute_geometry_bounds_in_prim_frame(prim: Usd.Prim) -> AxisAlignedBoundingBox:

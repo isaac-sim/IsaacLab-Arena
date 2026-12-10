@@ -148,7 +148,7 @@ Run it from the repository root:
 
    python isaaclab_arena/evaluation/experiment_runner.py \
        --experiment_config isaaclab_arena_environments/experiment_configs/placement_record_replay/settled_placement_replay_experiment.yaml \
-       --device cpu --viz kit
+       --device cpu --viz newton
 
 Python callers use
 ``ArenaEnvBuilderCfg(recorded_variation_samples_path="layouts.jsonl")``. All

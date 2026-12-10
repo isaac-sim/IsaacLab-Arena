@@ -3,9 +3,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-r"""Load a registered Arena environment or an environment graph spec and continuously step it in Kit. Use it to
-physically manipulate objects with Shift + left-drag, inspect their placement and interactions, and verify
-termination-triggered resets.
+r"""Load a registered Arena environment or graph spec and continuously step it with the Newton visualizer.
+
+Use it to inspect placements and termination-triggered resets. With Newton physics the visualizer can
+also drag supported rigid bodies.
 
 Run a registered environment:
 
@@ -31,7 +32,6 @@ from typing import TYPE_CHECKING
 from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
 from isaaclab_arena.utils.hydra_overrides import assert_hydra_overrides
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
-from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.utils.rate_limiter import RateLimiter
 from isaaclab_arena_environments.cli import get_arena_builder_from_cli, get_isaaclab_arena_environments_cli_parser
 
@@ -40,21 +40,21 @@ if TYPE_CHECKING:
 
 
 def _assert_interactive_runner_args(args_cli: argparse.Namespace) -> None:
-    """Check that command-line arguments describe one interactive Kit environment."""
-    assert args_cli.presets in (None, PhysicsBackend.PHYSX), "environment_runner requires PhysX: use --presets physx"
-    assert (
-        args_cli.visualizer is not None and "kit" in args_cli.visualizer
-    ), "environment_runner requires the Kit GUI; use --viz kit"
+    """Check that command-line arguments describe one interactive environment."""
+    from isaaclab.visualizers.visualizer_cfg import VISUALIZER_ALIASES
+
+    assert any(
+        VISUALIZER_ALIASES.get(name, name) == "newton" for name in args_cli.visualizer or ()
+    ), "environment_runner requires the Newton visualizer. Use --viz newton."
     assert args_cli.num_envs == 1, "environment_runner supports exactly one environment"
     assert not args_cli.distributed, "environment_runner does not support distributed execution"
     assert not args_cli.list_variations, "environment_runner does not support --list_variations"
-    assert args_cli.device == "cpu", "environment_runner mouse interaction requires CPU PhysX; use --device cpu"
 
 
 def _parse_interactive_runner_args(
     args_parser: argparse.ArgumentParser, cli_args: list[str]
 ) -> tuple[argparse.Namespace, list[str]]:
-    """Parse and validate environment arguments after Kit startup."""
+    """Parse and validate the selected environment's arguments."""
     args_parser = get_isaaclab_arena_environments_cli_parser(args_parser)
 
     args_cli, hydra_overrides = args_parser.parse_known_args(cli_args)
@@ -63,47 +63,13 @@ def _parse_interactive_runner_args(
     return args_cli, hydra_overrides
 
 
-def _enable_mouse_interaction() -> None:
-    """Enable Shift-drag physics interaction using a D6 joint grab."""
-    import carb
-    import omni.kit.app
-    import omni.physx.bindings._physx as physx_bindings
-    import omni.usd
-
-    extension_manager = omni.kit.app.get_app().get_extension_manager()
-    extension_manager.set_extension_enabled_immediate("omni.physx.ui", True)
-
-    mouse_interaction_boolean_settings = {
-        physx_bindings.SETTING_MOUSE_INTERACTION_ENABLED: True,
-        physx_bindings.SETTING_MOUSE_GRAB: True,
-        physx_bindings.SETTING_MOUSE_GRAB_WITH_FORCE: False,
-        physx_bindings.SETTING_MOUSE_GRAB_IGNORE_INVISBLE: False,
-    }
-    settings = carb.settings.get_settings()
-    for setting_path, setting_value in mouse_interaction_boolean_settings.items():
-        settings.set_bool(setting_path, setting_value)
-
-    stage = omni.usd.get_context().get_stage()
-    assert stage is not None, "Cannot enable mouse interaction without an open USD stage"
-    custom_layer_data = dict(stage.GetRootLayer().customLayerData)
-    physics_settings = dict(custom_layer_data.get("physicsSettings", {}))
-    physics_settings.update(mouse_interaction_boolean_settings)
-    custom_layer_data["physicsSettings"] = physics_settings
-    stage.GetRootLayer().customLayerData = custom_layer_data
-
-
 def _create_interactive_environment(
     args_cli: argparse.Namespace,
     hydra_overrides: list[str],
 ) -> gym.Env:
     """Create an Arena environment configured for interactive manipulation."""
     arena_builder = get_arena_builder_from_cli(args_cli, hydra_overrides=hydra_overrides)
-    assert (
-        arena_builder.resolved_physics_backend is not PhysicsBackend.NEWTON
-    ), "environment_runner mouse interaction currently requires PhysX"
     env_cfg, env_kwargs = arena_builder.build_env_cfg()
-    # Enable mouse picking without recording the interactive session.
-    env_cfg.sim.enable_scene_query_support = True
     env_cfg.recorders = {}
     env_cfg.episode_recorders = {}
     return arena_builder.make_registered(env_cfg, env_kwargs)
@@ -113,16 +79,12 @@ def run_environment(
     simulation_app: SimulationAppContext,
     env: gym.Env,
 ) -> None:
-    """Reset once, then run one environment with zero actions until Kit closes."""
+    """Reset once, then run one environment with zero actions until the viewer closes."""
     env.reset()
     zero_actions = torch.zeros(env.action_space.shape, device=env.unwrapped.device)
     rate_limiter = RateLimiter(period_seconds=env.unwrapped.step_dt)
 
-    print(
-        "[environment_runner] Environment running. Hold Shift, then left-drag a physics object.",
-        flush=True,
-    )
-    print("[environment_runner] Close the Kit window or press Ctrl-C to exit.", flush=True)
+    print("[environment_runner] Environment running. Close the viewer or press Ctrl-C to exit.", flush=True)
 
     try:
         with torch.inference_mode():
@@ -136,21 +98,16 @@ def run_environment(
 def main() -> None:
     """Launch and continuously run one interactive Arena environment."""
     args_parser = get_isaaclab_arena_cli_parser()
-    # On Lab 3.0 GA, objects may disappear and complex articulations become unstable without Fabric.
-    args_parser.set_defaults(device="cpu", visualizer=["kit"], disable_fabric=False)
+    args_parser.set_defaults(visualizer=["newton"])
     args_parser.allow_abbrev = False
-    # AppLauncher may append Kit flags to sys.argv.
     original_cli_args = sys.argv[1:]
     args_cli, _ = args_parser.parse_known_args(original_cli_args)
     _assert_interactive_runner_args(args_cli)
-    print("[environment_runner] Using CPU physics for interactive viewport manipulation.", flush=True)
 
-    # Start Kit before environment registration can import standalone USD.
     with SimulationAppContext(args_cli) as simulation_app:
         args_cli, hydra_overrides = _parse_interactive_runner_args(args_parser, original_cli_args)
         env = _create_interactive_environment(args_cli, hydra_overrides)
         try:
-            _enable_mouse_interaction()
             run_environment(simulation_app, env)
         finally:
             env.close()

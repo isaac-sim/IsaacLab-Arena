@@ -1,12 +1,13 @@
 Physics backend selection
 =========================
 
-Arena environments can target **PhysX** or **Newton** for physics simulation.
+Arena environments can target **OVPhysX** or **Newton** for physics simulation.
 Each ``IsaacLabArenaEnvironment`` can specify a default physics backend, which can be overridden at runtime.
-In an Experiment Run, set ``environment_builder.presets``. The Environment Runner supports only PhysX.
+The existing ``physx`` preset and the ``ovphysx`` alias both select OVPhysX. In an Experiment Run, set
+``environment_builder.presets``.
 
 Embodiments are intended to be compatible with both backends, with backend-specific configuration hooks invoked based on the runtime-resolved backend.
-Most USD-backed rigid and articulation assets are loadable with both backends, although the current registered object and background libraries are primarily verified for PhysX.
+Most USD-backed rigid and articulation assets are loadable with both backends, although the current registered object and background libraries are originally validated with PhysX physics.
 Deformable objects and cables are only supported for a single backend.
 
 Backend selection precedence
@@ -14,8 +15,10 @@ Backend selection precedence
 
 When ``ArenaEnvBuilder`` builds the Isaac Lab configuration in ``build_env_cfg``, the selected backend is determined as follows:
 
-1. **Builder override**: ``ArenaEnvBuilderCfg.presets`` takes precedence when set. In an Experiment Run, set ``environment_builder.presets`` to ``PHYSX`` or ``NEWTON``. The Environment Runner supports only PhysX (``--presets physx``), because its mouse interaction requires it.
-2. **Environment default**: ``IsaacLabArenaEnvironment.default_physics_backend`` (defaults to PhysX) is used when ``presets`` is not set.
+1. **Builder override**. ``ArenaEnvBuilderCfg.presets`` takes precedence when set. In an Experiment Run, set
+   ``environment_builder.presets`` to ``PHYSX`` or ``NEWTON``.
+2. **Environment default**. ``IsaacLabArenaEnvironment.default_physics_backend`` defaults to OVPhysX and is used
+   when ``presets`` is unset.
 
 Authoring and CLI inputs:
 
@@ -48,7 +51,7 @@ Environment graph YAML (``ArenaEnvGraphSpec``) can set the same default:
 
 ``build_arena_env_from_graph_spec`` maps ``default_physics_backend`` onto
 ``IsaacLabArenaEnvironment``. Use ``env_cfg_override`` only to tune fields under the
-selected backend; it must not swap PhysX for Newton (or the reverse).
+selected backend. Set the backend through the environment default or the preset.
 
 Overriding backend default solver settings
 ------------------------------------------
@@ -73,7 +76,7 @@ After the callback returns, the builder asserts the solver type is still consist
    if self.arena_env.env_cfg_callback is not None:
        env_cfg = self.arena_env.env_cfg_callback(env_cfg)
        if resolved_physics_backend is PhysicsBackend.PHYSX:
-           assert isinstance(env_cfg.sim.physics, PhysxCfg)
+           assert isinstance(env_cfg.sim.physics, OvPhysxCfg)
        elif resolved_physics_backend is PhysicsBackend.NEWTON:
            assert isinstance(env_cfg.sim.physics, NewtonCfg)
 
@@ -92,9 +95,10 @@ Isaac Lab and could lead to errors when running with ``num_envs > 1``.
 Camera renderer
 ---------------
 
-The embodiment cameras render with Isaac RTX by default, with either backend.
+The embodiment cameras render with OVRTX by default with either physics backend. The legacy ``isaac_rtx``
+renderer selector also selects OVRTX.
 ``ArenaEnvBuilderCfg.cameras.renderer`` selects Newton's Warp ray tracer instead,
-which renders Newton's model of the scene on the GPU, also with either backend.
+which renders on the GPU and supports cameras mounted on moving bodies with Newton and OVPhysX.
 
 In an Experiment Run, set it under ``environment_builder`` by enum name, as with ``presets``:
 
@@ -106,10 +110,26 @@ In an Experiment Run, set it under ``environment_builder`` by enum name, as with
        renderer: NEWTON_WARP
 
 ``build_env_cfg`` sets the renderer on the embodiment's camera rig before reading the camera configuration.
-Newton Warp preserves segmentation and depth-clipping settings but ignores Isaac RTX quality settings.
+Newton Warp preserves segmentation and depth-clipping settings.
 It requires tiled cameras with identical intrinsics across environments and supports only untextured dome
-lights and a single distant light. Use ``--camera_renderer isaac_rtx`` for untiled cameras, per-environment
+lights and a single distant light. Use ``--camera_renderer ovrtx`` for untiled cameras, per-environment
 camera intrinsics, HDR dome lights, other light types, or motion vectors.
+
+Viewport and recording
+----------------------
+
+The visualizer controls the interactive viewport. Embodiment cameras use their own renderer and
+supply RGB observations to the policy and camera-video recorder.
+
+* ``--viz newton`` (also ``--viz newton_gl``) opens the OpenGL viewport.
+* ``--viz newton_rtx`` opens the Newton window with an OVRTX viewport.
+* ``--viz none`` disables viewers. OVRTX cameras can still render in a headless run.
+* ``--record_viewport_video`` uses a headless Newton visualizer when ``--viz`` is omitted.
+  ``--record_camera_video`` records RGB observations from the environment's cameras.
+
+Lab requires OVPhysX and OVRTX to run in a process without Kit. A Kit viewport requires a
+compatible configuration such as Newton physics with Newton Warp cameras. The standard Arena
+installation includes Isaac Sim for tools such as review GUI thumbnails.
 
 Embodiment backend hooks
 ------------------------
@@ -122,7 +142,7 @@ Immediately after resolution, ``build_env_cfg`` calls ``embodiment.configure_phy
 Hooks key off the **resolved** backend (``presets`` override or environment default), not on post-callback edits to ``sim.physics``.
 Most embodiments use the default no-op hook.
 **DROID** is the shipped example: when the resolved backend is Newton, ``DroidEmbodimentBase`` switches robot spawn to ``spawn_newton_droid``, applies Newton material and gripper actuation, and control-mode subclasses add further Newton tuning (for example differential-IK controller settings).
-PhysX builds keep the default DROID spawn and gripper wiring.
+OVPhysX builds use the default DROID spawn and gripper wiring.
 
 Author new backend-specific robot behavior by overriding ``_configure_physics_backend`` on your embodiment class.
 
@@ -152,14 +172,14 @@ Backend-sensitive scene assets validate when the environment is registered.
 
 **Deformables** — each ``DeformableObject`` infers its preset from ``spawner_cfg.deformable_props``:
 
-- ``PhysxDeformableBodyPropertiesCfg`` → PhysX-only.
+- ``PhysxDeformableBodyPropertiesCfg`` → OVPhysX.
 - ``NewtonDeformableBodyPropertiesCfg`` → Newton-only.
 
-At validation time the asset compares that preset to the backend implied by ``sim.physics`` (treating ``sim.physics is None`` as PhysX, matching Isaac Lab).
+At validation time the asset compares that preset to the backend implied by ``sim.physics`` (treating ``sim.physics is None`` as Arena's OVPhysX default).
 A mismatch fails with an assertion naming the object and the selected backend.
 Library deformables must therefore use the property type that matches the environment default (or the ``presets`` override).
 
-**Cables** — ``Cable`` assets require ``sim.physics`` to be a ``NewtonCfg``; PhysX or unset physics fails validation.
+**Cables** — ``Cable`` assets require ``sim.physics`` to be a ``NewtonCfg``. OVPhysX or unset physics fails validation.
 
 Rigid bodies and articulations are not checked automatically; pairing them with the wrong backend is still an authoring error, but only deformables and cables get an explicit Arena guard today.
 

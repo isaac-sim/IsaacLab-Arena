@@ -163,14 +163,14 @@ Every asset has an object type that determines how it is simulated:
 - **BASE** — no physics; used for static backgrounds and markers.
 
 Deformable and backend-specific spawn configs must match the environment's resolved physics
-backend (PhysX or Newton). See :doc:`../environment/physics_backend_selection`.
+backend (OVPhysX or Newton). See :doc:`../environment/physics_backend_selection`.
 
 Deformable objects
 ------------------
 
 ``DeformableObject`` represents a body whose geometry changes during simulation. Its spawn
 configuration selects the physics implementation: ``PhysxDeformableBodyPropertiesCfg`` for
-PhysX or ``NewtonDeformableBodyPropertiesCfg`` for Newton. The selected implementation must
+OVPhysX or ``NewtonDeformableBodyPropertiesCfg`` for Newton. The selected implementation must
 match the environment's physics backend.
 
 Newton deformables additionally require a Vertex Block Descent (VBD) solver that owns their
@@ -214,7 +214,7 @@ dynamic rigid bodies and articulations whose states can change as they interact 
 the robot or other objects. Arena resets these nested physics roots by default. Set
 ``reset_nested_physics=False`` on a ``Background`` to opt out.
 
-Arena registers the roots as private Isaac Lab reset views. After simulation and RTX
+Arena registers the roots as private Isaac Lab reset views. After simulation and camera
 initialization, Arena creates the views and records one environment-local pose and
 joint configuration. On each episode reset, Arena applies those values to the
 resetting environments and zeros all root and joint velocities. The private views

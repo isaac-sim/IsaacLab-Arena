@@ -145,7 +145,7 @@ def _test_force_action_environment_lifecycle(_simulation_app):
     from isaaclab.scene import InteractiveSceneCfg
     from isaaclab.sim import CuboidCfg, MassPropertiesCfg, RigidBodyPropertiesCfg, SimulationCfg
     from isaaclab.utils import configclass
-    from isaaclab_physx.physics import PhysxCfg
+    from isaaclab_ov.physics import OvPhysxCfg
 
     from isaaclab_arena.agentic_tools.object_control.force_actions import ForcePoseActionCfg
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env import IsaacLabArenaManagerBasedRLEnv
@@ -184,7 +184,7 @@ def _test_force_action_environment_lifecycle(_simulation_app):
         terminations={"success": TerminationTermCfg(func=task_success_from_progress)},
         episode_length_s=20,
         decimation=4,
-        sim=SimulationCfg(dt=0.005, device="cpu", physics=PhysxCfg()),
+        sim=SimulationCfg(dt=0.005, device="cpu", physics=OvPhysxCfg()),
         task_progress=TaskProgressCfg(
             success_criteria=[
                 CompletionCriteria(
