@@ -55,7 +55,7 @@ To start the annotation process run the following command:
 .. code-block:: bash
 
    isaaclab -p submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/annotate_demos.py \
-     --viz kit \
+     --viz newton \
      --device cpu \
      --input_file $DATASET_DIR/ranch_bottle_into_fridge_recorded.hdf5 \
      --output_file $DATASET_DIR/ranch_bottle_into_fridge_annotated.hdf5 \
@@ -125,7 +125,7 @@ Generate the dataset:
      --embodiment gr1_pink
 
 Data generation takes 30-60 minutes depending on hardware.
-To visualize the data generation process, add ``--viz kit``.
+To visualize the data generation process, add ``--viz newton``.
 
 
 Step 3: Validate Generated Data (Optional)
@@ -137,7 +137,7 @@ To do so, run the following command:
 
 .. note::
 
-   Non-determinism may be observed when replaying demonstrations with PhysX because
+   Non-determinism may be observed when replaying demonstrations with OVPhysX because
    physics in Isaac Lab is not deterministically reproducible across ``env.reset()``
    calls. A demonstration may therefore fail during replay even though it succeeded
    during generation; all generated demonstrations remain valid for training.
@@ -148,7 +148,7 @@ To do so, run the following command:
 .. code-block:: bash
 
    isaaclab teleop replay \
-     --viz kit \
+     --viz newton \
      --device cpu \
      --enable_cameras \
      --dataset_file $DATASET_DIR/ranch_bottle_into_fridge_generated_100.hdf5 \

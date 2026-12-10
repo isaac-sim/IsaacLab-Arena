@@ -41,10 +41,10 @@ class EmbodimentCamerasCfg:
     resolution_scale: float = 1.0
     """Multiplier on the policy's image size when ``resolution_mode`` is ``POLICY_DEFAULT``."""
 
-    renderer: CameraRenderer = CameraRenderer.ISAAC_RTX
+    renderer: CameraRenderer = CameraRenderer.OVRTX
     """Which renderer draws the embodiment cameras.
 
-    ``ISAAC_RTX`` renders through Kit. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
+    ``OVRTX`` renders in the standalone runtime. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
     cameras with the same intrinsics in every environment.
     """
 
@@ -109,9 +109,6 @@ class ArenaEnvBuilderCfg:
 
     cameras: EmbodimentCamerasCfg = field(default_factory=EmbodimentCamerasCfg)
     """Image size and renderer of the embodiment cameras."""
-
-    visualizer: list[str] | None = None
-    """Isaac Lab visualizers selected with --viz, or None to use the environment's declarations."""
 
     visualizer: list[str] | None = None
     """Isaac Lab visualizers selected with --viz, or None to use the environment's declarations."""

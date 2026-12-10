@@ -17,8 +17,9 @@ from isaaclab.envs.mdp import time_out
 from isaaclab.managers import EventTermCfg, TerminationTermCfg
 from isaaclab.managers.recorder_manager import RecorderManagerBaseCfg
 from isaaclab.scene import InteractiveSceneCfg
+from isaaclab.utils.version import has_kit
 from isaaclab_newton.physics import NewtonCfg
-from isaaclab_physx.physics import PhysxCfg
+from isaaclab_ov.physics import OvPhysxCfg
 from isaaclab_tasks.utils import parse_env_cfg
 from isaaclab_teleop import IsaacTeleopCfg
 
@@ -32,7 +33,6 @@ from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
     ArenaPhysicsCfg,
     IsaacArenaManagerBasedMimicEnvCfg,
     IsaacLabArenaManagerBasedRLEnvCfg,
-    apply_arena_global_settings,
 )
 from isaaclab_arena.environments.relation_solver_interface import (
     make_placement_event,
@@ -58,8 +58,10 @@ from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 from isaaclab_arena.tasks.terminations import task_success_from_progress
 from isaaclab_arena.terms.events import ResetBackgroundPhysics
 from isaaclab_arena.terms.recorders import ArenaEnvRecorderManagerCfg
+from isaaclab_arena.utils.cameras import set_ovrtx_on_default_cameras
 from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
 from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
+from isaaclab_arena.utils.isaaclab_utils.simulation_app import prepare_standalone_runtime
 from isaaclab_arena.utils.multiprocess import get_local_rank
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations import variations_hydra, variations_printing
@@ -341,6 +343,7 @@ class ArenaEnvBuilder:
         Returns:
             An (env_cfg, env_kwargs) tuple, with constructor arguments to forward to gym.make.
         """
+        prepare_standalone_runtime()
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
         self._build_time_variation_samples = {}
@@ -408,6 +411,7 @@ class ArenaEnvBuilder:
                 "variation_replay_scheduler": variation_replay_scheduler,
             }
 
+        set_ovrtx_on_default_cameras(env_cfg.scene)
         # Include cameras added by the environment callback when converting Arena's lights to radiance.
         configure_arena_newton_warp_renderer(env_cfg.scene)
         self._apply_visualizer_selection(env_cfg)
@@ -621,7 +625,7 @@ class ArenaEnvBuilder:
             env_cfg = apply_env_cfg_override(env_cfg, self.cfg.env_cfg_override)
         if resolved_physics_backend is PhysicsBackend.PHYSX:
             assert isinstance(
-                env_cfg.sim.physics, PhysxCfg
+                env_cfg.sim.physics, OvPhysxCfg
             ), "Environment configuration changed the physics backend away from PhysX."
         elif resolved_physics_backend is PhysicsBackend.NEWTON:
             assert isinstance(
@@ -654,13 +658,15 @@ class ArenaEnvBuilder:
 
     def _apply_visualizer_selection(self, env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg) -> None:
         """Apply the visualizers selected by ``cfg.visualizer`` to the environment config, if any are selected."""
-        if self.cfg.visualizer is None:
-            return
-        # Arena starts Kit before building the scene. Apply the launcher's viewer
-        # selection to the actual environment configuration as well.
+        # Apply the launcher's viewer selection to the scene before it is constructed.
         from isaaclab.app import validate_launch
+        from isaaclab_ov.app import OvrtxLauncher
 
-        validate_launch(env_cfg, {"visualizer": self.cfg.visualizer, "require_kit": True})
+        configs, kit_sources = validate_launch(
+            env_cfg, {"visualizer": self.cfg.visualizer, "device": self.cfg.device, "require_kit": has_kit()}
+        )
+        if not kit_sources:
+            OvrtxLauncher.resolve_configs(configs)
 
     def _set_placement_diagnostics(self, placement_sampler: PlacementSampler | RecordedPlacementSampler | None) -> None:
         """Record how live relation placement filled its pool, once the build has succeeded."""
@@ -702,7 +708,6 @@ class ArenaEnvBuilder:
         Returns:
             A ``(name, cfg, env_kwargs)`` tuple.
         """
-        apply_arena_global_settings()
         name = self.arena_env.name
         if env_cfg is None:
             env_cfg, env_kwargs = self.build_env_cfg()

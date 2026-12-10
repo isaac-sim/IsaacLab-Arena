@@ -49,6 +49,14 @@ Choose the route as follows:
   with the native uv or Docker route through `setup-arena`. Do not install dependencies or start a
   container here.
 
+## Select a backend and viewer
+
+Arena defaults to OVPhysX for physics and OVRTX for camera observations. For Arena's Python runners,
+`--presets physx` and `--presets ovphysx` both select OVPhysX. Use `--presets newton` where the task
+calls for Newton. Use `--viz newton` for the OpenGL GUI, `--viz newton_rtx` for an OVRTX viewport, or
+`--viz none` for headless execution. The camera renderer is selected independently of the viewer.
+Use the standalone runtime for OVPhysX and OVRTX since each is incompatible with an active Kit process.
+
 ## Build commands
 
 Use `isaaclab` in the activated host environment or the Arena container. If each tool call starts

@@ -72,7 +72,7 @@ def _test_enabled_camera_intrinsics_variation_in_events_cfg(simulation_app):
     return True
 
 
-def _test_disabled_camera_intrinsics_variation_keeps_tiled_camera(simulation_app):
+def _test_disabled_camera_intrinsics_variation_keeps_shared_calibration(simulation_app):
     from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
 
@@ -81,45 +81,31 @@ def _test_disabled_camera_intrinsics_variation_keeps_tiled_camera(simulation_app
     env_cfg, _ = ArenaEnvBuilder(arena_env, arena_env_builder_cfg_from_argparse(args_cli)).build_env_cfg()
 
     rig = arena_env.embodiment.camera_config
-    for name in rig.camera_names():
-        assert getattr(env_cfg.scene, name).renderer_cfg.class_type == getattr(rig, name).renderer_cfg.class_type
+    from isaaclab_ov.renderers import OVRTXRendererCfg
+
+    assert rig.use_tiled_camera
+    assert all(isinstance(getattr(env_cfg.scene, name).renderer_cfg, OVRTXRendererCfg) for name in rig.camera_names())
     return True
 
 
-def _test_enabled_camera_intrinsics_variation_forces_untiled_camera(simulation_app):
+def _test_enabled_camera_intrinsics_variation_uses_ovrtx(simulation_app):
     from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
 
     arena_env = get_test_environment(camera_intrinsics_variation_enabled=True)
     rig = arena_env.embodiment.camera_config
-    original_renderer = rig.wrist_camera.renderer_cfg.class_type
-    # Use a nondefault value to verify renderer settings survive renderer selection.
-    rig.wrist_camera.renderer_cfg.global_settings.samples_per_pixel = 4
+    from isaaclab_ov.renderers import OVRTXRendererCfg
+
+    rig.wrist_camera.renderer_cfg = OVRTXRendererCfg(enable_shadows=True)
     args_cli = get_isaaclab_arena_cli_parser().parse_args(["--num_envs", "1", "--enable_cameras"])
     env_cfg, _ = ArenaEnvBuilder(arena_env, arena_env_builder_cfg_from_argparse(args_cli)).build_env_cfg()
 
-    from isaaclab_arena.utils.isaaclab_utils.untiled_isaac_rtx_renderer import UnTiledIsaacRtxRenderer
-
-    for name in arena_env.embodiment.camera_config.camera_names():
-        camera_cfg = getattr(env_cfg.scene, name)
-        assert camera_cfg.renderer_cfg.class_type is UnTiledIsaacRtxRenderer
+    assert not rig.use_tiled_camera
+    assert all(isinstance(getattr(env_cfg.scene, name).renderer_cfg, OVRTXRendererCfg) for name in rig.camera_names())
     camera_cfg = getattr(env_cfg.scene, CAMERA_NAME)
-    assert rig.wrist_camera.renderer_cfg.class_type == original_renderer
-    assert camera_cfg.renderer_cfg.global_settings.samples_per_pixel == 4
-    # Mutating the generated config must not change the source rig: it is a deep copy.
-    camera_cfg.renderer_cfg.global_settings.samples_per_pixel = 8
-    assert rig.wrist_camera.renderer_cfg.global_settings.samples_per_pixel == 4
-    untiled = rig.get_cfg()
-    with pytest.raises(AssertionError, match="source camera rig"):
-        untiled.get_cfg()
-    untiled.set_use_tiled_camera(True)
-    with pytest.raises(AssertionError, match="source camera rig"):
-        untiled.get_cfg()
-    rig.set_use_tiled_camera(True)
-    tiled = rig.get_cfg()
-    assert tiled.wrist_camera.renderer_cfg.class_type == original_renderer
-    rig.set_use_tiled_camera(False)
-    assert rig.get_cfg().wrist_camera.renderer_cfg.class_type is UnTiledIsaacRtxRenderer
+    assert camera_cfg.renderer_cfg.enable_shadows
+    camera_cfg.renderer_cfg.enable_shadows = False
+    assert rig.wrist_camera.renderer_cfg.enable_shadows
     return True
 
 
@@ -196,14 +182,14 @@ def _test_camera_intrinsics_variation_renders_independently_per_env(simulation_a
 
 
 def _run_camera_intrinsics_test(test_function):
-    """Run an intrinsics check in a disposable Kit process."""
+    """Run an intrinsics check in a disposable simulation process."""
     from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
     from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
 
     args_cli = get_isaaclab_arena_cli_parser().parse_args([])
     args_cli.enable_cameras = ENABLE_CAMERAS
     if not HEADLESS:
-        args_cli.visualizer = ["kit"]
+        args_cli.visualizer = ["newton"]
     with SimulationAppContext(args_cli) as simulation_app_context:
         assert test_function(simulation_app_context.app_launcher.app)
 
@@ -227,18 +213,18 @@ def test_enabled_camera_intrinsics_variation_in_events_cfg():
 
 
 @pytest.mark.with_cameras
-def test_disabled_camera_intrinsics_variation_keeps_tiled_camera():
+def test_disabled_camera_intrinsics_variation_keeps_shared_calibration():
     assert run_function_with_persistent_simulation_app(
-        _test_disabled_camera_intrinsics_variation_keeps_tiled_camera,
+        _test_disabled_camera_intrinsics_variation_keeps_shared_calibration,
         headless=HEADLESS,
         enable_cameras=ENABLE_CAMERAS,
     )
 
 
 @pytest.mark.with_cameras
-def test_enabled_camera_intrinsics_variation_forces_untiled_camera():
+def test_enabled_camera_intrinsics_variation_uses_ovrtx():
     assert run_function_with_persistent_simulation_app(
-        _test_enabled_camera_intrinsics_variation_forces_untiled_camera,
+        _test_enabled_camera_intrinsics_variation_uses_ovrtx,
         headless=HEADLESS,
         enable_cameras=ENABLE_CAMERAS,
     )
