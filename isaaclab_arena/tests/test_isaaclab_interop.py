@@ -159,7 +159,7 @@ def _test_registration_callback_routes_variation_overrides(_simulation_app, monk
     assert received_overrides == variation_args
     assert variation.enabled
     assert variation.cfg.sampler_cfg.low == [0.2]
-    assert remaining_args == lab_args
+    assert remaining_args == ["--task", task_name, *lab_args]
     return True
 
 
