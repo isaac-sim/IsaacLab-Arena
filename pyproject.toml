@@ -116,6 +116,7 @@ gr00t-client = [
 ]
 
 [tool.uv]
+required-version = "==0.12.9"
 # Arena supports Linux x86_64 only; resolve and lock for exactly that platform.
 environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
 # vuer's params-proto dependency declares the obsolete Python 2 argparse backport.
