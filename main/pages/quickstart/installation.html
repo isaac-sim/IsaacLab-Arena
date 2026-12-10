@@ -617,8 +617,11 @@ editable from the <code class="docutils literal notranslate"><span class="pre">s
 <code class="docutils literal notranslate"><span class="pre">submodules/IsaacLab</span></code>, and pulls the matching Isaac Sim, PyTorch, and Newton
 wheels at the versions pinned by the committed lockfile. The <code class="docutils literal notranslate"><span class="pre">dev</span></code> extra
 installs optional development tools, such as Jupyter, debugpy, and the Rerun SDK.</p>
-<p>Accept the Isaac Sim EULA so the first launch is non-interactive:</p>
+<p>Accept the Isaac Sim EULA for non-interactive launches and set the Lightwheel
+asset endpoint to match Arena’s Docker image and native uv CI. Run these exports
+in each shell before launching Arena or running its tests.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">OMNI_KIT_ACCEPT_EULA</span><span class="o">=</span>YES<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y
+<span class="nb">export</span><span class="w"> </span><span class="nv">LW_API_ENDPOINT</span><span class="o">=</span>https://api-dev.lightwheel.net
 </pre></div>
 </div>
 <p>Launch a short zero-action rollout as a visual validation that things are
