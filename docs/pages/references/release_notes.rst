@@ -133,6 +133,8 @@ Details below:
   so you can reuse it. Use ``--validate_success_rate`` to report how many replayed
   demonstrations meet the task's success condition.
 
+For workarounds to these and other known problems, see :doc:`troubleshooting`.
+
 
 v0.3.1
 -------
