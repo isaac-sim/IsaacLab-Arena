@@ -113,7 +113,11 @@ Newton Warp takes a light's intensity as radiance, while Arena's light intensiti
 Isaac RTX. ``build_env_cfg`` therefore renders every Newton Warp camera with ``ArenaNewtonWarpRenderer``, which divides
 the intensities by ``RTX_INTENSITY_PER_NEWTON_RADIANCE`` (1000). The USD lights keep their intensities for Isaac RTX.
 Newton Warp lights the scene with untextured dome lights and one distant light only, and ignores textured (HDR) dome
-lights and other light types. It also has no motion vectors.
+lights and other light types. Select ``--camera_renderer isaac_rtx`` for scenes that need those lights
+(such as gear insertion with its warehouse HDR) or for cameras that request motion vectors.
+
+For tiled albedo textures, Arena passes URL-encoded UDIM patterns to Newton's atlas loader. This lets a
+Newton Warp camera render GR1T2's textured meshes. Newton's atlas loader supports tiles 1001 through 1010.
 
 Embodiment backend hooks
 ------------------------
