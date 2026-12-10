@@ -590,18 +590,32 @@ remain unchanged.</p>
 <h2>Repository Layout<a class="headerlink" href="#repository-layout" title="Link to this heading">#</a></h2>
 <p>A typical external repository looks like this:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>my_project/
+├── pyproject.toml
+├── src/
+│   └── my_package/
+│       ├── __init__.py
+│       └── my_environment.py    ← custom environment class
 ├── submodules/
 │   └── IsaacLab-Arena/          ← unmodified Arena submodule
-├── my_package/
-│   ├── pyproject.toml
-│   ├── isaaclab_arena_environments/
-│   │   ├── __init__.py
-│   │   └── my_environment.py    ← custom environment class
 ├── docker/
 │   └── Dockerfile
 └── .gitmodules
 </pre></div>
 </div>
+<p>Your package’s code lives in <code class="docutils literal notranslate"><span class="pre">src/my_package/</span></code>, so the environment module imports as
+<code class="docutils literal notranslate"><span class="pre">my_package.my_environment</span></code>.</p>
+<p id="external-package-pyproject">A minimal <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> for this layout:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[build-system]</span>
+<span class="n">requires</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;setuptools&gt;=64&quot;</span><span class="p">]</span>
+<span class="n">build-backend</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;setuptools.build_meta&quot;</span>
+
+<span class="k">[project]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_package&quot;</span>
+<span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1.0&quot;</span>
+</pre></div>
+</div>
+<p>Only <code class="docutils literal notranslate"><span class="pre">src/my_package/</span></code> is part of your package. The Dockerfile below installs Arena separately,
+from <code class="docutils literal notranslate"><span class="pre">submodules/IsaacLab-Arena</span></code>.</p>
 <p>Add the submodule with:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>submodule<span class="w"> </span>add<span class="w"> </span>git@github.com:isaac-sim/IsaacLab-Arena.git<span class="w"> </span>submodules/IsaacLab-Arena
 </pre></div>
@@ -618,8 +632,9 @@ remain unchanged.</p>
 <span class="k">RUN</span><span class="w"> </span>/opt/arena/docker/external_project/install_arena.sh
 
 <span class="c"># Install your package</span>
-<span class="k">COPY</span><span class="w"> </span>--chown<span class="o">=</span>isaaclab:isaaclab<span class="w"> </span>my_package<span class="w"> </span>/workspace/my_package
-<span class="k">RUN</span><span class="w"> </span>/opt/arena/docker/external_project/install_package.sh<span class="w"> </span>--editable<span class="w"> </span>/workspace/my_package
+<span class="k">COPY</span><span class="w"> </span>--chown<span class="o">=</span>isaaclab:isaaclab<span class="w"> </span>pyproject.toml<span class="w"> </span>/workspace/my_project/pyproject.toml
+<span class="k">COPY</span><span class="w"> </span>--chown<span class="o">=</span>isaaclab:isaaclab<span class="w"> </span>src<span class="w"> </span>/workspace/my_project/src
+<span class="k">RUN</span><span class="w"> </span>/opt/arena/docker/external_project/install_package.sh<span class="w"> </span>--editable<span class="w"> </span>/workspace/my_project
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">--chown</span></code> gives the files to the image’s user, <code class="docutils literal notranslate"><span class="pre">isaaclab</span></code>, so the installs can write to them. For
@@ -646,7 +661,7 @@ zero-action policy:</p>
 <span class="w">  </span>--viz<span class="w"> </span>none<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_steps<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.isaaclab_arena_environments.my_environment:ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.my_environment:ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>franka_table<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
 </pre></div>
@@ -655,6 +670,9 @@ zero-action policy:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-it<span class="w"> </span>--gpus<span class="w"> </span>all<span class="w"> </span>-e<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span>--workdir<span class="w"> </span>/opt/arena<span class="w"> </span>--entrypoint<span class="w"> </span>bash<span class="w"> </span>my_project
 </pre></div>
 </div>
+<p id="external-rebuild-image">The <code class="docutils literal notranslate"><span class="pre">COPY</span></code> lines in the Dockerfile put a copy of <code class="docutils literal notranslate"><span class="pre">src/</span></code> and <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> into the image.
+After you change your code, your YAML files or your entry points, rebuild the image with the
+<code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">build</span></code> command above. Docker reuses the earlier steps, so the rebuild takes only seconds.</p>
 </section>
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading">#</a></h2>

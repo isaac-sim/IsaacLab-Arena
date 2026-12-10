@@ -586,6 +586,8 @@ submodule</strong> and extend it through its registration API, without editing A
 published <code class="docutils literal notranslate"><span class="pre">pip</span></code> package, at which point the submodule will be replaced by a simple
 <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">isaaclab_arena</span></code>. The environment and asset extension patterns below will
 remain unchanged.</p>
+<p>The Dockerfile and Build and Run sections install Arena and your package in a Docker image. To
+install them on your machine with <code class="docutils literal notranslate"><span class="pre">uv</span></code> instead, see <a class="reference internal" href="#external-native-install"><span class="std std-ref">Installing Without Docker</span></a>.</p>
 <section id="repository-layout">
 <h2>Repository Layout<a class="headerlink" href="#repository-layout" title="Link to this heading">#</a></h2>
 <p>A typical external repository looks like this:</p>
@@ -650,33 +652,90 @@ ignores the versions Arena pins and can break Arena’s scripts.</p>
 </section>
 <section id="build-and-run">
 <h2>Build and Run<a class="headerlink" href="#build-and-run" title="Link to this heading">#</a></h2>
+<p>Before you build, copy the example environment to <code class="docutils literal notranslate"><span class="pre">src/my_package/franka_table_environment.py</span></code>,
+as <a class="reference internal" href="external_environments.html"><span class="doc">Defining Environments in Your Repository</span></a> shows. The <a class="reference internal" href="#external-package-pyproject"><span class="std std-ref">pyproject.toml</span></a>
+above declares that module as a plugin, and the run command below finds <code class="docutils literal notranslate"><span class="pre">my_package_franka_table</span></code>
+only through that plugin.</p>
 <p>Build the image from the root of your repository:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>build<span class="w"> </span>-f<span class="w"> </span>docker/Dockerfile<span class="w"> </span>-t<span class="w"> </span>my_project<span class="w"> </span>.
 </pre></div>
 </div>
 <p>The image has no <code class="docutils literal notranslate"><span class="pre">python</span></code> on its <code class="docutils literal notranslate"><span class="pre">PATH</span></code>, so run Arena’s scripts with Isaac Lab’s launcher,
 <code class="docutils literal notranslate"><span class="pre">isaaclab.sh</span> <span class="pre">-p</span></code>. For example, to run the environment from <a class="reference internal" href="external_environments.html"><span class="doc">Defining Environments in Your Repository</span></a> with a
-zero-action policy:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--gpus<span class="w"> </span>all<span class="w"> </span>-e<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span><span class="se">\</span>
+zero-action policy, with your package installed as an <a class="reference internal" href="external_tasks_and_embodiments.html#arena-plugins"><span class="std std-ref">Arena plugin</span></a>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mkdir<span class="w"> </span>-p<span class="w"> </span>outputs
+docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--gpus<span class="w"> </span>all<span class="w"> </span>-e<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--workdir<span class="w"> </span>/opt/arena<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-v<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PWD</span><span class="s2">/outputs:/opt/arena/outputs&quot;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--entrypoint<span class="w"> </span>/workspace/isaaclab/isaaclab.sh<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>my_project<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-p<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>none<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--num_steps<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.franka_table_environment.ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>franka_table<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
+<span class="w">  </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.environment.type<span class="o">=</span>my_package_franka_table<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.environment.object<span class="o">=</span>tomato_soup_can<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.policy.type<span class="o">=</span>zero_action<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.rollout_limit.num_steps<span class="o">=</span><span class="m">50</span>
 </pre></div>
 </div>
-<p>For an interactive shell, where <code class="docutils literal notranslate"><span class="pre">python</span></code> runs the launcher:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-it<span class="w"> </span>--gpus<span class="w"> </span>all<span class="w"> </span>-e<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span>--workdir<span class="w"> </span>/opt/arena<span class="w"> </span>--entrypoint<span class="w"> </span>bash<span class="w"> </span>my_project
+<p><code class="docutils literal notranslate"><span class="pre">franka_table</span></code> is the name of the Run, which you choose. It also names the Run’s results folder.
+<code class="docutils literal notranslate"><span class="pre">environment.type</span></code> selects the environment by its registered name, <code class="docutils literal notranslate"><span class="pre">my_package_franka_table</span></code>.</p>
+<p id="external-run-results">The Experiment Runner writes its results to a new folder, <code class="docutils literal notranslate"><span class="pre">outputs/&lt;date&gt;_&lt;time&gt;/</span></code>, in the
+working directory: <code class="docutils literal notranslate"><span class="pre">arena_experiment_result.json</span></code>, the HTML report <code class="docutils literal notranslate"><span class="pre">index.html</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">franka_table/episode_results_rebuild0.jsonl</span></code> with one line per episode. <code class="docutils literal notranslate"><span class="pre">--rm</span></code> deletes the
+container when it exits, and <code class="docutils literal notranslate"><span class="pre">-v</span></code> keeps the results in <code class="docutils literal notranslate"><span class="pre">outputs/</span></code> of your repository. Add
+<code class="docutils literal notranslate"><span class="pre">outputs/</span></code> to your <code class="docutils literal notranslate"><span class="pre">.gitignore</span></code>.</p>
+<p>The image’s user, <code class="docutils literal notranslate"><span class="pre">isaaclab</span></code> with user ID 1000, must be able to write to <code class="docutils literal notranslate"><span class="pre">outputs/</span></code>. Create the
+folder before the run, because a folder that Docker creates belongs to root. If your own user ID
+(<code class="docutils literal notranslate"><span class="pre">id</span> <span class="pre">-u</span></code>) is not 1000, also run <code class="docutils literal notranslate"><span class="pre">chmod</span> <span class="pre">a+w</span> <span class="pre">outputs</span></code>.</p>
+<p id="external-interactive-shell">For an interactive shell, where <code class="docutils literal notranslate"><span class="pre">python</span></code> runs the launcher:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mkdir<span class="w"> </span>-p<span class="w"> </span>outputs
+docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-it<span class="w"> </span>--gpus<span class="w"> </span>all<span class="w"> </span>-e<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--workdir<span class="w"> </span>/opt/arena<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-v<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PWD</span><span class="s2">/outputs:/opt/arena/outputs&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--entrypoint<span class="w"> </span>bash<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>my_project
 </pre></div>
 </div>
 <p id="external-rebuild-image">The <code class="docutils literal notranslate"><span class="pre">COPY</span></code> lines in the Dockerfile put a copy of <code class="docutils literal notranslate"><span class="pre">src/</span></code> and <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> into the image.
 After you change your code, your YAML files or your entry points, rebuild the image with the
 <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">build</span></code> command above. Docker reuses the earlier steps, so the rebuild takes only seconds.</p>
+</section>
+<section id="installing-without-docker">
+<span id="external-native-install"></span><h2>Installing Without Docker<a class="headerlink" href="#installing-without-docker" title="Link to this heading">#</a></h2>
+<p>You can also install Arena and your package on your machine with <code class="docutils literal notranslate"><span class="pre">uv</span></code>. Run the commands below
+from the root of your repository.</p>
+<p>First install the prerequisites that <a class="reference internal" href="../quickstart/installation.html#native-uv-setup"><span class="std std-ref">Native uv developer setup</span></a> lists. Unlike the Docker image, the
+native install takes Isaac Lab from Arena’s own <code class="docutils literal notranslate"><span class="pre">submodules/IsaacLab</span></code>. Adding Arena as a submodule
+leaves that folder empty, so check it out first, then install Arena in its folder:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>-C<span class="w"> </span>submodules/IsaacLab-Arena<span class="w"> </span>submodule<span class="w"> </span>update<span class="w"> </span>--init<span class="w"> </span>submodules/IsaacLab
+<span class="o">(</span><span class="nb">cd</span><span class="w"> </span>submodules/IsaacLab-Arena<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>dev<span class="o">)</span>
+</pre></div>
+</div>
+<p>Copy the example environment to <code class="docutils literal notranslate"><span class="pre">src/my_package/franka_table_environment.py</span></code>, as
+<a class="reference internal" href="external_environments.html"><span class="doc">Defining Environments in Your Repository</span></a> shows. <code class="docutils literal notranslate"><span class="pre">install_package.sh</span></code> installs into the active virtual
+environment, so activate Arena’s <code class="docutils literal notranslate"><span class="pre">.venv</span></code> before you install your package:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">source</span><span class="w"> </span>submodules/IsaacLab-Arena/.venv/bin/activate
+submodules/IsaacLab-Arena/docker/external_project/install_package.sh<span class="w"> </span>--editable<span class="w"> </span>.
+</pre></div>
+</div>
+<p>The activation lasts only for the current shell. In a new shell, run the <code class="docutils literal notranslate"><span class="pre">source</span></code> command again
+before you run an Experiment or <code class="docutils literal notranslate"><span class="pre">install_package.sh</span></code>.</p>
+<p>To run the environment with a zero-action policy, accept the Isaac Sim EULA and run the same Run as
+the <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">run</span></code> command above:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">OMNI_KIT_ACCEPT_EULA</span><span class="o">=</span>YES<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y
+python<span class="w"> </span>submodules/IsaacLab-Arena/isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span>--viz<span class="w"> </span>none<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.environment.type<span class="o">=</span>my_package_franka_table<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.environment.object<span class="o">=</span>tomato_soup_can<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.policy.type<span class="o">=</span>zero_action<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.rollout_limit.num_steps<span class="o">=</span><span class="m">50</span>
+</pre></div>
+</div>
+<p>The results go to <code class="docutils literal notranslate"><span class="pre">outputs/&lt;date&gt;_&lt;time&gt;/</span></code> in your repository, with the
+<a class="reference internal" href="#external-run-results"><span class="std std-ref">files listed above</span></a>. Add <code class="docutils literal notranslate"><span class="pre">outputs/</span></code> to your <code class="docutils literal notranslate"><span class="pre">.gitignore</span></code>, and also
+<code class="docutils literal notranslate"><span class="pre">src/my_package.egg-info/</span></code>, which the install creates.</p>
+<p>The install is editable, so changes to your code and YAML files apply on the next Run without a
+reinstall. After you change <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, for example to add an entry point, run
+<code class="docutils literal notranslate"><span class="pre">install_package.sh</span> <span class="pre">--editable</span> <span class="pre">.</span></code> again. Run it again also after each <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span></code> in Arena,
+because <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span></code> removes your package.</p>
 </section>
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading">#</a></h2>
@@ -737,6 +796,7 @@ your own environments in your repository.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#repository-layout">Repository Layout</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dockerfile">Dockerfile</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#build-and-run">Build and Run</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installing-without-docker">Installing Without Docker</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#next-steps">Next Steps</a></li>
 </ul>
   </nav></div>

@@ -236,6 +236,10 @@
   
 
   
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
 </div>
 
     </header>
@@ -599,7 +603,7 @@ table. Copy it into your package, for example as
 <span class="nd">@register_environment</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ExternalFrankaTableEnvironment</span><span class="p">(</span><span class="n">ArenaEnvironmentFactory</span><span class="p">[</span><span class="n">ExternalFrankaTableEnvironmentCfg</span><span class="p">]):</span>
 
-    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;franka_table&quot;</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;my_package_franka_table&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cfg</span><span class="p">:</span> <span class="n">ExternalFrankaTableEnvironmentCfg</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IsaacLabArenaEnvironment</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Build the environment from its config.&quot;&quot;&quot;</span>
@@ -651,40 +655,36 @@ table. Copy it into your package, for example as
 <p>The factory also uses a custom task, embodiment and episode recorder terms from the same file;
 <a class="reference internal" href="external_tasks_and_embodiments.html"><span class="doc">Your Own Tasks and Embodiments</span></a> explains them. Replace the task in your copy:
 <code class="docutils literal notranslate"><span class="pre">SuccessAfterNStepsTask</span></code> counts every episode that runs 50 steps as a success.</p>
-<p>To run it, pass the class path to <code class="docutils literal notranslate"><span class="pre">--external_environment_class_path</span></code>, then the environment name and
-its config fields as flags. For example, with a zero-action policy:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--num_steps<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.franka_table_environment.ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>franka_table<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
+<p><code class="docutils literal notranslate"><span class="pre">&#64;register_environment</span></code> registers the factory under its <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">my_package_franka_table</span></code>, when
+the module is imported. Arena’s runners import your module only when your package is installed as an
+<a class="reference internal" href="external_tasks_and_embodiments.html#arena-plugins"><span class="std std-ref">Arena plugin</span></a>, so run your copy, not the example in Arena’s source tree.</p>
+<div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p>Give your environment a name that no other package uses, for example by starting it with your
+package name, as <code class="docutils literal notranslate"><span class="pre">my_package_franka_table</span></code> does. Arena and every installed plugin share one set
+of environment names. When a name is already taken, Arena keeps the first one and only prints a
+warning.</p>
+</div>
+<section id="running-the-environment">
+<h2>Running the Environment<a class="headerlink" href="#running-the-environment" title="Link to this heading">#</a></h2>
+<p>With your package installed as <a class="reference internal" href="external_installation.html"><span class="doc">Installing IsaacLab-Arena in Your Repository</span></a> shows, run the environment with a
+zero-action policy. Run the command in the <a class="reference internal" href="external_installation.html#external-interactive-shell"><span class="std std-ref">interactive shell</span></a> of
+your image:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.environment.type<span class="o">=</span>my_package_franka_table<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.environment.object<span class="o">=</span>tomato_soup_can<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.policy.type<span class="o">=</span>zero_action<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.rollout_limit.num_steps<span class="o">=</span><span class="m">50</span>
 </pre></div>
 </div>
-<p>The class path is the module path and the class name, joined by a dot as in a Python import. For the
-class <code class="docutils literal notranslate"><span class="pre">ExternalFrankaTableEnvironment</span></code> in <code class="docutils literal notranslate"><span class="pre">src/my_package/franka_table_environment.py</span></code>, it
-is <code class="docutils literal notranslate"><span class="pre">my_package.franka_table_environment.ExternalFrankaTableEnvironment</span></code>. Python must be
-able to import the module, for example because your package is installed or on <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">&#64;register_environment</span></code> registers the factory under its <code class="docutils literal notranslate"><span class="pre">name</span></code> when the module is imported. If you
-install your package as an <a class="reference internal" href="external_tasks_and_embodiments.html#arena-plugins"><span class="std std-ref">Arena plugin</span></a>, every runner and Experiment finds
-<code class="docutils literal notranslate"><span class="pre">franka_table</span></code> by name, without <code class="docutils literal notranslate"><span class="pre">--external_environment_class_path</span></code>.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>The example lives in the Arena source tree but is not a built-in environment, so it needs
-<code class="docutils literal notranslate"><span class="pre">--external_environment_class_path</span></code> as well. <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">kit</span></code> opens a viewer:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--num_steps<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--external_environment_class_path<span class="w"> </span>isaaclab_arena_examples.external_environments.franka_table_environment.ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>franka_table<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
-</pre></div>
-</div>
-<p>The environment looks like this:</p>
+<p>Without Docker, run the same command from the root of your repository, with
+<code class="docutils literal notranslate"><span class="pre">submodules/IsaacLab-Arena/</span></code> in front of the script path, as <a class="reference internal" href="external_installation.html#external-native-install"><span class="std std-ref">Installing Without Docker</span></a> shows.</p>
+<p>To watch the Run, add <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">kit</span></code>. The viewer opens a window, so it needs a display. It works
+without Docker on a desktop, but the <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">run</span></code> commands on the installation page do not give
+the container a display. The environment looks like this:</p>
 <a class="reference internal image-reference" href="../../_images/externally_defined_environment.png"><img alt="External environment example" class="align-center" src="../../_images/externally_defined_environment.png" style="width: 50%;" />
 </a>
-</div>
+</section>
 </section>
 
 
@@ -722,9 +722,25 @@ install your package as an <a class="reference internal" href="external_tasks_an
             
             
 
-<div class="bd-sidebar-secondary"></div>
+
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#running-the-environment">Running the Environment</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
               
             
 

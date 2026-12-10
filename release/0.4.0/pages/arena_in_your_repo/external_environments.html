@@ -584,8 +584,9 @@
 (i.e. not in the Isaac Lab - Arena source tree).</p>
 <p>To write your own environment, subclass <code class="docutils literal notranslate"><span class="pre">ExampleEnvironmentBase</span></code>, set a unique <code class="docutils literal notranslate"><span class="pre">name</span></code>,
 and implement <code class="docutils literal notranslate"><span class="pre">get_env()</span></code> and <code class="docutils literal notranslate"><span class="pre">add_cli_args()</span></code>.
-Below is an example of a custom environment that places a single object on a table.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># my_package/isaaclab_arena_environments/my_environment.py</span>
+Below is an example of a custom environment that places a single object on a table. Save it as
+<code class="docutils literal notranslate"><span class="pre">src/my_package/my_environment.py</span></code> in the <a class="reference internal" href="external_installation.html"><span class="doc">repository layout</span></a>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># src/my_package/my_environment.py</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
 
@@ -641,7 +642,7 @@ externally-defined environment like this:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_steps<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.isaaclab_arena_environments.my_environment:ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.my_environment:ExternalFrankaTableEnvironment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>franka_table<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
 </pre></div>

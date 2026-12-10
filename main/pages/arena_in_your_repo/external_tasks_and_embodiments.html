@@ -678,7 +678,8 @@ that builds up during the episode.</p></li>
     <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">arena_world</span><span class="o">.</span><span class="n">get_pose_w</span><span class="p">(</span><span class="n">object_name</span><span class="p">)[</span><span class="n">env_id</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
 </pre></div>
 </div>
-<p>Each episode’s line in the episode results holds both values under these names, for example
+<p>Each episode’s line in <code class="docutils literal notranslate"><span class="pre">franka_table/episode_results_rebuild0.jsonl</span></code> in the
+<a class="reference internal" href="external_installation.html#external-run-results"><span class="std std-ref">results folder</span></a> holds both values under these names, for example
 <code class="docutils literal notranslate"><span class="pre">&quot;object_final_height&quot;:</span> <span class="pre">0.12,</span> <span class="pre">&quot;object_peak_speed&quot;:</span> <span class="pre">0.83</span></code>.</p>
 </section>
 <section id="registering-your-package-as-an-arena-plugin">
@@ -691,10 +692,12 @@ register them as entry points in the <code class="docutils literal notranslate">
 <span class="n">my_package_franka_table</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_package.franka_table_environment&quot;</span>
 </pre></div>
 </div>
+<p>The entry point’s name only identifies the plugin and sets its load order. The environment keeps the
+<code class="docutils literal notranslate"><span class="pre">name</span></code> that its factory sets.</p>
 <p>Declare the entry points before you install the package with <code class="docutils literal notranslate"><span class="pre">install_package.sh</span></code>, as shown in
 <a class="reference internal" href="external_installation.html"><span class="doc">Installing IsaacLab-Arena in Your Repository</span></a>. Arena reads plugins from the metadata that the install writes, so
 putting your source folder on <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code> is not enough. If you change the entry points later,
-rebuild the image.</p>
+rebuild the image. Without Docker, run <code class="docutils literal notranslate"><span class="pre">install_package.sh</span></code> again instead.</p>
 <p>Registration decorators such as <code class="docutils literal notranslate"><span class="pre">&#64;register_asset</span></code> run only when their module is imported. Arena’s
 runners and tools (<code class="docutils literal notranslate"><span class="pre">experiment_runner.py</span></code>, <code class="docutils literal notranslate"><span class="pre">policy_runner.py</span></code>, <code class="docutils literal notranslate"><span class="pre">environment_runner.py</span></code>, and
 the review GUI) never import your package on their own. Without a plugin, an environment YAML naming
@@ -740,23 +743,29 @@ the task and the two episode recorder terms to <code class="docutils literal not
 <span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">&#64;register_environment</span></code> registers the factory under its <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">franka_table</span></code>. With your
-package installed as a plugin, an Experiment selects the environment by that name, and the config
-fields set its values. For example, to run it with a zero-action policy, without an Experiment file:</p>
+<p><code class="docutils literal notranslate"><span class="pre">&#64;register_environment</span></code> registers the factory under its <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">my_package_franka_table</span></code>. With
+your package installed as a plugin, an Experiment selects the environment by that name, and the
+config fields set its values.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">python</span></code> commands on this page run in the
+<a class="reference internal" href="external_installation.html#external-interactive-shell"><span class="std std-ref">interactive shell</span></a> of your image, whose working directory is
+<code class="docutils literal notranslate"><span class="pre">/opt/arena</span></code>. For example, to run the environment with a zero-action policy, without an
+Experiment file:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>runs.franka_table.environment.type<span class="o">=</span>franka_table<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>runs.franka_table.environment.type<span class="o">=</span>my_package_franka_table<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.franka_table.environment.object<span class="o">=</span>tomato_soup_can<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.franka_table.policy.type<span class="o">=</span>zero_action<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.franka_table.rollout_limit.num_steps<span class="o">=</span><span class="m">50</span>
 </pre></div>
 </div>
+<p>Without Docker, run the same command from the root of your repository, with
+<code class="docutils literal notranslate"><span class="pre">submodules/IsaacLab-Arena/</span></code> in front of the script path, as <a class="reference internal" href="external_installation.html#external-native-install"><span class="std std-ref">Installing Without Docker</span></a> shows.</p>
 </section>
 <section id="the-same-environment-in-yaml">
 <span id="external-environment-yaml"></span><h2>The Same Environment in YAML<a class="headerlink" href="#the-same-environment-in-yaml" title="Link to this heading">#</a></h2>
 <p>An environment YAML names the plugin’s components like built-in ones. This YAML,
 <code class="docutils literal notranslate"><span class="pre">isaaclab_arena_examples/external_environments/franka_table.yaml</span></code>, describes the same scene and
 task. It has no episode recorder terms, because they have no YAML form:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">env_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">franka_table</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">env_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my_package_franka_table</span>
 <span class="nt">embodiment</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">robot</span>
 <span class="w">  </span><span class="nt">registry_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">franka_ik_soft</span>
@@ -804,6 +813,9 @@ starts from the working directory, <code class="docutils literal notranslate"><s
 <span class="w">  </span>runs.franka_table_yaml.rollout_limit.num_steps<span class="o">=</span><span class="m">50</span>
 </pre></div>
 </div>
+<p>Without Docker, skip the rebuild and run the command from the root of your repository, with
+<code class="docutils literal notranslate"><span class="pre">submodules/IsaacLab-Arena/</span></code> in front of the script path. A relative path then starts from the
+repository root, so set <code class="docutils literal notranslate"><span class="pre">runs.franka_table_yaml.environment.type=src/my_package/franka_table.yaml</span></code>.</p>
 </section>
 </section>
 

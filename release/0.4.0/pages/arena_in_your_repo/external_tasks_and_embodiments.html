@@ -591,7 +591,7 @@ The excerpt below shows a task that succeeds after a fixed number of steps.
 <code class="docutils literal notranslate"><span class="pre">get_termination_cfg()</span></code> declares its success criteria, failure conditions, and time limit.
 This task can be passed to the <code class="docutils literal notranslate"><span class="pre">ArenaEnvBuilder</span></code> to create an environment
 (see <a class="reference internal" href="#putting-it-all-together"><span class="std std-ref">Putting It All Together</span></a> below for an example).</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># my_package/isaaclab_arena_environments/my_environment_with_task.py</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># src/my_package/my_environment_with_task.py</span>
 
 <span class="k">class</span><span class="w"> </span><span class="nc">SuccessAfterNStepsTask</span><span class="p">(</span><span class="n">TaskBase</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Minimal task: the episode succeeds after a fixed number of steps.&quot;&quot;&quot;</span>
@@ -620,7 +620,7 @@ This task can be passed to the <code class="docutils literal notranslate"><span 
 </div>
 <p>Imports and the required <code class="docutils literal notranslate"><span class="pre">get_scene_cfg()</span></code>, <code class="docutils literal notranslate"><span class="pre">get_events_cfg()</span></code>, and <code class="docutils literal notranslate"><span class="pre">get_mimic_env_cfg()</span></code>
 methods are omitted here. See the
-<a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_examples/external_environments/advanced.py">complete example</a>
+<a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/blob/release/0.4.0/isaaclab_arena_examples/external_environments/advanced.py">complete example</a>
 for their definitions.</p>
 <p>To name the task as a subtask <code class="docutils literal notranslate"><span class="pre">kind</span></code> in an environment YAML, decorate the class with
 <code class="docutils literal notranslate"><span class="pre">&#64;register_task</span></code>, which adds it to the <code class="docutils literal notranslate"><span class="pre">TaskRegistry</span></code> under its class name, and install your
@@ -634,7 +634,7 @@ the required methods.
 In this example, we keep things simple by subclassing an existing embodiment
 (<code class="docutils literal notranslate"><span class="pre">FrankaIKEmbodiment</span></code>) and overriding some joint PD gains to produce a more compliant
 arm:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># my_package/isaaclab_arena_environments/my_environment_with_task.py</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># src/my_package/my_environment_with_task.py</span>
 
 
 <span class="nd">@register_asset</span>
@@ -659,9 +659,10 @@ the same way as any built-in embodiment (see <a class="reference internal" href=
 <span id="arena-plugins"></span><h2>Registering Your Package as an Arena Plugin<a class="headerlink" href="#registering-your-package-as-an-arena-plugin" title="Link to this heading">#</a></h2>
 <p>To make your custom components available to every Arena runner and tool, declare the modules that
 register them as entry points in the <code class="docutils literal notranslate"><span class="pre">isaaclab_arena.plugins</span></code> group of your package’s
-<code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>:</p>
+<code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>. Add this table to the
+<a class="reference internal" href="external_installation.html#external-package-pyproject"><span class="std std-ref">minimal pyproject.toml</span></a>:</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[project.entry-points.</span><span class="s2">&quot;isaaclab_arena.plugins&quot;</span><span class="k">]</span>
-<span class="n">my_package_task</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_package.isaaclab_arena_environments.my_environment_with_task&quot;</span>
+<span class="n">my_package_task</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_package.my_environment_with_task&quot;</span>
 </pre></div>
 </div>
 <p>Declare the entry points before you install the package with <code class="docutils literal notranslate"><span class="pre">install_package.sh</span></code>, as shown in
@@ -691,7 +692,7 @@ repair or uninstall the broken package.</p></li>
 <span id="id1"></span><h2>Putting It All Together<a class="headerlink" href="#putting-it-all-together" title="Link to this heading">#</a></h2>
 <p>Here we create an example environment, like in <a class="reference internal" href="external_environments.html"><span class="doc">Defining Environments in Your Repository</span></a>, but this time
 that composes the custom task and custom embodiment.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># my_package/isaaclab_arena_environments/my_environment_with_task.py</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># src/my_package/my_environment_with_task.py</span>
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ExternalFrankaTableWithTaskEnvironment</span><span class="p">(</span><span class="n">ExampleEnvironmentBase</span><span class="p">):</span>
 
@@ -741,7 +742,7 @@ externally-defined environment like this:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_episodes<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.isaaclab_arena_environments.my_environment:ExternalFrankaTableWithTaskEnvironment<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_environment_class_path<span class="w"> </span>my_package.my_environment_with_task:ExternalFrankaTableWithTaskEnvironment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>franka_table_with_task<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--object<span class="w"> </span>tomato_soup_can
 </pre></div>
