@@ -10,6 +10,8 @@ bash /tmp/repair_venv_permissions.sh
 
 # Kit can add its Pillow 12 extensions to sys.path after Arena has imported
 # Pillow 13. Keep the Python modules, _imaging binary and codec libraries together.
+# Remove this loop once Isaac Lab's repoint_prebundle_packages (isaaclab/cli/prebundles.py),
+# which install_isaaclab.sh runs, also repoints PIL and pillow.libs.
 site_packages=$("${VIRTUAL_ENV}/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
 for package in PIL pillow.libs; do
     test -d "${site_packages}/${package}"
