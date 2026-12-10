@@ -15,6 +15,7 @@ _DEFAULT_EXPERIMENT_OUTPUT_BASE_DIRECTORY = "outputs"
 def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
     """Add Experiment Runner specific arguments to the parser."""
     parser.add_argument(
+        "--experiment-config",
         "--experiment_config",
         type=str,
         default=None,

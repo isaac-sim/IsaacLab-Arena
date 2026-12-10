@@ -88,8 +88,8 @@ Run the Experiment:
 
 .. code-block:: bash
 
-   python isaaclab_arena/evaluation/experiment_runner.py \
-     --experiment_config isaaclab_arena_environments/experiment_configs/placement_record_replay/recorded_variations_workflow_experiment.yaml \
+   uv run isaaclab arena evaluate \
+     --experiment-config isaaclab_arena_environments/experiment_configs/placement_record_replay/recorded_variations_workflow_experiment.yaml \
      --viz none \
      --experiment_output_directory outputs/recorded_variations_workflow/record \
      'runs.recorded_variations.environment_builder.env_cfg_override={episode_length_s:1.0}'
@@ -125,8 +125,8 @@ Run the replay:
 
 .. code-block:: bash
 
-   python isaaclab_arena/evaluation/experiment_runner.py \
-     --experiment_config isaaclab_arena_environments/experiment_configs/placement_record_replay/recorded_variations_replay_experiment.yaml \
+   uv run isaaclab arena evaluate \
+     --experiment-config isaaclab_arena_environments/experiment_configs/placement_record_replay/recorded_variations_replay_experiment.yaml \
      --viz none \
      --experiment_output_directory outputs/recorded_variations_workflow/replay \
      'runs.recorded_variations_replay.environment_builder.env_cfg_override={episode_length_s:1.0}'
