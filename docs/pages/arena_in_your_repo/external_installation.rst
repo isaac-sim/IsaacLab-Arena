@@ -18,16 +18,36 @@ A typical external repository looks like this:
 .. code-block:: text
 
    my_project/
+   ├── pyproject.toml
+   ├── src/
+   │   └── my_package/
+   │       ├── __init__.py
+   │       └── my_environment.py    ← custom environment class
    ├── submodules/
    │   └── IsaacLab-Arena/          ← unmodified Arena submodule
-   ├── my_package/
-   │   ├── pyproject.toml
-   │   ├── isaaclab_arena_environments/
-   │   │   ├── __init__.py
-   │   │   └── my_environment.py    ← custom environment class
    ├── docker/
    │   └── Dockerfile
    └── .gitmodules
+
+Your package's code lives in ``src/my_package/``, so the environment module imports as
+``my_package.my_environment``.
+
+.. _external-package-pyproject:
+
+A minimal ``pyproject.toml`` for this layout:
+
+.. code-block:: toml
+
+   [build-system]
+   requires = ["setuptools>=64"]
+   build-backend = "setuptools.build_meta"
+
+   [project]
+   name = "my_package"
+   version = "0.1.0"
+
+Only ``src/my_package/`` is part of your package. The Dockerfile below installs Arena separately,
+from ``submodules/IsaacLab-Arena``.
 
 Add the submodule with:
 
@@ -51,8 +71,9 @@ Start from an image that has Isaac Sim and Isaac Lab, at the Isaac Lab version t
    RUN /opt/arena/docker/external_project/install_arena.sh
 
    # Install your package
-   COPY --chown=isaaclab:isaaclab my_package /workspace/my_package
-   RUN /opt/arena/docker/external_project/install_package.sh --editable /workspace/my_package
+   COPY --chown=isaaclab:isaaclab pyproject.toml /workspace/my_project/pyproject.toml
+   COPY --chown=isaaclab:isaaclab src /workspace/my_project/src
+   RUN /opt/arena/docker/external_project/install_package.sh --editable /workspace/my_project
 
 ``--chown`` gives the files to the image's user, ``isaaclab``, so the installs can write to them. For
 another base image, use the user that ``docker inspect --format '{{.Config.User}}' <image>`` prints.
@@ -87,7 +108,7 @@ zero-action policy:
      --viz none \
      --policy_type zero_action \
      --num_steps 50 \
-     --external_environment_class_path my_package.isaaclab_arena_environments.my_environment:ExternalFrankaTableEnvironment \
+     --external_environment_class_path my_package.my_environment:ExternalFrankaTableEnvironment \
      franka_table \
      --object tomato_soup_can
 
@@ -96,6 +117,16 @@ For an interactive shell, where ``python`` runs the launcher:
 .. code-block:: bash
 
    docker run --rm -it --gpus all -e ACCEPT_EULA=Y --workdir /opt/arena --entrypoint bash my_project
+
+.. TODO(cvolk, 2026-12-08): Mount src/ in the docker run commands, or declare the mounts once in a
+   compose.yaml, so that changes to code and YAML files need no rebuild. Only changes to
+   pyproject.toml, such as new entry points, would then need one.
+
+.. _external-rebuild-image:
+
+The ``COPY`` lines in the Dockerfile put a copy of ``src/`` and ``pyproject.toml`` into the image.
+After you change your code, your YAML files or your entry points, rebuild the image with the
+``docker build`` command above. Docker reuses the earlier steps, so the rebuild takes only seconds.
 
 Next Steps
 ----------

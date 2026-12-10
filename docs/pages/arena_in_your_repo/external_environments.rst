@@ -6,11 +6,12 @@ This section describes how to write a new environment, within your own repositor
 
 To write your own environment, subclass ``ExampleEnvironmentBase``, set a unique ``name``,
 and implement ``get_env()`` and ``add_cli_args()``.
-Below is an example of a custom environment that places a single object on a table.
+Below is an example of a custom environment that places a single object on a table. Save it as
+``src/my_package/my_environment.py`` in the :doc:`repository layout <external_installation>`.
 
 .. code-block:: python
 
-   # my_package/isaaclab_arena_environments/my_environment.py
+   # src/my_package/my_environment.py
 
    import argparse
 
@@ -68,7 +69,7 @@ externally-defined environment like this:
    python isaaclab_arena/evaluation/policy_runner.py \
      --policy_type zero_action \
      --num_steps 50 \
-     --external_environment_class_path my_package.isaaclab_arena_environments.my_environment:ExternalFrankaTableEnvironment \
+     --external_environment_class_path my_package.my_environment:ExternalFrankaTableEnvironment \
      franka_table \
      --object tomato_soup_can
 
