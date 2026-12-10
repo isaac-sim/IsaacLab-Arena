@@ -6,13 +6,12 @@ Policy Training
 Training Command
 ^^^^^^^^^^^^^^^^
 
-Training uses Arena's bridge to Isaac Lab's unified training script. The ``--external_callback``
-argument points to an Arena function that reads the ``--task`` argument, builds the environment,
-and registers it with gym before training starts.
+Isaac Lab's RSL-RL trainer calls Arena's ``--external_callback`` to build the environment named by
+``--task`` and register it with Gymnasium before training starts.
 
 .. code-block:: bash
 
-   python isaaclab_arena/scripts/train.py \
+   isaaclab train \
      --rl_library rsl_rl \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task lift_object \
@@ -50,7 +49,7 @@ For example, to train with relu activation and a higher learning rate:
 
 .. code-block:: bash
 
-   python isaaclab_arena/scripts/train.py \
+   isaaclab train \
      --rl_library rsl_rl \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task lift_object \
@@ -69,7 +68,7 @@ most recent compatible run of the same task in the experiment's log directory.
 
 .. code-block:: bash
 
-   python isaaclab_arena/scripts/train.py \
+   isaaclab train \
      --rl_library rsl_rl \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task lift_object \
@@ -135,18 +134,18 @@ Timings and metric values vary with hardware, configuration, and random seed.
 Multi-GPU Training
 ^^^^^^^^^^^^^^^^^^
 
-Add ``--distributed`` to spread environments across all available GPUs:
+Use ``train_multigpu`` to launch one training process per visible GPU:
 
 .. code-block:: bash
 
-   python isaaclab_arena/scripts/train.py \
+   isaaclab train_multigpu \
      --rl_library rsl_rl \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task lift_object \
      --rl_training_mode \
      --num_envs 4096 \
      --max_iterations 2000 \
-     --distributed
+     --num_gpus gpu
 
 
 Expected Results

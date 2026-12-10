@@ -473,7 +473,7 @@ The host datasets, models and evaluation directories are mounted at ``/home/<use
 Reinforcement learning training
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Train Arena tasks with Arena's ``train.py``, which wraps Isaac Lab's unified training entry point.
+Arena v0.4.0 introduced ``train.py``, a wrapper for Isaac Lab's unified training entry point.
 Select the RL library with ``--rl_library``. The other arguments are unchanged (v0.3.1, #1166).
 
 .. code-block:: bash
@@ -488,6 +488,9 @@ Select the RL library with ``--rl_library``. The other arguments are unchanged (
      --rl_library rsl_rl \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task lift_object --rl_training_mode --num_envs 4096
+
+With the Lab 3.1 pin, use ``isaaclab train`` with the same callback and task arguments.
+See :doc:`../example_workflows/reinforcement_learning/step_2_policy_training`.
 
 Runner behavior
 ^^^^^^^^^^^^^^^
