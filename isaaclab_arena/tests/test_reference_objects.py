@@ -133,12 +133,12 @@ def test_object_reference_caches_parent_usd_prim_path(monkeypatch):
 
     (
         obj_ref._prim_path_in_parent_usd,
-        articulation_body,
+        initial_link_world_delta,
         pose,
     ) = obj_ref._get_referenced_prim_path_and_pose_relative_to_parent(parent)
 
     assert obj_ref.prim_path_in_parent_usd == "/World/counter"
-    assert articulation_body is None
+    assert initial_link_world_delta is None
     assert pose == Pose()
     assert calls["open_count"] == 1
 

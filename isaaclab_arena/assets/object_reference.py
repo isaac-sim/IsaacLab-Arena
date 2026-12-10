@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 import trimesh
-from dataclasses import MISSING, dataclass
+from dataclasses import MISSING
 
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg, RigidObjectCfg
 from isaaclab.sensors.contact_sensor.contact_sensor_cfg import ContactSensorCfg
@@ -52,20 +52,6 @@ class ArticulationBodyReferenceCfg(AssetBaseCfg):
     """Pose of referenced frame F in body frame B; None refers directly to the body frame."""
 
 
-@dataclass(frozen=True)
-class _ArticulationBodyAttachment:
-    """The rigid body of an articulated parent that a BASE reference moves with."""
-
-    body_name: str
-    """Name of the body within the spawned articulation."""
-
-    T_B_O: Pose | None
-    """Pose of the referenced prim O in body frame B; None when the reference is the body itself."""
-
-    initial_link_world_delta: np.ndarray
-    """Row-vector 4x4 stage-world motion of the body at the parent's initial joint positions."""
-
-
 class ObjectReference(RootedObjectBase):
     """An object which *refers* to an existing element in the scene"""
 
@@ -78,11 +64,13 @@ class ObjectReference(RootedObjectBase):
             )
         self.parent_asset = parent_asset
         self._parent_scale = parent_asset.scale
-        # Resolve the path, body attachment and pose together to avoid opening the parent USD stage multiple times.
-        # The attachment is None unless a BASE reference belongs to a body of an articulated parent.
+        self._referenced_body_name: str | None = None
+        self._T_B_O: Pose | None = None
+        # Resolve the path, link motion and pose together to avoid opening the parent USD stage multiple times.
+        # The link motion is None unless a BASE reference belongs to a body of an articulated parent.
         (
             self._prim_path_in_parent_usd,
-            self._articulation_body,
+            self._initial_link_world_delta,
             self.initial_pose_relative_to_parent,
         ) = self._get_referenced_prim_path_and_pose_relative_to_parent(parent_asset)
         self.object_cfg = self._init_object_cfg()
@@ -163,9 +151,9 @@ class ObjectReference(RootedObjectBase):
                 self.prim_path, self.parent_asset, parent_stage
             )
             raw_bbox = compute_world_aligned_bounding_box_relative_to_prim_origin(parent_stage, prim_path_in_stage)
-            if self._articulation_body is not None:
+            if self._initial_link_world_delta is not None:
                 # The bounds are measured from the link origin, which carries the motion's translation.
-                q_link = Gf.Matrix4d(self._articulation_body.initial_link_world_delta.tolist()).ExtractRotationQuat()
+                q_link = Gf.Matrix4d(self._initial_link_world_delta.tolist()).ExtractRotationQuat()
                 q_link_xyzw = (*q_link.GetImaginary(), q_link.GetReal())
                 raw_bbox = raw_bbox.rotated_by_quat(q_link_xyzw)
             # Apply parent's scale (no centering - solver is origin-agnostic)
@@ -246,20 +234,21 @@ class ObjectReference(RootedObjectBase):
         assert self.object_type == ObjectType.BASE
         initial_pose = self.get_initial_pose()
         init_state = AssetBaseCfg.InitialStateCfg(pos=initial_pose.position_xyz, rot=initial_pose.rotation_xyzw)
-        if self._articulation_body is None:
+        if self._initial_link_world_delta is None:
             return AssetBaseCfg(prim_path=self.prim_path, init_state=init_state)
+        assert self._referenced_body_name is not None
         return ArticulationBodyReferenceCfg(
             prim_path=self.prim_path,
             init_state=init_state,
             articulation_name=self.parent_asset.name,
-            body_name=self._articulation_body.body_name,
-            T_B_F=self._articulation_body.T_B_O,
+            body_name=self._referenced_body_name,
+            T_B_F=self._T_B_O,
         )
 
     def _get_referenced_prim_path_and_pose_relative_to_parent(
         self, parent_asset: Object | ObjectReference
-    ) -> tuple[str, _ArticulationBodyAttachment | None, Pose]:
-        """Get the prim path, articulation body attachment and pose relative to the parent's default prim.
+    ) -> tuple[str, np.ndarray | None, Pose]:
+        """Get the prim path, initial link motion and pose relative to the parent's default prim.
 
         A referenced articulation link is posed at the parent's initial joint positions.
         The position is scaled by the parent's scale factor. The returned path is the prim's path in the parent's
@@ -275,9 +264,8 @@ class ObjectReference(RootedObjectBase):
             raise ValueError(f"No prim found with path {prim_path_in_usd} in {parent_asset.usd_path}")
         initial_link_world_delta = self._get_initial_link_world_delta(parent_asset, parent_stage, prim)
         T_D_O = self._get_prim_pose_in_scaled_default_prim_frame(prim, parent_stage, initial_link_world_delta)
-        articulation_body = None
         if initial_link_world_delta is not None:
-            articulation_body = self._get_articulation_body_attachment(prim, parent_stage, initial_link_world_delta)
+            self._referenced_body_name, self._T_B_O = self._get_owning_body_name_and_pose_in_body(prim, parent_stage)
         if isinstance(parent_asset, ObjectReference):
             parent_prim_path = self.isaaclab_prim_path_to_original_prim_path(
                 parent_asset.prim_path, parent_asset, parent_stage
@@ -287,19 +275,21 @@ class ObjectReference(RootedObjectBase):
             T_D_O = T_D_O.relative_to(T_D_P)
         return (
             prim_path_in_usd,
-            articulation_body,
+            initial_link_world_delta,
             T_D_O,
         )
 
-    def _get_articulation_body_attachment(
-        self, prim: Usd.Prim, parent_stage: Usd.Stage, initial_link_world_delta: np.ndarray
-    ) -> _ArticulationBodyAttachment:
-        """Return the rigid body that owns prim, prim's fixed pose in it, and the body's initial motion.
+    def _get_owning_body_name_and_pose_in_body(
+        self, prim: Usd.Prim, parent_stage: Usd.Stage
+    ) -> tuple[str, Pose | None]:
+        """Return the name of the rigid body that owns prim, and prim's pose in that body's frame.
 
         Args:
             prim: The referenced prim, at or below a rigid body.
             parent_stage: The parent asset's opened USD stage.
-            initial_link_world_delta: The owning body's motion at the parent's initial joint positions.
+
+        Returns:
+            The body's name in the spawned articulation, and T_B_O, which is None when prim is the body itself.
         """
         body_prim = find_owning_rigid_body_prim(prim)
         if body_prim == parent_stage.GetDefaultPrim():
@@ -312,9 +302,7 @@ class ObjectReference(RootedObjectBase):
             T_D_O = self._get_prim_pose_in_scaled_default_prim_frame(prim, parent_stage)
             T_D_B = self._get_prim_pose_in_scaled_default_prim_frame(body_prim, parent_stage)
             T_B_O = T_D_O.relative_to(T_D_B)
-        return _ArticulationBodyAttachment(
-            body_name=body_name, T_B_O=T_B_O, initial_link_world_delta=initial_link_world_delta
-        )
+        return body_name, T_B_O
 
     def _get_prim_pose_in_scaled_default_prim_frame(
         self, prim: Usd.Prim, parent_stage: Usd.Stage, prim_world_delta: np.ndarray | None = None
