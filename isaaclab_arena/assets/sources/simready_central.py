@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import PurePosixPath
 from urllib.parse import urlsplit
@@ -17,19 +18,30 @@ _ASSET_PATH_BY_URL: dict[str, str] = {}
 
 
 class SimReadyCentralUsdSource(UsdSource):
-    """Retrieve and reuse a pinned SimReady Central USD through Isaac Lab's asset cache."""
+    """Retrieve and reuse a pinned SimReady Central USD through the Hugging Face cache."""
 
     def __init__(self, url: str):
-        repo_id, revision, filename, _ = _parse_central_asset_url(url)
+        self._repo_id, self._revision, self._filename, package_folder = _parse_central_asset_url(url)
+        self._usd_folder = f"{package_folder}/simready_usd"
         self.url = url
-        self._download_url = f"https://huggingface.co/datasets/{repo_id}/resolve/{revision}/{filename}"
+        self._download_url = (
+            f"https://huggingface.co/datasets/{self._repo_id}/resolve/{self._revision}/{self._filename}"
+        )
 
     def to_local_usd_path(self) -> str:
-        """Return the USD with its dependencies localized by Isaac Lab."""
-        from isaaclab.utils.assets import retrieve_file_path
+        """Return the USD from a local copy of its package's ``simready_usd`` folder, without thumbnails."""
+        # Isaac Lab's downloader does not follow the redirect that Hugging Face serves each file through.
+        from huggingface_hub import snapshot_download
 
         if self._download_url not in _ASSET_PATH_BY_URL:
-            _ASSET_PATH_BY_URL[self._download_url] = retrieve_file_path(self._download_url)
+            snapshot_path = snapshot_download(
+                repo_id=self._repo_id,
+                repo_type="dataset",
+                revision=self._revision,
+                allow_patterns=[f"{self._usd_folder}/*"],
+                ignore_patterns=["*/.thumbs/*"],
+            )
+            _ASSET_PATH_BY_URL[self._download_url] = os.path.join(snapshot_path, self._filename)
         return _ASSET_PATH_BY_URL[self._download_url]
 
 
