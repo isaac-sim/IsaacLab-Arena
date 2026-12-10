@@ -298,7 +298,7 @@ def _test_env_cfg_override_nested_hydra_target_in_payload(simulation_app) -> boo
     assert isinstance(env_cfg.sim.physics.solver_cfg, CouplerProxyCfg)
     assert isinstance(env_cfg.sim.physics.solver_cfg.entries[0].solver_cfg, MJWarpSolverCfg)
     assert env_cfg.sim.physics.solver_cfg.entries[0].solver_cfg.iterations == 23
-    assert env_cfg.sim.physics.class_type == env_cfg.sim.physics.solver_cfg.class_type
+    assert env_cfg.sim.physics.class_type == NewtonCfg().class_type
     return True
 
 
