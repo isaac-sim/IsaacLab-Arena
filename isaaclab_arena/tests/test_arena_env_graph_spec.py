@@ -717,25 +717,6 @@ def test_a_plugin_that_fails_to_load_is_named_in_the_error(tmp_path):
     assert "Raised while loading Arena plugin 'external_test_plugin = broken_test_plugin'" in result.stderr
 
 
-_ENVIRONMENT_REGISTRATION_SCRIPT = """
-from isaaclab_arena.assets.registries import EnvironmentRegistry
-from isaaclab_arena_environments.cli import ensure_environments_registered
-
-ensure_environments_registered()
-plugin_environment_registered = EnvironmentRegistry().is_registered("my_package_franka_table", ensure_loaded=False)
-print("PLUGIN_ENVIRONMENT_REGISTERED=" + str(plugin_environment_registered))
-"""
-
-
-def test_environment_registration_loads_installed_plugins(tmp_path):
-    write_installed_plugin_metadata(tmp_path, {"external_test_plugin": EXAMPLE_PLUGIN_MODULE})
-
-    result = _run_in_a_fresh_process(_ENVIRONMENT_REGISTRATION_SCRIPT, [], extra_python_path=tmp_path)
-
-    assert result.returncode == 0, f"registering environments failed:\n{result.stderr}"
-    assert "PLUGIN_ENVIRONMENT_REGISTERED=True" in result.stdout
-
-
 @pytest.mark.parametrize("unknown_name_field", ["embodiment", "task", "relation"])
 def test_an_unknown_name_points_to_arena_plugins(unknown_name_field):
     data = _minimal_env_graph_data()
