@@ -255,8 +255,9 @@ def _propagate_joint_motion(
     root_paths = [edge.parent for edge in edges if edge.parent not in child_paths]
     assert root_paths, "articulation has no root body: every body is a joint child, so it is fully cyclic"
 
-    # Physics poses are rigid. Keep each target's authored scale on its geometry, and scale joint
-    # offsets separately. A joint may target a scaled mesh beneath its owning rigid body.
+    # Split each rest transform into rest = scale @ rigid, a rigid pose preceded by the body's scale.
+    # Joint motion moves bodies rigidly, so it composes the rigid poses; each body's scale is reapplied
+    # to its posed transform.
     rigid_transforms: dict[str, np.ndarray] = {"": np.eye(4)}
     scale_transforms: dict[str, np.ndarray] = {"": np.eye(4)}
     for path, rest in rest_transforms.items():
@@ -283,6 +284,9 @@ def _propagate_joint_motion(
             # PhysX also poses a spanning tree and enforces the remaining joint as a constraint.
             if edge.child in posed:
                 continue
+            # Joint frame offsets and prismatic travel are authored in the bodies' unscaled coordinates.
+            # Convert them to the rigid frames: scale each offset by its body's scale, and the travel by the
+            # parent's scale along the joint axis.
             parent_scale = scale_transforms[parent_path]
             child_scale = scale_transforms[edge.child]
             local_0 = edge.local_0.copy()

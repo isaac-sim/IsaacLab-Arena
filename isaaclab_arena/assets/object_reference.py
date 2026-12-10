@@ -270,17 +270,9 @@ class ObjectReference(RootedObjectBase):
             rotation_xyzw=T_D_O.rotation_xyzw,
         )
         if initial_link_world_delta is not None:
-            body_prim = _find_owning_rigid_body_prim(prim)
-            self._referenced_body_name = body_prim.GetName()
-            if prim != body_prim:
-                T_D_B = get_prim_pose_in_default_prim_frame(body_prim, parent_stage, initial_link_world_delta)
-                T_D_B = Pose(
-                    position_xyz=tuple(
-                        value * scale for value, scale in zip(T_D_B.position_xyz, self._parent_scale, strict=True)
-                    ),
-                    rotation_xyzw=T_D_B.rotation_xyzw,
-                )
-                self._T_B_O = T_D_O.relative_to(T_D_B)
+            self._referenced_body_name, self._T_B_O = self._get_owning_body_name_and_pose_in_body(
+                prim, parent_stage, initial_link_world_delta, T_D_O
+            )
         if isinstance(parent_asset, ObjectReference):
             parent_prim_path = self.isaaclab_prim_path_to_original_prim_path(
                 parent_asset.prim_path, parent_asset, parent_stage
@@ -299,6 +291,32 @@ class ObjectReference(RootedObjectBase):
             initial_link_world_delta,
             T_D_O,
         )
+
+    def _get_owning_body_name_and_pose_in_body(
+        self, prim: Usd.Prim, parent_stage: Usd.Stage, initial_link_world_delta: np.ndarray, T_D_O: Pose
+    ) -> tuple[str, Pose | None]:
+        """Return the name of the rigid body that owns prim, and prim's pose in that body's frame.
+
+        Args:
+            prim: The referenced prim, at or below a rigid body.
+            parent_stage: The parent asset's opened USD stage.
+            initial_link_world_delta: The owning body's motion at the parent's initial joint positions.
+            T_D_O: Pose of the referenced prim in the parent's default prim frame, scaled by the parent's scale.
+
+        Returns:
+            The body's name, and T_B_O, which is None when prim is the body itself.
+        """
+        body_prim = _find_owning_rigid_body_prim(prim)
+        if prim == body_prim:
+            return body_prim.GetName(), None
+        T_D_B = get_prim_pose_in_default_prim_frame(body_prim, parent_stage, initial_link_world_delta)
+        T_D_B = Pose(
+            position_xyz=tuple(
+                value * scale for value, scale in zip(T_D_B.position_xyz, self._parent_scale, strict=True)
+            ),
+            rotation_xyzw=T_D_B.rotation_xyzw,
+        )
+        return body_prim.GetName(), T_D_O.relative_to(T_D_B)
 
     def _get_initial_link_world_delta(
         self, parent_asset: Object | ObjectReference, parent_stage: Usd.Stage, prim: Usd.Prim
