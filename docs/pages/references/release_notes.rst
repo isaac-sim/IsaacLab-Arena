@@ -125,6 +125,9 @@ Details below:
 - With ``--device cuda:N`` (N > 0), the cuRobo ``ik_reachable`` placement check runs on GPU 0 and
   can crash with CUDA errors. Select the GPU with ``CUDA_VISIBLE_DEVICES`` and keep
   ``--device cuda:0``; see :ref:`ik-reachable-check`.
+- Multi-GPU evaluation with ``policy_runner.py --distributed`` is deprecated. The GPUs do not merge
+  their results, and the report can miss results from some of them. To use several GPUs on one
+  machine, see :ref:`experiment-several-gpus`.
 - If Isaac Lab's ``replay_demos.py`` crashes on the first step with ``--validate_states``,
   rerun the same command without that flag. Replay opens the recorded dataset read-only,
   so you can reuse it. Use ``--validate_success_rate`` to report how many replayed

@@ -190,6 +190,42 @@ example.
 For OSMO setup and submission options, see :doc:`Multi-node Evaluation
 <../example_workflows/multi_node_evaluation/multi_node_evaluation>`.
 
+.. _experiment-several-gpus:
+
+Use several GPUs on one machine
+-------------------------------
+
+The Experiment Runner uses one GPU. To use several GPUs, start one Experiment Runner per GPU and
+give each one some of the Runs:
+
+* ``CUDA_VISIBLE_DEVICES=<gpu>`` selects the GPU. Keep ``--device`` at its default, ``cuda:0``.
+* ``'~runs.<name>'`` leaves a Run out. Keep the quotes.
+* ``--experiment_output_directory`` gives each Experiment Runner its own output folder, which must
+  be new or empty.
+
+For example, these commands split the Runs of the :doc:`First Arena Experiment
+<../quickstart/arena_experiment>` over two GPUs. Run them in two terminals:
+
+.. code-block:: bash
+
+   # Terminal 1: GPU 0
+   CUDA_VISIBLE_DEVICES=0 python isaaclab_arena/evaluation/experiment_runner.py \
+     --experiment_config isaaclab_arena_environments/experiment_configs/getting_started_experiment.yaml \
+     --experiment_output_directory outputs/two_gpus/gpu0 \
+     '~runs.swap_objects' '~runs.parallel_envs'
+
+   # Terminal 2: GPU 1
+   CUDA_VISIBLE_DEVICES=1 python isaaclab_arena/evaluation/experiment_runner.py \
+     --experiment_config isaaclab_arena_environments/experiment_configs/getting_started_experiment.yaml \
+     --experiment_output_directory outputs/two_gpus/gpu1 \
+     '~runs.baseline' '~runs.change_background_hdr'
+
+Each Experiment Runner writes the results of its own Runs. To see all Runs in one report, run this
+after both have finished:
+
+.. code-block:: bash
+
+   python isaaclab_arena/visualization/report.py --video_dir outputs/two_gpus
 
 Reuse values with ``shared``
 ----------------------------
