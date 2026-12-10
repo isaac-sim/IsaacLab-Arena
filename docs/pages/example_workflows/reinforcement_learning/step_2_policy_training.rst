@@ -37,8 +37,8 @@ and can be overridden with Hydra syntax appended to the training command:
 
 .. code-block:: bash
 
-   # Change network activation function to relu (default: elu)
-   agent.policy.activation=relu
+   # Change the actor and critic activation functions to relu (default: elu)
+   agent.actor.activation=relu agent.critic.activation=relu
 
    # Adjust the learning rate (default: 0.0001)
    agent.algorithm.learning_rate=0.001
@@ -57,7 +57,7 @@ For example, to train with relu activation and a higher learning rate:
      --rl_training_mode \
      --num_envs 4096 \
      --max_iterations 2000 \
-     agent.policy.activation=relu \
+     agent.actor.activation=relu agent.critic.activation=relu \
      agent.algorithm.learning_rate=0.001
 
 
