@@ -8,6 +8,15 @@ uv sync --project /tmp/arena-project --frozen --inexact \
     --no-default-groups --group openpi --extra dev --extra docs --no-install-project
 bash /tmp/repair_venv_permissions.sh
 
+# Kit can add its Pillow 12 extensions to sys.path after Arena has imported
+# Pillow 13. Keep the Python modules, _imaging binary and codec libraries together.
+site_packages=$("${VIRTUAL_ENV}/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+for package in PIL pillow.libs; do
+    test -d "${site_packages}/${package}"
+    find /isaac-sim/extscache -path '*/pip_prebundle/*' -name "${package}" -prune \
+        -exec rm -rf -- {} \; -exec ln -s "${site_packages}/${package}" {} \;
+done
+
 # HuggingFace CLI for downloading datasets and models.
 # Use pipx so the hf binary gets an isolated venv with all its deps (e.g. requests),
 # without touching system Python packages.
