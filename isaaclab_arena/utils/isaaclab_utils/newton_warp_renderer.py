@@ -79,11 +79,14 @@ def render_newton_warp_cameras_with_arena_lighting(scene_cfg: Any) -> None:
             attributes.
     """
     from isaaclab.sensors import CameraCfg
+    from isaaclab.sensors.camera.camera_cfg import render_data_types
     from isaaclab_newton.renderers import NewtonWarpRendererCfg
 
     for name, camera_cfg in list(vars(scene_cfg).items()):
         if isinstance(camera_cfg, CameraCfg) and isinstance(camera_cfg.renderer_cfg, NewtonWarpRendererCfg):
-            unsupported = set(camera_cfg.data_types).difference(camera_cfg.renderer_cfg.supported_output_types())
+            unsupported = set(render_data_types(camera_cfg)).difference(
+                camera_cfg.renderer_cfg.supported_output_types()
+            )
             assert not unsupported, (
                 f"Newton Warp cannot render {sorted(unsupported)} for camera '{name}'. "
                 "Select the Isaac RTX camera renderer for these outputs."
