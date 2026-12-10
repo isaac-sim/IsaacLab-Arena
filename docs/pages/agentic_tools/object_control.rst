@@ -22,7 +22,7 @@ the new control rate. Lab records every eighth step for 15 FPS video, including 
 Results
 -------
 
-Viewport recording is enabled by default and requires the Kit visualizer. Each run writes its
+Viewport recording is enabled by default and requires the Newton visualizer. Each run writes its
 artifacts under ``--output``:
 
 * ``validation.json`` contains the final pass/fail result, task state, poses, joints, and events.
@@ -47,7 +47,7 @@ Run the checked-in cabinet recipe inside the Arena container:
      --commands isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_open_cabinet_u_shaped_with_island_farmhouse2_object_control.jsonl \
      --output artifacts/object_control/open_cabinet \
      --placement_seed 42 \
-     --visualizer kit
+     --visualizer newton
 
 .. image:: ../../images/kitchen_open_cabinet_object_control.gif
    :alt: Object control opening a cabinet door in the Lightwheel kitchen
@@ -74,7 +74,7 @@ Run the checked-in banana-placement recipe:
      --commands isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_place_bananas_in_wooden_bowl_u_shaped_with_island_farmhouse2_object_control.jsonl \
      --output artifacts/object_control/place_bananas \
      --placement_seed 42 \
-     --visualizer kit
+     --visualizer newton
 
 .. image:: ../../images/kitchen_place_bananas_object_control.gif
    :alt: Object control placing two bananas in a bowl in the Lightwheel kitchen

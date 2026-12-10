@@ -334,7 +334,7 @@ runs:
 
 @pytest.mark.with_subprocess
 def test_experiment_runner_records_one_viewport_video_per_rebuild(tmp_path):
-    """Record each rebuild's viewport to its own file, from a headless Kit visualizer."""
+    """Record each rebuild's viewport to its own file, from a headless Newton visualizer."""
     experiment_config_path = tmp_path / "experiment.yaml"
     experiment_config_path.write_text(
         """

@@ -53,15 +53,16 @@ Step 1: Start Recording
 
 #. :runtime_setup_tabs:
 
+#. Install the :ref:`OVXR headset packages <arena-ovxr-runtime>` in the active runtime.
+
 #. Run the recording script. It launches the CloudXR runtime automatically:
 
    .. code-block:: bash
 
       export CLOUDXR_ENV=cloudxrjs  # Use "avp" for Apple Vision Pro.
-      python submodules/IsaacLab/scripts/tools/record_demos.py \
+      isaaclab teleop record \
         --device cpu \
-        --viz kit \
-        --xr \
+        --ovxr \
         --cloudxr_env $CLOUDXR_ENV \
         --dataset_file $DATASET_DIR/ranch_bottle_into_fridge_recorded.hdf5 \
         --num_demos 10 \
@@ -82,12 +83,7 @@ Step 1: Start Recording
       Otherwise the next ``record_demos.py`` run will crash with an error looking like
       ``XR_ERROR_INSTANCE_LOST in xrPollEvent: Call to "xrt_session_poll_events" failed``.
 
-#. In the running application, start the session from the **XR** tab in the application window.
-
-   .. figure:: ../../../images/xr_start_button.png
-      :width: 55%
-      :alt: Start XR button in the XR tab
-      :align: center
+#. Wait for the log to report that the OVXR renderer is ready and the CloudXR proxy is listening.
 
 
 Step 2: Connect XR Device and Record
@@ -118,7 +114,7 @@ For detailed instructions, refer to `Connect an XR Device <https://isaac-sim.git
          Accept the certificate in the new page that opens, then navigate back to the
          CloudXR.js client page.
 
-      #. Click Connect to begin teleoperation.
+      #. Click **Connect**, then press **Play** in the headset client to start teleoperation.
 
 
       .. note::
@@ -129,7 +125,7 @@ For detailed instructions, refer to `Connect an XR Device <https://isaac-sim.git
 
          .. figure:: ../../../images/react-isaac-sample-controls-start.jpg
             :width: 40%
-            :alt: IsaacSim view
+            :alt: Headset view during teleoperation
             :align: center
 
    .. tab-item:: Apple Vision Pro
@@ -156,7 +152,7 @@ For detailed instructions, refer to `Connect an XR Device <https://isaac-sim.git
 
 .. figure:: ../../../images/gr1_sequential_static_manipulation_env_vr_view.png
    :width: 40%
-   :alt: IsaacSim view
+   :alt: Headset view during teleoperation
    :align: center
 
    First person view after connecting to the simulation.

@@ -9,8 +9,11 @@ import os
 import sys
 import traceback
 from contextlib import nullcontext, suppress
+from functools import cache
+from types import SimpleNamespace
 
 from isaaclab.app import AppLauncher
+from isaaclab.utils.version import has_kit
 
 
 def get_isaac_sim_version() -> str:
@@ -23,14 +26,51 @@ def get_isaac_sim_version() -> str:
 STARTUP_COMPLETE_MARKER = "[isaaclab-arena] AppLauncher initialization complete"
 
 
-def get_app_launcher(args: argparse.Namespace) -> AppLauncher:
-    """Get an app launcher."""
+@cache
+def prepare_standalone_runtime() -> None:
+    """Register native physics and rendering USD schemas before opening a stage."""
+    if has_kit():
+        return
+
+    from isaaclab_ov.app import OvrtxLauncher
+    from isaaclab_ov.physics import OvPhysxManager
+
+    # Register both the host and native OVStage schemas before either backend opens a scene.
+    OvPhysxManager._prepare_stage_creation()  # noqa: SLF001
+    OvrtxLauncher()
+
+
+class _StandaloneSimulationApp:
+    """Process-level lifecycle used by Arena runners without a Kit application."""
+
+    def __init__(self):
+        prepare_standalone_runtime()
+        self._running = True
+
+    def is_running(self) -> bool:
+        from isaaclab.sim import SimulationContext
+
+        sim = SimulationContext.instance()
+        return self._running and (sim is None or sim.is_running())
+
+    def is_exiting(self) -> bool:
+        return not self._running
+
+    def close(self) -> None:
+        self._running = False
+        teardown_simulation_app(make_new_stage=False)
+
+
+def get_app_launcher(args: argparse.Namespace) -> AppLauncher | SimpleNamespace:
+    """Prepare the standalone runtime, or start Kit for an explicit Kit visualizer or experience."""
     import time
 
     t0 = time.monotonic()
-    # AppLauncher consumes recognized entries from its input mapping. Pass a copy so
-    # Arena can continue using its parsed arguments after the application launches.
-    app_launcher = AppLauncher(vars(args).copy())
+    visualizers = getattr(args, "visualizer", None) or ()
+    if "kit" in visualizers or getattr(args, "experience", None) or getattr(args, "require_kit", False):
+        app_launcher = AppLauncher(vars(args).copy())
+    else:
+        app_launcher = SimpleNamespace(app=_StandaloneSimulationApp())
     elapsed = time.monotonic() - t0
     sys.__stderr__.write(f"{STARTUP_COMPLETE_MARKER} ({elapsed:.1f}s)\n")
     sys.__stderr__.flush()
@@ -44,7 +84,7 @@ def teardown_simulation_app(suppress_exceptions: bool = False, make_new_stage: b
 
     Args:
         suppress_exceptions: Whether to suppress exceptions. If True, the exception will be caught and the execution will continue. If False, the exception will be propagated.
-        make_new_stage: Whether to make a new USD stage. If True, a new USD stage will be created. If False, the current USD stage will be used.
+        make_new_stage: Whether to make a new USD stage. If True, a new USD stage will be created. If False, close the stage without opening a replacement.
     """
     if suppress_exceptions:
         # silently caught exceptions and continue the execution.
@@ -71,24 +111,21 @@ def teardown_simulation_app(suppress_exceptions: bool = False, make_new_stage: b
             with error_manager:
                 sim.clear_instance()
 
-    # Stop the timeline
     with error_manager:
-        import omni.timeline
+        from isaaclab.sim.utils import close_stage, create_new_stage, get_current_stage
 
-        with error_manager:
-            omni.timeline.get_timeline_interface().stop()
-
-    # Finally, start a fresh USD stage for the next test
-    if make_new_stage:
-        with error_manager:
+        if has_kit():
+            import omni.timeline
             import omni.usd
-            from isaaclab.sim.utils import close_stage, get_current_stage
 
-            # SimulationContext cleanup clears Lab's stage; USD-only work does not.
-            # Close only a lingering Lab stage to avoid closing Kit twice.
-            if get_current_stage() is not None:
-                close_stage()
-            omni.usd.get_context().new_stage()
+            omni.timeline.get_timeline_interface().stop()
+        if get_current_stage() is not None:
+            close_stage()
+        if make_new_stage:
+            if has_kit():
+                omni.usd.get_context().new_stage()
+            else:
+                create_new_stage()
 
 
 def collect_garbage_and_clear_cuda_cache() -> None:
@@ -157,6 +194,9 @@ class SimulationAppContext:
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         print("Closing simulation app")
+        if isinstance(self.app_launcher.app, _StandaloneSimulationApp):
+            self.app_launcher.app.close()
+            return
         if exc_type is not None:
             print(f"Exception caught in SimulationAppContext: {exc_type.__name__}: {exc_val}")
             print("Traceback:")

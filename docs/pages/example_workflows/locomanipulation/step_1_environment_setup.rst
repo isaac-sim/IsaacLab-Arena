@@ -125,8 +125,8 @@ Replay the downloaded dataset to verify the environment setup
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/tools/replay_demos.py \
-     --viz kit \
+   isaaclab teleop replay \
+     --viz newton \
      --device cpu \
      --enable_cameras \
      --dataset_file ${DATASET_DIR}/arena_g1_loco_manipulation_dataset_generated_small.hdf5 \

@@ -13,7 +13,7 @@ kitchen_bench_lightwheel_open_cabinet_u_shaped_with_island_farmhouse2.yaml \
       --commands isaaclab_arena_environments/kitchen_bench/\
 kitchen_bench_lightwheel_open_cabinet_u_shaped_with_island_farmhouse2_object_control.jsonl \
       --output artifacts/object_control/open_cabinet \
-      --visualizer kit
+      --visualizer newton
 
 For live mode, create the JSONL file first, including any ``setup_joint`` records, and add
 ``--follow_commands``. Append newline-terminated runtime commands from another shell; the runner
@@ -22,7 +22,7 @@ waits for each complete line and stops on ``{"action":"finish"}``::
     isaaclab -p isaaclab_arena/agentic_tools/object_control_runner.py \
       --env_spec isaaclab_arena_environments/kitchen_bench/\
 kitchen_bench_lightwheel_open_cabinet_u_shaped_with_island_farmhouse2.yaml \
-      --commands /tmp/object_control.jsonl --follow_commands --visualizer kit
+      --commands /tmp/object_control.jsonl --follow_commands --visualizer newton
 
 Then append commands from another shell::
 
@@ -73,15 +73,11 @@ def main() -> None:
     started = time.perf_counter()
     parser = get_isaaclab_arena_cli_parser()
     _add_runner_args(parser)
-    parser.set_defaults(device="cpu", visualizer=["kit"])
+    parser.set_defaults(device="cpu", visualizer=["newton"])
     parser.allow_abbrev = False
     original_cli_args = sys.argv[1:]
     app_args, _ = parser.parse_known_args(original_cli_args)
     _assert_runner_args(app_args)
-    # Load RTX/Replicator for Lab's Kit recorder without adding scene cameras.
-    if not app_args.no_record:
-        app_args.enable_cameras = True
-
     startup_started = time.perf_counter()
     with SimulationAppContext(app_args):
         startup_seconds = time.perf_counter() - startup_started
@@ -116,7 +112,7 @@ def _assert_runner_args(args: argparse.Namespace) -> None:
     assert not args.distributed, "object_control_runner does not support distributed execution"
     assert not args.list_variations, "object_control_runner does not support --list_variations"
     if not args.no_record:
-        assert args.visualizer is not None and "kit" in args.visualizer, "recording requires the Kit visualizer"
+        assert args.visualizer is not None and "newton" in args.visualizer, "recording requires the Newton visualizer"
 
 
 def _add_runner_args(parser: argparse.ArgumentParser) -> None:

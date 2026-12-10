@@ -50,7 +50,7 @@ def _build_pose_environment(backend, deformable):
     from isaaclab.managers import EventTermCfg
     from isaaclab.sensors import CameraCfg
     from isaaclab_newton.physics import NewtonCfg, VBDSolverCfg
-    from isaaclab_physx.renderers import IsaacRtxRendererCfg
+    from isaaclab_ov.renderers import OVRTXRendererCfg
 
     from isaaclab_arena.assets.deformable_object import DeformableObject
     from isaaclab_arena.assets.deformable_object_library import DeformableCubeNewton, DeformableCubePhysx
@@ -93,7 +93,7 @@ def _build_pose_environment(backend, deformable):
             data_types=["rgb"],
             spawn=sim_utils.PinholeCameraCfg(focal_length=24.0, horizontal_aperture=24.0, vertical_aperture=24.0),
             offset=CameraCfg.OffsetCfg(pos=CAMERA_POSITION_E, convention="opengl"),
-            renderer_cfg=IsaacRtxRendererCfg(),
+            renderer_cfg=OVRTXRendererCfg(),
         )
         env_cfg.scene.pose_camera = camera
         rig = make_configclass("PoseCameraRig", [("pose_camera", CameraCfg, camera)])()

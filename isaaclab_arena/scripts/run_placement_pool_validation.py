@@ -54,7 +54,7 @@ def add_pool_validation_arguments(parser: argparse.ArgumentParser) -> None:
         "--render",
         action="store_true",
         help=(
-            "Render each settle step so the sweep is visible in the GUI (pair with --viz kit). "
+            "Render each settle step so the sweep is visible in the GUI (pair with --viz newton). "
             "Off by default; has no visible effect when no visualizer is selected."
         ),
     )

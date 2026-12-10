@@ -15,6 +15,7 @@ from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.utils import math as math_utils
 
 from isaaclab_arena.assets.object_type import ObjectType
+from isaaclab_arena.environments.arena_world_scene_access import get_representative_rigid_body_prim_groups
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import is_enabled_dynamic_rigid_body, is_rigid_body
 from isaaclab_arena.utils.usd.prim_tree import exclude_referenced_physics_roots, find_nested_physics_roots
@@ -295,21 +296,26 @@ def write_root_velocity_to_sim(
         env_ids: Environment indices corresponding to the velocity rows.
     """
     if isinstance(asset, BaseRigidObject):
-        # Resolve the same instances and ordering as the velocity write, independent of config regex spelling.
         view = asset.root_view
-        if asset.__backend_name__ == "physx":
+        selected_env_ids = env_ids.tolist()
+        if asset.__backend_name__ == "ovphysx":
             view_paths = view.prim_paths
-            prim_paths = [view_paths[env_id] for env_id in env_ids.tolist()]
+            prim_paths = [view_paths[env_id] for env_id in selected_env_ids]
         else:
             assert asset.__backend_name__ == "newton", f"Unsupported rigid backend: {asset.__backend_name__}"
             articulation_ids = wp.to_torch(view.articulation_ids).flatten()[env_ids].tolist()
             prim_paths = [view.model.articulation_label[index] for index in articulation_ids]
-        dynamic_rows = []
-        for row, prim_path in enumerate(prim_paths):
-            rigid_prim = env.scene.stage.GetPrimAtPath(prim_path)
-            assert rigid_prim.IsValid() and is_rigid_body(rigid_prim), f"Missing rigid body at '{prim_path}'"
-            if is_enabled_dynamic_rigid_body(rigid_prim):
-                dynamic_rows.append(row)
+        prims = [env.scene.stage.GetPrimAtPath(path) for path in prim_paths]
+        if all(prim.IsValid() and is_rigid_body(prim) for prim in prims):
+            dynamic_rows = [row for row, prim in enumerate(prims) if is_enabled_dynamic_rigid_body(prim)]
+        else:
+            # Resolve bodies from the clone sources when runtime copies are absent from the authoring stage.
+            scene_key = next(name for name, rigid_object in env.scene.rigid_objects.items() if rigid_object is asset)
+            dynamic_env_ids = set()
+            for prim, group_env_ids in get_representative_rigid_body_prim_groups(env.scene, scene_key):
+                if is_enabled_dynamic_rigid_body(prim):
+                    dynamic_env_ids.update(group_env_ids)
+            dynamic_rows = [row for row, env_id in enumerate(selected_env_ids) if env_id in dynamic_env_ids]
         if not dynamic_rows:
             return
         velocity = velocity[dynamic_rows]

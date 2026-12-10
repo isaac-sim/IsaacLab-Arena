@@ -94,9 +94,9 @@ def _stand_top_z(stage, stand_prim_path: str) -> float:
 
 
 def _assert_prim_parent(prim_path: str, expected_parent_name: str) -> None:
-    import omni.usd
+    from isaaclab.sim.utils import get_current_stage
 
-    stage = omni.usd.get_context().get_stage()
+    stage = get_current_stage()
     prim = stage.GetPrimAtPath(prim_path)
     assert prim.IsValid(), f"missing prim at {prim_path}"
     parent = prim.GetParent()

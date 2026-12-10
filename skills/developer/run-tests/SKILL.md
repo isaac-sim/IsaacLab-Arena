@@ -16,6 +16,10 @@ The three phases run mutually exclusive sets of tests (selected via different py
 
 ## Select the runtime
 
+Arena tests use the standalone runtime by default. Physics tests can exercise OVPhysX or Newton,
+and camera tests use OVRTX unless they select another renderer. Tests for Kit-specific tools
+launch Kit explicitly in a separate process.
+
 At the start of a session, use the `arena-runtime` skill to select the checkout's ready native uv or Docker route. If neither route is ready, report it and use `setup-arena`; do not skip the tests.
 
 Every command below starts with `<arena-pytest>`. Replace it with the selected route's launcher:
@@ -26,7 +30,7 @@ env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.light
   .venv/bin/python -m pytest
 
 # Docker, with the container that mounts this checkout
-docker exec --user "$(id --user --name)" "$ARENA_CONTAINER" isaaclab.sh -p -m pytest
+docker exec --user "$(id --user --name)" "$ARENA_CONTAINER" isaaclab -p -m pytest
 ```
 
 For Docker, run the phase commands in the shell that set `$ARENA_CONTAINER`, or substitute the literal name.

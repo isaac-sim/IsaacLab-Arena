@@ -17,12 +17,12 @@ from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.sim.spawners.meshes.meshes_cfg import MeshCuboidCfg, MeshRectangleCfg
 from isaaclab.sim.spawners.spawner_cfg import DeformableObjectSpawnerCfg
 from isaaclab_newton.sim.schemas import NewtonDeformableBodyPropertiesCfg
-from isaaclab_physx.sim.schemas import PhysxDeformableBodyPropertiesCfg
 
 from isaaclab_arena.assets.object_base import ObjectBase
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.terms.events import set_deformable_object_pose, set_deformable_object_pose_per_env
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena.utils.isaaclab_utils.physx_schema_configs import PhysxDeformableBodyPropertiesCfg
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 from isaaclab_arena.utils.usd.helpers import compute_local_bounding_box_from_usd
@@ -58,11 +58,11 @@ class DeformableObject(ObjectBase):
         """Validate the simulation backend and solver support this deformable."""
         from isaaclab_newton.physics import NewtonCfg, VBDSolverCfg
         from isaaclab_newton.physics.coupling import CouplerCfg
-        from isaaclab_physx.physics import PhysxCfg
+        from isaaclab_ov.physics import OvPhysxCfg
 
         physics_cfg = sim_cfg.physics
-        # Isaac Lab treats physics_cfg=None as defaulting to PhysX
-        if physics_cfg is None or isinstance(physics_cfg, PhysxCfg):
+        # An unspecified Arena backend defaults to OVPhysX.
+        if physics_cfg is None or isinstance(physics_cfg, OvPhysxCfg):
             selected_backend = PhysicsBackend.PHYSX
         else:
             assert isinstance(physics_cfg, NewtonCfg), f"Unsupported physics config: {type(physics_cfg).__name__}"

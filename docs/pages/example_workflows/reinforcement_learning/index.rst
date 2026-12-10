@@ -37,7 +37,7 @@ Task Overview
    * - **Training Method**
      - Reinforcement Learning (on-policy PPO) — trained in **Isaac Lab**
    * - **Physics**
-     - PhysX (50Hz @ 2 decimation)
+     - OVPhysX (50Hz @ 2 decimation)
    * - **Closed-loop**
      - Yes (50Hz control)
    * - **Command Space**

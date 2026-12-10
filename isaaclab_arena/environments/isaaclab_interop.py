@@ -18,17 +18,6 @@ from isaaclab_arena_environments.cli import (
 )
 
 
-def is_simulation_app_running() -> bool:
-    """Checks if the simulation app is running."""
-    import omni.kit.app
-
-    try:
-        app = omni.kit.app.get_app()
-        return app is not None and app.is_running()
-    except Exception:
-        return False
-
-
 def environment_registration_callback() -> list[str]:
     """This function is for use with Isaac Lab scripts to register an IsaacLab Arena environment.
 
@@ -49,20 +38,13 @@ def environment_registration_callback() -> list[str]:
     Hydra to set the actor activation to be ReLU.
 
     """
-    from isaaclab.app import AppLauncher
+    from isaaclab.app import add_launcher_args
 
-    # Start the simulation app if it is not running.
-    if not is_simulation_app_running():
-        parser = argparse.ArgumentParser()
-        AppLauncher.add_app_launcher_args(parser)
-        add_isaac_lab_cli_args(parser)
-        add_isaaclab_arena_cli_args(parser)
-        args, _ = parser.parse_known_args()
-        AppLauncher(args)
-
-    # Imports after the simulation app is started.
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.utils.isaaclab_utils.simulation_app import prepare_standalone_runtime
     from isaaclab_arena.variations.variations_hydra import split_variation_overrides
+
+    prepare_standalone_runtime()
 
     # Get the requested environment from the CLI.
     parser = argparse.ArgumentParser()
@@ -85,7 +67,7 @@ def environment_registration_callback() -> list[str]:
     ), f"Unknown environment '{environment_name}'. {PLUGIN_REGISTRATION_HINT}"
     environment_factory_type = environment_registry.get_component_by_name(environment_name)
     # Get the full list of environment-specific CLI args.
-    AppLauncher.add_app_launcher_args(parser)
+    add_launcher_args(parser)
     add_isaac_lab_cli_args(parser)
     add_isaaclab_arena_cli_args(parser)
     add_environment_cli_args(parser, environment_factory_type)

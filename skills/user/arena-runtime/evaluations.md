@@ -29,7 +29,7 @@ Query: "Run `isaaclab_arena/scripts/run_placement_pool_validation.py` on the kit
 Expected behavior:
 
 - Discovers the container with the volume filter and checks the import inside it.
-- Runs the script with `docker exec --user <host-user> <container> isaaclab.sh -p`.
+- Runs the script with `docker exec --user <host-user> <container> isaaclab -p`.
 - Reports output paths translated from `/workspaces/isaaclab_arena` to the host repository root.
 
 Known failure modes:
@@ -68,3 +68,13 @@ Known failure modes:
 
 - Continues with static checks and reports them in place of the build and reset.
 - Runs `uv sync` or `./docker/run_docker.sh` on its own.
+
+## Scenario 5: Keyboard Teleoperation
+
+Query: "Run gear insertion with keyboard teleop from my native Arena checkout."
+
+Expected behavior:
+
+- Uses `isaaclab teleop run`, selects `gear_insertion`, and passes the Arena registration callback.
+- Opens the Newton viewer with the keyboard and standalone CloudXR profile. For a launch request, checks
+  that Isaac Capture attached the keyboard and teleoperation activated.
