@@ -19,9 +19,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
-from isaaclab.devices.keyboard import Se3KeyboardCfg
-from isaaclab.devices.spacemouse import Se3SpaceMouseCfg
-from isaaclab_teleop import IsaacTeleopCfg, XrCfg
+from isaaclab_teleop import IsaacTeleopCfg, XrCfg, se3_keyboard_teleop_cfg, se3_spacemouse_teleop_cfg
 
 from isaaclab_arena.assets.register import register_device
 
@@ -71,8 +69,9 @@ class KeyboardCfg(TeleopDeviceBase):
 
     def get_device_cfg(
         self, pipeline_builder: Callable | None = None, embodiment: object | None = None
-    ) -> Se3KeyboardCfg:
-        return Se3KeyboardCfg(
+    ) -> IsaacTeleopCfg:
+        return se3_keyboard_teleop_cfg(
+            sim_device=self.sim_device or "cpu",
             pos_sensitivity=self.pos_sensitivity,
             rot_sensitivity=self.rot_sensitivity,
         )
@@ -89,8 +88,9 @@ class SpaceMouseCfg(TeleopDeviceBase):
 
     def get_device_cfg(
         self, pipeline_builder: Callable | None = None, embodiment: object | None = None
-    ) -> Se3SpaceMouseCfg:
-        return Se3SpaceMouseCfg(
+    ) -> IsaacTeleopCfg:
+        return se3_spacemouse_teleop_cfg(
+            sim_device=self.sim_device or "cpu",
             pos_sensitivity=self.pos_sensitivity,
             rot_sensitivity=self.rot_sensitivity,
         )
