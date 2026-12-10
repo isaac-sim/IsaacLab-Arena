@@ -32,12 +32,12 @@ oscilloscope, and a white bin. Preview it in Kit:
 .. code-block:: bash
    :caption: Arena runtime (activated uv environment or Arena Docker shell)
 
-   python isaaclab_arena/evaluation/policy_runner.py \
-     --env_spec isaaclab_arena_environments/workbench_cleanup/task_full_cleanup.yaml \
-     --robot_control droid_differential_ik \
-     --policy_type zero_action \
-     --num_steps 1000 \
-     --viz kit
+   python isaaclab_arena/evaluation/experiment_runner.py \
+     --viz kit \
+     runs.workbench_preview.environment.type=isaaclab_arena_environments/workbench_cleanup/task_full_cleanup.yaml \
+     runs.workbench_preview.environment.robot_control=droid_differential_ik \
+     runs.workbench_preview.policy.type=zero_action \
+     runs.workbench_preview.rollout_limit.num_steps=1000
 
 You should see the workbench scene with objects and the DROID robot holding its pose. The preview
 exits after 1,000 steps. This preview does not attempt the task.

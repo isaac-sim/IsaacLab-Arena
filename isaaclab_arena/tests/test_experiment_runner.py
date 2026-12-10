@@ -335,9 +335,10 @@ runs:
 @pytest.mark.with_subprocess
 def test_experiment_runner_records_one_viewport_video_per_rebuild(tmp_path):
     """Record each rebuild's viewport to its own file, from a headless Kit visualizer."""
+    num_steps_per_rebuild = 3
     experiment_config_path = tmp_path / "experiment.yaml"
     experiment_config_path.write_text(
-        """
+        f"""
 runs:
   viewport:
     environment:
@@ -345,7 +346,7 @@ runs:
     policy:
       type: zero_action
     rollout_limit:
-      num_steps: 3
+      num_steps: {num_steps_per_rebuild}
     num_rebuilds: 2
 """,
         encoding="utf-8",
@@ -362,6 +363,7 @@ runs:
     for video_path in video_paths:
         with imageio.get_reader(str(video_path)) as reader:
             frame_means = [np.asarray(frame).mean() for frame in reader]
+        assert len(frame_means) == num_steps_per_rebuild, f"{video_path.name} has {len(frame_means)} frames"
         assert frame_means[-1] > 10, f"{video_path.name} is black"
 
 
@@ -560,7 +562,10 @@ runs:
 
 @pytest.mark.with_subprocess
 def test_experiment_runner_runs_with_different_env_counts(tmp_path):
-    """Run two Runs with different num_envs in one Experiment Runner process."""
+    """Run two Runs with different num_envs in one Experiment Runner process.
+
+    Each Run also adds a different extra object to the GR1 environment.
+    """
     experiment_config_path = tmp_path / "experiment.yaml"
     experiment_config_path.write_text(
         f"""
@@ -569,6 +574,7 @@ runs:
     environment:
       type: gr1_open_microwave
       embodiment: gr1_joint
+      object: cracker_box
     policy:
       type: zero_action
     rollout_limit:
@@ -577,6 +583,7 @@ runs:
     environment:
       type: gr1_open_microwave
       embodiment: gr1_pink
+      object: tomato_soup_can
     environment_builder:
       num_envs: 2
     policy:
@@ -595,6 +602,36 @@ runs:
 
     run_statuses = read_run_statuses(experiment_output_directory)
     assert run_statuses == {"single_env_joint": "completed", "multi_env_pink": "completed"}
+
+
+@pytest.mark.with_subprocess
+def test_experiment_runner_replays_a_recorded_episode(tmp_path):
+    """Replay a recorded GR1 episode for its full length.
+
+    The Run sets no rollout limit, so the replay policy's episode length sets the number of steps.
+    """
+    run_name = "replay_gr1_open_microwave"
+    experiment_config = {
+        "runs": {
+            run_name: {
+                "environment": {"type": "gr1_open_microwave", "embodiment": "gr1_pink"},
+                "policy": {
+                    "type": "replay",
+                    "replay_file_path": f"{TestConstants.test_data_dir}/test_demo_gr1_open_microwave.hdf5",
+                },
+            },
+        }
+    }
+    experiment_config_path = tmp_path / "replay_experiment.yaml"
+    experiment_config_path.write_text(yaml.safe_dump(experiment_config, sort_keys=False), encoding="utf-8")
+    experiment_output_directory = tmp_path / "output"
+
+    run_experiment_runner(
+        str(experiment_config_path),
+        extra_args=["--experiment_output_directory", str(experiment_output_directory)],
+    )
+
+    assert read_run_statuses(experiment_output_directory) == {run_name: "completed"}
 
 
 @pytest.mark.with_subprocess
@@ -649,6 +686,30 @@ def test_experiment_runner_graph_spec_camera_run_and_camera_less_run(tmp_path):
         / "kitchen_pick_and_place_no_cameras"
         / ARENA_SINGLE_RUN_ENVIRONMENT_DEFINITION_FILENAME
     ).exists()
+
+
+@pytest.mark.with_subprocess
+def test_experiment_runner_fails_a_run_with_an_unknown_variation(tmp_path):
+    """Fail a Run that sets a variation its environment lacks, and list the environment's variation paths."""
+    with pytest.raises(subprocess.CalledProcessError) as failed_experiment_runner:
+        run_experiment_runner(
+            None,
+            extra_args=[
+                "runs.unknown_variation.environment.type=pick_and_place_maple_table",
+                "runs.unknown_variation.environment.embodiment=droid_abs_joint_pos",
+                "runs.unknown_variation.policy.type=zero_action",
+                f"runs.unknown_variation.rollout_limit.num_steps={NUM_STEPS}",
+                "runs.unknown_variation.variations.light.nonexistent_variation.enabled=true",
+                "--experiment_output_directory",
+                str(tmp_path / "output"),
+            ],
+            capture_output=True,
+        )
+
+    output = failed_experiment_runner.value.stdout + failed_experiment_runner.value.stderr
+    assert "Run 'unknown_variation' failed with error: Unknown Hydra variation override" in output
+    assert "light.hdr_image" in output
+    assert "droid_abs_joint_pos.camera_extrinsics_wrist_camera" in output
 
 
 def _test_run_variation_lands_in_events_cfg(simulation_app):

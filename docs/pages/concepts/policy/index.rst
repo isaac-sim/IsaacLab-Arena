@@ -3,9 +3,9 @@ Policy
 
 The quickstart guides run the ``zero_action`` policy, which keeps their robot still, and then swap in
 a trained model such as π0.5 or GR00T. That swap works because every policy in Arena sits behind
-the same class, ``PolicyBase``. The policy runner and the Experiment Runner only call that
-class, so they evaluate a recorded episode, a trained network, a model behind a server, a
-foundation-model agent, or a generated program in exactly the same way.
+the same class, ``PolicyBase``. The Experiment Runner only calls that class, so it evaluates a
+recorded episode, a trained network, a model behind a server, a foundation-model agent, or a
+generated program in exactly the same way.
 
 .. code-block:: python
 
@@ -94,9 +94,11 @@ path. The class path also imports the module that registers the policy. The rema
      type: my_package.my_policy.MyPolicy
      device: cuda:0
 
-``policy_runner.py`` turns each configuration field into a command-line flag. Fields named
-``device`` or ``num_envs`` use its shared ``--device`` and ``--num_envs`` flags instead, so their
-defaults must match the defaults of those flags.
+A command-line override sets one field in one Run, for example
+``runs.<name>.policy.device=cuda:1`` for a policy config with a ``device`` field, such as
+``MyPolicyCfg``. A field that the Run does not set keeps its default from
+``MyPolicyCfg``; the runner's ``--device`` flag does not change it. A field named ``num_envs`` is
+the exception: the runner always sets it to the Run's ``environment_builder.num_envs``.
 
 
 Next steps
