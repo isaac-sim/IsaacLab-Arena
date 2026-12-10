@@ -330,7 +330,9 @@ the output JSONL path must be unused:
        cfg.settle.validators["support_containment"] = {
            "minimum_resting_heights_m": {"office_table_background": 0.5306},
        }
-       summary = record_settled_placement_layouts(cfg, device=args.device, arena_env=arena_env)
+       summary = record_settled_placement_layouts(
+           cfg, device=args.device, arena_env=arena_env, visualizer=args.visualizer
+       )
        print(summary.output, summary.accepted, summary.attempted, summary.rejections)
        assert summary.accepted == cfg.min_layouts, "Recording target not reached"
 
