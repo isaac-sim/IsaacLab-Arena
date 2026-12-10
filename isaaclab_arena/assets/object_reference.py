@@ -27,6 +27,7 @@ from isaaclab_arena.utils.usd.articulation import (
     adjust_prismatic_joint_positions_for_spawn_scale,
     articulation_joint_prims,
     compute_posed_prim_world_deltas,
+    find_owning_rigid_body_prim,
     resolve_joint_pos_patterns,
 )
 from isaaclab_arena.utils.usd.helpers import (
@@ -39,13 +40,16 @@ from isaaclab_arena.utils.usd.pose import get_prim_pose_in_default_prim_frame
 
 @configclass
 class ArticulationBodyReferenceCfg(AssetBaseCfg):
-    """Configure a scene extra whose live pose is the link pose of an articulation body."""
+    """Configure a scene extra attached to an articulation body."""
 
     articulation_name: str = MISSING
     """Scene key of the articulation that owns the body."""
 
     body_name: str = MISSING
     """Name of the body within the articulation."""
+
+    T_B_F: Pose | None = None
+    """Pose of referenced frame F in body frame B; None refers directly to the body frame."""
 
 
 class ObjectReference(RootedObjectBase):
@@ -60,8 +64,10 @@ class ObjectReference(RootedObjectBase):
             )
         self.parent_asset = parent_asset
         self._parent_scale = parent_asset.scale
+        self._referenced_body_name: str | None = None
+        self._T_B_O: Pose | None = None
         # Resolve the path, link motion and pose together to avoid opening the parent USD stage multiple times.
-        # The link motion is None unless the reference is a BASE reference to a body of an articulated parent.
+        # The link motion is None unless a BASE reference belongs to a body of an articulated parent.
         (
             self._prim_path_in_parent_usd,
             self._initial_link_world_delta,
@@ -230,11 +236,13 @@ class ObjectReference(RootedObjectBase):
         init_state = AssetBaseCfg.InitialStateCfg(pos=initial_pose.position_xyz, rot=initial_pose.rotation_xyzw)
         if self._initial_link_world_delta is None:
             return AssetBaseCfg(prim_path=self.prim_path, init_state=init_state)
+        assert self._referenced_body_name is not None
         return ArticulationBodyReferenceCfg(
             prim_path=self.prim_path,
             init_state=init_state,
             articulation_name=self.parent_asset.name,
-            body_name=Sdf.Path(self._prim_path_in_parent_usd).name,
+            body_name=self._referenced_body_name,
+            T_B_F=self._T_B_O,
         )
 
     def _get_referenced_prim_path_and_pose_relative_to_parent(
@@ -255,30 +263,57 @@ class ObjectReference(RootedObjectBase):
         if not prim:
             raise ValueError(f"No prim found with path {prim_path_in_usd} in {parent_asset.usd_path}")
         initial_link_world_delta = self._get_initial_link_world_delta(parent_asset, parent_stage, prim)
-        T_D_O = get_prim_pose_in_default_prim_frame(prim, parent_stage, initial_link_world_delta)
-        T_D_O = Pose(
-            position_xyz=tuple(
-                position * scale for position, scale in zip(T_D_O.position_xyz, self._parent_scale, strict=True)
-            ),
-            rotation_xyzw=T_D_O.rotation_xyzw,
-        )
+        T_D_O = self._get_prim_pose_in_scaled_default_prim_frame(prim, parent_stage, initial_link_world_delta)
+        if initial_link_world_delta is not None:
+            self._referenced_body_name, self._T_B_O = self._get_owning_body_name_and_pose_in_body(prim, parent_stage)
         if isinstance(parent_asset, ObjectReference):
             parent_prim_path = self.isaaclab_prim_path_to_original_prim_path(
                 parent_asset.prim_path, parent_asset, parent_stage
             )
             parent_prim = parent_stage.GetPrimAtPath(parent_prim_path)
-            T_D_P = get_prim_pose_in_default_prim_frame(parent_prim, parent_stage)
-            T_D_P = Pose(
-                position_xyz=tuple(
-                    position * scale for position, scale in zip(T_D_P.position_xyz, self._parent_scale, strict=True)
-                ),
-                rotation_xyzw=T_D_P.rotation_xyzw,
-            )
+            T_D_P = self._get_prim_pose_in_scaled_default_prim_frame(parent_prim, parent_stage)
             T_D_O = T_D_O.relative_to(T_D_P)
         return (
             prim_path_in_usd,
             initial_link_world_delta,
             T_D_O,
+        )
+
+    def _get_owning_body_name_and_pose_in_body(
+        self, prim: Usd.Prim, parent_stage: Usd.Stage
+    ) -> tuple[str, Pose | None]:
+        """Return the name of the rigid body that owns prim, and prim's pose in that body's frame.
+
+        Args:
+            prim: The referenced prim, at or below a rigid body.
+            parent_stage: The parent asset's opened USD stage.
+
+        Returns:
+            The body's name in the spawned articulation, and T_B_O, which is None when prim is the body itself.
+        """
+        body_prim = find_owning_rigid_body_prim(prim)
+        if body_prim == parent_stage.GetDefaultPrim():
+            # Isaac Lab spawns the default prim at the root asset's prim path, so a root body there takes that name.
+            body_name = self.root_asset.get_prim_path().rsplit("/", 1)[-1]
+        else:
+            body_name = body_prim.GetName()
+        T_B_O = None
+        if prim != body_prim:
+            T_D_O = self._get_prim_pose_in_scaled_default_prim_frame(prim, parent_stage)
+            T_D_B = self._get_prim_pose_in_scaled_default_prim_frame(body_prim, parent_stage)
+            T_B_O = T_D_O.relative_to(T_D_B)
+        return body_name, T_B_O
+
+    def _get_prim_pose_in_scaled_default_prim_frame(
+        self, prim: Usd.Prim, parent_stage: Usd.Stage, prim_world_delta: np.ndarray | None = None
+    ) -> Pose:
+        """Return prim's pose in the parent's default prim frame, with its position scaled by the parent's scale."""
+        T_D_X = get_prim_pose_in_default_prim_frame(prim, parent_stage, prim_world_delta)
+        return Pose(
+            position_xyz=tuple(
+                position * scale for position, scale in zip(T_D_X.position_xyz, self._parent_scale, strict=True)
+            ),
+            rotation_xyzw=T_D_X.rotation_xyzw,
         )
 
     def _get_initial_link_world_delta(
@@ -292,15 +327,14 @@ class ObjectReference(RootedObjectBase):
             prim: The referenced prim.
 
         Returns:
-            Row-vector 4x4 delta, as returned by compute_posed_prim_world_deltas, for a BASE reference to a rigid
+            Row-vector 4x4 delta, as returned by compute_posed_prim_world_deltas, for a BASE reference within a rigid
             body of an articulated parent. The identity when no revolute or prismatic joint drives the body, or when
             every joint is at zero. None for every other reference.
         """
-        if not (
-            self.object_type == ObjectType.BASE
-            and parent_asset.object_type == ObjectType.ARTICULATION
-            and prim.HasAPI(UsdPhysics.RigidBodyAPI)
-        ):
+        if not (self.object_type == ObjectType.BASE and parent_asset.object_type == ObjectType.ARTICULATION):
+            return None
+        body_prim = find_owning_rigid_body_prim(prim)
+        if not body_prim:
             return None
         articulation_prim = parent_stage.GetDefaultPrim()
         if isinstance(parent_asset, ObjectReference):
@@ -316,7 +350,7 @@ class ObjectReference(RootedObjectBase):
             if not joint_prim.IsA(UsdPhysics.RevoluteJoint) and not joint_prim.IsA(UsdPhysics.PrismaticJoint):
                 continue
             for child_path in UsdPhysics.Joint(joint_prim).GetBody1Rel().GetTargets():
-                if _find_owning_rigid_body_prim(parent_stage.GetPrimAtPath(child_path)) == prim:
+                if find_owning_rigid_body_prim(parent_stage.GetPrimAtPath(child_path)) == body_prim:
                     parent_joint_child_paths.append(child_path.pathString)
         assert len(parent_joint_child_paths) <= 1, f"Body {prim.GetPath()} is the child of several movable joints."
         if not parent_joint_child_paths:
@@ -332,11 +366,11 @@ class ObjectReference(RootedObjectBase):
         body_world_deltas = compute_posed_prim_world_deltas(
             parent_stage, articulation_prim.GetPath().pathString, usd_joint_pos
         )
-        link_world_delta = body_world_deltas[parent_joint_child_paths[0]]
-        # Posing treats joint targets as unscaled frames, so a target scaled relative to its body moves non-rigidly.
+        link_world_delta = body_world_deltas[body_prim.GetPath().pathString]
+        # Collider scale belongs to the geometry; the owning body's pose delta must stay rigid.
         assert np.allclose(
             link_world_delta[:3, :3] @ link_world_delta[:3, :3].T, np.eye(3), atol=1e-5
-        ), f"Cannot pose body {prim.GetPath()}: a joint targets a prim scaled relative to its body."
+        ), f"Cannot pose body {prim.GetPath()}: joint motion produced a non-rigid body transform."
         return link_world_delta
 
     @staticmethod
@@ -424,13 +458,6 @@ class TurnableObjectReference(ArticulationObjectReference, Turnable):
             num_levels=num_levels,
             **kwargs,
         )
-
-
-def _find_owning_rigid_body_prim(prim: Usd.Prim) -> Usd.Prim:
-    """Return the nearest rigid body at or above prim, or an invalid prim when there is none."""
-    while prim and not prim.HasAPI(UsdPhysics.RigidBodyAPI):
-        prim = prim.GetParent()
-    return prim
 
 
 def _get_prim_path_in_referenced_usd(stage: Usd.Stage, prim_path: str) -> str:

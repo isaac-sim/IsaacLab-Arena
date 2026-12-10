@@ -152,6 +152,7 @@ def _write_scaled_drawer_articulation(
     default_prim_name: str = "Asset",
     cabinet_yaw_degrees: float = 0.0,
     sibling_cabinet: bool = False,
+    world_fixed_base: bool = False,
 ) -> None:
     """Write a cabinet scaled by 2 whose drawer body is driven by one prismatic or revolute joint.
 
@@ -168,6 +169,7 @@ def _write_scaled_drawer_articulation(
         default_prim_name: Name of the stage's default prim.
         cabinet_yaw_degrees: Rotation of the cabinet about the default prim's Z axis.
         sibling_cabinet: Add another articulation whose joint has the same name.
+        world_fixed_base: Attach the base body to the world with a fixed joint.
     """
     from pxr import Gf, Usd, UsdGeom, UsdPhysics
 
@@ -184,6 +186,10 @@ def _write_scaled_drawer_articulation(
 
     base = UsdGeom.Xform.Define(stage, cabinet_path + "/Base").GetPrim()
     UsdPhysics.RigidBodyAPI.Apply(base)
+    if world_fixed_base:
+        UsdPhysics.FixedJoint.Define(stage, cabinet_path + "/world_joint").CreateBody1Rel().SetTargets(
+            [cabinet_path + "/Base"]
+        )
     drawer = UsdGeom.Xform.Define(stage, cabinet_path + "/Drawer")
     drawer.AddTranslateOp().Set(Gf.Vec3d(0.1, 0.0, 0.0))
     if drawer_physics_in_variant:
@@ -264,6 +270,174 @@ def _drawer_reference(
         prim_path=f"{{ENV_REGEX_NS}}/cabinet/Cabinet/{body_name}",
         parent_asset=cabinet,
         object_type=ObjectType.BASE,
+    )
+
+
+def _test_articulation_descendant_reference(simulation_app, tmp_path, joint_type, spawn_scale, expected_t, bounds):
+    from types import SimpleNamespace
+
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+    from isaaclab_arena.assets.object import Object
+    from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg, ObjectReference
+    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena.environments.arena_world import ArenaWorld
+
+    usd_path = tmp_path / "support.usda"
+    _write_scaled_drawer_articulation(usd_path, joint_type)
+    stage = Usd.Stage.Open(str(usd_path))
+    support = UsdGeom.Mesh.Define(stage, "/Asset/Cabinet/Drawer/Support")
+    support.CreatePointsAttr([
+        (-0.1, -0.05, -0.025),
+        (0.1, -0.05, -0.025),
+        (0.1, 0.05, -0.025),
+        (-0.1, 0.05, -0.025),
+        (-0.1, -0.05, 0.025),
+        (0.1, -0.05, 0.025),
+        (0.1, 0.05, 0.025),
+        (-0.1, 0.05, 0.025),
+    ])
+    support.CreateFaceVertexCountsAttr([4] * 6)
+    support.CreateFaceVertexIndicesAttr([0, 3, 2, 1, 4, 5, 6, 7, 0, 1, 5, 4, 1, 2, 6, 5, 2, 3, 7, 6, 3, 0, 4, 7])
+    support.AddTranslateOp().Set(Gf.Vec3d(0.2, 0.05, 0.1))
+    support.AddRotateZOp().Set(90)
+    support.CreateExtentAttr([Gf.Vec3f(-0.1, -0.05, -0.025), Gf.Vec3f(0.1, 0.05, 0.025)])
+    UsdPhysics.CollisionAPI.Apply(support.GetPrim())
+    stage.GetRootLayer().Save()
+    cabinet = Object(
+        name="cabinet",
+        usd_path=str(usd_path),
+        object_type=ObjectType.ARTICULATION,
+        scale=(spawn_scale, spawn_scale, spawn_scale),
+    )
+    cabinet.object_cfg.init_state.joint_pos = {"drawer_joint": 0.3 if joint_type == "prismatic" else np.pi / 2}
+    reference = ObjectReference(
+        name="support",
+        prim_path="{ENV_REGEX_NS}/cabinet/Cabinet/Drawer/Support",
+        parent_asset=cabinet,
+        object_type=ObjectType.BASE,
+    )
+    cfg = reference.object_cfg
+    assert isinstance(cfg, ArticulationBodyReferenceCfg)
+    assert cfg.body_name == "Drawer"
+    assert cfg.T_B_F.position_xyz == pytest.approx(np.array([0.4, 0.1, 0.2]) * spawn_scale)
+    assert cfg.T_B_F.rotation_xyzw == pytest.approx((0, 0, 2**-0.5, 2**-0.5))
+    assert reference.get_initial_pose().position_xyz == pytest.approx(expected_t)
+    bounds_W = reference.get_world_bounding_box()
+    torch.testing.assert_close(bounds_W.min_point, torch.tensor([bounds[0]]), atol=1e-6, rtol=0)
+    torch.testing.assert_close(bounds_W.max_point, torch.tensor([bounds[1]]), atol=1e-6, rtol=0)
+
+    T_W_B = torch.tensor([[1, 2, 3, 0, 0, 0, 1], [5, 6, 7, 0, 0, 2**-0.5, 2**-0.5]])
+    data = SimpleNamespace(body_names=["Drawer"], body_link_pose_w=SimpleNamespace(torch=T_W_B[:, None, :]))
+    scene = SimpleNamespace(
+        num_envs=2,
+        rigid_objects={},
+        articulations={"cabinet": SimpleNamespace(data=data)},
+        extras={"support": object()},
+        cfg=SimpleNamespace(support=cfg),
+    )
+    world = ArenaWorld(scene)
+    expected_t_W = T_W_B[:, :3] + spawn_scale * torch.tensor([[0.4, 0.1, 0.2], [-0.1, 0.4, 0.2]])
+    T_W_F = world.get_pose_w("support")
+    torch.testing.assert_close(T_W_F[:, :3], expected_t_W)
+    expected_q_W_F = torch.tensor([[0, 0, 2**-0.5, 2**-0.5], [0, 0, 1, 0]])
+    torch.testing.assert_close(torch.abs((T_W_F[:, 3:] * expected_q_W_F).sum(-1)), torch.ones(2))
+    data.body_link_pose_w.torch[:, :, 2] += 0.5
+    expected_t_W[:, 2] += 0.5
+    torch.testing.assert_close(world.get_pose_w("support")[:, :3], expected_t_W)
+    return True
+
+
+@pytest.mark.parametrize(
+    "joint_type,spawn_scale,expected_t,bounds",
+    [
+        ("prismatic", 1.0, (0.9, 0.1, 0.2), ((0.8, -0.1, 0.15), (1.0, 0.3, 0.25))),
+        ("prismatic", 0.5, (0.6, 0.05, 0.1), ((0.55, -0.05, 0.075), (0.65, 0.15, 0.125))),
+        ("revolute", 1.0, (0.1, 0.4, 0.2), ((-0.1, 0.3, 0.15), (0.3, 0.5, 0.25))),
+    ],
+)
+def test_articulation_descendant_reference(tmp_path, joint_type, spawn_scale, expected_t, bounds):
+    """A support inside a moving body keeps its scaled offset at reset and during live motion."""
+    assert run_function_with_persistent_simulation_app(
+        _test_articulation_descendant_reference,
+        headless=HEADLESS,
+        tmp_path=tmp_path,
+        joint_type=joint_type,
+        spawn_scale=spawn_scale,
+        expected_t=expected_t,
+        bounds=bounds,
+    )
+
+
+def _test_object_placed_on_floor_of_open_drawer(simulation_app, tmp_path, collider_scale, world_fixed_base):
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+    from isaaclab_arena.assets.object import Object
+    from isaaclab_arena.assets.object_reference import ObjectReference
+    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena.relations.object_placer import ObjectPlacer
+    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena.relations.relations import IsAnchor, On
+    from isaaclab_arena.tests.dummy_object import DummyObject
+
+    # The cabinet is scaled by 2, and its drawer joint targets a collider below the drawer body.
+    usd_path = tmp_path / "cabinet.usda"
+    _write_scaled_drawer_articulation(
+        usd_path, "prismatic", collider_scale=collider_scale, world_fixed_base=world_fixed_base
+    )
+    stage = Usd.Stage.Open(str(usd_path))
+    # The floor sits below the drawer body, which owns its pose. In the default prim frame it spans
+    # x in [0.3, 0.5] with its top at z = -0.07 while the drawer is closed.
+    floor = UsdGeom.Cube.Define(stage, "/Asset/Cabinet/Drawer/Floor")
+    floor.CreateSizeAttr(1.0)
+    floor.CreateExtentAttr([Gf.Vec3f(-0.5), Gf.Vec3f(0.5)])
+    floor.AddTranslateOp().Set(Gf.Vec3d(0.1, 0.0, -0.04))
+    floor.AddScaleOp().Set(Gf.Vec3f(0.1, 0.1, 0.01))
+    UsdPhysics.CollisionAPI.Apply(floor.GetPrim())
+    stage.GetRootLayer().Save()
+
+    drawer_travel = 0.3
+    cabinet = Object(name="cabinet", usd_path=str(usd_path), object_type=ObjectType.ARTICULATION)
+    cabinet.object_cfg.init_state.joint_pos = {"drawer_joint": drawer_travel}
+    drawer_floor = ObjectReference(
+        name="drawer_floor",
+        prim_path="{ENV_REGEX_NS}/cabinet/Cabinet/Drawer/Floor",
+        parent_asset=cabinet,
+        object_type=ObjectType.BASE,
+    )
+    drawer_floor.add_relation(IsAnchor())
+    box = DummyObject(
+        name="box", bounding_box=AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(0.05, 0.05, 0.05))
+    )
+    box.add_relation(On(drawer_floor))
+
+    solver_params = RelationSolverParams(verbose=False, save_position_history=False)
+    params = ObjectPlacerParams(placement_seed=0, solver_params=solver_params)
+    result = ObjectPlacer(params=params).place([drawer_floor, box], num_envs=1)[0]
+    assert result.success
+
+    # The opened floor spans x in [0.6, 0.8]; it does not overlap the closed floor's x in [0.3, 0.5].
+    bounds_W = box.get_bounding_box().translated(result.positions[box])
+    assert bounds_W.min_point[0, 0] >= 0.6 - 1e-4 and bounds_W.max_point[0, 0] <= 0.8 + 1e-4
+    assert bounds_W.min_point[0, 1] >= -0.1 - 1e-4 and bounds_W.max_point[0, 1] <= 0.1 + 1e-4
+    assert bounds_W.min_point[0, 2] == pytest.approx(-0.07 + solver_params.clearance_m, abs=0.01)
+    return True
+
+
+@pytest.mark.parametrize(
+    "collider_scale,world_fixed_base",
+    [(0.5, False), (1.0, True)],
+    ids=["scaled_joint_target", "world_fixed_base"],
+)
+def test_object_placed_on_floor_of_open_drawer(tmp_path, collider_scale, world_fixed_base):
+    """An object placed On a floor inside an open drawer lands on the opened floor, not where it is when closed."""
+    assert run_function_with_persistent_simulation_app(
+        _test_object_placed_on_floor_of_open_drawer,
+        headless=HEADLESS,
+        tmp_path=tmp_path,
+        collider_scale=collider_scale,
+        world_fixed_base=world_fixed_base,
     )
 
 
@@ -479,27 +653,27 @@ def test_articulation_link_reference_follows_initial_revolute_joint_angle(tmp_pa
     )
 
 
-def _test_articulation_link_reference_keeps_its_authored_pose_with_every_joint_at_zero(
-    simulation_app, tmp_path: pathlib.Path
-) -> bool:
+def _test_articulation_link_reference_with_scaled_joint_target(simulation_app, tmp_path: pathlib.Path) -> bool:
     from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg
 
-    # The drawer joint targets a collider scaled relative to the drawer, which posing cannot move rigidly.
+    # A scaled collider target must preserve the body's rest pose and its joint travel.
     (tmp_path / "closed").mkdir()
     (tmp_path / "open").mkdir()
     closed_drawer = _drawer_reference(tmp_path / "closed", "prismatic", 0.0, collider_scale=0.5)
 
     assert isinstance(closed_drawer.object_cfg, ArticulationBodyReferenceCfg)
     assert closed_drawer.get_initial_pose().position_xyz == pytest.approx((0.2, 0.0, 0.0))
-    with pytest.raises(AssertionError, match="scaled relative to its body"):
-        _drawer_reference(tmp_path / "open", "prismatic", 0.3, collider_scale=0.5)
+    open_drawer = _drawer_reference(tmp_path / "open", "prismatic", 0.3, collider_scale=0.5)
+    assert isinstance(open_drawer.object_cfg, ArticulationBodyReferenceCfg)
+    assert open_drawer.get_initial_pose().position_xyz == pytest.approx((0.5, 0.0, 0.0))
+    assert open_drawer.get_initial_pose().rotation_xyzw == pytest.approx((0.0, 0.0, 0.0, 1.0))
     return True
 
 
-def test_articulation_link_reference_keeps_its_authored_pose_with_every_joint_at_zero(tmp_path: pathlib.Path):
-    """With every joint at zero a link reference keeps its authored pose, even where posing a joint would fail."""
+def test_articulation_link_reference_with_scaled_joint_target(tmp_path: pathlib.Path):
+    """A scaled joint target preserves the authored rest pose and applies the requested travel."""
     assert run_function_with_persistent_simulation_app(
-        _test_articulation_link_reference_keeps_its_authored_pose_with_every_joint_at_zero,
+        _test_articulation_link_reference_with_scaled_joint_target,
         headless=HEADLESS,
         tmp_path=tmp_path,
     )
@@ -674,6 +848,74 @@ def test_prismatic_link_placement_and_posed_bounds_match_simulation_at_spawn_sca
     """A scaled drawer's reference and posed bounds open by the distance PhysX opens the drawer."""
     assert run_function_with_persistent_simulation_app(
         _test_prismatic_link_placement_and_posed_bounds_match_simulation_at_spawn_scale,
+        headless=HEADLESS,
+        tmp_path=tmp_path,
+    )
+
+
+def _test_reference_inside_root_body_at_default_prim_reads_live_pose(simulation_app, tmp_path: pathlib.Path) -> bool:
+    from isaaclab.utils.math import quat_apply
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+    from isaaclab_arena.assets.object import Object
+    from isaaclab_arena.assets.object_reference import ObjectReference
+    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
+    from isaaclab_arena.scene.scene import Scene
+
+    # The default prim is the articulation's root body, with a shelf collider below it and one drawer.
+    usd_path = tmp_path / "root_body_cabinet.usda"
+    stage = Usd.Stage.CreateNew(str(usd_path))
+    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+    root = UsdGeom.Xform.Define(stage, "/Asset").GetPrim()
+    stage.SetDefaultPrim(root)
+    UsdPhysics.ArticulationRootAPI.Apply(root)
+    UsdPhysics.RigidBodyAPI.Apply(root)
+    shelf = UsdGeom.Cube.Define(stage, "/Asset/Shelf")
+    shelf.CreateSizeAttr(0.1)
+    shelf.AddTranslateOp().Set(Gf.Vec3d(0.3, 0.0, 0.1))
+    UsdPhysics.CollisionAPI.Apply(shelf.GetPrim())
+    drawer = UsdGeom.Xform.Define(stage, "/Asset/Drawer").GetPrim()
+    UsdPhysics.RigidBodyAPI.Apply(drawer)
+    drawer_collider = UsdGeom.Cube.Define(stage, "/Asset/Drawer/Collider")
+    drawer_collider.CreateSizeAttr(0.1)
+    UsdPhysics.CollisionAPI.Apply(drawer_collider.GetPrim())
+    joint = UsdPhysics.PrismaticJoint.Define(stage, "/Asset/drawer_joint")
+    joint.CreateBody0Rel().SetTargets(["/Asset"])
+    joint.CreateBody1Rel().SetTargets(["/Asset/Drawer"])
+    joint.CreateAxisAttr("X")
+    stage.GetRootLayer().Save()
+
+    cabinet = Object(name="cabinet", usd_path=str(usd_path), object_type=ObjectType.ARTICULATION)
+    shelf_reference = ObjectReference(
+        name="shelf", prim_path="{ENV_REGEX_NS}/cabinet/Shelf", parent_asset=cabinet, object_type=ObjectType.BASE
+    )
+    assert shelf_reference.object_cfg.body_name == "cabinet"
+
+    args_cli = get_isaaclab_arena_cli_parser().parse_args(["--num_envs", "2"])
+    isaaclab_arena_environment = IsaacLabArenaEnvironment(
+        name="root_body_cabinet", scene=Scene(assets=[cabinet, shelf_reference])
+    )
+    env = ArenaEnvBuilder(isaaclab_arena_environment, arena_env_builder_cfg_from_argparse(args_cli)).make_registered()
+    try:
+        env.reset()
+        world = env.unwrapped.arena_world
+        T_W_B = world.get_body_pose_w(cabinet.name, "cabinet")
+        T_W_S = world.get_pose_w(shelf_reference.name)
+        t_B_S = torch.tensor([[0.3, 0.0, 0.1]], device=T_W_B.device).expand(2, -1)
+        torch.testing.assert_close(T_W_S[:, :3], T_W_B[:, :3] + quat_apply(T_W_B[:, 3:], t_B_S), atol=1e-5, rtol=0)
+        torch.testing.assert_close(T_W_S[:, 3:], T_W_B[:, 3:])
+    finally:
+        env.close()
+    return True
+
+
+def test_reference_inside_root_body_at_default_prim_reads_live_pose(tmp_path: pathlib.Path):
+    """A reference to a collider in a root body at the default prim follows that body, named after the asset."""
+    assert run_function_with_persistent_simulation_app(
+        _test_reference_inside_root_body_at_default_prim_reads_live_pose,
         headless=HEADLESS,
         tmp_path=tmp_path,
     )
