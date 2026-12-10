@@ -155,10 +155,15 @@ override-dependencies = [
     # Match Isaac Lab in submodules/IsaacLab: Newton from git and MuJoCo 4.1.
     "mujoco~=4.1.0",
     "mujoco-warp~=4.1.0",
-    "newton[sim] @ git+https://github.com/newton-physics/newton.git@cdd7d297e9b185840c03b94002f4e235b8adf5f4",
-    "newton-usd-schemas>=0.8.0",
+    "newton[sim] @ git+https://github.com/newton-physics/newton.git@ff283c1ce2279bbcb2a021974d0fe3867e014c97",
+    "newton-usd-schemas>=0.9.0",
     # As in Isaac Lab: Isaac Sim 6.2 pins scipy 1.17.0, whose bundled OpenBLAS crashes when threads fork concurrently.
     "scipy>=1.18.0",
+    # As in Isaac Lab: isaacsim-kernel 6.2 caps Pillow at <13 and pins aiohttp 3.14.3, both below their security
+    # releases. aiohttp 3.14.5 requires yarl>=1.25.1; isaacsim-kernel 6.2 pins yarl 1.18.3.
+    "pillow>=13.0.0",
+    "aiohttp>=3.14.5",
+    "yarl>=1.25.1",
     # Isaac Lab's standalone importer requires these converters; Isaac Sim 6.2 pins older releases.
     "urdf-usd-converter==0.3.4",
     "mujoco-usd-converter==0.11.0",
