@@ -24,8 +24,9 @@ class ArenaMDP2EnvBuilder(ArenaEnvBuilder):
 
     The scene comes from the scene, embodiment, and task as for a manager-based config. The MDP is assembled here: the
     embodiment's MDP2 actions, observations, and events form one part of the task, the task's partial MDP2 task config,
-    ``get_mdp2_task_cfg()``, another, and ``mdp2.compose`` merges the parts entry by entry. Relation
-    placement becomes a reset event that draws solved layouts from a pool on the GPU.
+    ``get_mdp2_task_cfg()``, another, and ``mdp2.compose`` merges the parts entry by entry. Only the task returns a
+    task config: relation placement returns a reset event, which draws solved layouts from a pool on the GPU, and
+    becomes a part here.
     """
 
     def build_mdp2_env_cfg(self, layout_pool_size: int = 256) -> MDP2RLEnvCfg:
@@ -45,7 +46,7 @@ class ArenaMDP2EnvBuilder(ArenaEnvBuilder):
         from isaaclab_experimental.envs import MDP2RLEnvCfg, ResetStep
 
         from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import ArenaPhysicsCfg
-        from isaaclab_arena.mdp2.placement import make_layout_task_cfg
+        from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, make_layout_event
         from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import (
             render_newton_warp_cameras_with_arena_lighting,
         )
@@ -79,7 +80,8 @@ class ArenaMDP2EnvBuilder(ArenaEnvBuilder):
         parts = [part for part in (embodiment_part, task.get_mdp2_task_cfg()) if part is not None]
         if placement_sampler is not None:
             # Last, so that it places the assets after the reset events that set their defaults.
-            parts.append(make_layout_task_cfg(placement_sampler, layout_pool_size))
+            layout_event = make_layout_event(placement_sampler, layout_pool_size)
+            parts.append(mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: layout_event}))
 
         env_cfg = MDP2RLEnvCfg(
             sim=sim_utils.SimulationCfg(dt=1 / 120, render_interval=8, physics=ArenaPhysicsCfg().newton),
