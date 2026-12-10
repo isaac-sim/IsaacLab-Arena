@@ -49,7 +49,7 @@ Initialize the source submodules and sync the environment:
 
 ```bash
 git submodule update --init --recursive
-uv sync --extra dev
+uv sync --locked --extra dev
 ```
 
 Use `.venv/bin/python` for non-interactive commands.
