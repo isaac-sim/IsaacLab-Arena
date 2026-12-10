@@ -35,6 +35,9 @@ from isaaclab_arena.tasks.task_transition import Relocate, TaskTransition
 from isaaclab_arena.tasks.terminations import check_success
 from isaaclab_arena.terms.episode_recorders import ObjectPeakSpeed
 
+INSERT_GEAR_CRITERION = "insert_gear"
+"""Name of the completion criterion of gear insertion, and of its milestone in the MDP2 task."""
+
 
 @dataclass(frozen=True)
 class GearInsertionCriteria:
@@ -131,6 +134,64 @@ class GearInsertionTask(TaskBase):
             )
         }
 
+    def get_mdp2_task_cfg(self):
+        """Return the partial MDP2 task config of gear insertion: the ``insert_gear`` milestone, done once the gear
+        sits on its peg for consecutive steps, which ends the episode as a success, the dropped-gear failure, the time
+        limit, and the gear's peak speed. Episode records hold the step at which ``insert_gear`` was done and the peak
+        speed, as manager-based episode results hold the completion criterion and ``object_peak_speed``.
+
+        Returns:
+            The partial task config.
+        """
+        from isaaclab_experimental import mdp2
+        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
+
+        from isaaclab_arena.mdp2 import task_terms
+
+        criteria = self.success_criteria
+        assert criteria.gear_insertion_offset_xyz == (0.0, 0.0, 0.0), "The MDP2 task seats the gear origin"
+        T_B_T = self.insertion_target.initial_pose_relative_to_parent
+        assert T_B_T.rotation_xyzw == (0.0, 0.0, 0.0, 1.0), "The MDP2 task needs a target aligned with its base"
+        gear = mdp2.Entity(self.held_asset.name)
+        base = mdp2.Entity(self.fixed_asset.name)
+        measurements_and_endings = mdp2.TaskCfg(
+            quantities={
+                "gear_seated": mdp2.Quantity(
+                    task_terms.seated_at_target,
+                    inputs={
+                        "subject_pose_w": gear.root_link_pose_w,
+                        "subject_vel_w": gear.root_com_vel_w,
+                        "receiver_pose_w": base.root_link_pose_w,
+                    },
+                    params={
+                        "target_offset": tuple(T_B_T.position_xyz),
+                        "max_lateral": criteria.xy_threshold,
+                        "max_depth_below": criteria.max_depth_below_target_m,
+                        "max_height_above": criteria.max_height_above_target_m,
+                        "max_tilt_rad": math.radians(criteria.upright_axis_threshold_deg),
+                        "max_linear_speed": criteria.linear_velocity_threshold,
+                        "max_angular_speed": criteria.angular_velocity_threshold,
+                    },
+                ),
+                "object_peak_speed": mdp2.Quantity(
+                    task_terms.peak_speed, inputs={"root_com_vel_w": gear.root_com_vel_w}, record=True
+                ),
+            },
+            terminations={
+                "time_out": mdp2.TimeLimit(episode_length_s=self.episode_length_s),
+                "success": mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done}),
+                "gear_dropped": mdp2.Termination(
+                    mdp2_mdp.root_height_below_minimum,
+                    inputs={"root_link_pose_w": gear.root_link_pose_w},
+                    params={"minimum_height": self.background_scene.object_min_z},
+                ),
+            },
+        )
+        # The completion criterion as a named milestone, held for consecutive steps as TrueForConsecutiveStepsCfg
+        # counts them, so that progress/insert_gear records the step at which it was done.
+        insert_gear = mdp2.Milestone(mdp2.quantities.gear_seated, hold=criteria.consecutive_success_steps)
+        return mdp2.compose(measurements_and_endings, **{INSERT_GEAR_CRITERION: insert_gear})
+
     def get_viewer_cfg(self) -> ViewerCfg:
         return ViewerCfg(eye=(0.81, 0.46, 0.76), lookat=(0.48, 0.03, 0.105))
 
@@ -187,7 +248,7 @@ class GearInsertionTask(TaskBase):
             timeout_s=self.episode_length_s,
             success=[
                 CompletionCriteria(
-                    name="insert_gear",
+                    name=INSERT_GEAR_CRITERION,
                     predicate_sequence=[
                         TrueForConsecutiveStepsCfg(
                             predicate=success,

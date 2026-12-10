@@ -243,6 +243,106 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
     def get_command_body_name(self) -> str:
         return self.action_config.arm_action.body_name
 
+    def _get_mdp2_gripper_positions(self) -> tuple[float, float]:
+        """Return the finger joint positions of the open and the closed gripper."""
+        gripper_action = self.action_config.gripper_action
+        return gripper_action.open_command_expr["finger_joint"], gripper_action.close_command_expr["finger_joint"]
+
+    def get_mdp2_actions(self):
+        """Return DROID's MDP2 actions: absolute arm joint position targets and a binary gripper command."""
+        from isaaclab_experimental import mdp2
+        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
+
+        assert isinstance(
+            self.action_config, DroidAbsoluteJointPositionActionsCfg
+        ), f"MDP2 has no action term for the actions of '{self.name}'; use the droid_abs_joint_pos embodiment"
+        robot = mdp2.Entity("robot")
+        open_position, close_position = self._get_mdp2_gripper_positions()
+        return {
+            "arm_action": mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints("panda_joint.*")),
+            "gripper_action": mdp2.Action(
+                mdp2_mdp.binary_joint_position,
+                inputs={"joint_ids": robot.joints("finger_joint")},
+                outputs={"joint_pos_target": robot.joint_pos_target},
+                params={
+                    "open_position": open_position,
+                    "close_position": close_position,
+                    # As BinaryJointPositionZeroToOneAction: close above 0.5.
+                    "threshold": 0.5,
+                    "close_above": True,
+                },
+            ),
+        }
+
+    def get_mdp2_observations(self):
+        """Return DROID's MDP2 observation groups: its policy observations and, with cameras, their images."""
+        from isaaclab_experimental import mdp2
+        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
+
+        from isaaclab_arena.mdp2 import embodiment_terms
+
+        robot = mdp2.Entity("robot")
+        gripper_base = robot.bodies("base_link")
+        open_position, close_position = self._get_mdp2_gripper_positions()
+        policy_terms = {
+            "actions": mdp2.Observation(mdp2_mdp.last_action, inputs={"actions": mdp2.last_action}),
+            "robot_joint_pos": mdp2.Observation(
+                mdp2_mdp.joint_pos, inputs={"joint_pos": robot.joint_pos, "joint_ids": robot.joints(".*")}
+            ),
+            "joint_pos": mdp2.Observation(
+                mdp2_mdp.joint_pos, inputs={"joint_pos": robot.joint_pos, "joint_ids": robot.joints("panda_joint.*")}
+            ),
+            "gripper_pos": mdp2.Observation(
+                mdp2_mdp.joint_pos_normalized,
+                inputs={"joint_pos": robot.joint_pos, "joint_ids": robot.joints("finger_joint")},
+                params={"zero": open_position, "one": close_position},
+            ),
+            "eef_pos": mdp2.Observation(
+                embodiment_terms.end_effector_pos_w,
+                inputs={"body_link_pose_w": robot.body_link_pose_w, "body_ids": gripper_base},
+            ),
+            "eef_quat": mdp2.Observation(
+                embodiment_terms.end_effector_quat_w,
+                inputs={"body_link_pose_w": robot.body_link_pose_w, "body_ids": gripper_base},
+            ),
+        }
+        observations = {"policy": mdp2.ObservationGroup(terms=policy_terms, concatenate=False)}
+        if self.enable_cameras and self.camera_config is not None:
+            camera_terms = {
+                f"{name}_rgb": mdp2.Observation(mdp2_mdp.image_rgb, inputs={"image": mdp2.Entity(name).rgb})
+                for name in self.camera_config.camera_names()
+            }
+            observations["camera_obs"] = mdp2.ObservationGroup(terms=camera_terms, concatenate=False)
+        return observations
+
+    def get_mdp2_events(self):
+        """Return DROID's MDP2 events: the resets of its joints and joint targets to their defaults."""
+        from isaaclab_experimental import mdp2
+        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
+
+        from isaaclab_arena.mdp2 import embodiment_terms
+
+        robot = mdp2.Entity("robot")
+        return {
+            "reset_robot_joints": mdp2.Event(
+                mdp2_mdp.reset_joints_by_offset,
+                inputs={
+                    "default_joint_pos": robot.default_joint_pos,
+                    "default_joint_vel": robot.default_joint_vel,
+                    "soft_joint_pos_limits": robot.soft_joint_pos_limits,
+                    "soft_joint_vel_limits": robot.soft_joint_vel_limits,
+                    "joint_ids": robot.joints(".*"),
+                },
+                outputs={"joint_pos": robot.joint_pos, "joint_vel": robot.joint_vel},
+                params={"position_range": (0.0, 0.0), "velocity_range": (0.0, 0.0)},
+            ),
+            "reset_robot_joint_targets": mdp2.Event(
+                embodiment_terms.reset_joint_targets,
+                inputs={"default_joint_pos": robot.default_joint_pos},
+                outputs={"joint_pos_target": robot.joint_pos_target},
+            ),
+        }
+
 
 @register_asset
 class DroidDifferentialIKEmbodiment(DroidEmbodimentBase):

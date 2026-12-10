@@ -7,5 +7,6 @@
 
 Terms receive the scene data they read as inputs and write their outputs in place, so that Isaac Lab's MDP2 builder
 can merge them into a step that replays as one CUDA graph. They run as Torch hooks between MDP2's generated kernels.
-Their modules follow the components that use them, such as :mod:`.placement` for relation placement.
+Their modules follow the components that use them: :mod:`.embodiment_terms`, :mod:`.task_terms`, and
+:mod:`.placement`.
 """
