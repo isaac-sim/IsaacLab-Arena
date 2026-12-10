@@ -147,9 +147,12 @@ Passing ``--mimic`` at the command line compiles a
 The mimic environment is used for demonstration generation and includes
 subtask configurations from the task. Recorders are excluded in mimic mode.
 
+The pinned Lab version provides Mimic's dataset generator as a script. Launch it from the Arena repository
+root with ``isaaclab -p`` in the activated native environment or the Arena container.
+
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/generate_dataset.py \
+   isaaclab -p submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/generate_dataset.py \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --mimic ...
 
