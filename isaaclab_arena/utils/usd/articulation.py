@@ -29,6 +29,13 @@ _AXIS_VECTORS: dict[str, Gf.Vec3d] = {
 }
 
 
+def find_owning_rigid_body_prim(prim: Usd.Prim) -> Usd.Prim:
+    """Return the nearest rigid body at or above prim, or an invalid prim when there is none."""
+    while prim and not prim.HasAPI(UsdPhysics.RigidBodyAPI):
+        prim = prim.GetParent()
+    return prim
+
+
 def articulation_joint_prims(root_prim: Usd.Prim) -> dict[str, Usd.Prim]:
     """Return movable joint prims under root_prim, keyed by joint name."""
     joint_prims: dict[str, Usd.Prim] = {}
@@ -97,9 +104,8 @@ def adjust_prismatic_joint_positions_for_spawn_scale(
             continue
         stage = joint_prim.GetStage()
         body0_paths = UsdPhysics.Joint(joint_prim).GetBody0Rel().GetTargets()
-        body0_path = body0_paths[0].pathString if body0_paths else None
-        body0_path, _ = _joint_frame_in_body(stage, body0_path, np.eye(4))
-        body0_prim = stage.GetPrimAtPath(body0_path) if body0_path else stage.GetDefaultPrim()
+        body0_target = stage.GetPrimAtPath(body0_paths[0]) if body0_paths else stage.GetDefaultPrim()
+        body0_prim = find_owning_rigid_body_prim(body0_target) or body0_target
         body0_scale = get_prim_scale_in_spawned_asset(body0_prim, spawn_scale)
         assert np.allclose(body0_scale, body0_scale[0]), f"Prismatic joint '{name}' requires a uniform scale."
         usd_joint_pos[name] = position / body0_scale[0]
@@ -146,6 +152,17 @@ def compute_posed_prim_world_deltas(
         return {}
 
     xform_cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+    default_prim = stage.GetDefaultPrim()
+    if default_prim:
+        # Rest transforms include the default prim's transform, which Isaac Lab replaces at spawn. Splitting them
+        # into rigid and scale parts is only exact when that transform's scale commutes with rotations.
+        default_prim_scale = np.linalg.norm(
+            np.array(xform_cache.GetLocalToWorldTransform(default_prim))[:3, :3], axis=1
+        )
+        assert np.allclose(default_prim_scale, default_prim_scale[0]), (
+            f"Posing requires a uniform scale on the default prim {default_prim.GetPath()}, "
+            f"got {default_prim_scale.tolist()}."
+        )
     rest_transforms: dict[str, np.ndarray] = {}
     for path in {path for edge in edges for path in (edge.parent, edge.child) if path}:
         prim = stage.GetPrimAtPath(path)
@@ -221,25 +238,31 @@ def _joint_edges(
     return edges
 
 
-def _joint_frame_in_body(
-    stage: Usd.Stage, target_path: str | None, local_frame: np.ndarray
-) -> tuple[str | None, np.ndarray]:
-    """Express a joint frame in its owning rigid body, accounting for a descendant target's scale."""
+def _joint_frame_in_body(stage: Usd.Stage, target_path: str | None, T_T_J: np.ndarray) -> tuple[str | None, np.ndarray]:
+    """Express joint frame J, authored in the joint's target prim T, in the rigid body B that owns T.
+
+    Args:
+        stage: Stage holding the joint.
+        target_path: Path of the joint's body0 or body1 target, None for a world attachment.
+        T_T_J: Row-vector 4x4 mapping the joint frame J into the target T.
+
+    Returns:
+        The owning body's path and T_B_J. The path is target_path when T is itself a rigid body or has no
+        rigid body above it.
+    """
     if target_path is None:
-        return target_path, local_frame
+        return target_path, T_T_J
     target = stage.GetPrimAtPath(target_path)
-    body = target
-    while body and not body.HasAPI(UsdPhysics.RigidBodyAPI):
-        body = body.GetParent()
+    body = find_owning_rigid_body_prim(target)
     if not body or body == target:
-        return target_path, local_frame
+        return target_path, T_T_J
     cache = UsdGeom.XformCache(Usd.TimeCode.Default())
-    # Row-vector T_B_T maps from the target's frame T into the body's frame B.
     T_B_T = np.array(cache.GetLocalToWorldTransform(target) * cache.GetLocalToWorldTransform(body).GetInverse())
-    rotation_B_T = np.array(Gf.Matrix4d().SetRotate(Gf.Transform(Gf.Matrix4d(T_B_T.tolist())).GetRotation()))
-    frame_B = local_frame @ rotation_B_T
-    frame_B[3, :3] = (local_frame[3] @ T_B_T)[:3]
-    return body.GetPath().pathString, frame_B
+    R_B_T = np.array(Gf.Matrix4d().SetRotate(Gf.Transform(Gf.Matrix4d(T_B_T.tolist())).GetRotation()))
+    # T_B_T may scale; J keeps its rigid orientation, and only its origin takes the scale.
+    T_B_J = T_T_J @ R_B_T
+    T_B_J[3, :3] = (T_T_J[3] @ T_B_T)[:3]
+    return body.GetPath().pathString, T_B_J
 
 
 def _propagate_joint_motion(

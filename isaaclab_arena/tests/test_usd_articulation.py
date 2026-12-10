@@ -232,6 +232,22 @@ def _test_unknown_joint_name_is_rejected(simulation_app) -> bool:
     raise AssertionError("expected an assertion for an unknown joint name")
 
 
+def _test_nonuniform_default_prim_scale_is_rejected(simulation_app) -> bool:
+    """Posing rejects a non-uniform scale on the default prim rather than distorting the posed bodies."""
+    from pxr import Gf, UsdGeom
+
+    from isaaclab_arena.utils.usd.articulation import compute_posed_prim_world_deltas
+
+    stage = _build_two_link_arm()
+    UsdGeom.Xformable(stage.GetPrimAtPath("/root")).AddScaleOp().Set(Gf.Vec3f(2.0, 1.0, 1.0))
+    try:
+        compute_posed_prim_world_deltas(stage, "/root", {"elbow": math.pi / 2.0})
+    except AssertionError as error:
+        assert "uniform scale" in str(error), f"assertion should name the scale requirement, got: {error}"
+        return True
+    raise AssertionError("expected an assertion for a non-uniform default prim scale")
+
+
 def _test_joint_pos_patterns_expand_to_joint_names(simulation_app) -> bool:
     """Isaac Lab regex joint keys expand to every joint they full-match, and misses are dropped."""
     from isaaclab_arena.utils.usd.articulation import resolve_joint_pos_patterns
@@ -490,6 +506,12 @@ def test_authored_pose_away_from_joint_zero_is_corrected():
 
 def test_unknown_joint_name_is_rejected():
     assert run_function_with_persistent_simulation_app(_test_unknown_joint_name_is_rejected, headless=HEADLESS)
+
+
+def test_nonuniform_default_prim_scale_is_rejected():
+    assert run_function_with_persistent_simulation_app(
+        _test_nonuniform_default_prim_scale_is_rejected, headless=HEADLESS
+    )
 
 
 def test_joint_pos_patterns_expand_to_joint_names():

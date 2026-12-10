@@ -133,12 +133,12 @@ def test_object_reference_caches_parent_usd_prim_path(monkeypatch):
 
     (
         obj_ref._prim_path_in_parent_usd,
-        initial_link_world_delta,
+        articulation_body,
         pose,
     ) = obj_ref._get_referenced_prim_path_and_pose_relative_to_parent(parent)
 
     assert obj_ref.prim_path_in_parent_usd == "/World/counter"
-    assert initial_link_world_delta is None
+    assert articulation_body is None
     assert pose == Pose()
     assert calls["open_count"] == 1
 
@@ -653,9 +653,7 @@ def test_articulation_link_reference_follows_initial_revolute_joint_angle(tmp_pa
     )
 
 
-def _test_articulation_link_reference_keeps_its_authored_pose_with_every_joint_at_zero(
-    simulation_app, tmp_path: pathlib.Path
-) -> bool:
+def _test_articulation_link_reference_with_scaled_joint_target(simulation_app, tmp_path: pathlib.Path) -> bool:
     from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg
 
     # A scaled collider target must preserve the body's rest pose and its joint travel.
@@ -672,10 +670,10 @@ def _test_articulation_link_reference_keeps_its_authored_pose_with_every_joint_a
     return True
 
 
-def test_articulation_link_reference_keeps_its_authored_pose_with_every_joint_at_zero(tmp_path: pathlib.Path):
+def test_articulation_link_reference_with_scaled_joint_target(tmp_path: pathlib.Path):
     """A scaled joint target preserves the authored rest pose and applies the requested travel."""
     assert run_function_with_persistent_simulation_app(
-        _test_articulation_link_reference_keeps_its_authored_pose_with_every_joint_at_zero,
+        _test_articulation_link_reference_with_scaled_joint_target,
         headless=HEADLESS,
         tmp_path=tmp_path,
     )
@@ -850,6 +848,74 @@ def test_prismatic_link_placement_and_posed_bounds_match_simulation_at_spawn_sca
     """A scaled drawer's reference and posed bounds open by the distance PhysX opens the drawer."""
     assert run_function_with_persistent_simulation_app(
         _test_prismatic_link_placement_and_posed_bounds_match_simulation_at_spawn_scale,
+        headless=HEADLESS,
+        tmp_path=tmp_path,
+    )
+
+
+def _test_reference_inside_root_body_at_default_prim_reads_live_pose(simulation_app, tmp_path: pathlib.Path) -> bool:
+    from isaaclab.utils.math import quat_apply
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+    from isaaclab_arena.assets.object import Object
+    from isaaclab_arena.assets.object_reference import ObjectReference
+    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
+    from isaaclab_arena.scene.scene import Scene
+
+    # The default prim is the articulation's root body, with a shelf collider below it and one drawer.
+    usd_path = tmp_path / "root_body_cabinet.usda"
+    stage = Usd.Stage.CreateNew(str(usd_path))
+    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+    root = UsdGeom.Xform.Define(stage, "/Asset").GetPrim()
+    stage.SetDefaultPrim(root)
+    UsdPhysics.ArticulationRootAPI.Apply(root)
+    UsdPhysics.RigidBodyAPI.Apply(root)
+    shelf = UsdGeom.Cube.Define(stage, "/Asset/Shelf")
+    shelf.CreateSizeAttr(0.1)
+    shelf.AddTranslateOp().Set(Gf.Vec3d(0.3, 0.0, 0.1))
+    UsdPhysics.CollisionAPI.Apply(shelf.GetPrim())
+    drawer = UsdGeom.Xform.Define(stage, "/Asset/Drawer").GetPrim()
+    UsdPhysics.RigidBodyAPI.Apply(drawer)
+    drawer_collider = UsdGeom.Cube.Define(stage, "/Asset/Drawer/Collider")
+    drawer_collider.CreateSizeAttr(0.1)
+    UsdPhysics.CollisionAPI.Apply(drawer_collider.GetPrim())
+    joint = UsdPhysics.PrismaticJoint.Define(stage, "/Asset/drawer_joint")
+    joint.CreateBody0Rel().SetTargets(["/Asset"])
+    joint.CreateBody1Rel().SetTargets(["/Asset/Drawer"])
+    joint.CreateAxisAttr("X")
+    stage.GetRootLayer().Save()
+
+    cabinet = Object(name="cabinet", usd_path=str(usd_path), object_type=ObjectType.ARTICULATION)
+    shelf_reference = ObjectReference(
+        name="shelf", prim_path="{ENV_REGEX_NS}/cabinet/Shelf", parent_asset=cabinet, object_type=ObjectType.BASE
+    )
+    assert shelf_reference.object_cfg.body_name == "cabinet"
+
+    args_cli = get_isaaclab_arena_cli_parser().parse_args(["--num_envs", "2"])
+    isaaclab_arena_environment = IsaacLabArenaEnvironment(
+        name="root_body_cabinet", scene=Scene(assets=[cabinet, shelf_reference])
+    )
+    env = ArenaEnvBuilder(isaaclab_arena_environment, arena_env_builder_cfg_from_argparse(args_cli)).make_registered()
+    try:
+        env.reset()
+        world = env.unwrapped.arena_world
+        T_W_B = world.get_body_pose_w(cabinet.name, "cabinet")
+        T_W_S = world.get_pose_w(shelf_reference.name)
+        t_B_S = torch.tensor([[0.3, 0.0, 0.1]], device=T_W_B.device).expand(2, -1)
+        torch.testing.assert_close(T_W_S[:, :3], T_W_B[:, :3] + quat_apply(T_W_B[:, 3:], t_B_S), atol=1e-5, rtol=0)
+        torch.testing.assert_close(T_W_S[:, 3:], T_W_B[:, 3:])
+    finally:
+        env.close()
+    return True
+
+
+def test_reference_inside_root_body_at_default_prim_reads_live_pose(tmp_path: pathlib.Path):
+    """A reference to a collider in a root body at the default prim follows that body, named after the asset."""
+    assert run_function_with_persistent_simulation_app(
+        _test_reference_inside_root_body_at_default_prim_reads_live_pose,
         headless=HEADLESS,
         tmp_path=tmp_path,
     )
