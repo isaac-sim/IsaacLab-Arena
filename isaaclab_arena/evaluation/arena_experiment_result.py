@@ -269,7 +269,7 @@ class ArenaExperimentResult:
             "environment": {
                 "name": environment["name"],
                 "definition": environment["definition"],
-                "tags": list(environment["tags"]),
+                "tags": list(environment.get("tags", [])),
             },
             "policy_variant": run_metadata["policy_variant"],
             "status": status,

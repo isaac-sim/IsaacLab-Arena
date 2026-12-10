@@ -367,7 +367,13 @@ def test_builds_experiment_output_from_separate_experiment_runner_outputs(tmp_pa
         second_experiment_runner_output_directory,
         RunStatus.COMPLETED,
         0,
-        {"second": _run_metadata("second-environment", "cosmos")},
+        # The v0.4 submitter embedded environment metadata before task tags were added.
+        {
+            "second": {
+                "environment": {"name": "second-environment", "definition": "definitions/second-environment.yaml"},
+                "policy_variant": "cosmos",
+            }
+        },
         start_timestamp_ns=START_TIMESTAMP_NS + 1,
         end_timestamp_ns=END_TIMESTAMP_NS + 1,
     )
@@ -419,6 +425,7 @@ def test_builds_experiment_output_from_separate_experiment_runner_outputs(tmp_pa
         "rebuilds",
     }
     assert experiment_result["runs"]["second"]["policy_variant"] == "cosmos"
+    assert experiment_result["runs"]["second"]["environment"]["tags"] == []
     assert experiment_result["runs"]["second"]["start_timestamp_ns"] == START_TIMESTAMP_NS + 1
     assert experiment_result["runs"]["second"]["end_timestamp_ns"] == END_TIMESTAMP_NS + 1
     assert experiment_result["git_stamp"] == {"git_sha": GIT_SHA, "git_branch": GIT_BRANCH}
