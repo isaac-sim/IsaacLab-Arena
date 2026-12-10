@@ -116,7 +116,7 @@ Newton Warp lights the scene with untextured dome lights and one distant light o
 lights and other light types. Select ``--camera_renderer isaac_rtx`` for scenes that need those lights
 (such as gear insertion with its warehouse HDR) or for cameras that request motion vectors.
 
-For tiled albedo textures, Arena passes URL-encoded UDIM patterns to Newton's atlas loader. This lets a
+When Kit URL-encodes a remote albedo texture's ``<UDIM>`` token, Arena restores it for Newton's atlas loader. This lets a
 Newton Warp camera render GR1T2's textured meshes. Newton's atlas loader supports tiles 1001 through 1010.
 
 Embodiment backend hooks
