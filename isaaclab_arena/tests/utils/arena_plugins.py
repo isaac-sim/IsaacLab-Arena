@@ -36,7 +36,7 @@ def write_installed_plugin_metadata(site_directory: Path, plugin_entry_points: d
     )
 
 
-def environment_with_python_path(extra_python_path: Path) -> dict[str, str]:
+def environment_variables_with_python_path(extra_python_path: Path) -> dict[str, str]:
     """Return a copy of this process's environment variables with a directory prepended to ``PYTHONPATH``.
 
     Args:

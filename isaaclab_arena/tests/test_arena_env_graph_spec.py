@@ -20,7 +20,7 @@ from isaaclab_arena.environment_spec.arena_env_graph_types import CliOverrideSpe
 from isaaclab_arena.relations.relations import AtPosition, IsAnchor, On, PositionLimitsBox, PositionLimitsCylindrical
 from isaaclab_arena.tests.utils.arena_plugins import (
     EXAMPLE_PLUGIN_MODULE,
-    environment_with_python_path,
+    environment_variables_with_python_path,
     write_installed_plugin_metadata,
 )
 from isaaclab_arena.tests.utils.constants import TestConstants
@@ -628,7 +628,7 @@ def _run_in_a_fresh_process(
     Returns:
         The finished process, with its output captured as text.
     """
-    env = None if extra_python_path is None else environment_with_python_path(extra_python_path)
+    env = None if extra_python_path is None else environment_variables_with_python_path(extra_python_path)
     return subprocess.run(
         [TestConstants.python_path, "-c", script, *args],
         capture_output=True,

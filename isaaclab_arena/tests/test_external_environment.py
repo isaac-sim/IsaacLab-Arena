@@ -17,7 +17,7 @@ import pytest
 from isaaclab_arena.evaluation.arena_experiment_result import ArenaExperimentResult
 from isaaclab_arena.tests.utils.arena_plugins import (
     EXAMPLE_PLUGIN_MODULE,
-    environment_with_python_path,
+    environment_variables_with_python_path,
     write_installed_plugin_metadata,
 )
 from isaaclab_arena.tests.utils.constants import TestConstants
@@ -50,7 +50,7 @@ def test_environment_subcommand_finds_the_plugin_environment(example_plugin_pyth
         capture_output=True,
         text=True,
         timeout=600,
-        env=environment_with_python_path(example_plugin_python_path),
+        env=environment_variables_with_python_path(example_plugin_python_path),
     )
 
     assert result.returncode == 0, f"parsing the plugin environment's subcommand failed:\n{result.stderr}"
@@ -75,7 +75,7 @@ def test_experiment_runner_runs_the_plugin_environment(tmp_path, example_plugin_
             "--experiment_output_directory",
             str(experiment_output_directory),
         ],
-        env=environment_with_python_path(example_plugin_python_path),
+        env=environment_variables_with_python_path(example_plugin_python_path),
     )
 
     experiment_result = ArenaExperimentResult.from_experiment_output(experiment_output_directory)
@@ -113,7 +113,7 @@ def test_isaac_lab_registration_callback_registers_the_plugin_environment(exampl
     """
     result = run_subprocess(
         [TestConstants.python_path, "-c", _REGISTRATION_CALLBACK_SCRIPT],
-        env=environment_with_python_path(example_plugin_python_path),
+        env=environment_variables_with_python_path(example_plugin_python_path),
         capture_output=True,
     )
 
