@@ -92,26 +92,28 @@ Isaac Lab and could lead to errors when running with ``num_envs > 1``.
 Camera renderer
 ---------------
 
-The cameras render with Newton's Warp ray tracer, which renders Newton's model of the scene on the GPU, with either
-backend. It is the only camera renderer: Isaac Lab removed the Isaac RTX camera renderer, and its OVRTX renderer
-cannot run with Kit, which Arena runs on. ``ArenaEnvBuilderCfg.camera_renderer`` selects it. In an Experiment Run,
-set it under ``environment_builder`` by enum name, as with ``presets``:
+The embodiment cameras render with Isaac RTX by default, with either backend.
+``ArenaEnvBuilderCfg.camera_renderer`` selects Newton's Warp ray tracer instead,
+which renders Newton's model of the scene on the GPU, also with either backend.
+
+In an Experiment Run, set it under ``environment_builder`` by enum name, as with ``presets``:
 
 .. code-block:: yaml
 
    environment_builder:
+     presets: NEWTON
      camera_renderer: NEWTON_WARP
 
 ``build_env_cfg`` passes the choice to the embodiment's camera rig before it reads the camera configuration.
+Newton Warp keeps each camera's segmentation and depth-clipping settings; the Isaac RTX quality settings have no
+Newton Warp counterpart. Newton Warp renders tiled cameras only, with the same intrinsics in every environment;
+untiled cameras, such as those of the camera intrinsics variation, need Isaac RTX.
 
-Newton Warp takes a light's intensity as linear radiance, while Arena's lights are set for Isaac RTX. Arena therefore
-renders every Newton Warp camera with ``ArenaNewtonWarpRenderer``, which divides the intensities of the scene's lights
-by 1000; the USD lights keep their intensities for the Kit viewport. Newton Warp lights a scene with its untextured
-dome lights, as ambient light, and at most one distant light. It ignores textured (HDR) dome lights, other kinds of
-lights, and lights inside an environment.
-
-Newton Warp renders tiled cameras only, with the same intrinsics in every environment, so the camera intrinsics
-variation runs with one environment only.
+Newton Warp takes a light's intensity as radiance, while Arena's light intensities, of about a thousand, are set for
+Isaac RTX. ``build_env_cfg`` therefore renders every Newton Warp camera with ``ArenaNewtonWarpRenderer``, which divides
+the intensities by ``RTX_INTENSITY_PER_NEWTON_RADIANCE`` (1000). The USD lights keep their intensities for Isaac RTX.
+Newton Warp lights the scene with untextured dome lights and one distant light only, and ignores textured (HDR) dome
+lights and other light types. It also has no motion vectors.
 
 Embodiment backend hooks
 ------------------------
