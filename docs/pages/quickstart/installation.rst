@@ -21,8 +21,8 @@ If something goes wrong, see :doc:`../references/troubleshooting`.
 GPU memory, RAM, and disk
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-GPU memory depends mostly on the cameras. These numbers were measured for the DROID pick-and-place
-task on a 48 GB NVIDIA RTX 5880 Ada GPU:
+GPU memory depends mostly on the cameras. These numbers were measured with Arena v0.4 for the DROID
+pick-and-place task on a 48 GB NVIDIA RTX 5880 Ada GPU:
 
 .. list-table::
    :header-rows: 1
