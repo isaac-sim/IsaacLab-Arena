@@ -5,7 +5,7 @@
 
 import argparse
 
-from isaaclab_arena.assets.registries import EnvironmentRegistry
+from isaaclab_arena.assets.registries import PLUGIN_REGISTRATION_HINT, EnvironmentRegistry
 from isaaclab_arena.cli.isaaclab_arena_cli import (
     add_isaac_lab_cli_args,
     add_isaaclab_arena_cli_args,
@@ -117,7 +117,11 @@ def environment_registration_callback() -> list[str]:
     environment_name = initial_args.task
     _remove_rl_discovery_placeholder(environment_name)
     ensure_environments_registered()
-    environment_factory_type = EnvironmentRegistry().get_component_by_name(environment_name)
+    environment_registry = EnvironmentRegistry()
+    assert environment_registry.is_registered(
+        environment_name
+    ), f"Unknown environment '{environment_name}'. {PLUGIN_REGISTRATION_HINT}"
+    environment_factory_type = environment_registry.get_component_by_name(environment_name)
     # Get the full list of environment-specific CLI args.
     AppLauncher.add_app_launcher_args(parser)
     add_isaac_lab_cli_args(parser)
