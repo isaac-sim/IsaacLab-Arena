@@ -112,11 +112,6 @@ class EpisodeRecorderManager(ManagerBase):
         path.write_text("", encoding="utf-8")
         self._output_path = path
 
-    @property
-    def has_post_step_terms(self) -> bool:
-        """Whether any term derives from ``EpisodeRecorderTerm`` and so needs a call after every control step."""
-        return bool(self._class_term_cfgs)
-
     def post_step(self) -> None:
         """Let every class-based term update its tracked values after a control step."""
         for term_cfg in self._class_term_cfgs:

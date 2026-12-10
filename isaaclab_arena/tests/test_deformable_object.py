@@ -46,6 +46,7 @@ def _test_backend_specific_deformable_config(simulation_app) -> bool:
     from isaaclab_physx.sim.spawners.materials import PhysxDeformableBodyMaterialCfg
 
     from isaaclab_arena.assets.deformable_object import DeformableObject
+    from isaaclab_arena.assets.deformable_object_library import DeformableTeddyBearNewton, DeformableTeddyBearPhysx
     from isaaclab_arena.utils.pose import Pose, PoseRange
 
     pose = Pose(position_xyz=(0.1, -0.2, 0.3), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))
@@ -56,6 +57,10 @@ def _test_backend_specific_deformable_config(simulation_app) -> bool:
     assert isinstance(physx_cfg.spawn.physics_material, PhysxDeformableBodyMaterialCfg)
     assert physx_cfg.init_state.pos == pose.position_xyz
     assert physx_cfg.init_state.rot == pose.rotation_xyzw
+
+    for teddy in (DeformableTeddyBearPhysx(), DeformableTeddyBearNewton()):
+        _, teddy_cfg = teddy.get_object_cfg()
+        assert teddy_cfg.spawn.visual_material is None, "Use the teddy's textured USD material on both backends."
 
     with pytest.raises(AssertionError, match="backend-specific deformable_props"):
         DeformableObject(
