@@ -629,7 +629,9 @@ the committed lockfile pins the complete environment. Isaac Lab is installed
 editable from the <code class="docutils literal notranslate"><span class="pre">submodules/IsaacLab</span></code> checkout.</p>
 <p>Install the prerequisites:</p>
 <ul>
-<li><p><a class="reference external" href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and Git.</p></li>
+<li><p><a class="reference external" href="https://github.com/astral-sh/uv/releases/tag/0.12.9">uv 0.12.9</a> and Git.
+To install the version used by Docker and CI, run <code class="docutils literal notranslate"><span class="pre">curl</span> <span class="pre">-LsSf</span> <span class="pre">https://astral.sh/uv/0.12.9/install.sh</span> <span class="pre">|</span> <span class="pre">sh</span></code>.
+Confirm the active version with <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">--version</span></code>.</p></li>
 <li><p>CMake and a C++ toolchain. <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span></code> builds some dependencies from source, such as
 <code class="docutils literal notranslate"><span class="pre">egl-probe</span></code>, and fails with <code class="docutils literal notranslate"><span class="pre">CMake</span> <span class="pre">must</span> <span class="pre">be</span> <span class="pre">installed</span></code> without them. On Ubuntu:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>build-essential<span class="w"> </span>cmake
@@ -643,13 +645,13 @@ editable from the <code class="docutils literal notranslate"><span class="pre">s
 </pre></div>
 </div>
 <p>Sync the environment and activate it:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>dev
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>sync<span class="w"> </span>--locked<span class="w"> </span>--extra<span class="w"> </span>dev
 <span class="nb">source</span><span class="w"> </span>.venv/bin/activate
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span></code> creates a Python virtual environment in <code class="docutils literal notranslate"><span class="pre">.venv/</span></code> (pinned by
-<code class="docutils literal notranslate"><span class="pre">.python-version</span></code>), installs Isaac Lab Arena and Isaac Lab editable from
-<code class="docutils literal notranslate"><span class="pre">submodules/IsaacLab</span></code>, and pulls the matching Isaac Sim, PyTorch, and Newton
+<p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--locked</span></code> stops if the lockfile would need to change. It creates a Python virtual
+environment in <code class="docutils literal notranslate"><span class="pre">.venv/</span></code> (pinned by <code class="docutils literal notranslate"><span class="pre">.python-version</span></code>), installs Isaac Lab Arena and Isaac Lab
+in editable mode, and pulls the matching Isaac Sim, PyTorch, and Newton
 wheels at the versions pinned by the committed lockfile. The <code class="docutils literal notranslate"><span class="pre">dev</span></code> extra
 installs optional development tools, such as Jupyter, debugpy, and the Rerun SDK.</p>
 <p>Accept the Isaac Sim EULA for non-interactive launches and set the Lightwheel

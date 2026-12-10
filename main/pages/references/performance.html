@@ -54,7 +54,7 @@
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
     <link rel="next" title="Release Notes" href="release_notes.html" />
-    <link rel="prev" title="Relations Reference" href="../api_reference/relations.html" />
+    <link rel="prev" title="Troubleshooting and Known Limitations" href="troubleshooting.html" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
@@ -501,6 +501,7 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">References</span></p>
 <ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="troubleshooting.html">Troubleshooting and Known Limitations</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Performance and scaling</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="release_notes.html">Release Notes</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="migration_guide_v0_4.html">Migrating from v0.3 to v0.4</a></li>
@@ -584,7 +585,8 @@ increase rollout throughput.</p></li>
 <li><p><strong>Independent Runs across GPUs:</strong> using OSMO to execute Runs concurrently and reduce the time
 needed to finish an Experiment.</p></li>
 </ul>
-<p>It also reports how long <a class="reference internal" href="#performance-vlm-agent"><span class="std std-ref">VLM agent policies</span></a> wait for their model.</p>
+<p>It also reports how long object placement takes before the first step, and how long
+<a class="reference internal" href="#performance-vlm-agent"><span class="std std-ref">VLM agent policies</span></a> wait for their model.</p>
 <p>An environment-step is one simulation step completed by one environment. A vectorized step
 advances every parallel environment in a Run once. For example, one vectorized step with 256
 parallel environments completes 256 environment-steps.</p>
@@ -635,6 +637,14 @@ Ubuntu 24.04.5, and NVIDIA driver 610.67.</p>
 </div>
 <p>Going from 1 to 256 parallel environments increased rollout throughput 196 times, while each
 vectorized step took only 31% longer.</p>
+</section>
+<section id="setup-time">
+<span id="performance-setup-time"></span><h2>Setup time<a class="headerlink" href="#setup-time" title="Link to this heading">#</a></h2>
+<p>Before the first step, each Run places the objects in all of its environments. This takes longer
+with more environments, and Arena shows no progress while it runs. In the single-GPU benchmark,
+object placement took about 17 s with 1 environment, 70 s with 64, and 222 s with 256. With 1,024
+environments, it can take more than 20 minutes. To try out a configuration, start with fewer
+environments.</p>
 </section>
 <section id="independent-runs-across-gpus-with-osmo">
 <span id="performance-distributed-runs"></span><h2>Independent Runs across GPUs with OSMO<a class="headerlink" href="#independent-runs-across-gpus-with-osmo" title="Link to this heading">#</a></h2>
@@ -799,12 +809,12 @@ Arena <code class="docutils literal notranslate"><span class="pre">main</span></
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="../api_reference/relations.html"
+       href="troubleshooting.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Relations Reference</p>
+        <p class="prev-next-title">Troubleshooting and Known Limitations</p>
       </div>
     </a>
     <a class="right-next"
@@ -838,6 +848,7 @@ Arena <code class="docutils literal notranslate"><span class="pre">main</span></
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#parallel-environments-within-one-run">Parallel environments within one Run</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setup-time">Setup time</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#independent-runs-across-gpus-with-osmo">Independent Runs across GPUs with OSMO</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#using-both-scaling-axes">Using both scaling axes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#rollout-benchmark-scope">Rollout benchmark scope</a></li>
