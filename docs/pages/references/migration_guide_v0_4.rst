@@ -489,7 +489,7 @@ Select the RL library with ``--rl_library``. The other arguments are unchanged (
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task lift_object --rl_training_mode --num_envs 4096
 
-With the Lab 3.1 pin, use ``isaaclab train`` with the same callback and task arguments.
+Arena removed the wrapper with the Lab 3.1 pin. Use ``isaaclab train`` with the same arguments.
 See :doc:`../example_workflows/reinforcement_learning/step_2_policy_training`.
 
 Runner behavior
