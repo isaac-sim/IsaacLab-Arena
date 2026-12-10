@@ -37,5 +37,6 @@ Guidelines for modifications:
 * Lance Li <Nyquist0, lancel@nvidia.com> (NVIDIA)
 * Mikhail Yurasov <myurasov-nv, myurasov@nvidia.com> (NVIDIA)
 * Rebecca Zhang <rebeccazhang0707, rebeccaz@nvidia.com> (NVIDIA)
+* Shilangyong <surgeshi, surgeshi95@gmail.com> (Luban Arena)
 * Shiwei Sheng <shiweis, shiweis@nvidia.com> (NVIDIA)
 * Weihua Zhang <yami007007-weihuaz, weihuaz@nvidia.com> (NVIDIA)
