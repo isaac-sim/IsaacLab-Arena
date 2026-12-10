@@ -59,8 +59,10 @@ zero-action policy and requires no model or policy server.
 
 - Default to `--viz none` for unattended execution. Use `--viz kit` only when requested.
 - Record viewport or camera video only when requested. Camera recording enables camera support and
-  can materially increase GPU memory and output size. `--record_viewport_video` records from a
-  visualizer and fails under `--viz none`: omit `--viz` to record from a headless Kit visualizer.
+  can materially increase GPU memory and output size. `--record_camera_video` turns on the cameras
+  of every Run, also one that sets `environment.enable_cameras: false`. `--record_viewport_video`
+  records from a visualizer and fails under `--viz none`: omit `--viz` to record from a headless
+  Kit visualizer.
   Each rebuild writes `<run>/viewport-rebuild<i>_0000.mp4`.
 - Preserve the runner's default stop-on-first-error behavior. Add `--continue_on_error` only when
   the user wants the remaining Runs attempted after a failure.

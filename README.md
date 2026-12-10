@@ -179,9 +179,10 @@ env = env_builder.make_registered()
 env.reset()
 ```
 
-Python callers set builder options directly on `ArenaEnvBuilderCfg`. Runner scripts
-continue to accept the same options as CLI flags, such as `--num_envs 4 --seed 7`,
-and translate them into an `ArenaEnvBuilderCfg` before building the environment.
+Python callers set builder options directly on `ArenaEnvBuilderCfg`. An Experiment sets
+them under `environment_builder`. On the Experiment Runner command line, write
+`runs.<name>.environment_builder.num_envs=4` for one Run, or
+`shared.environment_builder.num_envs=4` as the default for every Run.
 
 ### Continue in the Documentation
 
