@@ -262,13 +262,7 @@ class ObjectReference(RootedObjectBase):
         if not prim:
             raise ValueError(f"No prim found with path {prim_path_in_usd} in {parent_asset.usd_path}")
         initial_link_world_delta = self._get_initial_link_world_delta(parent_asset, parent_stage, prim)
-        T_D_O = get_prim_pose_in_default_prim_frame(prim, parent_stage, initial_link_world_delta)
-        T_D_O = Pose(
-            position_xyz=tuple(
-                position * scale for position, scale in zip(T_D_O.position_xyz, self._parent_scale, strict=True)
-            ),
-            rotation_xyzw=T_D_O.rotation_xyzw,
-        )
+        T_D_O = self._get_prim_pose_in_scaled_default_prim_frame(prim, parent_stage, initial_link_world_delta)
         if initial_link_world_delta is not None:
             self._referenced_body_name, self._T_B_O = self._get_owning_body_name_and_pose_in_body(
                 prim, parent_stage, initial_link_world_delta, T_D_O
@@ -278,13 +272,7 @@ class ObjectReference(RootedObjectBase):
                 parent_asset.prim_path, parent_asset, parent_stage
             )
             parent_prim = parent_stage.GetPrimAtPath(parent_prim_path)
-            T_D_P = get_prim_pose_in_default_prim_frame(parent_prim, parent_stage)
-            T_D_P = Pose(
-                position_xyz=tuple(
-                    position * scale for position, scale in zip(T_D_P.position_xyz, self._parent_scale, strict=True)
-                ),
-                rotation_xyzw=T_D_P.rotation_xyzw,
-            )
+            T_D_P = self._get_prim_pose_in_scaled_default_prim_frame(parent_prim, parent_stage)
             T_D_O = T_D_O.relative_to(T_D_P)
         return (
             prim_path_in_usd,
@@ -309,14 +297,20 @@ class ObjectReference(RootedObjectBase):
         body_prim = _find_owning_rigid_body_prim(prim)
         if prim == body_prim:
             return body_prim.GetName(), None
-        T_D_B = get_prim_pose_in_default_prim_frame(body_prim, parent_stage, initial_link_world_delta)
-        T_D_B = Pose(
-            position_xyz=tuple(
-                value * scale for value, scale in zip(T_D_B.position_xyz, self._parent_scale, strict=True)
-            ),
-            rotation_xyzw=T_D_B.rotation_xyzw,
-        )
+        T_D_B = self._get_prim_pose_in_scaled_default_prim_frame(body_prim, parent_stage, initial_link_world_delta)
         return body_prim.GetName(), T_D_O.relative_to(T_D_B)
+
+    def _get_prim_pose_in_scaled_default_prim_frame(
+        self, prim: Usd.Prim, parent_stage: Usd.Stage, prim_world_delta: np.ndarray | None = None
+    ) -> Pose:
+        """Return prim's pose in the parent's default prim frame, with its position scaled by the parent's scale."""
+        T_D_X = get_prim_pose_in_default_prim_frame(prim, parent_stage, prim_world_delta)
+        return Pose(
+            position_xyz=tuple(
+                position * scale for position, scale in zip(T_D_X.position_xyz, self._parent_scale, strict=True)
+            ),
+            rotation_xyzw=T_D_X.rotation_xyzw,
+        )
 
     def _get_initial_link_world_delta(
         self, parent_asset: Object | ObjectReference, parent_stage: Usd.Stage, prim: Usd.Prim
