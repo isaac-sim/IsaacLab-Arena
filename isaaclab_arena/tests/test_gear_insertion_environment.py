@@ -18,7 +18,7 @@ CAMERA_NAMES = ("external_camera", "external_camera_2", "wrist_camera")
 
 
 @contextmanager
-def _gear_environment(*, position_randomization_m=None, enable_cameras=False, camera_renderer="newton_warp"):
+def _gear_environment(*, position_randomization_m=None, enable_cameras=False, camera_renderer="isaac_rtx"):
     """Build the registered environment with its real assets and deterministic placement seed."""
     import argparse
     import gymnasium as gym
