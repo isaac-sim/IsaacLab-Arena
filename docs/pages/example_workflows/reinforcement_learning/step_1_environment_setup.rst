@@ -101,7 +101,7 @@ To validate the environment loads correctly, run one training iteration and chec
 
 .. code-block:: bash
 
-   python isaaclab_arena/scripts/train.py \
+   isaaclab train \
      --rl_library rsl_rl \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task lift_object \
