@@ -76,13 +76,13 @@ def environment_registration_callback() -> list[str]:
         --task lift_object
         --num_envs 512
         --object cracker_box
-        agent.policy.activation=relu
+        agent.actor.activation=relu
 
     In this case the "lift_object" environment is registered with Isaac Lab before
     running the RSL RL training script. The training script will then run the
     training for the lift_object environment. In the example above we
     also use an environment flag to set the object to be a cracker box and
-    Hydra to set the policy activation to be ReLU.
+    Hydra to set the actor activation to be ReLU.
 
     """
     from isaaclab.app import AppLauncher

@@ -6,7 +6,7 @@
 from dataclasses import field
 
 from isaaclab.utils.configclass import configclass
-from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlPpoActorCriticCfg, RslRlPpoAlgorithmCfg
+from isaaclab_rl.rsl_rl import RslRlMLPModelCfg, RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg
 
 
 @configclass
@@ -27,12 +27,13 @@ class RLPolicyCfg(RslRlOnPolicyRunnerCfg):
             "critic": ["policy", "task_obs"],
         }
     )
-    policy: RslRlPpoActorCriticCfg = RslRlPpoActorCriticCfg(
-        init_noise_std=1.0,
-        actor_obs_normalization=False,
-        critic_obs_normalization=False,
-        actor_hidden_dims=[256, 128, 64],
-        critic_hidden_dims=[256, 128, 64],
+    actor: RslRlMLPModelCfg = RslRlMLPModelCfg(
+        hidden_dims=[256, 128, 64],
+        activation="elu",
+        distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0),
+    )
+    critic: RslRlMLPModelCfg = RslRlMLPModelCfg(
+        hidden_dims=[256, 128, 64],
         activation="elu",
     )
     algorithm: RslRlPpoAlgorithmCfg = RslRlPpoAlgorithmCfg(
