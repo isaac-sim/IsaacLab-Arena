@@ -142,8 +142,9 @@ def environment_registration_callback() -> list[str]:
     # Only registered host.variation overrides are consumed here; builder overrides are not supported.
     env_builder.hydra_overrides, lab_args = split_variation_overrides(remaining_args, env_builder.get_all_variations())
     env_builder.build_registered()
-    # Return the arguments that were not consumed by this callback
-    return lab_args
+    # Lab parses the returned arguments again. The task ID is shared with
+    # Arena and is required by the recording and teleoperation parsers.
+    return ["--task", environment_name, *lab_args]
 
 
 def _purge_leaked_isaaclab_assets_presets() -> None:
