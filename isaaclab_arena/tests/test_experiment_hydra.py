@@ -668,7 +668,7 @@ runs:
       type: zero_action
 """,
             AssertionError,
-            "unknown environment type 'missing_environment'",
+            "unknown environment type 'missing_environment'.*isaaclab_arena.plugins entry point",
         ),
         (
             """

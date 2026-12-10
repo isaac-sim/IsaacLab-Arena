@@ -171,6 +171,27 @@ def test_registration_callback_routes_variation_overrides(monkeypatch, variation
     )
 
 
+def _test_registration_callback_points_an_unknown_task_to_arena_plugins(_simulation_app, monkeypatch):
+    """Name Arena plugins when --task names no registered environment."""
+    from isaaclab_arena.environments import isaaclab_interop
+
+    monkeypatch.setattr(isaaclab_interop, "is_simulation_app_running", lambda: True)
+    monkeypatch.setattr(isaaclab_interop, "_purge_leaked_isaaclab_assets_presets", lambda: None)
+    monkeypatch.setattr(sys, "argv", ["train.py", "--task", "not_a_registered_environment"])
+
+    with pytest.raises(
+        AssertionError, match="Unknown environment 'not_a_registered_environment'.*isaaclab_arena.plugins"
+    ):
+        isaaclab_interop.environment_registration_callback()
+    return True
+
+
+def test_registration_callback_points_an_unknown_task_to_arena_plugins(monkeypatch):
+    assert run_function_with_persistent_simulation_app(
+        _test_registration_callback_points_an_unknown_task_to_arena_plugins, monkeypatch=monkeypatch
+    )
+
+
 def _test_registered_environment_restarts_recording(_simulation_app, tmp_path, replay):
     """Recreating a registered scene starts fresh recording and replay, including partial resets."""
     import warp as wp

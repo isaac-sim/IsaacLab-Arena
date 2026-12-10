@@ -9,6 +9,9 @@ published ``pip`` package, at which point the submodule will be replaced by a si
 ``pip install isaaclab_arena``. The environment and asset extension patterns below will
 remain unchanged.
 
+The Dockerfile and Build and Run sections install Arena and your package in a Docker image. To
+install them on your machine with ``uv`` instead, see :ref:`external-native-install`.
+
 
 Repository Layout
 -----------------
@@ -92,6 +95,11 @@ ignores the versions Arena pins and can break Arena's scripts.
 Build and Run
 -------------
 
+Before you build, copy the example environment to ``src/my_package/franka_table_environment.py``,
+as :doc:`external_environments` shows. The :ref:`pyproject.toml <external-package-pyproject>`
+above declares that module as a plugin, and the run command below finds ``my_package_franka_table``
+only through that plugin.
+
 Build the image from the root of your repository:
 
 .. code-block:: bash
@@ -100,27 +108,49 @@ Build the image from the root of your repository:
 
 The image has no ``python`` on its ``PATH``, so run Arena's scripts with Isaac Lab's launcher,
 ``isaaclab.sh -p``. For example, to run the environment from :doc:`external_environments` with a
-zero-action policy:
+zero-action policy, with your package installed as an :ref:`Arena plugin <arena-plugins>`:
 
 .. code-block:: bash
 
+   mkdir -p outputs
    docker run --rm --gpus all -e ACCEPT_EULA=Y \
      --workdir /opt/arena \
+     -v "$PWD/outputs:/opt/arena/outputs" \
      --entrypoint /workspace/isaaclab/isaaclab.sh \
      my_project \
-     -p isaaclab_arena/evaluation/policy_runner.py \
-     --viz none \
-     --policy_type zero_action \
-     --num_steps 50 \
-     --external_environment_class_path my_package.franka_table_environment.ExternalFrankaTableEnvironment \
-     franka_table \
-     --object tomato_soup_can
+     -p isaaclab_arena/evaluation/experiment_runner.py \
+     runs.franka_table.environment.type=my_package_franka_table \
+     runs.franka_table.environment.object=tomato_soup_can \
+     runs.franka_table.policy.type=zero_action \
+     runs.franka_table.rollout_limit.num_steps=50
+
+``franka_table`` is the name of the Run, which you choose. It also names the Run's results folder.
+``environment.type`` selects the environment by its registered name, ``my_package_franka_table``.
+
+.. _external-run-results:
+
+The Experiment Runner writes its results to a new folder, ``outputs/<date>_<time>/``, in the
+working directory: ``arena_experiment_result.json``, the HTML report ``index.html``, and
+``franka_table/episode_results_rebuild0.jsonl`` with one line per episode. ``--rm`` deletes the
+container when it exits, and ``-v`` keeps the results in ``outputs/`` of your repository. Add
+``outputs/`` to your ``.gitignore``.
+
+The image's user, ``isaaclab`` with user ID 1000, must be able to write to ``outputs/``. Create the
+folder before the run, because a folder that Docker creates belongs to root. If your own user ID
+(``id -u``) is not 1000, also run ``chmod a+w outputs``.
+
+.. _external-interactive-shell:
 
 For an interactive shell, where ``python`` runs the launcher:
 
 .. code-block:: bash
 
-   docker run --rm -it --gpus all -e ACCEPT_EULA=Y --workdir /opt/arena --entrypoint bash my_project
+   mkdir -p outputs
+   docker run --rm -it --gpus all -e ACCEPT_EULA=Y \
+     --workdir /opt/arena \
+     -v "$PWD/outputs:/opt/arena/outputs" \
+     --entrypoint bash \
+     my_project
 
 .. TODO(cvolk, 2026-12-08): Mount src/ in the docker run commands, or declare the mounts once in a
    compose.yaml, so that changes to code and YAML files need no rebuild. Only changes to
@@ -131,6 +161,58 @@ For an interactive shell, where ``python`` runs the launcher:
 The ``COPY`` lines in the Dockerfile put a copy of ``src/`` and ``pyproject.toml`` into the image.
 After you change your code, your YAML files or your entry points, rebuild the image with the
 ``docker build`` command above. Docker reuses the earlier steps, so the rebuild takes only seconds.
+
+
+.. _external-native-install:
+
+Installing Without Docker
+-------------------------
+
+You can also install Arena and your package on your machine with ``uv``. Run the commands below
+from the root of your repository.
+
+First install the prerequisites that :ref:`native-uv-setup` lists. Unlike the Docker image, the
+native install takes Isaac Lab from Arena's own ``submodules/IsaacLab``. Adding Arena as a submodule
+leaves that folder empty, so check it out first, then install Arena in its folder:
+
+.. code-block:: bash
+
+   git -C submodules/IsaacLab-Arena submodule update --init submodules/IsaacLab
+   (cd submodules/IsaacLab-Arena && uv sync --extra dev)
+
+Copy the example environment to ``src/my_package/franka_table_environment.py``, as
+:doc:`external_environments` shows. ``install_package.sh`` installs into the active virtual
+environment, so activate Arena's ``.venv`` before you install your package:
+
+.. code-block:: bash
+
+   source submodules/IsaacLab-Arena/.venv/bin/activate
+   submodules/IsaacLab-Arena/docker/external_project/install_package.sh --editable .
+
+The activation lasts only for the current shell. In a new shell, run the ``source`` command again
+before you run an Experiment or ``install_package.sh``.
+
+To run the environment with a zero-action policy, accept the Isaac Sim EULA and run the same Run as
+the ``docker run`` command above:
+
+.. code-block:: bash
+
+   export OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y
+   python submodules/IsaacLab-Arena/isaaclab_arena/evaluation/experiment_runner.py --viz none \
+     runs.franka_table.environment.type=my_package_franka_table \
+     runs.franka_table.environment.object=tomato_soup_can \
+     runs.franka_table.policy.type=zero_action \
+     runs.franka_table.rollout_limit.num_steps=50
+
+The results go to ``outputs/<date>_<time>/`` in your repository, with the
+:ref:`files listed above <external-run-results>`. Add ``outputs/`` to your ``.gitignore``, and also
+``src/my_package.egg-info/``, which the install creates.
+
+The install is editable, so changes to your code and YAML files apply on the next Run without a
+reinstall. After you change ``pyproject.toml``, for example to add an entry point, run
+``install_package.sh --editable .`` again. Run it again also after each ``uv sync`` in Arena,
+because ``uv sync`` removes your package.
+
 
 Next Steps
 ----------

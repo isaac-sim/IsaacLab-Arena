@@ -6,7 +6,7 @@
 # The environment of franka_table_environment.py as an environment YAML, without its episode recorder terms.
 # franka_ik_soft and SuccessAfterNStepsTask are registered by franka_table_environment.py, so this file loads
 # only when that module is installed as an Arena plugin.
-env_name: franka_table
+env_name: my_package_franka_table
 embodiment:
   id: robot
   registry_name: franka_ik_soft

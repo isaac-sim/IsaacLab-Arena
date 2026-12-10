@@ -54,7 +54,8 @@ to ``IsaacLabArenaEnvironment`` as ``episode_recorder_terms``, as :ref:`putting_
    :language: python
    :pyobject: record_object_final_height
 
-Each episode's line in the episode results holds both values under these names, for example
+Each episode's line in ``franka_table/episode_results_rebuild0.jsonl`` in the
+:ref:`results folder <external-run-results>` holds both values under these names, for example
 ``"object_final_height": 0.12, "object_peak_speed": 0.83``.
 
 .. _arena-plugins:
@@ -72,10 +73,13 @@ register them as entry points in the ``isaaclab_arena.plugins`` group of your pa
    [project.entry-points."isaaclab_arena.plugins"]
    my_package_franka_table = "my_package.franka_table_environment"
 
+The entry point's name only identifies the plugin and sets its load order. The environment keeps the
+``name`` that its factory sets.
+
 Declare the entry points before you install the package with ``install_package.sh``, as shown in
 :doc:`external_installation`. Arena reads plugins from the metadata that the install writes, so
 putting your source folder on ``PYTHONPATH`` is not enough. If you change the entry points later,
-rebuild the image.
+rebuild the image. Without Docker, run ``install_package.sh`` again instead.
 
 Registration decorators such as ``@register_asset`` run only when their module is imported. Arena's
 runners and tools (``experiment_runner.py``, ``policy_runner.py``, ``environment_runner.py``, and
@@ -110,17 +114,25 @@ the task and the two episode recorder terms to ``IsaacLabArenaEnvironment``:
    :start-at: task = SuccessAfterNStepsTask(
    :dedent: 8
 
-``@register_environment`` registers the factory under its ``name``, ``franka_table``. With your
-package installed as a plugin, an Experiment selects the environment by that name, and the config
-fields set its values. For example, to run it with a zero-action policy, without an Experiment file:
+``@register_environment`` registers the factory under its ``name``, ``my_package_franka_table``. With
+your package installed as a plugin, an Experiment selects the environment by that name, and the
+config fields set its values.
+
+The ``python`` commands on this page run in the
+:ref:`interactive shell <external-interactive-shell>` of your image, whose working directory is
+``/opt/arena``. For example, to run the environment with a zero-action policy, without an
+Experiment file:
 
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     runs.franka_table.environment.type=franka_table \
+     runs.franka_table.environment.type=my_package_franka_table \
      runs.franka_table.environment.object=tomato_soup_can \
      runs.franka_table.policy.type=zero_action \
      runs.franka_table.rollout_limit.num_steps=50
+
+Without Docker, run the same command from the root of your repository, with
+``submodules/IsaacLab-Arena/`` in front of the script path, as :ref:`external-native-install` shows.
 
 .. _external-environment-yaml:
 
@@ -148,3 +160,7 @@ starts from the working directory, ``/opt/arena``:
      runs.franka_table_yaml.environment.object=tomato_soup_can \
      runs.franka_table_yaml.policy.type=zero_action \
      runs.franka_table_yaml.rollout_limit.num_steps=50
+
+Without Docker, skip the rebuild and run the command from the root of your repository, with
+``submodules/IsaacLab-Arena/`` in front of the script path. A relative path then starts from the
+repository root, so set ``runs.franka_table_yaml.environment.type=src/my_package/franka_table.yaml``.

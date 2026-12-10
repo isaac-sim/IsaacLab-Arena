@@ -10,7 +10,7 @@ def import_class_from_path(class_path: str) -> type:
     """Import the class named by a ``module_path.ClassName`` path.
 
     Args:
-        class_path: Module path and class name joined by a dot, for example ``my_package.envs.MyEnvironment``.
+        class_path: Module path and class name joined by a dot, for example ``my_package.policies.MyPolicy``.
     """
     assert ":" not in class_path, (
         f"Class path {class_path!r} uses ':'. Write it as module_path.ClassName, for example"

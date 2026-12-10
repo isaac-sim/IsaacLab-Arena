@@ -14,7 +14,12 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.assets.registries import AssetRegistry, ObjectRelationLibraryRegistry, TaskRegistry
+from isaaclab_arena.assets.registries import (
+    PLUGIN_REGISTRATION_HINT,
+    AssetRegistry,
+    ObjectRelationLibraryRegistry,
+    TaskRegistry,
+)
 from isaaclab_arena.assets.simready_constants import SIMREADY_USD_OBJECT_REGISTRY_NAME
 from isaaclab_arena.assets.sources.base import UsdSource
 
@@ -42,13 +47,6 @@ def _extract_asset_usd_path(asset_cls: type, **params: Any) -> str | None:
     return str(usd_path) if usd_path else None
 
 
-_PLUGIN_REGISTRATION_HINT = (
-    "Check the spelling. For a component from an external package, install that package with an"
-    " isaaclab_arena.plugins entry point for its registration module."
-)
-"""Hint for an error that names an unregistered asset, task, or relation."""
-
-
 def _assert_registered_asset_name(registry_name: str, object_type: ObjectType | None = None) -> str:
     """Return ``registry_name`` after checking it names a registered asset of ``object_type``(if provided).
     Args:
@@ -57,7 +55,7 @@ def _assert_registered_asset_name(registry_name: str, object_type: ObjectType | 
     """
     assert AssetRegistry().is_registered(
         registry_name
-    ), f"Unknown asset registry_name '{registry_name}'. {_PLUGIN_REGISTRATION_HINT}"
+    ), f"Unknown asset registry_name '{registry_name}'. {PLUGIN_REGISTRATION_HINT}"
     if object_type is not None:
         declared_type = getattr(AssetRegistry().get_asset_by_name(registry_name), "object_type", None)
         assert (
@@ -208,7 +206,7 @@ class TaskSpec(BaseModel):
     @field_validator("kind")
     @classmethod
     def _validate_registered_task_type(cls, value: str) -> str:
-        assert TaskRegistry().is_registered(value), f"Unknown task kind '{value}'. {_PLUGIN_REGISTRATION_HINT}"
+        assert TaskRegistry().is_registered(value), f"Unknown task kind '{value}'. {PLUGIN_REGISTRATION_HINT}"
         return value
 
 
@@ -299,7 +297,7 @@ class SpatialRelationSpec(BaseModel):
     @model_validator(mode="after")
     def _validate_kind_and_arity(self) -> SpatialRelationSpec:
         registry = ObjectRelationLibraryRegistry()
-        assert registry.is_registered(self.kind), f"Unknown relation kind '{self.kind}'. {_PLUGIN_REGISTRATION_HINT}"
+        assert registry.is_registered(self.kind), f"Unknown relation kind '{self.kind}'. {PLUGIN_REGISTRATION_HINT}"
         relation_cls = registry.get_object_relation_by_name(self.kind)
         if relation_cls.is_unary():
             assert self.reference is None, f"Relation kind '{self.kind}' must not define relation.reference"
