@@ -114,6 +114,10 @@ def _test_newton_warp_cameras_render_with_arena_lighting(simulation_app):
     # The camera config the scene held before is unchanged.
     assert rig.wrist_camera.renderer_cfg.class_type is not ArenaNewtonWarpRenderer
     assert scene_cfg.isaac_rtx_camera is isaac_rtx_camera
+
+    scene_cfg.wrist_camera.data_types = ["rgb", "motion_vectors"]
+    with pytest.raises(AssertionError, match="motion_vectors.*wrist_camera.*Isaac RTX"):
+        render_newton_warp_cameras_with_arena_lighting(scene_cfg)
     return True
 
 
@@ -121,3 +125,32 @@ def test_newton_warp_cameras_render_with_arena_lighting():
     """Render every Newton Warp camera of a scene, including one an environment callback adds, with Arena's lighting,
     and leave Isaac RTX cameras alone."""
     assert run_function_with_persistent_simulation_app(_test_newton_warp_cameras_render_with_arena_lighting)
+
+
+def test_newton_warp_loads_encoded_udim_tiles(tmp_path):
+    """The shared mesh keeps its UV mapping and both tiles of the original texture."""
+    import numpy as np
+    from types import SimpleNamespace
+
+    from newton import Mesh
+    from PIL import Image
+
+    from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import _load_encoded_udim_textures
+
+    red, blue = (240, 0, 0), (0, 0, 240)
+    Image.new("RGB", (4, 4), red).save(tmp_path / "albedo.1001.png")
+    Image.new("RGB", (4, 4), blue).save(tmp_path / "albedo.1002.png")
+    vertices = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]
+    mesh = Mesh(
+        vertices,
+        [0, 1, 2],
+        uvs=[[0.1, 0.1], [1.9, 0.1], [0.1, 0.9]],
+        texture=str(tmp_path / "albedo.%3CUDIM%3E.png"),
+        compute_inertia=False,
+    )
+    model = SimpleNamespace(shape_source=[None, mesh, mesh])
+    _load_encoded_udim_textures(model)
+    _load_encoded_udim_textures(model)
+    np.testing.assert_array_equal(mesh.texture[0, 0, :3], red)
+    np.testing.assert_array_equal(mesh.texture[0, -1, :3], blue)
+    np.testing.assert_allclose(mesh.texture_transform, ((0.5, 0, 0), (0, 1, 0)))
