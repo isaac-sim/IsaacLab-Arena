@@ -1224,6 +1224,7 @@ Isaac Lab-Arena was built in collaboration with the authors of Robolab (`website
    :hidden:
    :caption: References
 
+   pages/references/troubleshooting
    pages/references/performance
    pages/references/release_notes
    pages/references/citing_us

@@ -502,6 +502,7 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">References</span></p>
 <ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../references/troubleshooting.html">Troubleshooting and Known Limitations</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../references/performance.html">Performance and scaling</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../references/release_notes.html">Release Notes</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="../references/migration_guide_v0_4.html">Migrating from v0.3 to v0.4</a></li>
@@ -779,6 +780,36 @@ types.</p>
 example.
 For OSMO setup and submission options, see <a class="reference internal" href="../example_workflows/multi_node_evaluation/multi_node_evaluation.html"><span class="doc">Multi-node Evaluation</span></a>.</p>
 </section>
+<section id="use-several-gpus-on-one-machine">
+<span id="experiment-several-gpus"></span><h2>Use several GPUs on one machine<a class="headerlink" href="#use-several-gpus-on-one-machine" title="Link to this heading">#</a></h2>
+<p>The Experiment Runner uses one GPU. To use several GPUs, start one Experiment Runner per GPU and
+give each one some of the Runs:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">CUDA_VISIBLE_DEVICES=&lt;gpu&gt;</span></code> selects the GPU. Keep <code class="docutils literal notranslate"><span class="pre">--device</span></code> at its default, <code class="docutils literal notranslate"><span class="pre">cuda:0</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">'~runs.&lt;name&gt;'</span></code> leaves a Run out. Keep the quotes.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--experiment_output_directory</span></code> gives each Experiment Runner its own output folder, which must
+be new or empty.</p></li>
+</ul>
+<p>For example, these commands split the Runs of the <a class="reference internal" href="../quickstart/arena_experiment.html"><span class="doc">First Arena Experiment</span></a> over two GPUs. Run them in two terminals:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Terminal 1: GPU 0</span>
+<span class="nv">CUDA_VISIBLE_DEVICES</span><span class="o">=</span><span class="m">0</span><span class="w"> </span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/getting_started_experiment.yaml<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--experiment_output_directory<span class="w"> </span>outputs/two_gpus/gpu0<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s1">&#39;~runs.swap_objects&#39;</span><span class="w"> </span><span class="s1">&#39;~runs.parallel_envs&#39;</span>
+
+<span class="c1"># Terminal 2: GPU 1</span>
+<span class="nv">CUDA_VISIBLE_DEVICES</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/getting_started_experiment.yaml<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--experiment_output_directory<span class="w"> </span>outputs/two_gpus/gpu1<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s1">&#39;~runs.baseline&#39;</span><span class="w"> </span><span class="s1">&#39;~runs.change_background_hdr&#39;</span>
+</pre></div>
+</div>
+<p>Each Experiment Runner writes the results of its own Runs. To see all Runs in one report, run this
+after both have finished:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/visualization/report.py<span class="w"> </span>--video_dir<span class="w"> </span>outputs/two_gpus
+</pre></div>
+</div>
+</section>
 <section id="reuse-values-with-shared">
 <h2>Reuse values with <code class="docutils literal notranslate"><span class="pre">shared</span></code><a class="headerlink" href="#reuse-values-with-shared" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">shared</span></code> removes repetition. Arena applies these values to every Run, then places each Run’s
@@ -885,6 +916,7 @@ evaluation of an external environment loaded with <code class="docutils literal 
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-experiment-definition">The Experiment Definition</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#one-definition-two-execution-paths">One definition, two execution paths</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#use-several-gpus-on-one-machine">Use several GPUs on one machine</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reuse-values-with-shared">Reuse values with <code class="docutils literal notranslate"><span class="pre">shared</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-a-runner">Choosing a runner</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-concepts">Related concepts</a></li>

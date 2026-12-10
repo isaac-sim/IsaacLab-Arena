@@ -502,6 +502,7 @@
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">References</span></p>
 <ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../../references/troubleshooting.html">Troubleshooting and Known Limitations</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../references/performance.html">Performance and scaling</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../references/release_notes.html">Release Notes</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../references/migration_guide_v0_4.html">Migrating from v0.3 to v0.4</a></li>
@@ -587,6 +588,11 @@ Running this on a single machine is possible, but could longer than a day.
 We’d like answers more quickly.
 Arena uses <a class="reference external" href="https://developer.nvidia.com/osmo">OSMO</a> to distribute execution across a cluster,
 in order to reduce the time it takes to run the evaluations.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The default compute pool, platform, container images, and results storage are NVIDIA-internal.
+On your own cluster, set the values listed in <a class="reference internal" href="#osmo-before-you-submit"><span class="std std-ref">Before you submit</span></a>.</p>
+</div>
 <section id="setting-up-osmo">
 <span id="osmo-setup"></span><h2>Setting up OSMO<a class="headerlink" href="#setting-up-osmo" title="Link to this heading">#</a></h2>
 <p><strong>Install the OSMO client:</strong> Submitting an Experiment requires the OSMO command-line client, installed and authenticated
@@ -634,7 +640,8 @@ an output bucket.</p></li>
 </section>
 <section id="before-you-submit">
 <span id="osmo-before-you-submit"></span><h2>Before you submit<a class="headerlink" href="#before-you-submit" title="Link to this heading">#</a></h2>
-<p>A submission needs container images your OSMO cluster can pull and a storage location for the results:</p>
+<p>A submission needs a compute pool, container images your OSMO cluster can pull, and a storage
+location for the results:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
 <col style="width: 30.0%" />
@@ -648,19 +655,24 @@ an output bucket.</p></li>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Arena image</p></td>
+<tr class="row-even"><td><p>Compute pool and platform</p></td>
+<td><p>Where the workflow runs. <code class="docutils literal notranslate"><span class="pre">osmo</span> <span class="pre">profile</span> <span class="pre">list</span></code> shows the pools you can use, and
+<code class="docutils literal notranslate"><span class="pre">osmo</span> <span class="pre">resource</span> <span class="pre">list</span> <span class="pre">--pool</span> <span class="pre">&lt;pool&gt;</span></code> shows their platforms.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">osmo.pool</span></code> and <code class="docutils literal notranslate"><span class="pre">osmo.platform</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Arena image</p></td>
 <td><p>Every Run, and the task that collects the results</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">experiment_runner.image</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Policy server images</p></td>
+<tr class="row-even"><td><p>Policy server images</p></td>
 <td><p>Runs whose policy runs as a server, such as pi0 or Cosmos</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">policy_servers.&lt;policy&gt;.image</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Registry credential</p></td>
+<tr class="row-odd"><td><p>Registry credential</p></td>
 <td><p>Pulling images from a registry that requires a login</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">osmo</span> <span class="pre">credential</span> <span class="pre">set</span> <span class="pre">--type</span> <span class="pre">REGISTRY</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Existing bucket and data credential</p></td>
+<tr class="row-even"><td><p>Existing bucket and data credential</p></td>
 <td><p>Uploading the results to <code class="docutils literal notranslate"><span class="pre">osmo.output_url</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">osmo</span> <span class="pre">credential</span> <span class="pre">set</span> <span class="pre">--type</span> <span class="pre">DATA</span></code></p></td>
 </tr>
@@ -739,13 +751,9 @@ The command uses an experiment file included in the Arena repository.</p>
 The policies are executed on
 <a class="reference external" href="https://www.nvidia.com/en-us/data-center/l40/">L40</a>
 nodes.</p>
-<p>For these commands to work, you need a cluster running OSMO.
-Replace <code class="docutils literal notranslate"><span class="pre">osmo.pool=isaac-dev-l40-03</span></code> with your cluster name,
-<code class="docutils literal notranslate"><span class="pre">osmo.platform=ovx-l40</span></code> with the model of available compute nodes,
-and <code class="docutils literal notranslate"><span class="pre">osmo.output_url</span></code> with the storage URL where the results are published to (keep
-<code class="docutils literal notranslate"><span class="pre">{{workflow_id}}</span></code> for a unique path per submission).
-If you built your own images, add the <code class="docutils literal notranslate"><span class="pre">experiment_runner.image</span></code> and <code class="docutils literal notranslate"><span class="pre">policy_servers</span></code> overrides
-from <a class="reference internal" href="#osmo-before-you-submit"><span class="std std-ref">Before you submit</span></a>.</p>
+<p>The pool, platform, and output URL in this command are NVIDIA’s. On your own cluster, use your own
+values, and add the image overrides from <a class="reference internal" href="#osmo-before-you-submit"><span class="std std-ref">Before you submit</span></a> if you built your own images.
+Keep <code class="docutils literal notranslate"><span class="pre">{{workflow_id}}</span></code> in <code class="docutils literal notranslate"><span class="pre">osmo.output_url</span></code> so that each submission gets its own path.</p>
 <p>Runs that enable their cameras record one video per camera and episode. Add
 <code class="docutils literal notranslate"><span class="pre">experiment_runner.record_camera_video=false</span></code> to skip the videos, or <code class="docutils literal notranslate"><span class="pre">true</span></code> to record every Run,
 which turns on the cameras of Runs that leave them off and costs GPU time and memory.</p>
@@ -925,7 +933,7 @@ choose the containers. The most common ones are:</p>
 <td><p>CPU cores requested per Run.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">osmo.memory</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">128Gi</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">120Gi</span></code></p></td>
 <td><p>Memory requested per Run.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">osmo.storage</span></code></p></td>
