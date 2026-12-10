@@ -24,8 +24,6 @@ surface to white above about one. Arena's lights have intensities of about a tho
 def _load_encoded_udim_textures(model) -> None:
     """Load UDIM albedo atlases when Kit percent-encodes their token in a remote URL."""
     from newton import Mesh
-    from newton._src.usd._mesh_loading import _UdimTexture
-    from newton.utils import ColorSpace
 
     # Newton already packs the sampled tiles and remaps mesh UVs for literal <UDIM>
     # paths. Kit's remote resolver can return %3CUDIM%3E, bypassing that import path.
@@ -35,6 +33,12 @@ def _load_encoded_udim_textures(model) -> None:
             pattern = re.sub("%3[cC]UDIM%3[eE]", "<UDIM>", mesh.texture)
             if pattern != mesh.texture:
                 meshes_by_pattern[pattern][id(mesh)] = mesh
+    if not meshes_by_pattern:
+        return
+
+    # TODO(qianl, 2026-12-10): Remove once Newton's USD importer reads %3CUDIM%3E paths.
+    from newton._src.usd._mesh_loading import _UdimTexture
+    from newton.utils import ColorSpace
 
     for pattern, meshes in meshes_by_pattern.items():
         # Each shared mesh must receive its UV transform only once. As in Newton's
