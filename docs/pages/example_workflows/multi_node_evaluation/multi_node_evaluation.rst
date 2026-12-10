@@ -9,6 +9,11 @@ We'd like answers more quickly.
 Arena uses `OSMO <https://developer.nvidia.com/osmo>`_ to distribute execution across a cluster,
 in order to reduce the time it takes to run the evaluations.
 
+.. note::
+
+   The default compute pool, platform, container images, and results storage are NVIDIA-internal.
+   On your own cluster, set the values listed in :ref:`osmo-before-you-submit`.
+
 .. _osmo-setup:
 
 Setting up OSMO
@@ -67,7 +72,8 @@ Arena takes a simple approach to scheduling experiments across a cluster.
 Before you submit
 -----------------
 
-A submission needs container images your OSMO cluster can pull and a storage location for the results:
+A submission needs a compute pool, container images your OSMO cluster can pull, and a storage
+location for the results:
 
 .. list-table::
    :header-rows: 1
@@ -76,6 +82,10 @@ A submission needs container images your OSMO cluster can pull and a storage loc
    * - What
      - Used for
      - Set with
+   * - Compute pool and platform
+     - Where the workflow runs. ``osmo profile list`` shows the pools you can use, and
+       ``osmo resource list --pool <pool>`` shows their platforms.
+     - ``osmo.pool`` and ``osmo.platform``
    * - Arena image
      - Every Run, and the task that collects the results
      - ``experiment_runner.image``
@@ -176,13 +186,9 @@ The policies are executed on
 `L40 <https://www.nvidia.com/en-us/data-center/l40/>`_
 nodes.
 
-For these commands to work, you need a cluster running OSMO.
-Replace ``osmo.pool=isaac-dev-l40-03`` with your cluster name,
-``osmo.platform=ovx-l40`` with the model of available compute nodes,
-and ``osmo.output_url`` with the storage URL where the results are published to (keep
-``{{workflow_id}}`` for a unique path per submission).
-If you built your own images, add the ``experiment_runner.image`` and ``policy_servers`` overrides
-from :ref:`osmo-before-you-submit`.
+The pool, platform, and output URL in this command are NVIDIA's. On your own cluster, use your own
+values, and add the image overrides from :ref:`osmo-before-you-submit` if you built your own images.
+Keep ``{{workflow_id}}`` in ``osmo.output_url`` so that each submission gets its own path.
 
 Runs that enable their cameras record one video per camera and episode. Add
 ``experiment_runner.record_camera_video=false`` to skip the videos, or ``true`` to record every Run,
