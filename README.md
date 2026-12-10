@@ -96,9 +96,10 @@ cd IsaacLab-Arena
 # 2. Create the locked environment (Isaac Lab from source, plus the Isaac Sim, PyTorch, and Newton wheels)
 uv sync
 
-# 3. Activate the environment and accept the Isaac Sim EULA
+# 3. Activate the environment, accept the Isaac Sim EULA, and set the Lightwheel endpoint
 source .venv/bin/activate
 export OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y
+export LW_API_ENDPOINT=https://api-dev.lightwheel.net
 
 # 4. Verify the installation with a short zero-action rollout
 python isaaclab_arena/evaluation/experiment_runner.py \

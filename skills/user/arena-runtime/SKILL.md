@@ -1,7 +1,7 @@
 ---
 name: arena-runtime
 description: "Selects the ready native uv or Docker runtime of an Isaac Lab-Arena checkout and builds commands that run Arena or Isaac Sim code in it. Use before running an Arena script, simulation, validation, training, or pytest command when the session has not yet established a runtime, when a command fails with `python: command not found` or a missing container, or when deciding whether runtime validation is possible. Do not use for installing or repairing a runtime (setup-arena) or for contributor hooks and image rebuilds (dev-container)."
-allowed-tools: Read Grep Glob Bash(git rev-parse --show-toplevel) Bash(id --user --name) Bash(test -x .venv/bin/python) Bash(env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y .venv/bin/python *) Bash(docker ps *) Bash(docker exec *)
+allowed-tools: Read Grep Glob Bash(git rev-parse --show-toplevel) Bash(id --user --name) Bash(test -x .venv/bin/python) Bash(env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.lightwheel.net .venv/bin/python *) Bash(docker ps *) Bash(docker exec *)
 ---
 
 # Arena Runtime
@@ -18,7 +18,7 @@ Run these read-only checks from the repository root, confirmed with `git rev-par
    prints a path inside the repository root:
 
    ```bash
-   env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y \
+   env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.lightwheel.net \
      .venv/bin/python -c "import isaaclab_arena; print(isaaclab_arena.__file__)"
    ```
 
@@ -50,11 +50,13 @@ Choose the route as follows:
 
 ## Build commands
 
-Native uv, from the repository root:
+Native uv commands run from the repository root and set the Lightwheel endpoint for each invocation.
 
 ```bash
-env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y .venv/bin/python <script.py> [args...]
-env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y .venv/bin/python -m pytest [args...]
+env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.lightwheel.net \
+  .venv/bin/python <script.py> [args...]
+env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.lightwheel.net \
+  .venv/bin/python -m pytest [args...]
 ```
 
 Docker, as the host user:
