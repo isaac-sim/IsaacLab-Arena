@@ -3,33 +3,56 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Submit OSMO evaluation workflows for the first robolab scene specs."""
+"""Submit the robolab benchmark to OSMO as one Experiment, with a pi0 and a GR00T Run per robolab task.
+
+Each Run is named ``<task>_<policy>``, so ``isaaclab_arena.visualization.plot_success_rates --policies pi0 gr00t``
+can plot the downloaded Experiment output.
+"""
 
 from __future__ import annotations
 
 import argparse
-import re
 import shlex
 import subprocess
 import sys
+import tempfile
+import yaml
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 POLICIES = ("pi0", "gr00t")
 NUM_ENVS_BY_POLICY = {
     "pi0": 10,
     "gr00t": 6,
 }
-PRIORITY = "NORMAL"
-POOL = "isaac-dev-l40s-04"
-PLATFORM = "ovx-l40s"
-VARIATIONS = (
-    "light.hdr_image.enabled=true "
-    "droid_abs_joint_pos.camera_extrinsics_wrist_camera.enabled=true "
-    "droid_abs_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.high=[0.05,0.05,0.05] "
-    "droid_abs_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.low=[-0.05,-0.05,-0.05] "
-    "light.hdr_image.sampler_cfg.choices=[home_office_robolab]"
+GR00T_POLICY_CONFIG_YAML_PATH = (
+    "isaaclab_arena_policies/isaaclab_arena_gr00t/policy/config/droid_manip_gr00t_closedloop_config.yaml"
 )
+POLICY_CFG_BY_POLICY = {
+    "pi0": {"type": "isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy"},
+    "gr00t": {
+        "type": "isaaclab_arena_gr00t.policy.gr00t_remote_closedloop_policy.Gr00tRemoteClosedloopPolicy",
+        "policy_config_yaml_path": GR00T_POLICY_CONFIG_YAML_PATH,
+    },
+}
+VARIATIONS = {
+    "light": {
+        "hdr_image": {
+            "enabled": True,
+            "sampler_cfg": {"choices": ["home_office_robolab"]},
+        },
+    },
+    "droid_abs_joint_pos": {
+        "camera_extrinsics_wrist_camera": {
+            "enabled": True,
+            "sampler_cfg": {
+                "low": [-0.05, -0.05, -0.05],
+                "high": [0.05, 0.05, 0.05],
+            },
+        },
+    },
+}
 
 
 def _repo_root() -> Path:
@@ -43,60 +66,52 @@ def _num_robolab_environments(value: str) -> int:
     raise argparse.ArgumentTypeError("must be -1 to submit all robolab environments, or a positive integer")
 
 
-def get_n_robolab_envs(num_environments: int) -> list[Path]:
+def get_robolab_task_paths(num_environments: int) -> list[Path]:
+    """Return the first ``num_environments`` robolab task YAMLs in sorted order, or all of them for -1."""
     robolab_dir = Path(__file__).resolve().parents[1]
-    robolab_envs = sorted(robolab_dir.glob("tasks/*.yaml"))
+    robolab_task_paths = sorted(robolab_dir.glob("tasks/*.yaml"))
     if num_environments == -1:
-        return robolab_envs
-    return robolab_envs[:num_environments]
+        return robolab_task_paths
+    return robolab_task_paths[:num_environments]
 
 
 def _repo_relative(path: Path) -> str:
     return path.resolve().relative_to(_repo_root()).as_posix()
 
 
-def _workflow_name(prefix: str, policy: str, env_path: Path, run_id: str) -> str:
-    stem = env_path.stem
-    slug = re.sub(r"[^a-z0-9]+", "-", stem.lower()).strip("-")
-    return f"{prefix}-{policy}-{slug}-{run_id}"
-
-
-def _policy_runner_args(policy: str, num_episodes: int) -> str:
-    return (
-        f"--enable_cameras --num_envs {NUM_ENVS_BY_POLICY[policy]} --num_episodes {num_episodes} --record_camera_video"
-    )
-
-
 def _run_id() -> str:
-    """Reverse datetime (year-first) shared by all workflows submitted in one run."""
+    """Return the reverse datetime (year first) that names the submitted workflow."""
     return datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
-def _build_command(args: argparse.Namespace, policy: str, env_path: Path, run_id: str) -> list[str]:
-    command = [
-        sys.executable,
-        "-m",
-        "osmo.submit_evaluation_workflow",
-        "--policy",
-        policy,
-        "--workflow_name",
-        _workflow_name(args.workflow_name_prefix, policy, env_path, run_id),
-        "--priority",
-        PRIORITY,
-        "--pool",
-        POOL,
-        "--platform",
-        PLATFORM,
-        "--policy_runner_args",
-        _policy_runner_args(policy, args.num_episodes),
-        "--arena_env",
-        _repo_relative(env_path),
-        "--variation_args",
-        VARIATIONS,
-    ]
-    if args.dry_run:
-        command.append("--dry_run")
-    return command
+def build_robolab_experiment(task_paths: list[Path], num_episodes: int, experiment_name: str) -> dict[str, Any]:
+    """Build the Experiment Definition with one Run per robolab task and policy, named ``<task>_<policy>``.
+
+    Args:
+        task_paths: Robolab task YAMLs to evaluate.
+        num_episodes: Episodes to evaluate in each Run.
+        experiment_name: Name of the Experiment.
+
+    Returns:
+        The Experiment Definition as YAML-ready values.
+    """
+    runs = {}
+    for task_path in task_paths:
+        for policy in POLICIES:
+            runs[f"{task_path.stem}_{policy}"] = {
+                "environment": {"type": _repo_relative(task_path)},
+                "policy": dict(POLICY_CFG_BY_POLICY[policy]),
+                "environment_builder": {"num_envs": NUM_ENVS_BY_POLICY[policy]},
+            }
+    return {
+        "name": experiment_name,
+        "shared": {
+            "environment": {"enable_cameras": True},
+            "rollout_limit": {"num_episodes": num_episodes},
+            "variations": VARIATIONS,
+        },
+        "runs": runs,
+    }
 
 
 def main() -> int:
@@ -107,26 +122,35 @@ def main() -> int:
         default=2,
         help="Number of sorted robolab YAMLs to submit. Use -1 to submit all robolab environments.",
     )
-    parser.add_argument("--num_episodes", type=int, default=100, help="Number of episodes to evaluate per workflow")
-    parser.add_argument("--workflow_name_prefix", default="robolab", help="Prefix for generated OSMO workflow names")
-    parser.add_argument("--dry-run", action="store_true", help="Render workflows without submitting them")
+    parser.add_argument("--num_episodes", type=int, default=100, help="Number of episodes to evaluate per Run")
+    parser.add_argument("--workflow_name_prefix", default="robolab", help="Prefix of the OSMO workflow name")
+    parser.add_argument("--dry-run", action="store_true", help="Render the workflow without submitting it")
     args = parser.parse_args()
 
-    envs = get_n_robolab_envs(args.num_robolab_environments)
-    if len(envs) < args.num_robolab_environments:
-        print(f"Expected {args.num_robolab_environments} robolab YAMLs, found {len(envs)}.", file=sys.stderr)
+    task_paths = get_robolab_task_paths(args.num_robolab_environments)
+    if len(task_paths) < args.num_robolab_environments:
+        print(f"Expected {args.num_robolab_environments} robolab YAMLs, found {len(task_paths)}.", file=sys.stderr)
         return 1
 
-    run_id = _run_id()
-    for env_path in envs:
-        for policy in POLICIES:
-            command = _build_command(args, policy, env_path, run_id)
-            print(f"\n$ {shlex.join(command)}", flush=True)
-            result = subprocess.run(command, cwd=_repo_root())
-            if result.returncode != 0:
-                return result.returncode
-
-    return 0
+    workflow_name = f"{args.workflow_name_prefix}-{_run_id()}"
+    experiment = build_robolab_experiment(task_paths, args.num_episodes, experiment_name=workflow_name)
+    with tempfile.TemporaryDirectory(prefix="robolab_experiment_") as experiment_directory:
+        experiment_path = Path(experiment_directory) / f"{workflow_name}.yaml"
+        experiment_path.write_text(yaml.safe_dump(experiment, sort_keys=False), encoding="utf-8")
+        command = [
+            sys.executable,
+            "-m",
+            "osmo.submit_arena_experiment",
+            "--experiment_cfg",
+            str(experiment_path),
+            f"osmo.workflow_name={workflow_name}",
+            "experiment_runner.record_camera_video=true",
+        ]
+        if args.dry_run:
+            command.append("--dry_run")
+        print(f"\n$ {shlex.join(command)}", flush=True)
+        # osmo is not an installed package, so it is importable only from the repository root.
+        return subprocess.run(command, cwd=_repo_root()).returncode
 
 
 if __name__ == "__main__":

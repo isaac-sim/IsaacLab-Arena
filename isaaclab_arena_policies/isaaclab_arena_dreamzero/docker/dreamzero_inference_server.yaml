@@ -5,11 +5,13 @@
 
 # Standalone DreamZero inference server for local development: submit with
 # `osmo workflow submit <this file> --pool isaac-dev-h100-01` (the CLI requires
-# an explicit pool), then reach it from a local policy runner via
+# an explicit pool), then reach it from a local Experiment Runner via
 # `osmo workflow port-forward <workflow-id> serve --port {{ port }}`.
-# For fully-remote evaluations use
-# `osmo/submit_evaluation_workflow.py --policy dreamzero` instead, which manages
-# the server workflow's lifecycle itself.
+# For fully remote evaluations, submit the Experiment instead with
+# `python -m osmo.submit_arena_experiment --experiment_cfg
+# isaaclab_arena_environments/experiment_configs/droid_pnp_dreamzero_experiment.yaml`,
+# which submits a server workflow for each DreamZero Run. That Run's
+# Experiment Runner task cancels the server workflow when the Run ends.
 
 workflow:
   name: dreamzero-inference-server

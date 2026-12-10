@@ -27,7 +27,7 @@ class FluxServerTaskCfg(TaskCfg):
 
 @register_server_task
 class FluxServerTask(PolicyServerTask):
-    """OSMO task that serves the FLUX 3 Action DROID policy for an eval/policy-runner task to connect to."""
+    """OSMO task that serves the FLUX 3 Action DROID policy for an Experiment Runner task to connect to."""
 
     policy_type = FluxRemotePolicy
     task_cfg_type = FluxServerTaskCfg

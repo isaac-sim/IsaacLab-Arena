@@ -22,9 +22,12 @@ from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
 from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEnvironmentCfg
 from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
+from isaaclab_arena.tests.utils.constants import TestConstants
 from isaaclab_arena.utils.git_stamp import GitStamp
 from isaaclab_arena_cosmos.policy import cosmos_remote_policy  # noqa: F401
 from isaaclab_arena_cosmos.policy.cosmos_remote_config import CosmosPolicyVariant, CosmosRemotePolicyCfg
+from isaaclab_arena_dreamzero.policy import dreamzero_remote_policy  # noqa: F401
+from isaaclab_arena_dreamzero.policy.dreamzero_remote_config import DreamZeroRemotePolicyConfig
 from isaaclab_arena_environments.pick_and_place_maple_table_environment import PickAndPlaceMapleTableEnvironmentCfg
 from isaaclab_arena_flux.policy.flux_remote_config import FluxRemotePolicyCfg
 from isaaclab_arena_gr00t.policy.gr00t_remote_closedloop_policy import Gr00tRemoteClosedloopPolicyCfg
@@ -45,7 +48,8 @@ from osmo.tasks.collect_experiment_outputs_task import (
     _REMOTE_EXPERIMENT_RUNNER_OUTPUT_DIRECTORIES_FILE_PATH,
     experiment_runner_output_directory_input_token,
 )
-from osmo.tasks.cosmos_server_task import CosmosServerTaskCfg
+from osmo.tasks.cosmos_server_task import CosmosServerTask, CosmosServerTaskCfg
+from osmo.tasks.dreamzero_server_task import DreamZeroServerTaskCfg
 from osmo.tasks.experiment_runner_task import (
     EXPERIMENT_RUNNER_RESULT_FILE_NAME,
     REMOTE_EXPERIMENT_PATH,
@@ -56,9 +60,11 @@ from osmo.tasks.flux_server_task import FluxServerTask, FluxServerTaskCfg
 from osmo.tasks.gr00t_server_task import Gr00tServerTask, Gr00tServerTaskCfg
 from osmo.tasks.pi0_server_task import Pi0ServerTask, Pi0ServerTaskCfg
 from osmo.tasks.policy_server_task import PolicyServerSubmissionCfg
+from osmo.tasks.policy_server_tunnel import PolicyServerTunnel
 from osmo.workflows.arena_experiment_workflow import EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS, ArenaExperimentWorkflow
-from osmo.workflows.dreamzero_split_workflows import DreamZeroEvaluationTaskCfg, DreamZeroEvaluationWorkflow
-from osmo.workflows.workflow import WorkflowCfg, osmo_duration_to_seconds
+from osmo.workflows.policy_server_workflow import PolicyServerWorkflowCfg
+from osmo.workflows.server_task_registry import ServerTaskRegistry
+from osmo.workflows.workflow import WorkflowCfg, WorkflowPriority, osmo_duration_to_seconds, parse_labels
 from osmo.workflows.workflow_constants import DATASET_SWIFT_URL, OSMO_TASK_OUTPUT_DIR, POLICY_SERVER_PORT
 
 # Composing complete Arena Experiments loads Isaac runtime modules, so these tests
@@ -73,6 +79,14 @@ OPENPI_RUN_NAME = "droid_pnp_srl_openpi_billiard_hall"
 GETTING_STARTED_EXPERIMENT_CFG_PATH = (
     REPOSITORY_ROOT / "isaaclab_arena_environments/experiment_configs/getting_started_experiment.yaml"
 )
+DREAMZERO_EXPERIMENT_CFG_PATH = (
+    REPOSITORY_ROOT / "isaaclab_arena_environments/experiment_configs/droid_pnp_dreamzero_experiment.yaml"
+)
+DREAMZERO_RUN_NAME = "droid_pnp_dreamzero"
+ROBOLAB_PI0_AND_COSMOS_EXPERIMENT_CFG_PATH = (
+    REPOSITORY_ROOT / "isaaclab_arena_environments/robolab/experiment_configs/robolab_2_tasks_pi0_and_cosmos.yaml"
+)
+DRY_RUN_OUTPUT_MARKER = "[dry-run] Rendered workflow YAML:"
 # Shape of the ``osmo workflow submit`` stdout that the submission result is parsed from.
 FAKE_OSMO_SUBMIT_STDOUT = """Workflow submit successful.
     Workflow ID        - arena-kpi-run-7
@@ -148,6 +162,69 @@ def _zero_action_experiment_cfg() -> ArenaExperimentCfg:
     )
 
 
+def _dreamzero_experiment_cfg() -> ArenaExperimentCfg:
+    return ArenaExperimentCfg(
+        runs={
+            "dreamzero_first": ArenaRunCfg(
+                name="dreamzero_first",
+                environment=PickAndPlaceMapleTableEnvironmentCfg(),
+                policy=DreamZeroRemotePolicyConfig(),
+            ),
+            "local": ArenaRunCfg(
+                name="local",
+                environment=PickAndPlaceMapleTableEnvironmentCfg(),
+                policy=ZeroActionPolicyCfg(),
+            ),
+            "dreamzero_second": ArenaRunCfg(
+                name="dreamzero_second",
+                environment=PickAndPlaceMapleTableEnvironmentCfg(),
+                policy=DreamZeroRemotePolicyConfig(initial_connect_wait_s=7200),
+            ),
+        },
+        name=EXPERIMENT_NAME,
+    )
+
+
+def _local_and_dreamzero_experiment_cfg(dreamzero_run_name: str) -> ArenaExperimentCfg:
+    """Return an Experiment with a zero-action Run, then a DreamZero Run named ``dreamzero_run_name``."""
+    return ArenaExperimentCfg(
+        runs={
+            "local": ArenaRunCfg(
+                name="local",
+                environment=PickAndPlaceMapleTableEnvironmentCfg(),
+                policy=ZeroActionPolicyCfg(),
+            ),
+            dreamzero_run_name: ArenaRunCfg(
+                name=dreamzero_run_name,
+                environment=PickAndPlaceMapleTableEnvironmentCfg(),
+                policy=DreamZeroRemotePolicyConfig(),
+            ),
+        },
+        name=EXPERIMENT_NAME,
+    )
+
+
+def _fake_osmo_submit_stdout(workflow_id: str) -> str:
+    return FAKE_OSMO_SUBMIT_STDOUT.replace("arena-kpi-run-7", workflow_id)
+
+
+_run_subprocess = subprocess.run
+
+
+def _patch_osmo_workflow_submit(monkeypatch, fake_osmo_submit) -> None:
+    """Fake ``osmo workflow submit`` with ``fake_osmo_submit`` and run every other command for real.
+
+    Other commands run during a submission, such as the ``uname -p`` that Warp runs when it initializes.
+    """
+
+    def run_or_fake_osmo_submit(command, **kwargs):
+        if list(command[:3]) == ["osmo", "workflow", "submit"]:
+            return fake_osmo_submit(command, **kwargs)
+        return _run_subprocess(command, **kwargs)
+
+    monkeypatch.setattr("osmo.workflows.workflow.subprocess.run", run_or_fake_osmo_submit)
+
+
 def _task_file(task: dict, remote_path: str) -> dict:
     return next(file for file in task["files"] if file["path"] == remote_path)
 
@@ -160,6 +237,11 @@ def _embedded_experiment(task: dict) -> dict:
 
 def _rendered_workflow(output: str) -> dict:
     return yaml.safe_load(output[output.index("version: 2\n") :])
+
+
+def _rendered_workflows(output: str) -> list[dict]:
+    """Return every workflow a dry-run printed, in submission order."""
+    return [yaml.safe_load(rendered_yaml) for rendered_yaml in output.split(DRY_RUN_OUTPUT_MARKER)[1:]]
 
 
 def _workflow_groups(workflow: dict) -> list[dict]:
@@ -330,8 +412,12 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert f"'{OSMO_TASK_OUTPUT_DIR}/{EXPERIMENT_RUNNER_RESULT_FILE_NAME}'" in experiment_runner_command
     assert "always report success to OSMO" in experiment_runner_command
     assert experiment_runner_command.endswith("exit 0\n")
-    assert "policy_runner.py" not in experiment_runner_command
     assert "runs." not in experiment_runner_command
+    # A co-scheduled server is reached directly, so the task neither tunnels nor needs the OSMO login.
+    assert "port-forward" not in experiment_runner_command
+    assert "trap " not in experiment_runner_command
+    for run_group in groups[:3]:
+        assert run_group["tasks"][0]["credentials"] == {}
 
     assert first_tasks[0]["outputs"] == []
     assert second_tasks[0]["outputs"] == []
@@ -560,6 +646,7 @@ def test_mixed_pi0_and_gr00t_experiment_fans_out_per_run_servers():
     assert [task["name"] for task in local_tasks] == ["experiment-runner-2"]
     assert pi0_tasks[1]["image"] == Pi0ServerTaskCfg().image
     assert gr00t_tasks[1]["image"] == Gr00tServerTaskCfg().image
+    assert "gr00t/eval/run_gr00t_server.py" in _task_file(gr00t_tasks[1], "/tmp/entry.sh")["contents"]
 
     pi0_policy = _embedded_experiment(pi0_tasks[0])["runs"]["pi0_run"]["policy"]
     assert pi0_policy["remote_host"] == Pi0ServerTask.host_token("policy-server-0")
@@ -582,6 +669,95 @@ def test_workflow_tasks_name_no_osmo_credential():
     assert "policy-server-0" in credentials_by_task_name
     assert "collect-experiment-outputs" in credentials_by_task_name
     assert all(credentials == {} for credentials in credentials_by_task_name.values())
+
+
+def test_cosmos_run_co_schedules_the_cosmos_server():
+    """Pair a Cosmos Run with a Cosmos server task in its group and point the client at it."""
+    workflow = ArenaExperimentWorkflow(
+        workflow_cfg=WorkflowCfg(workflow_name="cosmos-experiment"),
+        experiment_cfg=ArenaExperimentCfg(
+            runs={
+                "cosmos_run": ArenaRunCfg(
+                    name="cosmos_run",
+                    environment=PickAndPlaceMapleTableEnvironmentCfg(),
+                    policy=CosmosRemotePolicyCfg(),
+                )
+            },
+            name=EXPERIMENT_NAME,
+        ),
+    )
+
+    tasks = _workflow_tasks(workflow.generate_workflow())
+
+    assert [task["name"] for task in tasks] == ["experiment-runner-0", "policy-server-0"]
+    served_policy = _embedded_experiment(tasks[0])["runs"]["cosmos_run"]["policy"]
+    assert served_policy["type"].endswith(".CosmosRemotePolicy")
+    assert served_policy["remote_host"] == CosmosServerTask.host_token("policy-server-0")
+    assert served_policy["remote_port"] == POLICY_SERVER_PORT
+
+
+def test_every_policy_server_task_requires_a_task_name():
+    """Reject a server task that does not name its OSMO task instance."""
+    server_types = ServerTaskRegistry().get_all_server_types()
+
+    assert server_types
+    for server_type in server_types:
+        with pytest.raises(TypeError, match="task_name"):
+            server_type(server_type.task_cfg_type())
+
+
+def _rendered_zero_action_workflow(**workflow_cfg_kwargs) -> dict:
+    workflow = ArenaExperimentWorkflow(
+        workflow_cfg=WorkflowCfg(workflow_name="labelled", **workflow_cfg_kwargs),
+        experiment_cfg=_zero_action_experiment_cfg(),
+    )
+    return workflow.generate_workflow()["workflow"]
+
+
+def test_workflow_carries_the_default_labels():
+    """Render the default labels into the workflow spec unless the config overrides them."""
+    assert _rendered_zero_action_workflow()["labels"] == {"workstreams": "isaac_lab_arena"}
+
+
+def test_custom_labels_replace_the_defaults():
+    """Render exactly the configured labels."""
+    labels = _rendered_zero_action_workflow(labels=["team=robotics", "project=alpha"])["labels"]
+    assert labels == {"team": "robotics", "project": "alpha"}
+
+
+def test_workflow_without_labels_has_no_labels_key():
+    """Omit the labels key when there are no label entries."""
+    assert "labels" not in _rendered_zero_action_workflow(labels=[])
+
+
+def test_malformed_and_duplicate_labels_are_rejected():
+    """Reject an entry without a key or a separator, and a key given twice."""
+    with pytest.raises(AssertionError, match="key=value"):
+        parse_labels(["no_separator"])
+    with pytest.raises(AssertionError, match="more than once"):
+        parse_labels(["team=a", "team=b"])
+
+
+def test_zero_action_submission_does_not_require_gr00t():
+    """Prevent the native-uv regression that broke zero-action submissions without GR00T installed.
+
+    Loading the policy server types imports every client policy module, so none of them may import gr00t.
+    """
+    child_script = (
+        'import sys; sys.modules["gr00t"] = None; '
+        "from osmo.submit_arena_experiment import main; "
+        f'raise SystemExit(main(["--experiment_cfg", "{GETTING_STARTED_EXPERIMENT_CFG_PATH}", "--dry_run"]))'
+    )
+    result = subprocess.run(
+        [TestConstants.python_path, "-c", child_script],
+        cwd=REPOSITORY_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.count(DRY_RUN_OUTPUT_MARKER) == 1
 
 
 def test_gr00t_cli_dry_run_renders_workflow(tmp_path, capsys):
@@ -819,6 +995,116 @@ def test_experiment_runner_without_timeout_runs_unbounded():
 
     assert "timeout" not in experiment_runner_command
     assert "if isaaclab.sh -p" in experiment_runner_command
+
+
+def _tunnelled_experiment_runner_task(
+    timeout_seconds: int | None = 3600, server_task_name: str = "policy-server"
+) -> ExperimentRunnerTask:
+    return ExperimentRunnerTask(
+        task_cfg=ExperimentRunnerTaskCfg(),
+        experiment_cfg=_zero_action_experiment_cfg(),
+        lead=True,
+        task_name="experiment-runner",
+        timeout_seconds=timeout_seconds,
+        policy_server_tunnel=PolicyServerTunnel(
+            server_workflow_id="server-workflow-7", server_task_name=server_task_name
+        ),
+    )
+
+
+def test_tunnelled_experiment_runner_logs_in_tunnels_and_cancels_the_server_workflow():
+    """Render the OSMO login credential, the port-forward to the server task, and the cancel on exit."""
+    task_dict = _tunnelled_experiment_runner_task().create_task_dict()
+    run_script = _task_file(task_dict, "/tmp/entry.sh")["contents"]
+
+    assert task_dict["credentials"]["osmo-token"] == {"OSMO_LOGIN_YAML_B64": "login_yaml_b64"}
+    assert "osmo workflow port-forward server-workflow-7 policy-server --port 8000 || true" in run_script
+    assert run_script.startswith("# Record the application result without failing the OSMO task")
+    assert "trap 'timeout 60 osmo workflow cancel server-workflow-7 " in run_script
+    assert "if run_experiment_runner_through_tunnel; then" in run_script
+    assert "set -e" not in run_script
+    assert run_script.endswith("exit 0\n")
+
+
+def test_tunnelled_experiment_runner_quotes_the_server_task_name():
+    """Quote the server task name in the port-forward command."""
+    run_script = _tunnelled_experiment_runner_task(server_task_name="custom-server; false")._get_run_script()
+
+    assert "port-forward server-workflow-7 'custom-server; false' --port" in run_script
+
+
+def test_policy_server_tunnel_rejects_an_unsafe_server_workflow_id():
+    """Reject a workflow ID that could end the quoting of the exit trap or inject a command."""
+    with pytest.raises(AssertionError, match="Invalid OSMO workflow ID"):
+        PolicyServerTunnel(server_workflow_id="id'; rm -rf /", server_task_name="policy-server")
+
+
+def test_tunnelled_experiment_runner_counts_the_tunnel_wait_against_its_time_budget():
+    """Start the budget before the tunnel wait and give the Experiment Runner only the remaining time."""
+    run_script = _tunnelled_experiment_runner_task(timeout_seconds=3600)._get_run_script()
+
+    deadline_line = "experiment_runner_deadline_seconds=$(( $(date +%s) + 3600 ))"
+    assert deadline_line in run_script
+    assert run_script.index(deadline_line) < run_script.index(
+        'start_policy_server_tunnel "$experiment_runner_deadline_seconds"'
+    )
+    assert 'timeout --kill-after=60 "$experiment_runner_remaining_seconds" isaaclab.sh -p' in run_script
+    assert "return 124" in run_script
+
+
+def test_tunnelled_experiment_runner_without_time_budget_runs_unbounded():
+    """Without a time budget, the tunnel wait has no deadline and the Experiment Runner no timeout."""
+    run_script = _tunnelled_experiment_runner_task(timeout_seconds=None)._get_run_script()
+
+    assert "experiment_runner_deadline_seconds" not in run_script
+    assert "timeout --kill-after" not in run_script
+    assert "  start_policy_server_tunnel || return\n  isaaclab.sh -p" in run_script
+
+
+@pytest.mark.parametrize("osmo_login_yaml_b64", ["", "not base64!"])
+def test_tunnelled_experiment_runner_records_a_failed_run_when_the_osmo_login_fails(tmp_path, osmo_login_yaml_b64):
+    """A failed OSMO login fails the Run without starting the Experiment Runner, writes the result and cancels.
+
+    The cancel needs the login, so the task also prints the command that cancels the server workflow by hand.
+    """
+    stub_bin_directory = tmp_path / "bin"
+    stub_bin_directory.mkdir()
+    command_log_path = tmp_path / "commands.log"
+    # The pkill stub keeps the exit trap away from port-forward processes outside this test.
+    for stub_name in ("osmo", "isaaclab.sh", "pkill"):
+        stub_path = stub_bin_directory / stub_name
+        stub_path.write_text(f'#!/bin/bash\necho "{stub_name} $*" >> {command_log_path}\nexit 0\n')
+        stub_path.chmod(0o755)
+    output_directory = tmp_path / "output"
+    output_directory.mkdir()
+    # OSMO runs the script from a file, so its text is not on the command line the exit trap's pkill matches.
+    entry_script_path = tmp_path / "entry.sh"
+    entry_script_path.write_text(
+        _tunnelled_experiment_runner_task()._get_run_script().replace(OSMO_TASK_OUTPUT_DIR, str(output_directory))
+    )
+    subprocess_environment = {
+        "PATH": f"{stub_bin_directory}:{os.environ['PATH']}",
+        "HOME": str(tmp_path / "home"),
+        "OSMO_LOGIN_YAML_B64": osmo_login_yaml_b64,
+    }
+
+    entry_script_result = subprocess.run(
+        ["bash", str(entry_script_path)],
+        env=subprocess_environment,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    run_execution_report, _, _ = load_experiment_runner_result(output_directory, "baseline")
+    assert run_execution_report.status is RunStatus.FAILED
+    assert run_execution_report.process_exit_code == 1
+    command_log = command_log_path.read_text()
+    assert "isaaclab.sh" not in command_log
+    assert "osmo workflow cancel server-workflow-7" in command_log
+    assert "pkill -f workflow port-forward" in command_log
+    assert "Cancel it with: osmo workflow cancel server-workflow-7" in entry_script_result.stderr
 
 
 def test_experiment_runner_timeout_ends_before_osmo_exec_timeout():
@@ -1157,11 +1443,33 @@ def test_submission_overrides_osmo_resources(monkeypatch):
     assert submitted_resources["experiment-output"]["gpu"] == 0
 
 
-def test_cli_requires_experiment_cfg_path(capsys):
-    """Require the Experiment config path at the CLI boundary."""
-    with pytest.raises(SystemExit, match="2"):
-        main([])
-    assert "--experiment_cfg" in capsys.readouterr().err
+def test_cli_without_experiment_cfg_requires_a_run_override():
+    """Without an Experiment file, name the experiment_cfg.runs override that defines a Run."""
+    with pytest.raises(AssertionError, match=r"experiment_cfg\.runs\.<name>\.environment\.type=<type>"):
+        main(["--dry_run", "osmo.workflow_name=no-runs"])
+
+
+def test_cli_dry_run_renders_command_line_runs_without_an_experiment_file(capsys):
+    """Define a Run with experiment_cfg.runs overrides alone, as experiment_runner.py accepts runs.* overrides."""
+    return_code = main([
+        "--dry_run",
+        "experiment_cfg.runs.smoke.environment.type=cube_goal_pose",
+        "experiment_cfg.runs.smoke.policy.type=zero_action",
+        "experiment_cfg.runs.smoke.rollout_limit.num_steps=20",
+    ])
+
+    assert return_code == 0
+    workflow = _rendered_workflow(capsys.readouterr().out)
+    assert [group["name"] for group in _workflow_groups(workflow)] == ["arena-run-0", "arena-experiment-output"]
+    assert [task["name"] for task in _workflow_tasks(workflow)] == ["experiment-runner-0"]
+    embedded_experiment = _embedded_experiment(_workflow_tasks(workflow)[0])
+    assert list(embedded_experiment["runs"]) == ["smoke"]
+    smoke_run = embedded_experiment["runs"]["smoke"]
+    assert smoke_run["environment"]["type"] == "cube_goal_pose"
+    assert smoke_run["policy"]["type"] == "zero_action"
+    assert smoke_run["rollout_limit"]["num_steps"] == 20
+    # Without a file, the Experiment is named after the submission time.
+    assert embedded_experiment["name"].endswith("_experiment")
 
 
 def test_cli_help_explains_paths_and_override_names(capsys):
@@ -1176,6 +1484,7 @@ def test_cli_help_explains_paths_and_override_names(capsys):
     assert "typed defaults < Experiment YAML < CLI overrides" in help_text
     assert "osmo.workflow_name=my-evaluation" in help_text
     assert "experiment_cfg.runs.droid_pnp_srl_openpi_billiard_hall.rollout_limit.num_episodes=4" in help_text
+    assert "experiment_cfg.runs.smoke.environment.type=cube_goal_pose" in help_text
 
 
 def test_submission_rejects_legacy_json_experiment(tmp_path):
@@ -1244,11 +1553,13 @@ def test_submission_cfg_to_str_lists_every_override_section():
 
     values = yaml.safe_load(submission_cfg_to_str(submission_cfg))
 
-    assert set(values) == {"osmo", "experiment_runner", "policy_servers", "experiment_cfg"}
+    assert set(values) == {"osmo", "experiment_runner", "policy_servers", "policy_server_osmo", "experiment_cfg"}
     assert values["osmo"]["pool"] == WorkflowCfg().pool
+    assert values["policy_server_osmo"]["pool"] is None
     assert values["experiment_runner"]["image"] == ExperimentRunnerTaskCfg().image
     assert values["policy_servers"] == {
         "cosmos_remote": {"image": CosmosServerTaskCfg().image},
+        "dreamzero_remote": {"image": DreamZeroServerTaskCfg().image},
         "flux_remote": {"image": FluxServerTaskCfg().image},
         "gr00t_remote_closedloop": {"image": Gr00tServerTaskCfg().image},
         "pi0_remote": {"image": Pi0ServerTaskCfg().image},
@@ -1266,7 +1577,7 @@ def test_list_overrides_flag_prints_config_without_submitting(capsys):
 
     assert return_code == 0
     values = yaml.safe_load(capsys.readouterr().out)
-    assert set(values) == {"osmo", "experiment_runner", "policy_servers", "experiment_cfg"}
+    assert set(values) == {"osmo", "experiment_runner", "policy_servers", "policy_server_osmo", "experiment_cfg"}
     assert OPENPI_RUN_NAME in values["experiment_cfg"]["runs"]
 
 
@@ -1409,23 +1720,269 @@ def test_submit_from_file_applies_launcher_overrides_on_dry_run(monkeypatch, cap
     assert _workflow_groups(workflow)[-1]["tasks"][0]["outputs"] == [{"url": output_url}]
 
 
-def test_dreamzero_timeout_on_runner_submit_hints_to_cancel_server_workflow(monkeypatch, capsys):
-    """A runner-submit timeout after the server workflow was created prints a cancel hint and re-raises."""
-    submit_stdouts = iter([FAKE_OSMO_SUBMIT_STDOUT])
+def test_dreamzero_dry_run_renders_a_server_workflow_and_a_tunnelled_experiment_runner(capsys):
+    """Render the DreamZero server workflow first, then the Experiment Runner that tunnels to it."""
+    return_code = main([
+        "--experiment_cfg",
+        str(DREAMZERO_EXPERIMENT_CFG_PATH),
+        "--dry_run",
+        "osmo.workflow_name=dreamzero-eval",
+        "policy_server_osmo.memory=96Gi",
+    ])
+
+    assert return_code == 0
+    server_workflow, experiment_workflow = _rendered_workflows(capsys.readouterr().out)
+
+    assert server_workflow["workflow"]["name"] == "dreamzero-eval-server-0"
+    # The H100 defaults of DreamZeroServerTask, with the memory override.
+    assert server_workflow["workflow"]["resources"] == {
+        "default": {"cpu": 11, "gpu": 1, "memory": "96Gi", "platform": "dgx-h100", "storage": "100Gi"}
+    }
+    assert server_workflow["workflow"]["timeout"] == {"exec_timeout": "1d", "queue_timeout": "2d"}
+    assert server_workflow["workflow"]["labels"] == {"workstreams": "isaac_lab_arena"}
+    (server_task,) = _workflow_tasks(server_workflow)
+    assert server_task["name"] == "policy-server"
+    assert server_task["lead"] is True
+    assert server_task["image"] == DreamZeroServerTaskCfg().image
+    assert "socket_test_optimized_AR.py" in _task_file(server_task, "/tmp/entry.sh")["contents"]
+
+    assert experiment_workflow["workflow"]["name"] == "dreamzero-eval"
+    assert [group["name"] for group in _workflow_groups(experiment_workflow)] == [
+        "arena-run-0",
+        "arena-experiment-output",
+    ]
+    # The server is in its own workflow, so the Run group holds only the Experiment Runner task.
+    (experiment_runner_task,) = _workflow_tasks(experiment_workflow)
+    assert experiment_runner_task["credentials"]["osmo-token"] == {"OSMO_LOGIN_YAML_B64": "login_yaml_b64"}
+    run_script = _task_file(experiment_runner_task, "/tmp/entry.sh")["contents"]
+    placeholder_server_workflow_id = "dry-run-server-workflow-id-0"
+    assert f"osmo workflow port-forward {placeholder_server_workflow_id} policy-server --port 8000" in run_script
+    assert f"osmo workflow cancel {placeholder_server_workflow_id} " in run_script
+    served_policy = _embedded_experiment(experiment_runner_task)["runs"][DREAMZERO_RUN_NAME]["policy"]
+    assert served_policy["remote_host"] == "localhost"
+    assert served_policy["remote_port"] == POLICY_SERVER_PORT
+    assert served_policy["initial_connect_wait_s"] == 3600
+
+
+def test_dry_run_names_the_placeholder_server_workflow_id_after_the_run_index(capsys):
+    """A Run name may hold characters that a workflow ID cannot, so the placeholder ID uses the Run index."""
+    submission_cfg = ArenaExperimentSubmissionCfg(
+        experiment_cfg=_local_and_dreamzero_experiment_cfg("dreamzero run"), osmo=WorkflowCfg(dry_run=True)
+    )
+
+    assert submit_arena_experiment(submission_cfg).returncode == 0
+
+    _, experiment_workflow = _rendered_workflows(capsys.readouterr().out)
+    (dreamzero_experiment_runner_task,) = _workflow_tasks(experiment_workflow, group_index=1)
+    run_script = _task_file(dreamzero_experiment_runner_task, "/tmp/entry.sh")["contents"]
+    assert "osmo workflow port-forward dry-run-server-workflow-id-1 policy-server --port 8000" in run_script
+
+
+@pytest.mark.parametrize(
+    ("dreamzero_run_name", "exec_timeout", "expected_error"),
+    [
+        pytest.param("dreamzero", "30m", "must exceed", id="short_exec_timeout"),
+        pytest.param("dreamzero/first", "1d", "must be one safe path component", id="unsafe_run_name"),
+    ],
+)
+def test_experiment_workflow_rejection_submits_no_server_workflow(
+    monkeypatch, dreamzero_run_name, exec_timeout, expected_error
+):
+    """A setting that the Experiment workflow rejects stops the submission before any server workflow is queued."""
+    submitted_commands = []
 
     def fake_submit(command, **kwargs):
-        try:
-            return SimpleNamespace(returncode=0, stdout=next(submit_stdouts))
-        except StopIteration:
+        submitted_commands.append(command)
+        return SimpleNamespace(returncode=0, stdout=_fake_osmo_submit_stdout(f"submitted-{len(submitted_commands)}"))
+
+    _patch_osmo_workflow_submit(monkeypatch, fake_submit)
+    submission_cfg = ArenaExperimentSubmissionCfg(
+        experiment_cfg=_local_and_dreamzero_experiment_cfg(dreamzero_run_name),
+        osmo=WorkflowCfg(exec_timeout=exec_timeout),
+    )
+
+    with pytest.raises(AssertionError, match=expected_error):
+        submit_arena_experiment(submission_cfg)
+
+    assert submitted_commands == []
+
+
+def test_policy_server_overrides_and_experiment_settings_reach_each_server_workflow(monkeypatch):
+    """Submit one server workflow per DreamZero Run before the Experiment workflow, and tunnel each Run to its own."""
+    submitted_workflows = []
+
+    def fake_submit(command, **kwargs):
+        submitted_workflow = yaml.safe_load(Path(command[3]).read_text(encoding="utf-8"))
+        submitted_workflows.append((command, submitted_workflow))
+        return SimpleNamespace(returncode=0, stdout=_fake_osmo_submit_stdout(f"submitted-{len(submitted_workflows)}"))
+
+    _patch_osmo_workflow_submit(monkeypatch, fake_submit)
+    submission_cfg = ArenaExperimentSubmissionCfg(
+        experiment_cfg=_dreamzero_experiment_cfg(),
+        osmo=WorkflowCfg(
+            workflow_name="dreamzero-eval", priority=WorkflowPriority.HIGH, exec_timeout="12h", labels=["team=a"]
+        ),
+        policy_servers={"dreamzero_remote": PolicyServerSubmissionCfg(image="registry.example.com/dz:1")},
+        policy_server_osmo=PolicyServerWorkflowCfg(pool="my-h100-pool", cpus=8),
+    )
+
+    result = submit_arena_experiment(submission_cfg)
+
+    assert result.workflow_id == "submitted-3"
+    submitted_names = [workflow["workflow"]["name"] for _, workflow in submitted_workflows]
+    assert submitted_names == ["dreamzero-eval-server-0", "dreamzero-eval-server-2", "dreamzero-eval"]
+    for command, server_workflow in submitted_workflows[:2]:
+        assert command[command.index("--pool") + 1] == "my-h100-pool"
+        assert command[command.index("--priority") + 1] == "HIGH"
+        assert server_workflow["workflow"]["resources"]["default"] == {
+            "cpu": 8,
+            "gpu": 1,
+            "memory": "128Gi",
+            "platform": "dgx-h100",
+            "storage": "100Gi",
+        }
+        assert server_workflow["workflow"]["timeout"]["exec_timeout"] == "12h"
+        assert server_workflow["workflow"]["labels"] == {"team": "a"}
+        assert _workflow_tasks(server_workflow)[0]["image"] == "registry.example.com/dz:1"
+
+    experiment_command, experiment_workflow = submitted_workflows[2]
+    assert experiment_command[experiment_command.index("--pool") + 1] == WorkflowCfg().pool
+    first_tasks, local_tasks, second_tasks = (group["tasks"] for group in _workflow_groups(experiment_workflow)[:3])
+    assert "port-forward submitted-1 policy-server" in _task_file(first_tasks[0], "/tmp/entry.sh")["contents"]
+    assert "port-forward submitted-2 policy-server" in _task_file(second_tasks[0], "/tmp/entry.sh")["contents"]
+    # The local Run neither tunnels nor needs the OSMO login.
+    assert [task["name"] for task in local_tasks] == ["experiment-runner-1"]
+    assert "port-forward" not in _task_file(local_tasks[0], "/tmp/entry.sh")["contents"]
+    assert local_tasks[0]["credentials"] == {}
+    # A longer initial connect wait set by the Run is kept.
+    second_policy = _embedded_experiment(second_tasks[0])["runs"]["dreamzero_second"]["policy"]
+    assert second_policy["initial_connect_wait_s"] == 7200
+
+
+@pytest.mark.parametrize("experiment_submit_fails_by", ["timeout", "returncode"])
+def test_failed_experiment_submit_prints_the_server_workflow_cancel_commands(
+    monkeypatch, capsys, experiment_submit_fails_by
+):
+    """When the Experiment submit fails or times out after its server workflows were created, list their cancels."""
+    server_workflow_ids = iter(["server-wf-1", "server-wf-2"])
+
+    def fake_submit(command, **kwargs):
+        server_workflow_id = next(server_workflow_ids, None)
+        if server_workflow_id is not None:
+            return SimpleNamespace(returncode=0, stdout=_fake_osmo_submit_stdout(server_workflow_id))
+        if experiment_submit_fails_by == "timeout":
             raise subprocess.TimeoutExpired(cmd=command, timeout=kwargs["timeout"])
+        return SimpleNamespace(returncode=1, stdout="error: quota exceeded\n")
 
-    monkeypatch.setattr("osmo.workflows.workflow.subprocess.run", fake_submit)
+    _patch_osmo_workflow_submit(monkeypatch, fake_submit)
+    submission_cfg = ArenaExperimentSubmissionCfg(experiment_cfg=_dreamzero_experiment_cfg())
 
-    workflow = DreamZeroEvaluationWorkflow(WorkflowCfg(), DreamZeroEvaluationTaskCfg(arena_env="example_environment"))
-    with pytest.raises(subprocess.TimeoutExpired):
-        workflow.submit_workflow(timeout_s=1.0)
+    if experiment_submit_fails_by == "timeout":
+        with pytest.raises(subprocess.TimeoutExpired):
+            submit_arena_experiment(submission_cfg, timeout_s=1.0)
+    else:
+        assert submit_arena_experiment(submission_cfg, timeout_s=1.0).returncode == 1
 
-    assert "osmo workflow cancel arena-kpi-run-7" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "osmo workflow cancel server-wf-1  # Run 'dreamzero_first'" in output
+    assert "osmo workflow cancel server-wf-2  # Run 'dreamzero_second'" in output
+
+
+def test_failed_server_submit_stops_before_the_experiment_workflow(monkeypatch, capsys):
+    """A failed server workflow submit returns its result, submits nothing else, and lists the earlier server."""
+    submit_results = iter([
+        SimpleNamespace(returncode=0, stdout=_fake_osmo_submit_stdout("server-wf-1")),
+        SimpleNamespace(returncode=2, stdout="error: unknown pool\n"),
+    ])
+    submitted_workflow_names = []
+
+    def fake_submit(command, **kwargs):
+        submitted_workflow_names.append(
+            yaml.safe_load(Path(command[3]).read_text(encoding="utf-8"))["workflow"]["name"]
+        )
+        return next(submit_results)
+
+    _patch_osmo_workflow_submit(monkeypatch, fake_submit)
+
+    result = submit_arena_experiment(ArenaExperimentSubmissionCfg(experiment_cfg=_dreamzero_experiment_cfg()))
+
+    assert result.returncode == 2
+    assert submitted_workflow_names == ["arena-workflow-server-0", "arena-workflow-server-2"]
+    output = capsys.readouterr().out
+    assert "osmo workflow cancel server-wf-1  # Run 'dreamzero_first'" in output
+    assert "dreamzero_second'" not in output
+
+
+def test_successful_submission_prints_no_cancel_commands(monkeypatch, capsys):
+    """Leave the server workflows to the Experiment Runner tasks, which cancel them, once everything is submitted."""
+    _patch_osmo_workflow_submit(
+        monkeypatch,
+        lambda command, **kwargs: SimpleNamespace(returncode=0, stdout=_fake_osmo_submit_stdout("submitted-1")),
+    )
+
+    result = submit_arena_experiment(ArenaExperimentSubmissionCfg(experiment_cfg=_dreamzero_experiment_cfg()))
+
+    assert result.returncode == 0
+    assert "osmo workflow cancel" not in capsys.readouterr().out
+
+
+def test_experiment_workflow_requires_a_tunnel_for_a_server_in_its_own_workflow():
+    """A Run whose server runs in its own workflow cannot render without that workflow's tunnel."""
+    workflow = ArenaExperimentWorkflow(workflow_cfg=WorkflowCfg(), experiment_cfg=_dreamzero_experiment_cfg())
+
+    with pytest.raises(AssertionError, match="Run 'dreamzero_first' needs its DreamZeroServerTask in a separate"):
+        workflow.generate_workflow()
+
+
+def test_robolab_benchmark_experiment_has_a_pi0_and_a_gr00t_run_per_task(tmp_path):
+    """The robolab submit script builds one Experiment whose Runs compose as typed Runs."""
+    from isaaclab_arena_environments.robolab.run_benchmark.submit_osmo_workflows import (
+        GR00T_POLICY_CONFIG_YAML_PATH,
+        build_robolab_experiment,
+        get_robolab_task_paths,
+    )
+
+    (task_path,) = get_robolab_task_paths(1)
+    experiment_path = tmp_path / "robolab_experiment.yaml"
+    experiment_path.write_text(
+        yaml.safe_dump(
+            build_robolab_experiment([task_path], num_episodes=2, experiment_name="robolab-test"), sort_keys=False
+        ),
+        encoding="utf-8",
+    )
+
+    experiment_cfg = build_arena_experiment_submission_cfg(experiment_path).experiment_cfg
+
+    assert experiment_cfg.name == "robolab-test"
+    assert list(experiment_cfg.runs) == [f"{task_path.stem}_pi0", f"{task_path.stem}_gr00t"]
+    pi0_run, gr00t_run = experiment_cfg.runs.values()
+    assert isinstance(pi0_run.policy, Pi0RemotePolicyCfg)
+    assert isinstance(gr00t_run.policy, Gr00tRemoteClosedloopPolicyCfg)
+    assert gr00t_run.policy.policy_config_yaml_path == GR00T_POLICY_CONFIG_YAML_PATH
+    assert [run.environment_builder.num_envs for run in (pi0_run, gr00t_run)] == [10, 6]
+    for run in (pi0_run, gr00t_run):
+        assert run.environment.env_spec_path == f"isaaclab_arena_environments/robolab/tasks/{task_path.name}"
+        assert run.environment.per_run_overrides == {"enable_cameras": True}
+        assert run.rollout_limit.num_episodes == 2
+        assert run.variations["light"]["hdr_image"] == {
+            "enabled": True,
+            "sampler_cfg": {"choices": ["home_office_robolab"]},
+        }
+        assert run.variations["droid_abs_joint_pos"]["camera_extrinsics_wrist_camera"]["enabled"] is True
+
+
+def test_co_scheduled_servers_render_one_workflow_without_tunnels(capsys):
+    """pi0 and Cosmos servers stay in their Run groups, so a dry-run renders one workflow and no tunnel."""
+    assert main(["--experiment_cfg", str(ROBOLAB_PI0_AND_COSMOS_EXPERIMENT_CFG_PATH), "--dry_run"]) == 0
+
+    output = capsys.readouterr().out
+    assert output.count(DRY_RUN_OUTPUT_MARKER) == 1
+    assert "port-forward" not in output
+    assert "osmo-token" not in output
+    run_groups = _workflow_groups(_rendered_workflow(output))[:-1]
+    assert [[task["name"] for task in group["tasks"]] for group in run_groups] == [
+        [f"experiment-runner-{run_index}", f"policy-server-{run_index}"] for run_index in range(4)
+    ]
 
 
 def test_pi0_server_batch_sizes_follow_the_client():

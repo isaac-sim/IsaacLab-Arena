@@ -19,9 +19,9 @@ from osmo.tasks.base_task import BaseTask
 from osmo.tasks.collect_experiment_outputs_task import CollectExperimentOutputsTask
 from osmo.tasks.experiment_runner_task import ExperimentRunnerTask, ExperimentRunnerTaskCfg
 from osmo.tasks.policy_server_task import PolicyServerSubmissionCfg, PolicyServerTask
+from osmo.tasks.policy_server_tunnel import TUNNEL_HOST, PolicyServerTunnel
 from osmo.workflows.server_task_registry import ServerTaskRegistry
 from osmo.workflows.workflow import Workflow, WorkflowCfg, osmo_duration_to_seconds
-from osmo.workflows.workflow_constants import POLICY_SERVER_PORT
 
 # Part of each Run group's OSMO exec timeout reserved for stopping the Experiment Runner and uploading its output.
 # A Run that would otherwise time out is recorded as failed instead, so the Experiment output is still collected.
@@ -29,10 +29,12 @@ EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS = 30 * 60
 
 
 class ArenaExperimentWorkflow(Workflow):
-    """Run every Arena Experiment Run in its own OSMO group, co-scheduling each Run's server."""
+    """Run every Arena Experiment Run in its own OSMO group, co-scheduling each Run's server.
 
-    constructs_groups_directly = True
-    task_cfg_type = ExperimentRunnerTaskCfg
+    A server that runs in its own workflow, such as DreamZero's, is not part of this workflow: its Run's Experiment
+    Runner task tunnels to the server workflow that ``submit_arena_experiment`` submitted first.
+    """
+
     experiment_output_resource_name = "experiment-output"
 
     def __init__(
@@ -41,6 +43,7 @@ class ArenaExperimentWorkflow(Workflow):
         experiment_cfg: ArenaExperimentCfg,
         task_cfg: ExperimentRunnerTaskCfg | None = None,
         policy_servers: Mapping[str, PolicyServerSubmissionCfg] | None = None,
+        policy_server_tunnels_by_run_name: Mapping[str, PolicyServerTunnel] | None = None,
     ) -> None:
         """Create the workflow.
 
@@ -50,19 +53,20 @@ class ArenaExperimentWorkflow(Workflow):
             task_cfg: Experiment Runner task configuration; its image also runs the output collector.
             policy_servers: Settings for the policy servers of each client policy, keyed by the registered policy
                 name, for example ``pi0_remote``. Policies left out use their server's defaults.
+            policy_server_tunnels_by_run_name: Tunnel to the submitted server workflow of each Run whose policy
+                server runs in its own workflow.
         """
         assert isinstance(experiment_cfg, ArenaExperimentCfg)
+        super().__init__(workflow_cfg=workflow_cfg)
         self.experiment_cfg = deepcopy(experiment_cfg)
+        self.task_cfg = task_cfg or ExperimentRunnerTaskCfg()
         self.policy_servers = dict(policy_servers or {})
+        self.policy_server_tunnels_by_run_name = dict(policy_server_tunnels_by_run_name or {})
         policy_names_with_servers = sorted(ServerTaskRegistry().get_server_types_by_policy_name())
         policy_names_without_servers = sorted(set(self.policy_servers) - set(policy_names_with_servers))
         assert not policy_names_without_servers, (
             f"policy_servers names policies without a policy server: {policy_names_without_servers}."
             f" Policies with a policy server: {policy_names_with_servers}"
-        )
-        super().__init__(
-            workflow_cfg=workflow_cfg,
-            task_cfg=task_cfg or ExperimentRunnerTaskCfg(),
         )
 
     def _get_group_dicts(self) -> list[dict[str, Any]]:
@@ -99,16 +103,24 @@ class ArenaExperimentWorkflow(Workflow):
         )
 
         policy_server_tasks: list[BaseTask] = []
+        policy_server_tunnel: PolicyServerTunnel | None = None
         run_policy_config = single_run_experiment_config.runs[run_name].policy
-        # Look up whether this client policy needs a co-scheduled OSMO inference server.
+        # Look up whether this client policy needs an OSMO inference server.
         server_type: type[PolicyServerTask] | None = ServerTaskRegistry().get_server_type_for_policy_cfg(
             run_policy_config
         )
-        if server_type is not None:
+        if server_type is not None and server_type.separate_workflow_resources is not None:
+            # The server runs in its own workflow; the Experiment Runner task reaches it through a local tunnel.
+            policy_server_tunnel = self.policy_server_tunnels_by_run_name.get(run_name)
+            assert policy_server_tunnel is not None, (
+                f"Run '{run_name}' needs its {server_type.__name__} in a separate OSMO workflow. Submit the"
+                " Experiment with submit_arena_experiment, which submits that workflow first."
+            )
+            server_type.connect_client_policy(run_policy_config, remote_host=TUNNEL_HOST)
+        elif server_type is not None:
             server_task_name = f"policy-server-{run_index}"
             # Point the client policy at this group's dedicated server task host/port.
-            run_policy_config.remote_host = server_type.host_token(server_task_name)
-            run_policy_config.remote_port = POLICY_SERVER_PORT
+            server_type.connect_client_policy(run_policy_config, remote_host=server_type.host_token(server_task_name))
             # Build the server deployment config from the Run's client policy (e.g. pi0 variant).
             server_cfg = server_type.task_cfg_for_policy(run_policy_config)
             policy_server_settings = self.policy_servers.get(server_type.policy_type.name)
@@ -126,6 +138,7 @@ class ArenaExperimentWorkflow(Workflow):
             task_name=experiment_runner_task_name,
             published_output_url=None,
             timeout_seconds=self._experiment_runner_timeout_seconds(),
+            policy_server_tunnel=policy_server_tunnel,
         )
         run_group_tasks = [experiment_runner_task, *policy_server_tasks]
 

@@ -57,7 +57,9 @@ Arena takes a simple approach to scheduling experiments across a cluster.
   until resources are available.
 - **Policy servers.** Each ``run`` using a server-backed remote policy starts its own policy
   server and an experiment runner that uses it. For these ``run`` entries, executing everything
-  in parallel requires ``2 × number of Runs`` GPUs.
+  in parallel requires ``2 × number of Runs`` GPUs. A server that needs another pool than the
+  simulation, such as :doc:`DreamZero's <../../development_team_internal/dreamzero>` H100 server,
+  runs in a workflow of its own, submitted before the Experiment workflow.
 - **One collected output.** A final task collects the per- ``run`` results and uploads them to
   an output bucket.
 
@@ -88,6 +90,10 @@ A submission needs container images your OSMO cluster can pull and a storage loc
    * - Existing bucket and data credential
      - Uploading the results to ``osmo.output_url``
      - ``osmo credential set --type DATA``
+   * - OSMO login credential
+     - Runs whose policy server runs in a workflow of its own, such as
+       :doc:`DreamZero <../../development_team_internal/dreamzero>`
+     - ``osmo credential set osmo-token --type GENERIC``
 
 **Container images:** The default images are in a private NVIDIA registry. If your OSMO cluster can't pull from it,
 build the images your Experiment needs and push them to a registry it can pull from. Build the Arena image from the
@@ -150,15 +156,18 @@ on a new cluster:
      experiment_runner.image=<registry>/isaaclab_arena:<tag> \
      --dry_run
 
-Remove ``--dry_run`` to submit it.
+Remove ``--dry_run`` to submit it. An Experiment with a server in its own workflow prints that server
+workflow first.
 
 
 Submit an Experiment
 --------------------
 
 Submit an Experiment with the ``osmo.submit_arena_experiment`` module. Run the commands on this
-page from the root of the Arena repository. Point ``--experiment_cfg`` at an Experiment YAML file.
-The command uses an experiment file included in the Arena repository.
+page from the root of the Arena repository. Point ``--experiment_cfg`` at an Experiment YAML file,
+or leave it out and define the Runs with ``experiment_cfg.runs.<name>.*`` overrides, as shown in
+:ref:`experiment-without-file`. The command below uses an experiment file included in the Arena
+repository.
 
 .. code-block:: bash
 
@@ -186,6 +195,10 @@ from :ref:`osmo-before-you-submit`.
 
 To record one video per camera and episode, add ``experiment_runner.record_camera_video=true``.
 Recording turns on the cameras of every Run, which costs GPU time and memory.
+
+The submission builds the typed Runs on your machine, and OSMO runs them in the
+``experiment_runner.image`` container. An environment from an :ref:`Arena plugin <arena-plugins>`
+must therefore be installed both locally and in that image.
 
 The submission script outputs:
 
@@ -389,7 +402,7 @@ choose the containers. The most common ones are:
      - ``15``
      - CPU cores requested per Run.
    * - ``osmo.memory``
-     - ``128Gi``
+     - ``120Gi``
      - Memory requested per Run.
    * - ``osmo.storage``
      - ``200Gi``
@@ -404,3 +417,8 @@ choose the containers. The most common ones are:
    * - ``policy_servers.<policy>.image``
      - One image per policy, listed by ``--list_overrides``
      - Image of the policy servers of that policy, for example ``policy_servers.pi0_remote.image``.
+
+Overrides prefixed with ``policy_server_osmo.`` (``pool``, ``platform``, ``cpus``, ``memory`` and
+``storage``) set the workflow of a policy server that runs in its own workflow. Unset fields keep the
+server type's defaults; its image is set with ``policy_servers.<policy>.image`` like any other server.
+:doc:`DreamZero <../../development_team_internal/dreamzero>` shows an example.
