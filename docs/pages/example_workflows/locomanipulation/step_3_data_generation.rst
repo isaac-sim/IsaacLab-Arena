@@ -43,7 +43,7 @@ To start manual annotation, run:
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/annotate_demos.py \
+   isaaclab -p submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/annotate_demos.py \
      --viz kit \
      --device cpu \
      --input_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_recorded.hdf5 \
@@ -202,7 +202,7 @@ Generate the dataset:
 .. code-block:: bash
 
    # Generate 100 demonstrations
-   python submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/generate_dataset.py \
+   isaaclab -p submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/generate_dataset.py \
      --enable_cameras \
      --mimic \
      --input_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_annotated.hdf5 \
@@ -235,7 +235,7 @@ To visualize the data produced, you can replay the dataset using the following c
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/tools/replay_demos.py \
+   isaaclab teleop replay \
      --viz kit \
      --device cpu \
      --enable_cameras \
