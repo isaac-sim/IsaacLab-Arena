@@ -54,7 +54,7 @@ class IsaacLabArenaEnvironment:
             teleop_device: The teleop device to use in the environment.
             env_cfg_callback: A callback that tunes the environment configuration after the
                 resolved physics backend is materialized. It must not change the backend type.
-                ``ArenaMDP2EnvBuilder`` passes it an ``MDP2RLEnvCfg`` instead of a manager-based config.
+                An MDP2 build passes it an ``MDP2RLEnvCfg`` instead of a manager-based config.
             rl_framework_entry_point: Gym kwargs key under which the RL policy config is
                 registered. This is an IsaacLab convention: each supported RL framework has a
                 fixed key that its training scripts look up via ``load_cfg_from_registry``.

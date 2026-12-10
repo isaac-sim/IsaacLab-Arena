@@ -11,7 +11,7 @@ from unittest import mock
 import pytest
 
 from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
-from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode
+from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode, EnvType
 from isaaclab_arena.evaluation.policy_runner_cli import add_policy_runner_arguments
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
@@ -133,6 +133,30 @@ def test_builder_configuration_rejects_unknown_camera_renderers(camera_renderer)
     """Reject anything other than the two CameraRenderer values."""
     with pytest.raises(ValueError):
         ArenaEnvBuilderCfg(camera_renderer=camera_renderer)
+
+
+@pytest.mark.parametrize("env_type", ["manager_based", "mdp2"])
+def test_builder_configuration_accepts_env_type_strings(env_type):
+    """Convert plain value strings into the EnvType enum, as done for the camera renderer."""
+    assert ArenaEnvBuilderCfg(env_type=env_type).env_type is EnvType(env_type)
+
+
+def test_builder_configuration_defaults_to_manager_based_environments():
+    """Keep building manager-based environments unless a caller opts into MDP2."""
+    assert ArenaEnvBuilderCfg().env_type is EnvType.MANAGER_BASED
+
+
+@pytest.mark.parametrize("env_type", ["", "mdp", "MDP2", "manager"])
+def test_builder_configuration_rejects_unknown_env_types(env_type):
+    """Reject anything other than the two EnvType values."""
+    with pytest.raises(ValueError):
+        ArenaEnvBuilderCfg(env_type=env_type)
+
+
+def test_builder_configuration_rejects_mdp2_mimic_environments():
+    """Keep mimic environments manager-based."""
+    with pytest.raises(AssertionError, match="Mimic environments are manager-based"):
+        ArenaEnvBuilderCfg(env_type="mdp2", mimic=True)
 
 
 def _test_builder_applies_camera_resolution_mode(simulation_app):
