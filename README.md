@@ -80,7 +80,7 @@ See the [documentation overview](https://isaac-sim.github.io/IsaacLab-Arena/rele
 - Linux (Ubuntu 22.04+)
 - NVIDIA GPU (see [Isaac Sim hardware requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html))
 - NVIDIA driver 580 or newer (Arena uses PyTorch built for CUDA 13.0)
-- [uv](https://docs.astral.sh/uv/) (for the native install), or Docker and the NVIDIA Container Toolkit (for the container install; the Arena image needs about 60 GB of disk)
+- [uv 0.12.9](https://github.com/astral-sh/uv/releases/tag/0.12.9) (for the native install), or Docker and the NVIDIA Container Toolkit (for the container install; the Arena image needs about 60 GB of disk)
 - Git
 - CMake and a C++ compiler for the native install (`uv sync` builds `egl-probe` from source; on Ubuntu: `sudo apt-get install -y build-essential cmake`)
 
@@ -94,7 +94,7 @@ git clone --recurse-submodules git@github.com:isaac-sim/IsaacLab-Arena.git
 cd IsaacLab-Arena
 
 # 2. Create the locked environment (Isaac Lab from source, plus the Isaac Sim, PyTorch, and Newton wheels)
-uv sync
+uv sync --locked
 
 # 3. Activate the environment and accept the Isaac Sim EULA
 source .venv/bin/activate
