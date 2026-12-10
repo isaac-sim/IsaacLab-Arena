@@ -91,6 +91,7 @@ def record_settled_placement_layouts(
     *,
     device: str = "cuda:0",
     arena_env: IsaacLabArenaEnvironment | None = None,
+    visualizer: list[str] | None = None,
 ) -> PlacementRecordingSummary:
     """Build an environment, collect accepted poses, and close the simulation.
 
@@ -102,6 +103,7 @@ def record_settled_placement_layouts(
         cfg: Sampling, validation and output settings.
         device: Simulation device.
         arena_env: Optional pre-built environment description.
+        visualizer: Isaac Lab visualizers selected with --viz, or None to use the environment's declarations.
 
     Returns:
         Output path, acceptance counts and per-candidate rejection reasons.
@@ -140,7 +142,12 @@ def record_settled_placement_layouts(
     env = ArenaEnvBuilder(
         arena_env,
         ArenaEnvBuilderCfg(
-            num_envs=cfg.num_envs, env_spacing=cfg.env_spacing, seed=cfg.seed, device=device, presets=cfg.presets
+            num_envs=cfg.num_envs,
+            env_spacing=cfg.env_spacing,
+            seed=cfg.seed,
+            device=device,
+            presets=cfg.presets,
+            visualizer=visualizer,
         ),
     ).make_registered()
     try:
@@ -173,7 +180,9 @@ def main() -> None:
     cfg = load_recording_config(overrides)
     assert not Path(cfg.output).exists(), f"Output already exists: {cfg.output}"
     with SimulationAppContext(launcher_args):
-        summary = record_settled_placement_layouts(cfg, device=launcher_args.device)
+        summary = record_settled_placement_layouts(
+            cfg, device=launcher_args.device, visualizer=launcher_args.visualizer
+        )
         for reason, count in Counter(summary.rejections.values()).items():
             print(f"  Rejected {count}: {reason}")
         if summary.accepted < cfg.min_layouts:

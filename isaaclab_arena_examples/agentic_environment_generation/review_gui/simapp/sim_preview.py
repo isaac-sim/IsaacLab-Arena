@@ -21,6 +21,7 @@ from isaaclab_arena.utils.isaaclab_utils.simulation_app import (
     collect_garbage_and_clear_cuda_cache,
     teardown_simulation_app,
 )
+from isaaclab_arena_examples.agentic_environment_generation.review_gui.simapp.boot import launch_args
 from isaaclab_arena_examples.agentic_environment_generation.review_gui.simapp.kit_viewport import (
     CAPTURE_DONE_TAIL_UPDATES,
     pump_app,
@@ -57,6 +58,7 @@ def _preview_cfg(*, num_envs: int, env_spacing: float) -> ArenaEnvBuilderCfg:
         resolve_on_reset=False,
         disable_fabric=True,
         device="cpu",
+        visualizer=launch_args().visualizer,
     )
 
 
