@@ -25,7 +25,8 @@ editable from the ``submodules/IsaacLab`` checkout.
 Install the prerequisites:
 
 - `uv 0.12.9 <https://github.com/astral-sh/uv/releases/tag/0.12.9>`__ and Git.
-  Run ``uv --version`` to check that you are using the same version as Docker and CI.
+  To install the version used by Docker and CI, run ``curl -LsSf https://astral.sh/uv/0.12.9/install.sh | sh``.
+  Confirm the active version with ``uv --version``.
 - CMake and a C++ toolchain. ``uv sync`` builds some dependencies from source, such as
   ``egl-probe``, and fails with ``CMake must be installed`` without them. On Ubuntu:
 

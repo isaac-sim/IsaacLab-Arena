@@ -116,6 +116,8 @@ gr00t-client = [
 ]
 
 [tool.uv]
+# uv 0.13.0 changes the dependency resolution for the committed lockfile.
+# Keep this pin in sync with docker/Dockerfile.isaaclab_arena and .github/workflows/uv-ci.yml.
 required-version = "==0.12.9"
 # Arena supports Linux x86_64 only; resolve and lock for exactly that platform.
 environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
