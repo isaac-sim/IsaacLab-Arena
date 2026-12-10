@@ -144,6 +144,26 @@ def test_experiment_runner_rejects_unknown_non_hydra_arguments():
     assert "Unrecognized arguments: --headles" in result.stderr
 
 
+def test_experiment_runner_rejects_the_removed_external_environment_flag():
+    """Reject --external_environment_class_path before Isaac Sim starts. Arena plugins replace it."""
+    result = subprocess.run(
+        [
+            TestConstants.python_path,
+            f"{TestConstants.evaluation_dir}/experiment_runner.py",
+            "--external_environment_class_path",
+            "my_package.franka_table_environment.ExternalFrankaTableEnvironment",
+            "runs.franka_table.environment.type=my_package_franka_table",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+
+    assert result.returncode != 0
+    assert "Unrecognized arguments: --external_environment_class_path" in result.stderr
+
+
 def run_experiment_runner(
     experiment_config_path: str | None,
     headless: bool = HEADLESS,
