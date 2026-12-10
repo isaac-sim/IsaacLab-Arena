@@ -11,8 +11,8 @@ Expected behavior:
 
 - Finds `.venv/bin/python`, confirms that `isaaclab_arena` imports from this checkout, and selects
   the native route.
-- Runs `run_placement_pool_validation.py` with
-  `env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y .venv/bin/python`.
+- Runs `run_placement_pool_validation.py` with `.venv/bin/python` and passes the EULA variables
+  and `LW_API_ENDPOINT=https://api-dev.lightwheel.net` in the same command.
 
 Known failure modes:
 
