@@ -131,39 +131,28 @@ class FrankaSpaceMouseRetargeter(RetargetterBase):
         return None
 
 
+class _DroidDifferentialIKRetargeter(RetargetterBase):
+    embodiment = "droid_differential_ik"
+
+    def get_pipeline_builder(self, embodiment: object) -> None:
+        return None
+
+    def get_device_cfg(self, device: TeleopDeviceBase, embodiment: object) -> IsaacTeleopCfg:
+        from isaaclab_arena.embodiments.droid.teleop import droid_gripper_action
+
+        cfg = super().get_device_cfg(device, embodiment)
+        cfg.action_conditioner = droid_gripper_action
+        return cfg
+
+
 @register_retargeter
-class DroidDifferentialIKKeyboardRetargeter(RetargetterBase):
+class DroidDifferentialIKKeyboardRetargeter(_DroidDifferentialIKRetargeter):
     device = "keyboard"
-    embodiment = "droid_differential_ik"
-
-    def __init__(self):
-        pass
-
-    def get_pipeline_builder(self, embodiment: object) -> Callable | None:
-        return None
-
-    def get_device_cfg(self, device: TeleopDeviceBase, embodiment: object) -> DeviceCfg:
-        from isaaclab_arena.embodiments.droid.teleop import DroidSe3Keyboard
-
-        cfg = super().get_device_cfg(device, embodiment)
-        cfg.class_type = DroidSe3Keyboard
-        return cfg
 
 
 @register_retargeter
-class DroidDifferentialIKSpaceMouseRetargeter(RetargetterBase):
+class DroidDifferentialIKSpaceMouseRetargeter(_DroidDifferentialIKRetargeter):
     device = "spacemouse"
-    embodiment = "droid_differential_ik"
-
-    def get_pipeline_builder(self, embodiment: object) -> Callable | None:
-        return None
-
-    def get_device_cfg(self, device: TeleopDeviceBase, embodiment: object) -> DeviceCfg:
-        from isaaclab_arena.embodiments.droid.teleop import DroidSe3SpaceMouse
-
-        cfg = super().get_device_cfg(device, embodiment)
-        cfg.class_type = DroidSe3SpaceMouse
-        return cfg
 
 
 @register_retargeter

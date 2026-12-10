@@ -9,14 +9,13 @@ import datetime
 import gymnasium as gym
 from typing import TYPE_CHECKING, Any
 
-from isaaclab.devices.device_base import DeviceCfg, DevicesCfg
-from isaaclab.envs import ManagerBasedRLMimicEnv, ViewerCfg
+from isaaclab.devices.device_base import DevicesCfg
+from isaaclab.envs import ManagerBasedRLMimicEnv
 from isaaclab.envs.manager_based_env import ManagerBasedEnv
 from isaaclab.envs.mdp import time_out
 from isaaclab.managers import EventTermCfg, TerminationTermCfg
 from isaaclab.managers.recorder_manager import RecorderManagerBaseCfg
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.visualizers import VisualizerCfg
 from isaaclab_newton.physics import NewtonCfg
 from isaaclab_physx.physics import PhysxCfg
 from isaaclab_tasks.utils import parse_env_cfg
@@ -70,27 +69,6 @@ from isaaclab_arena.variations.variation_replay_scheduler import VariationReplay
 
 if TYPE_CHECKING:
     from isaaclab_arena.policy.policy_base import PolicyCfg
-
-
-# TODO: peterd, 2026-09-16: Remove this once Arena migrates off ViewCfg and into KitVisualizerCfg.
-def _configure_arena_visualizer_defaults(env_cfg: IsaacLabArenaManagerBasedRLEnvCfg) -> None:
-    """Preserve Arena's native scene background and migrate its legacy task camera configuration.
-
-    Compatibility layer to enable Arena's legacy ViewerCfg to work with Lab's default_visualizer_cfg.
-    This can be removed once Arena migrates off ViewCfg and into KitVisualizerCfg.
-    """
-    from isaaclab.envs.common import _apply_deprecated_viewer_cfg
-
-    if env_cfg.sim.default_visualizer_cfg is None:
-        _apply_deprecated_viewer_cfg(env_cfg)
-    visualizer_cfg = env_cfg.sim.default_visualizer_cfg
-    if visualizer_cfg is None:
-        visualizer_cfg = VisualizerCfg(background_color=None)
-    elif visualizer_cfg.background_color == VisualizerCfg().background_color:
-        visualizer_cfg.background_color = None
-    env_cfg.sim.default_visualizer_cfg = visualizer_cfg
-    # Avoid a second deprecated conversion when ManagerBasedRLEnv initializes.
-    env_cfg.viewer = ViewerCfg()
 
 
 class ArenaEnvBuilder:
@@ -471,8 +449,8 @@ class ArenaEnvBuilder:
             device_cfg = device_registry.get_teleop_device_cfg(self.arena_env.teleop_device, self.arena_env.embodiment)
             if isinstance(device_cfg, IsaacTeleopCfg):
                 isaac_teleop_cfg = device_cfg
-            elif isinstance(device_cfg, DeviceCfg):
-                teleop_devices_cfg = DevicesCfg(devices={self.arena_env.teleop_device.name: device_cfg})
+            # Lab looks up an explicitly named device here, including Isaac Capture devices.
+            teleop_devices_cfg = DevicesCfg(devices={self.arena_env.teleop_device.name: device_cfg})
         # Base has to be specified explicitly to avoid type errors and not lose inheritance.
         recorder_manager_cfg = combine_configclass_instances(
             "RecorderManagerCfg",
@@ -610,6 +588,12 @@ class ArenaEnvBuilder:
         )
 
         render_newton_warp_cameras_with_arena_lighting(env_cfg.scene)
+        if self.cfg.visualizer is not None:
+            # Arena starts Kit before building the scene. Apply the launcher's viewer
+            # selection to the actual environment configuration as well.
+            from isaaclab.app import validate_launch
+
+            validate_launch(env_cfg, {"visualizer": self.cfg.visualizer, "require_kit": True})
 
         env_kwargs: dict[str, Any] = {
             "variation_recorder": variation_recorder,
@@ -659,7 +643,6 @@ class ArenaEnvBuilder:
             env_cfg, env_kwargs = self.build_env_cfg()
         elif env_kwargs is None:
             env_kwargs = {}
-        _configure_arena_visualizer_defaults(env_cfg)
         self.arena_env.scene.validate_simulation_cfg(env_cfg.sim)
         entry_point = self.get_entry_point()
         # The registered factory retains runtime objects for Gym-only callers.

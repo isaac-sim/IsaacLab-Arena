@@ -428,13 +428,13 @@ def test_lab_recording_preserves_simulation_time(tmp_path, physics_dt, decimatio
 
     cfg = SimpleNamespace(sim=SimpleNamespace(dt=physics_dt), decimation=decimation)
     configure_video(cfg, tmp_path)
-    env = SimpleNamespace(
-        step_dt=physics_dt * decimation,
-        sim=SimpleNamespace(visualizers=[SimpleNamespace(cfg=SimpleNamespace(visualizer_type="kit"))]),
+    frame = np.full((96, 128, 3), 120, dtype=np.uint8)
+    visualizer = SimpleNamespace(
+        cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="kit")), render_rgb_array=lambda: frame
     )
+    env = SimpleNamespace(step_dt=physics_dt * decimation, sim=SimpleNamespace(visualizers=[visualizer]))
     recorder = VideoRecorder(cfg.video_recorders[0], env)
     env.video_recorders = [recorder]
-    recorder._get_frame = lambda: np.full((96, 128, 3), 120, dtype=np.uint8)
     video = ObjectControlVideo(env, tmp_path)
     video.record_progress(0, {"index": 0, "title": "Test", "completion": [False]})
     # Cross a clip boundary to detect drift from a stride that does not divide the clip length.
@@ -469,11 +469,14 @@ def test_failed_recipe_flushes_lab_video_and_diagnostics(tmp_path):
         _sim_step_counter=0,
         sim=SimpleNamespace(
             render=lambda: None,
-            visualizers=[SimpleNamespace(cfg=SimpleNamespace(visualizer_type="kit"), render_rgb_array=lambda: frame)],
+            visualizers=[
+                SimpleNamespace(
+                    cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="kit")), render_rgb_array=lambda: frame
+                )
+            ],
         ),
     )
     recorder = VideoRecorder(cfg.video_recorders[0], env)
-    recorder._get_frame = lambda: frame
     env.video_recorders = [recorder]
     runner = ObjectCommandExecutor.__new__(ObjectCommandExecutor)
     runner.env = env

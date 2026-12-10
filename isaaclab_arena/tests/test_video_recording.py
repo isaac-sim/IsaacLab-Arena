@@ -26,48 +26,32 @@ class _StubEnv(gym.Env):
         self.step_dt = 1 / 30
 
 
-def _use_visualizer_settings(monkeypatch, explicit=False, disable_all=False):
-    """Stand in for the visualizer settings that --viz writes at app launch."""
-    import isaaclab.app.settings_manager as settings_manager
+def test_add_viewport_visualizer_adds_a_headless_kit_visualizer_without_viz():
+    from isaaclab.visualizers import VisualizerCfg
 
-    settings = {"/isaaclab/visualizer/explicit": explicit, "/isaaclab/visualizer/disable_all": disable_all}
-    monkeypatch.setattr(settings_manager, "get_settings_manager", lambda: SimpleNamespace(get=settings.get))
-
-
-def _env_cfg(visualizer_cfgs=None):
-    return SimpleNamespace(sim=SimpleNamespace(visualizer_cfgs=visualizer_cfgs))
-
-
-def test_add_viewport_visualizer_adds_a_headless_kit_visualizer_without_viz(monkeypatch):
-    _use_visualizer_settings(monkeypatch)
-    env_cfg = _env_cfg()
-
+    eye = (1.0, -2.0, 3.0)
+    env_cfg = SimpleNamespace(sim=SimpleNamespace(visualizer_cfgs=VisualizerCfg(eye=eye)))
     add_viewport_visualizer(env_cfg)
 
-    assert [(cfg.visualizer_type, cfg.headless) for cfg in env_cfg.sim.visualizer_cfgs] == [("kit", True)]
+    (view,) = env_cfg.sim.visualizer_cfgs
+    assert view.backend.visualizer_type == "kit" and view.headless
+    assert view.eye == eye
 
 
-@pytest.mark.parametrize(
-    ("explicit", "disable_all", "visualizer_cfgs"),
-    [
-        (True, False, []),
-        (True, True, []),
-        (False, False, [SimpleNamespace(visualizer_type="newton_gl")]),
-    ],
-    ids=["viz_passed", "viz_none", "visualizer_configured"],
-)
-def test_add_viewport_visualizer_keeps_the_selected_visualizers(monkeypatch, explicit, disable_all, visualizer_cfgs):
-    _use_visualizer_settings(monkeypatch, explicit=explicit, disable_all=disable_all)
-    env_cfg = _env_cfg(visualizer_cfgs)
+def test_add_viewport_visualizer_keeps_the_selected_visualizers():
+    from isaaclab.visualizers import VisualizerCfg
+    from isaaclab_visualizers.kit import KitBackendCfg
 
+    views = [VisualizerCfg(backend=KitBackendCfg())]
+    env_cfg = SimpleNamespace(sim=SimpleNamespace(visualizer_cfgs=views))
     add_viewport_visualizer(env_cfg)
-
-    assert env_cfg.sim.visualizer_cfgs is visualizer_cfgs
+    assert env_cfg.sim.visualizer_cfgs is views
+    assert not views[0].headless
 
 
 def test_viewport_recording_requires_a_visualizer_that_captures_frames(tmp_path):
     """A recorder without a capturing visualizer would only log the error and write no video."""
-    env = _StubEnv([SimpleNamespace(cfg=SimpleNamespace(visualizer_type="rerun"))])
+    env = _StubEnv([SimpleNamespace(cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="rerun")))])
     video_cfg = VideoRecordingCfg(record_viewport_video=True, video_base_dir=str(tmp_path))
 
     with pytest.raises(AssertionError, match=r"no visualizer that can capture frames \(active: \['rerun'\]\)"):
@@ -75,7 +59,9 @@ def test_viewport_recording_requires_a_visualizer_that_captures_frames(tmp_path)
 
 
 def test_viewport_recording_writes_one_clip_of_the_rollout_length(tmp_path):
-    visualizer = SimpleNamespace(cfg=SimpleNamespace(visualizer_type="kit"), render_rgb_array=lambda: FRAME)
+    visualizer = SimpleNamespace(
+        cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="kit")), render_rgb_array=lambda: FRAME
+    )
     env = _StubEnv([visualizer])
     video_cfg = VideoRecordingCfg(
         record_viewport_video=True, video_base_dir=str(tmp_path), viewport_name_prefix="viewport-rebuild1"
