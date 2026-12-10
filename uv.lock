@@ -17,6 +17,7 @@ constraints = [
     { name = "typer", specifier = "<0.26" },
 ]
 overrides = [
+    { name = "aiohttp", specifier = ">=3.14.5" },
     { name = "boto3", specifier = "==1.40.61" },
     { name = "botocore", specifier = "==1.40.61" },
     { name = "coverage", specifier = "==7.4.4" },
@@ -24,10 +25,11 @@ overrides = [
     { name = "mujoco", specifier = "~=4.1.0" },
     { name = "mujoco-usd-converter", specifier = "==0.11.0", index = "https://pypi.org/simple" },
     { name = "mujoco-warp", specifier = "~=4.1.0" },
-    { name = "newton", extras = ["sim"], git = "https://github.com/newton-physics/newton.git?rev=cdd7d297e9b185840c03b94002f4e235b8adf5f4" },
-    { name = "newton-usd-schemas", specifier = ">=0.8.0" },
+    { name = "newton", extras = ["sim"], git = "https://github.com/newton-physics/newton.git?rev=ff283c1ce2279bbcb2a021974d0fe3867e014c97" },
+    { name = "newton-usd-schemas", specifier = ">=0.9.0" },
     { name = "numpy", specifier = "==2.3.1" },
     { name = "packaging", specifier = "==26.0" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "requests", specifier = "==2.32.3" },
     { name = "s3transfer", specifier = "==0.14.0" },
     { name = "scipy", specifier = ">=1.18.0" },
@@ -39,6 +41,7 @@ overrides = [
     { name = "usd-optimize", specifier = "~=1.3.1" },
     { name = "warp-lang", specifier = "==1.20.0" },
     { name = "websockets", specifier = "==16.1.1" },
+    { name = "yarl", specifier = ">=1.25.1" },
 ]
 excludes = ["argparse"]
 
@@ -127,7 +130,7 @@ wheels = [
 
 [[package]]
 name = "aiohttp"
-version = "3.14.3"
+version = "3.14.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohappyeyeballs", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -139,10 +142,11 @@ dependencies = [
     { name = "typing-extensions", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "yarl", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/58/d9/22ce5786ac0c1653ae8b6c23bded02c1686d11f0dbb45b31ce128e0df985/aiohttp-3.14.3.tar.gz", hash = "sha256:9491196535a88924a60afd5b5f434b5b203b6cc616250878dbdb223a8f7844bc", size = 7971213, upload-time = "2026-07-23T01:57:27.037Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6c/4c/bdccd81e9ee225b69c60e7766c9a5b05364f118f4d383713b89a682d772d/aiohttp-3.14.5.tar.gz", hash = "sha256:5558a7f5a05af9ecf744af91e5baefc436f93c9333e656c27ec253f9a6bbe178", size = 8078052, upload-time = "2026-10-11T01:05:12.408Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/52/b7/7cd31f29d6055bd711ae6e669367fba6f5ae9de463910a793e30556a8db7/aiohttp-3.14.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:543906c127fb1d929b95076db19b83fa2d46751006ff1e23b093aa5ac4d8db42", size = 1792122, upload-time = "2026-07-23T01:54:15.752Z" },
-    { url = "https://files.pythonhosted.org/packages/e0/eb/aad34e897e668424d6e995da5dff8a4a09af93363d3392488772957a63aa/aiohttp-3.14.3-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:d1558173930a5a8d3069cee5c92fc91c87c4dbcb099debbb3622053717145a19", size = 1768629, upload-time = "2026-07-23T01:54:40.103Z" },
+    { url = "https://files.pythonhosted.org/packages/da/e4/aa172eb534b7f02f1f8ff1c3213347eaf3cf218db91a727c6863c22f1035/aiohttp-3.14.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:20f085697d7e911f1f73c43ed03fafbed1e7121797e2eb5428efa80398060584", size = 1919630, upload-time = "2026-10-11T01:00:32.548Z" },
+    { url = "https://files.pythonhosted.org/packages/03/ad/6ddfe0aacd931c17b53533336d97e9d11a98b96d6ae815a9da0b19f82ccf/aiohttp-3.14.5-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:3be7dd397d64ca3e1869626fa9318aaebb54b7bf93bc72d7a205448d83e4f748", size = 1899501, upload-time = "2026-10-11T01:00:46.629Z" },
+    { url = "https://files.pythonhosted.org/packages/68/30/173960c42b05a6c59f7558e4b12a4b0d9ba376cf6aa9bde7f9e08a30ca8d/aiohttp-3.14.5-py3-none-any.whl", hash = "sha256:efc21a454892828368b11c2c780de0ff8bc991f73f6b99c6b66e56205470929b", size = 279517, upload-time = "2026-10-11T01:05:08.523Z" },
 ]
 
 [[package]]
@@ -1630,7 +1634,7 @@ ui = [
 
 [[package]]
 name = "isaaclab"
-version = "53.0.0"
+version = "51.0.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab" }
 
 [[package]]
@@ -1792,16 +1796,16 @@ source = { editable = "submodules/IsaacLab/source/isaaclab_assets" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-contrib", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "isaaclab-isaacsim", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "isaaclab-newton", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
-    { name = "isaaclab-ov", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" },
     { name = "isaaclab-contrib", editable = "submodules/IsaacLab/source/isaaclab_contrib" },
+    { name = "isaaclab-isaacsim", editable = "submodules/IsaacLab/source/isaaclab_isaacsim" },
     { name = "isaaclab-newton", editable = "submodules/IsaacLab/source/isaaclab_newton" },
-    { name = "isaaclab-ov", editable = "submodules/IsaacLab/source/isaaclab_ov" },
 ]
 
 [[package]]
@@ -1920,7 +1924,7 @@ teleop = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aiohttp", marker = "extra == 'rl-games'", specifier = ">=3.14.3" },
+    { name = "aiohttp", marker = "extra == 'rl-games'", specifier = ">=3.14.5" },
     { name = "albumentations", marker = "extra == 'rlinf'", specifier = ">=1.4.18" },
     { name = "alphashape", specifier = ">=1.3.1" },
     { name = "autodocsumm", marker = "extra == 'dev'" },
@@ -1938,7 +1942,7 @@ requires-dist = [
     { name = "filelock" },
     { name = "flaky", marker = "extra == 'test'" },
     { name = "fovi", marker = "extra == 'fovi'", specifier = ">=2.7" },
-    { name = "gitpython", specifier = ">=3.1.60" },
+    { name = "gitpython", specifier = ">=3.2.1" },
     { name = "gym", marker = "extra == 'rl-games'" },
     { name = "gymnasium", specifier = ">=1.2.0" },
     { name = "h5py", specifier = ">=3.15.0" },
@@ -1981,9 +1985,9 @@ requires-dist = [
     { name = "moviepy", marker = "extra == 'video'", specifier = ">=1.0.3,<2.0.0.dev0" },
     { name = "myst-parser", marker = "extra == 'dev'" },
     { name = "newton", extras = ["optix"], marker = "extra == 'optix'" },
-    { name = "newton", extras = ["sim"], git = "https://github.com/newton-physics/newton.git?rev=cdd7d297e9b185840c03b94002f4e235b8adf5f4" },
+    { name = "newton", extras = ["sim"], git = "https://github.com/newton-physics/newton.git?rev=ff283c1ce2279bbcb2a021974d0fe3867e014c97" },
     { name = "newton-neural", marker = "extra == 'newton-neural'", specifier = "==0.1.0rc1", index = "https://pypi.org/simple" },
-    { name = "newton-usd-schemas", specifier = ">=0.8.0" },
+    { name = "newton-usd-schemas", specifier = ">=0.9.0" },
     { name = "numba", specifier = ">=0.63.1" },
     { name = "numpy", specifier = ">=2" },
     { name = "numpydantic", marker = "extra == 'rlinf'", specifier = ">=1.7.0" },
@@ -2003,7 +2007,7 @@ requires-dist = [
     { name = "physx-usd-schemas", marker = "extra == 'importers'", specifier = "==25.11.2.72696984", index = "https://pypi.org/simple" },
     { name = "physx-usd-schemas", marker = "extra == 'ov'", specifier = "==25.11.2.72696984", index = "https://pypi.org/simple" },
     { name = "physx-usd-schemas", marker = "extra == 'ovphysx'", specifier = "==25.11.2.72696984", index = "https://pypi.org/simple" },
-    { name = "pillow", specifier = ">=12.3.0" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "pin", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
     { name = "pin-pink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')", specifier = "==3.3.0" },
     { name = "prettytable", specifier = ">=3.3.0" },
@@ -2026,8 +2030,8 @@ requires-dist = [
     { name = "rich", marker = "extra == 'sb3'" },
     { name = "rl-games", marker = "extra == 'rl-games'", git = "https://github.com/isaac-sim/rl_games.git?rev=optional-ray" },
     { name = "robomimic", marker = "sys_platform == 'linux' and extra == 'mimic'", git = "https://github.com/ARISE-Initiative/robomimic.git?rev=v0.4.0" },
-    { name = "rsl-rl-lib-extras", specifier = "==6.1.0.0" },
-    { name = "rsl-rl-lib-extras", marker = "extra == 'rsl-rl'", specifier = "==6.1.0.0" },
+    { name = "rsl-rl-lib-extras", specifier = "==6.0.0.2" },
+    { name = "rsl-rl-lib-extras", marker = "extra == 'rsl-rl'", specifier = "==6.0.0.2" },
     { name = "scipy", specifier = ">=1.18.0" },
     { name = "skrl", extras = ["jax"], marker = "extra == 'skrl-jax'", specifier = ">=2.1.1" },
     { name = "skrl", extras = ["torch", "warp"], marker = "extra == 'skrl'", specifier = ">=2.1.1" },
@@ -2058,7 +2062,7 @@ requires-dist = [
     { name = "typing-extensions", specifier = ">=4.15.0" },
     { name = "urllib3", specifier = ">=2.8.0" },
     { name = "usd-exchange", specifier = "==3.0.1" },
-    { name = "virtualenv", marker = "extra == 'rlinf'", specifier = ">=21.7.13" },
+    { name = "virtualenv", marker = "extra == 'rlinf'", specifier = ">=21.17.0" },
     { name = "viser", marker = "extra == 'viser'", specifier = ">=1.0.16" },
     { name = "wandb", marker = "extra == 'wandb'", specifier = ">=0.13.11" },
     { name = "warp-lang", specifier = "==1.20.0" },
@@ -2068,7 +2072,7 @@ provides-extras = ["tetrahedralization", "video", "optix", "newton-neural", "imp
 
 [[package]]
 name = "isaaclab-experimental"
-version = "4.1.0"
+version = "4.0.1"
 source = { editable = "submodules/IsaacLab/source/isaaclab_experimental" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2083,7 +2087,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-isaacsim"
-version = "18.0.1"
+version = "15.1.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_isaacsim" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2111,7 +2115,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-neural"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "submodules/IsaacLab/source/isaaclab_neural" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2126,7 +2130,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-newton"
-version = "21.0.2"
+version = "20.0.3"
 source = { editable = "submodules/IsaacLab/source/isaaclab_newton" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2137,7 +2141,7 @@ requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isa
 
 [[package]]
 name = "isaaclab-ov"
-version = "13.1.1"
+version = "12.1.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_ov" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2163,7 +2167,7 @@ requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isa
 
 [[package]]
 name = "isaaclab-rl"
-version = "5.6.0"
+version = "5.5.2"
 source = { editable = "submodules/IsaacLab/source/isaaclab_rl" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2180,7 +2184,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-tasks"
-version = "34.1.0"
+version = "32.0.5"
 source = { editable = "submodules/IsaacLab/source/isaaclab_tasks" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2197,7 +2201,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-tasks-experimental"
-version = "1.2.0"
+version = "1.1.1"
 source = { editable = "submodules/IsaacLab/source/isaaclab_tasks_experimental" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2212,7 +2216,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-teleop"
-version = "2.0.1"
+version = "0.12.1"
 source = { editable = "submodules/IsaacLab/source/isaaclab_teleop" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -2223,7 +2227,7 @@ requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isa
 
 [[package]]
 name = "isaaclab-visualizers"
-version = "4.3.3"
+version = "4.2.3"
 source = { editable = "submodules/IsaacLab/source/isaaclab_visualizers" }
 dependencies = [
     { name = "isaaclab", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -3541,7 +3545,7 @@ wheels = [
 [[package]]
 name = "newton"
 version = "1.9.0rc1"
-source = { git = "https://github.com/newton-physics/newton.git?rev=cdd7d297e9b185840c03b94002f4e235b8adf5f4#cdd7d297e9b185840c03b94002f4e235b8adf5f4" }
+source = { git = "https://github.com/newton-physics/newton.git?rev=ff283c1ce2279bbcb2a021974d0fe3867e014c97#ff283c1ce2279bbcb2a021974d0fe3867e014c97" }
 dependencies = [
     { name = "warp-lang", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
@@ -3554,11 +3558,11 @@ sim = [
 
 [[package]]
 name = "newton-usd-schemas"
-version = "0.8.0"
+version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/8e/91/987ba07915cc63dff0253d64496e64b8a557de481d03cfab7dbb17a8c003/newton_usd_schemas-0.8.0.tar.gz", hash = "sha256:c04fadc30053f699245634518d66b57a7e333ca08161a400b7a35f9fc64a5564", size = 130768, upload-time = "2026-11-25T19:23:45.67Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e7/4b/a243f11524ac1bb267d92f2efa58a460447b2dce79063cc4918490489b12/newton_usd_schemas-0.9.0.tar.gz", hash = "sha256:69ff4a493db7fbe0a97514e730447b0f7dda1fa556856ca8a3fde724c93a79a6", size = 146880, upload-time = "2026-12-07T22:59:43.3Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c8/54/bc0b6ffb77cff6e194421149a5673139512db65e3ca7fd04c002e0c2fa28/newton_usd_schemas-0.8.0-py3-none-any.whl", hash = "sha256:192432ab5304ff1db0a4eb6b081f49fd1d3d968ba35b3fccc1c662f54cb72637", size = 44137, upload-time = "2026-11-25T19:23:44.476Z" },
+    { url = "https://files.pythonhosted.org/packages/03/fc/d33e4141ea6c31c9a2d92bb87d4b5f7b2ab5bff0968772e23036a6b5aa98/newton_usd_schemas-0.9.0-py3-none-any.whl", hash = "sha256:a864f35dab78860ef92428937044fd3073f5bc14cd89b3d8be9befcceb4b1390", size = 51010, upload-time = "2026-12-07T22:59:42.126Z" },
 ]
 
 [[package]]
@@ -4151,12 +4155,13 @@ wheels = [
 
 [[package]]
 name = "pillow"
-version = "12.3.0"
+version = "13.0.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/1c/3d/bb7fca845737cf9d7dbde16ed1843984665ff2e0a518f5db43e77ec540b9/pillow-12.3.0.tar.gz", hash = "sha256:3b8182a766685eaa002637e28b4ec8d6b18819a0c71f579bf0dbaa5830297cce", size = 47025035, upload-time = "2026-07-01T11:56:38.965Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/a4/9cc30690a394a8305e8be4c9036aa16d0dfddadd09079860b582f562496d/pillow-13.0.0.tar.gz", hash = "sha256:cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510", size = 47058631, upload-time = "2026-10-16T22:18:09.718Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/84/21/a35af28dcc61f37ed850a2d64c65c701321dfbf25085e469d5559360cbbf/pillow-12.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91", size = 6940830, upload-time = "2026-07-01T11:54:13.732Z" },
-    { url = "https://files.pythonhosted.org/packages/1d/72/cf78ac9780bb93c28328f408973845a309d4d145041665f734572ced1b52/pillow-12.3.0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:0dd2064cbc55aaec028ef5fbb60fa47bb6c3e7918e07ff17935284b227a9d2df", size = 7052934, upload-time = "2026-07-01T11:54:17.721Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/99/fdf65cc539e266ab93546c261bdf98411fe165c6e4e13f9dbf597097192b/pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca", size = 7144542, upload-time = "2026-10-16T22:15:50.093Z" },
+    { url = "https://files.pythonhosted.org/packages/a8/7c/45ee28531f89ee4582967d8a17f7a26d71ca64cd902b93c269590cd60a00/pillow-13.0.0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:23edf4ec4b6f4f240e8df6e4985e9ee2ced86474632433e55fb1e2548744bf40", size = 7228137, upload-time = "2026-10-16T22:15:54.009Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/fe/a10aba5503ca13e9e009b8bd0a1a4ce5584bdce246245fd6f3a83701369c/pillow-13.0.0-pp312-pypy312_pp80-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:e65dd6e75de67b2362a4fa3e16aa627595f65054dc4ec73d64680c84d592fa61", size = 6043514, upload-time = "2026-10-16T22:18:04.538Z" },
 ]
 
 [[package]]
@@ -4957,7 +4962,7 @@ wheels = [
 
 [[package]]
 name = "rsl-rl-lib-extras"
-version = "6.1.0.0"
+version = "6.0.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "gitpython", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -4968,9 +4973,9 @@ dependencies = [
     { name = "tensordict", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "torch", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a8/c4/bdcab62cf6520a9d266ce06195da6db5b43407094e456fbf081a5557bbf3/rsl_rl_lib_extras-6.1.0.0.tar.gz", hash = "sha256:c891bc80b2a2060e8986600184315067f91ba1484849fdfa03db0674b87dcf04", size = 116888, upload-time = "2026-12-07T18:43:29.065Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4f/44/17605bc86fb3fe14de6731078113a38a38b15d4771885d958fe95a6ce565/rsl_rl_lib_extras-6.0.0.2.tar.gz", hash = "sha256:e05f3cda1598f3463a880780645e97a12aa02a74e8978d51b182b829395994b9", size = 116268, upload-time = "2026-11-25T09:30:06.68Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/05/18/f03ba3dd3c1c4763ce17200711b0a29de5c403fa6372a963c90cec1392b9/rsl_rl_lib_extras-6.1.0.0-py3-none-any.whl", hash = "sha256:cf66cb4dd5bfcde8257098c32545e77de17c264a5f33457f7b49ca643ffe4625", size = 159314, upload-time = "2026-12-07T18:43:27.755Z" },
+    { url = "https://files.pythonhosted.org/packages/72/b8/5b3b471d4b079fb6f1b89103e949459c31e73517e9fe8d197536f537f576/rsl_rl_lib_extras-6.0.0.2-py3-none-any.whl", hash = "sha256:0a122e27c1198514d18b8030204cac09c0860ae2e6816920791d9090c272b540", size = 158685, upload-time = "2026-11-25T09:30:05.466Z" },
 ]
 
 [[package]]
@@ -6052,18 +6057,18 @@ wheels = [
 
 [[package]]
 name = "yarl"
-version = "1.18.3"
+version = "1.25.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "idna", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "multidict", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "propcache", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b7/9d/4b94a8e6d2b51b599516a5cb88e5bc99b4d8d4583e468057eaa29d5f0918/yarl-1.18.3.tar.gz", hash = "sha256:ac1801c45cbf77b6c99242eeff4fffb5e4e73a800b5c4ad4fc0be5def634d2e1", size = 181062, upload-time = "2024-12-01T20:35:23.292Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/75/16/e8be8e2fb175bbf41a0680381a319f1199fae256588241a2ac8677eafb49/yarl-1.25.1.tar.gz", hash = "sha256:03dd38de09bc213e9a8b29761eec33ee1d5318dac0e49d8af36e4d27830e23a7", size = 246245, upload-time = "2026-09-15T19:35:02.264Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/e1/a097d5755d3ea8479a42856f51d97eeff7a3a7160593332d98f2709b3580/yarl-1.18.3-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:00e5a1fea0fd4f5bfa7440a47eff01d9822a65b4488f7cff83155a0f31a2ecba", size = 336914, upload-time = "2024-12-01T20:33:50.875Z" },
-    { url = "https://files.pythonhosted.org/packages/97/8a/568d07c5d4964da5b02621a517532adb8ec5ba181ad1687191fffeda0ab6/yarl-1.18.3-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:ce1af883b94304f493698b00d0f006d56aea98aeb49d75ec7d98cd4a777e9285", size = 357861, upload-time = "2024-12-01T20:34:05.73Z" },
-    { url = "https://files.pythonhosted.org/packages/f5/4b/a06e0ec3d155924f77835ed2d167ebd3b211a7b0853da1cf8d8414d784ef/yarl-1.18.3-py3-none-any.whl", hash = "sha256:b57f4f58099328dfb26c6a771d09fb20dbbae81d20cfb66141251ea063bd101b", size = 45109, upload-time = "2024-12-01T20:35:20.834Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/7b/ca212cbe170ac8b96e45317ecbcf9c3c3ecf0cdec98d5b088a9c4088929b/yarl-1.25.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:c6f117789d22dce188e5754e8bc65b7e6ebf8cb73963b9fa761f672a5883769d", size = 117050, upload-time = "2026-09-15T19:31:17.241Z" },
+    { url = "https://files.pythonhosted.org/packages/05/79/ad94f93ca731bc9e44d321833ab96b82a4f9f5f63cf773f81a4aeea5ecc1/yarl-1.25.1-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:68782fdb4027b8d1eee25ec35e9a6db05e863b899eb0310b3a33b6c3fef55707", size = 117060, upload-time = "2026-09-15T19:31:31.367Z" },
+    { url = "https://files.pythonhosted.org/packages/54/22/318c7980066769c6bcd9221ed2248294f5698811da099013098c670565ed/yarl-1.25.1-py3-none-any.whl", hash = "sha256:681c758b0490f9e96b78e5fa8e8dc6e648e9185bb6eaebe73183c33ea0c445f3", size = 63617, upload-time = "2026-09-15T19:34:59.616Z" },
 ]
 
 [[package]]
