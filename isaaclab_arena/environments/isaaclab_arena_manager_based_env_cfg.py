@@ -167,7 +167,7 @@ class IsaacLabArenaManagerBasedRLEnvCfg(ManagerBasedRLEnvCfg):
 
 
 def apply_arena_global_settings() -> None:
-    """Apply Arena's process-global RTX and physics settings before environment construction."""
+    """Apply Arena's process-global RTX settings before environment construction."""
     # The utility imports Kit modules that are unavailable until SimulationApp launches.
     from isaaclab_physx.renderers.isaac_rtx_renderer_utils import apply_isaac_rtx_global_settings
 
@@ -175,11 +175,6 @@ def apply_arena_global_settings() -> None:
         IsaacRtxRendererGlobalSettingsCfg(
             # Disable RTX's built-in scene ambient so USD light prims fully control illumination.
             ambient_light_intensity=0.0,
-            carb_settings={
-                # Work around IsaacLab #6424: do not recurse into leaf collision shapes when
-                # resolving a contact filter that targets a multi-shape rigid body.
-                "/physics/tensors/recursiveLeafPatternMatch": False,
-            },
         )
     )
 

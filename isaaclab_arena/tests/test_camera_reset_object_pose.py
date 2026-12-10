@@ -194,10 +194,10 @@ def test_camera_frames_show_reset_object_pose(reset_pose_frames, frame_index):
     backend, deformable, hard_reset, collect_frames = reset_pose_frames
     result, frames = collect_frames()
     assert result, f"Camera frame collection failed: {backend}, deformable={deformable}, hard_reset={hard_reset}"
-    if backend == "physx" and frame_index % 2 == 0 and (deformable or frame_index == 0):
-        # TODO(qianl, 2026-12-01): Enable these cases when PhysX reset poses render correctly.
+    if backend == "physx" and deformable and frame_index % 2 == 0:
+        # TODO(qianl, 2026-12-01): Enable these cases when PhysX deformable reset poses render correctly.
         # https://nvbugs.nvidia.com/7183639
-        pytest.skip("PhysX frame 0 retains pre-reset geometry/initial transforms; NVBug 7183639")
+        pytest.skip("PhysX frame 0 retains pre-reset deformable geometry; NVBug 7183639")
     frame = frames[frame_index]
     assert frame["red_pixels"] > 0, f"No visible target in {backend} {frame['label']}: {frame}"
     assert (
