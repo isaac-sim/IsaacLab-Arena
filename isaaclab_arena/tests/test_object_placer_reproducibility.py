@@ -380,6 +380,30 @@ def test_roll_pitch_marker_applied_verbatim_without_random_yaw():
     ), f"marker pitch must be applied verbatim; expected {expected}, got {applied}"
 
 
+def test_roll_choices_pick_one_roll_per_env_and_repeat_with_the_seed():
+    """Each env's layout picks one roll from roll_rad_choices, and the same seed repeats the picks."""
+    num_envs = 16
+    rolls = (math.pi / 2, -math.pi / 2)
+    expected_rotations = [RotateAroundSolution(roll_rad=roll).get_rotation_xyzw() for roll in rolls]
+
+    def _place_and_get_rotations() -> list[tuple[float, float, float, float]]:
+        solver_params = RelationSolverParams(max_iters=5, verbose=False)
+        desk, box1, box2 = _create_test_objects()
+        box1.add_relation(RotateAroundSolution(roll_rad_choices=rolls))
+        placer = ObjectPlacer(params=ObjectPlacerParams(placement_seed=7, solver_params=solver_params))
+        placer.place([desk, box1, box2], num_envs=num_envs)
+        return [pose.rotation_xyzw for pose in box1.get_initial_pose().poses]
+
+    rotations = _place_and_get_rotations()
+    for rotation in rotations:
+        assert any(
+            all(abs(a - e) < 1e-5 for a, e in zip(rotation, expected)) for expected in expected_rotations
+        ), f"rotation {rotation} is not one of the roll choices"
+    picked = {min(range(2), key=lambda i: sum(abs(a - e) for a, e in zip(r, expected_rotations[i]))) for r in rotations}
+    assert picked == {0, 1}, "both roll choices should appear across 16 envs"
+    assert _place_and_get_rotations() == rotations, "the same placement seed must repeat the roll picks"
+
+
 def test_marker_yaw_applied_without_random_yaw_init():
     """RotateAroundSolution marker must be applied even when random_yaw_init=False."""
     marker_yaw = math.pi / 4

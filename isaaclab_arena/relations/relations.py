@@ -454,6 +454,10 @@ class RotateAroundSolution(RelationBase):
     When ObjectPlacer applies positions, objects with this marker will have the
     specified rotation applied on top of the solved position to create a fixed Pose.
 
+    ``roll_rad_choices`` lets each solved layout pick one of several rolls, for example
+    ``[pi / 2, -pi / 2]`` to place a flat object either side up. The solver's bounds use the
+    first choice, so every choice must leave the object's axis-aligned bounds unchanged.
+
     Note: This is NOT a spatial relation - the RelationSolver ignores it. It only
     affects how ObjectPlacer applies the solved position to the object.
 
@@ -473,19 +477,30 @@ class RotateAroundSolution(RelationBase):
         roll_rad: float = 0.0,
         pitch_rad: float = 0.0,
         yaw_rad: float = 0.0,
+        roll_rad_choices: Sequence[float] | None = None,
     ):
         """
         Args:
             roll_rad: Roll rotation in radians.
             pitch_rad: Pitch rotation in radians.
             yaw_rad: Yaw rotation in radians.
+            roll_rad_choices: Rolls in radians that a layout picks from; replaces ``roll_rad`` when given.
         """
-        self.roll_rad = roll_rad
+        self.roll_rad_choices = tuple(roll_rad_choices) if roll_rad_choices else None
+        self.roll_rad = self.roll_rad_choices[0] if self.roll_rad_choices else roll_rad
         self.pitch_rad = pitch_rad
         self.yaw_rad = yaw_rad
 
-    def get_rotation_xyzw(self) -> tuple[float, float, float, float]:
+    @property
+    def num_rotation_choices(self) -> int:
+        """Number of rolls a layout can pick from."""
+        return len(self.roll_rad_choices) if self.roll_rad_choices else 1
+
+    def get_rotation_xyzw(self, choice: int = 0) -> tuple[float, float, float, float]:
         """Get the rotation as a quaternion (x, y, z, w).
+
+        Args:
+            choice: Index into ``roll_rad_choices``; ignored when no choices are set.
 
         Returns:
             Quaternion rotation converted from roll/pitch/yaw.
@@ -494,7 +509,7 @@ class RotateAroundSolution(RelationBase):
 
         from isaaclab.utils.math import quat_from_euler_xyz
 
-        roll = torch.tensor(self.roll_rad)
+        roll = torch.tensor(self.roll_rad_choices[choice] if self.roll_rad_choices else self.roll_rad)
         pitch = torch.tensor(self.pitch_rad)
         yaw = torch.tensor(self.yaw_rad)
         quat = quat_from_euler_xyz(roll, pitch, yaw)

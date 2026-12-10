@@ -55,13 +55,15 @@ class PlacementCandidateGenerator:
                 # alignment centres and support footprints at different orientations.
                 orientations = self.generate_orientations(objects, anchor_objects, generator)
                 oriented_bounds = rotate_candidate_bboxes(objects, bounds, [orientations])
+                positions = self.generate_positions(objects, anchor_objects, oriented_bounds, generator)
                 candidates.append(
                     PlacementCandidate(
                         env_id=env_id,
                         candidate_id=candidate_id,
-                        positions=self.generate_positions(objects, anchor_objects, oriented_bounds, generator),
+                        positions=positions,
                         orientations=orientations,
                         bboxes=oriented_bounds,
+                        rotation_choices=self.generate_rotation_choices(objects, anchor_objects, generator),
                     )
                 )
         batch = PlacementCandidateBatch(candidates)
@@ -152,6 +154,21 @@ class PlacementCandidateGenerator:
                 if total_yaw != 0.0 or marker_yaw != 0.0:
                     orientations[obj] = total_yaw
         return orientations
+
+    def generate_rotation_choices(
+        self,
+        objects: list[PlaceableAsset],
+        anchor_objects: set[PlaceableAsset],
+        generator: torch.Generator | None = None,
+    ) -> dict[PlaceableAsset, int]:
+        """Sample the ``RotateAroundSolution`` roll choice of each non-anchor object that has several."""
+        choices: dict[PlaceableAsset, int] = {}
+        for obj in objects:
+            marker = get_relation(obj, RotateAroundSolution)
+            if obj in anchor_objects or marker is None or marker.num_rotation_choices == 1:
+                continue
+            choices[obj] = int(torch.randint(marker.num_rotation_choices, (1,), generator=generator).item())
+        return choices
 
     def initialize_clutter_positions(
         self,

@@ -32,6 +32,9 @@ class PlacementResult:
     orientations: dict[PlaceableAsset, float] = field(default_factory=dict)
     """Sparse map of world yaw angles ``theta_z`` in radians; omitted assets retain marker orientation."""
 
+    rotation_choices: dict[PlaceableAsset, int] = field(default_factory=dict)
+    """Sparse map of the ``RotateAroundSolution`` roll choice per asset; omitted assets use choice 0."""
+
     @property
     def success(self) -> bool:
         """Whether all required validation checks passed."""

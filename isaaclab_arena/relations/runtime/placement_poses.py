@@ -24,16 +24,16 @@ if TYPE_CHECKING:
 IDENTITY_ROTATION_XYZW = (0.0, 0.0, 0.0, 1.0)
 
 
-def get_base_rotation_xyzw(asset: PlaceableAsset) -> tuple[float, float, float, float]:
-    """Return an asset's RotateAroundSolution rotation, or identity."""
+def get_base_rotation_xyzw(asset: PlaceableAsset, choice: int = 0) -> tuple[float, float, float, float]:
+    """Return an asset's RotateAroundSolution rotation for the given roll choice, or identity."""
     rotate_marker = get_relation(asset, RotateAroundSolution)
-    return rotate_marker.get_rotation_xyzw() if rotate_marker else IDENTITY_ROTATION_XYZW
+    return rotate_marker.get_rotation_xyzw(choice) if rotate_marker else IDENTITY_ROTATION_XYZW
 
 
 def get_pose_from_layout(asset: PlaceableAsset, layout: PlacementResult) -> Pose:
     """Return an asset pose from a solved layout."""
     assert asset in layout.positions, f"Placement layout is missing non-anchor asset '{asset.name}'"
-    base_rotation = get_base_rotation_xyzw(asset)
+    base_rotation = get_base_rotation_xyzw(asset, layout.rotation_choices.get(asset, 0))
     marker_yaw = yaw_from_quat_xyzw(base_rotation)
     total_yaw = layout.orientations.get(asset, marker_yaw)
     rotation = rotate_quat_by_yaw(base_rotation, total_yaw - marker_yaw)

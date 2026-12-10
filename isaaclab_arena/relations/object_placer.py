@@ -114,7 +114,8 @@ class ObjectPlacer:
         if self.params.apply_positions_to_objects:
             positions_per_env = [r.positions for r in results_per_env]
             orientations_per_env = [r.orientations for r in results_per_env]
-            self._apply_poses(positions_per_env, anchor_objects_set, orientations_per_env)
+            rotation_choices_per_env = [r.rotation_choices for r in results_per_env]
+            self._apply_poses(positions_per_env, anchor_objects_set, orientations_per_env, rotation_choices_per_env)
 
         return results_per_env
 
@@ -242,6 +243,7 @@ class ObjectPlacer:
                     final_loss=candidate.loss,
                     attempts=attempts_per_result,
                     orientations=candidate.orientations,
+                    rotation_choices=candidate.rotation_choices,
                 )
                 for candidate in ranked.candidates
             ])
@@ -320,34 +322,40 @@ class ObjectPlacer:
         positions_per_env: list[dict[PlaceableAsset, tuple[float, float, float]]],
         anchor_objects: set[PlaceableAsset],
         orientations_per_env: list[dict[PlaceableAsset, float]],
+        rotation_choices_per_env: list[dict[PlaceableAsset, int]] | None = None,
     ) -> None:
         """Apply solved positions and orientations to non-anchor objects.
 
         orientations_per_env carries absolute world yaw; marker yaw is subtracted before composition.
         """
         num_envs = len(positions_per_env)
+        rotation_choices_per_env = rotation_choices_per_env or [{} for _ in range(num_envs)]
         objects = list(positions_per_env[0])
         for obj in objects:
             if obj in anchor_objects:
                 continue
 
             rotate_marker = get_relation(obj, RotateAroundSolution)
-            marker_rotation = rotate_marker.get_rotation_xyzw() if rotate_marker else (0.0, 0.0, 0.0, 1.0)
-            marker_yaw = yaw_from_quat_xyzw(marker_rotation)
+
+            def _marker_rotation(env_idx: int) -> tuple[float, float, float, float]:
+                """Return the RotateAroundSolution rotation this env's layout chose."""
+                choice = rotation_choices_per_env[env_idx].get(obj, 0)
+                return rotate_marker.get_rotation_xyzw(choice) if rotate_marker else (0.0, 0.0, 0.0, 1.0)
 
             def _yaw_delta(env_idx: int) -> float:
                 """Return the yaw to compose with the RotateAroundSolution marker rotation."""
+                marker_yaw = yaw_from_quat_xyzw(_marker_rotation(env_idx))
                 return orientations_per_env[env_idx].get(obj, marker_yaw) - marker_yaw
 
             if num_envs == 1:
                 pos = positions_per_env[0][obj]
-                rotation_xyzw = rotate_quat_by_yaw(marker_rotation, _yaw_delta(0))
+                rotation_xyzw = rotate_quat_by_yaw(_marker_rotation(0), _yaw_delta(0))
                 obj.set_initial_pose(Pose(position_xyz=pos, rotation_xyzw=rotation_xyzw))
             else:
                 poses = [
                     Pose(
                         position_xyz=positions_per_env[env_idx][obj],
-                        rotation_xyzw=rotate_quat_by_yaw(marker_rotation, _yaw_delta(env_idx)),
+                        rotation_xyzw=rotate_quat_by_yaw(_marker_rotation(env_idx), _yaw_delta(env_idx)),
                     )
                     for env_idx in range(num_envs)
                 ]

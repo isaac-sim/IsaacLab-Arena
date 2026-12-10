@@ -106,6 +106,7 @@ def sample_and_settle_batch(
             layout,
             positions=dict(layout.positions),
             orientations=dict(layout.orientations),
+            rotation_choices=dict(layout.rotation_choices),
             validation_results=replace(
                 checklist,
                 validation_results=dict(checklist.validation_results),

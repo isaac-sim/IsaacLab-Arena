@@ -120,4 +120,4 @@ relations:
   subject: computer_mouse
   reference: null
   params:
-    roll_rad: 1.5707963
+    roll_rad_choices: [1.5707963, -1.5707963]

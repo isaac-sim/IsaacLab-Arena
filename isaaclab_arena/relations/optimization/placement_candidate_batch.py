@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 import torch
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, BoundingBox, OrientedBoundingBox
@@ -36,6 +36,8 @@ class PlacementCandidate:
     """Final solver loss, or None before solving."""
     validation: PlacementValidationResults | None = None
     """Check outcomes, or None before validation."""
+    rotation_choices: dict[PlaceableAsset, int] = field(default_factory=dict)
+    """Sparse map of the ``RotateAroundSolution`` roll choice per object; omitted objects use choice 0."""
 
 
 @dataclass
