@@ -45,7 +45,7 @@ This task can be passed to the ``ArenaEnvBuilder`` to create an environment
 
 Imports and the required ``get_scene_cfg()``, ``get_events_cfg()``, and ``get_mimic_env_cfg()``
 methods are omitted here. See the
-`complete example <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_examples/external_environments/advanced.py>`_
+`complete example <https://github.com/isaac-sim/IsaacLab-Arena/blob/release/0.4.0/isaaclab_arena_examples/external_environments/advanced.py>`_
 for their definitions.
 
 To name the task as a subtask ``kind`` in an environment YAML, decorate the class with
@@ -186,7 +186,7 @@ externally-defined environment like this:
    python isaaclab_arena/evaluation/policy_runner.py \
      --policy_type zero_action \
      --num_episodes 1 \
-     --external_environment_class_path my_package.my_environment:ExternalFrankaTableWithTaskEnvironment \
+     --external_environment_class_path my_package.my_environment_with_task:ExternalFrankaTableWithTaskEnvironment \
      franka_table_with_task \
      --object tomato_soup_can
 
