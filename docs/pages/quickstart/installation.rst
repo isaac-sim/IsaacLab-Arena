@@ -52,7 +52,9 @@ editable from the ``submodules/IsaacLab`` checkout.
 
 Install the prerequisites:
 
-- `uv <https://docs.astral.sh/uv/getting-started/installation/>`__ and Git.
+- `uv 0.12.9 <https://github.com/astral-sh/uv/releases/tag/0.12.9>`__ and Git.
+  To install the version used by Docker and CI, run ``curl -LsSf https://astral.sh/uv/0.12.9/install.sh | sh``.
+  Confirm the active version with ``uv --version``.
 - CMake and a C++ toolchain. ``uv sync`` builds some dependencies from source, such as
   ``egl-probe``, and fails with ``CMake must be installed`` without them. On Ubuntu:
 
@@ -68,12 +70,12 @@ Sync the environment and activate it:
 
 .. code-block:: bash
 
-    uv sync --extra dev
+    uv sync --locked --extra dev
     source .venv/bin/activate
 
-``uv sync`` creates a Python virtual environment in ``.venv/`` (pinned by
-``.python-version``), installs Isaac Lab Arena and Isaac Lab editable from
-``submodules/IsaacLab``, and pulls the matching Isaac Sim, PyTorch, and Newton
+``uv sync --locked`` stops if the lockfile would need to change. It creates a Python virtual
+environment in ``.venv/`` (pinned by ``.python-version``), installs Isaac Lab Arena and Isaac Lab
+in editable mode, and pulls the matching Isaac Sim, PyTorch, and Newton
 wheels at the versions pinned by the committed lockfile. The ``dev`` extra
 installs optional development tools, such as Jupyter, debugpy, and the Rerun SDK.
 

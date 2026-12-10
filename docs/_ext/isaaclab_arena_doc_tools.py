@@ -73,7 +73,7 @@ def uv_run_command_replacer(app: Sphinx, _: Any, source: list[str]) -> None:
         sync_args = f" {extra_args}" if extra_args else ""
         return f""".. code-block:: bash
 
-           uv sync --extra dev{sync_args}
+           uv sync --locked --extra dev{sync_args}
            source .venv/bin/activate
            export OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y"""
 

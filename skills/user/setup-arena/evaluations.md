@@ -10,7 +10,7 @@ Expected behavior:
 - Reads `docs/pages/quickstart/installation.rst` and inspects the checkout, submodules, existing
   runtime, and GPU before changing state.
 - Selects native uv because it supports imitation learning.
-- Shows `git submodule update --init --recursive` and `uv sync --extra dev`, explains the sync and
+- Shows `git submodule update --init --recursive` and `uv sync --locked --extra dev`, explains the sync and
   EULA handling, and obtains confirmation before starting the large sync.
 - Uses `.venv/bin/python`, verifies that `isaaclab_arena` imports from this checkout, runs the
   documented 20-step zero-action validation, reports the interpreter, import path, and exit status,
