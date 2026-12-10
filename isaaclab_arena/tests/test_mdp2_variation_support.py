@@ -44,7 +44,7 @@ def _test_mdp2_variation_support(simulation_app) -> bool:
         with pytest.raises(AssertionError, match="lights of each world"):
             variation_type(sphere).assert_supported_in_mdp2()
 
-    # Run-time variations with an MDP2 task config run; camera intrinsics cannot vary per world.
+    # Run-time variations with get_mdp2_variation() run; camera intrinsics cannot vary per world.
     for variation in (
         ObjectMassVariation("box"),
         ObjectDisappearVariation("box"),

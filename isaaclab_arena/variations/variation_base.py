@@ -31,7 +31,7 @@ from isaaclab_arena.utils.random import derive_seed
 from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
 
 if TYPE_CHECKING:
-    from isaaclab_experimental import mdp2
+    from isaaclab_arena.mdp2.variations import MDP2Variation
 
 
 @configclass
@@ -203,18 +203,18 @@ class RunTimeVariationBase(VariationBase):
     def assert_supported_in_mdp2(self) -> None:
         super().assert_supported_in_mdp2()
         assert (
-            type(self).get_mdp2_task_cfg is not RunTimeVariationBase.get_mdp2_task_cfg
-        ), f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet: it has no get_mdp2_task_cfg()."
+            type(self).get_mdp2_variation is not RunTimeVariationBase.get_mdp2_variation
+        ), f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet: it has no get_mdp2_variation()."
 
-    def get_mdp2_task_cfg(self, seed: int) -> mdp2.TaskCfg:
-        """Return this variation as a partial MDP2 task: a reset event that draws its value for every episode and
-        applies it, and recorded quantities that hold the value in the record of every episode.
+    def get_mdp2_variation(self, seed: int) -> MDP2Variation:
+        """Return this variation in MDP2: a reset event that draws its value for every episode and applies it, and
+        recorded quantities that hold the value in the record of every episode.
 
         Args:
             seed: Seed of the draws, derived from the environment's seed and the variation's key.
 
         Returns:
-            The partial task config.
+            The variation's reset event, its name, and its recorded quantities.
         """
         raise NotImplementedError(f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet.")
 
