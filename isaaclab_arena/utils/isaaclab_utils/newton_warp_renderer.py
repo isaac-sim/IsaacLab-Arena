@@ -23,8 +23,8 @@ class ArenaNewtonWarpRenderer(NewtonWarpRenderer):
     """Newton Warp renderer that lights the scene with its lights divided by
     :data:`RTX_INTENSITY_PER_NEWTON_RADIANCE`.
 
-    The USD lights keep their intensities, so the Kit viewport and its recordings, which Isaac RTX renders, stay lit
-    as before.
+    The USD lights keep their intensities, so Isaac RTX cameras, the Kit viewport, and its recordings stay lit as
+    before.
     """
 
     def initialize(self) -> None:
