@@ -10,6 +10,7 @@ from isaaclab.assets import AssetBaseCfg, RigidObjectCfg
 from isaaclab.assets.articulation.articulation_cfg import ArticulationCfg
 from isaaclab.sensors.contact_sensor.contact_sensor_cfg import ContactSensorCfg
 from isaaclab.sim import GroundPlaneCfg, SimulationCfg
+from isaaclab.utils.assets import retrieve_file_path
 from pxr import Gf, Usd, UsdGeom
 
 from isaaclab_arena.assets.asset import Asset
@@ -262,7 +263,7 @@ def _create_prim_from_asset(stage: Usd.Stage, asset: Asset) -> None:
     spawned_asset = asset.get_spawned_asset()
     # Create the prim and reference the asset USD file.
     prim = stage.DefinePrim(asset_path, "Xform")
-    prim.GetReferences().AddReference(spawned_asset.usd_path)
+    prim.GetReferences().AddReference(retrieve_file_path(spawned_asset.usd_path))
     # Apply a contact reporter API this is a rigid object
     if asset.object_type == ObjectType.RIGID:
         add_contact_report(prim)

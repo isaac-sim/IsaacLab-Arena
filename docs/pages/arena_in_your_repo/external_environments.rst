@@ -51,7 +51,7 @@ your image:
 Without Docker, run the same command from the root of your repository, with
 ``submodules/IsaacLab-Arena/`` in front of the script path, as :ref:`external-native-install` shows.
 
-To watch the Run, add ``--viz kit``. The viewer opens a window, so it needs a display. It works
+To watch the Run, add ``--viz newton``. The viewer opens a window, so it needs a display. It works
 without Docker on a desktop, but the ``docker run`` commands on the installation page do not give
 the container a display. The environment looks like this:
 

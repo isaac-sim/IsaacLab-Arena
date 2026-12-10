@@ -88,7 +88,7 @@ Run a zero-action policy to preview the scene:
      --num_episodes 1 \
      --num_envs 1 \
      --device cuda:0 \
-     --viz kit \
+     --viz newton \
      --enable_cameras \
      gear_insertion
 
@@ -100,6 +100,26 @@ The preview exits automatically after one episode. Press ``Ctrl+C`` in the termi
 .. image:: ../../../images/gear_insertion_env.png
    :align: center
    :height: 400px
+
+
+Live keyboard control
+^^^^^^^^^^^^^^^^^^^^^
+
+To control DROID in the Newton viewer, run this command and focus the simulation window.
+The standalone CloudXR profile starts the local runtime that Isaac Capture uses for keyboard input.
+
+.. code-block:: bash
+
+   isaaclab teleop run \
+     --task gear_insertion \
+     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+     --teleop_device keyboard \
+     --device cuda:0 \
+     --viz newton \
+     --cloudxr_env standalone
+
+Use ``W/S``, ``A/D``, and ``Q/E`` to move the gripper and ``K`` to open or close it.
+Press ``Ctrl+C`` in the terminal to end live teleoperation before recording.
 
 
 Step 2: Record Demonstrations
@@ -114,12 +134,13 @@ Choose the tab for your input device.
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/tools/record_demos.py \
+         isaaclab teleop record \
            --task gear_insertion \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
-           --viz kit \
+           --viz newton \
            --teleop_device keyboard \
+           --cloudxr_env standalone \
            --num_demos 1 \
            --num_success_steps 1 \
            --no-reset_sim_buffer_each_episode \
@@ -131,12 +152,13 @@ Choose the tab for your input device.
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/tools/record_demos.py \
+         isaaclab teleop record \
            --task gear_insertion \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
-           --viz kit \
+           --viz newton \
            --teleop_device spacemouse \
+           --cloudxr_env standalone \
            --num_demos 1 \
            --num_success_steps 1 \
            --no-reset_sim_buffer_each_episode \
@@ -180,11 +202,11 @@ After recording finishes, replay the saved dataset:
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/tools/replay_demos.py \
+   isaaclab teleop replay \
      --task gear_insertion \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --device cuda:0 \
-     --viz kit \
+     --viz newton \
      --enable_cameras \
      --num_envs 1 \
      --validate_success_rate \
@@ -193,7 +215,7 @@ After recording finishes, replay the saved dataset:
 You should see the recorded motions replayed. The script replays all
 demonstrations in the dataset and exits when finished.
 
-With the Kit window focused, press ``B`` to pause the replayed actions and ``N`` to resume.
+With the Newton window focused, press ``B`` to pause the replayed actions and ``N`` to resume.
 
 .. image:: ../../../images/gear_insertion_env_replay.gif
    :align: center
@@ -271,7 +293,7 @@ gear and peg geometry and a grasp and insertion strategy, but no object position
      --experiment_config isaaclab_arena_environments/experiment_configs/droid_gear_insertion_vlm_goal_task_prompt_experiment.yaml \
      runs.droid_gear_insertion_vlm_goal_task_prompt.policy.endpoint=internal  # public or openai: also set policy.model
 
-Add ``--viz kit`` to watch a rollout.
+Add ``--viz newton`` to watch a rollout.
 
 The same layout under each experiment: images only (left), exact object poses (middle), and the
 task prompt (right). These rollouts were run with ``openai/openai/gpt-6-astra``. The model is the

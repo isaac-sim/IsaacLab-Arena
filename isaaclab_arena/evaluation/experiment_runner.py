@@ -33,13 +33,6 @@ def list_variations(experiment_cfg: ArenaExperimentCfg) -> None:
         print(arena_builder.get_variations_catalogue_as_string(), flush=True)
 
 
-def _experiment_requires_cameras(untyped_experiment: dict[str, Any]) -> bool:
-    """Return whether any Run of the untyped Experiment enables ``environment.enable_cameras``."""
-    return any(
-        run_values["environment"].get("enable_cameras", False) for run_values in untyped_experiment["runs"].values()
-    )
-
-
 def _enable_cameras_for_camera_video(untyped_experiment: dict[str, Any]) -> None:
     """Set ``environment.enable_cameras`` to true on every Run of the untyped Experiment.
 
@@ -64,17 +57,6 @@ def _enable_cameras_for_camera_video(untyped_experiment: dict[str, Any]) -> None
             f"[INFO] --record_camera_video turns on the cameras of Runs {run_names_with_cameras_turned_on}.",
             flush=True,
         )
-
-
-def _assert_camera_support_enabled(experiment_cfg: ArenaExperimentCfg, enable_cameras: bool) -> None:
-    """Check that AppLauncher enabled camera support requested by typed Runs."""
-    camera_run_names = [run_cfg.name for run_cfg in experiment_cfg.runs.values() if run_cfg.environment.enable_cameras]
-    # Camera support is decided from the values before startup, so an environment config whose enable_cameras
-    # defaults to True is only seen here.
-    assert not camera_run_names or enable_cameras, (
-        f"Runs {camera_run_names} enable environment cameras by default, but AppLauncher started without camera "
-        "support. Set environment.enable_cameras: true in these Runs, or pass --enable_cameras."
-    )
 
 
 def _assert_exact_experiment_output_directory_is_available(experiment_output_directory: Path) -> None:
@@ -140,24 +122,14 @@ def main():
     if args_cli.record_viewport_video:
         assert_viz_allows_viewport_recording(args_cli.visualizer)
 
-    # Read the Experiment before SimulationApp starts: AppLauncher must know whether a Run needs cameras, and invalid
-    # values fail before startup. The typed configs are built from the same values once the app runs. Viewport
-    # recording needs the renderer that camera support loads.
     untyped_experiment = read_untyped_experiment(args_cli.experiment_config, experiment_overrides)
     if args_cli.record_camera_video:
         _enable_cameras_for_camera_video(untyped_experiment)
-    if (
-        args_cli.record_camera_video
-        or args_cli.record_viewport_video
-        or _experiment_requires_cameras(untyped_experiment)
-    ):
-        args_cli.enable_cameras = True
 
     # Print the variations catalogue for each run's environment and exit.
     if args_cli.list_variations:
         with SimulationAppContext(args_cli):
             experiment_cfg = build_arena_experiment_cfg(untyped_experiment, device=args_cli.device)
-            _assert_camera_support_enabled(experiment_cfg, args_cli.enable_cameras)
             list_variations(experiment_cfg)
         return
 
@@ -181,7 +153,6 @@ def main():
             ArenaExperimentResult.assert_run_name_is_safe_path_component(run_name)
             if args_cli.visualizer is not None:
                 run.environment_builder.visualizer = args_cli.visualizer
-        _assert_camera_support_enabled(experiment_cfg, args_cli.enable_cameras)
 
         print(build_runs_info_table(experiment_cfg.runs.values(), []))
 

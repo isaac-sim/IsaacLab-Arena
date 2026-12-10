@@ -11,7 +11,6 @@ import subprocess
 import pytest
 
 from isaaclab_arena.tests.utils.constants import TestConstants
-from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 
 
 def smoke_test_debug_draw(simulation_app) -> bool:
@@ -47,5 +46,9 @@ def test_isaac_sim_debug_draw_smoke():
 
 
 if __name__ == "__main__":
-    result = run_function_with_persistent_simulation_app(smoke_test_debug_draw)
-    raise SystemExit(0 if result else 1)
+    from argparse import Namespace
+
+    from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
+
+    with SimulationAppContext(Namespace(require_kit=True, headless=True)) as app:
+        assert smoke_test_debug_draw(app.app_launcher.app)

@@ -141,7 +141,7 @@ Run this command from the repository root to record layouts from
        'viewer_eye=[4.0,4.0,6.3]' 'viewer_lookat=[0.6,0.6,0.3]' \
        settle.num_steps=120 \
        settle.validators.pose_shift.max_translation_m=0.015 \
-       render=true --device cpu --viz kit
+       render=true --device cpu --viz newton
 
 Objects start about 1 cm above their supporting surfaces. The command allows
 15 mm of displacement during settling to accommodate this drop.
@@ -220,7 +220,7 @@ Run this command to replay the recording with the experiment definition above:
 
    python isaaclab_arena/evaluation/experiment_runner.py \
        --experiment_config isaaclab_arena_environments/experiment_configs/placement_record_replay/settled_placement_replay_experiment.yaml \
-       --device cpu --viz kit \
+       --device cpu --viz newton \
        --output_base_dir outputs/placements/evaluation
 
 Open ``outputs/placements/evaluation/<timestamp>/index.html`` to inspect the
@@ -249,7 +249,7 @@ move beyond the allowed limits during settling:
        'viewer_eye=[4.0,4.0,6.3]' 'viewer_lookat=[0.6,0.6,0.3]' \
        settle.num_steps=120 \
        settle.validators.pose_shift.max_translation_m=0.015 \
-       render=true --device cpu --viz kit
+       render=true --device cpu --viz newton
 
 .. image:: ../../../images/offline_placement/smartphone_recording.gif
    :alt: Four batches of smartphone_in_bin layouts in four parallel environments, showing object motion.
@@ -318,7 +318,7 @@ can restore.
 Python API
 ----------
 
-With ``SimulationApp`` already running, the same workflow can build an environment,
+Inside an Arena ``SimulationAppContext``, the same workflow can build an environment,
 record layouts, and close the environment:
 
 .. code-block:: python

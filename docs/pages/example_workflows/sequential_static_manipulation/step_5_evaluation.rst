@@ -108,7 +108,7 @@ Test the policy in a single environment with visualization via the GUI run:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/gr1_put_ranch_bottle_in_fridge_gr00t_experiment.yaml
 
 At the end of the evaluation, the console shows the Run table with the number of recorded episodes,
@@ -139,7 +139,7 @@ Test the policy in 10 parallel environments with visualization via the GUI run:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/gr1_put_ranch_bottle_in_fridge_gr00t_experiment.yaml \
      runs.gr1_put_ranch_bottle_in_fridge_and_close_door.environment_builder.num_envs=10
 
@@ -197,7 +197,7 @@ Test the policy in 10 parallel environments with visualization via the GUI run:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/gr1_put_sauce_bottles_in_fridge_gr00t_experiment.yaml
 
 At the end of the evaluation, the console shows the Run table over all 40 episodes, followed by the
@@ -243,7 +243,7 @@ Run the batch evaluation:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/gr1_sequential_static_manip_gr00t_experiment.yaml
 
 This will automatically evaluate the policy with the given configuration.

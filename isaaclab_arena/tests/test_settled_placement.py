@@ -36,8 +36,8 @@ def run_cli_with_test_assets(summary_path: Path | None = None):
         register_no_embodiment()
         return app
 
-    def record_with_summary(cfg, *, device, visualizer):
-        summary = record(cfg, device=device, visualizer=visualizer)
+    def record_with_summary(cfg, **kwargs):
+        summary = record(cfg, **kwargs)
         if summary_path is not None:
             summary_path.write_text(
                 json.dumps({

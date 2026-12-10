@@ -43,8 +43,8 @@ To start manual annotation, run:
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/annotate_demos.py \
-     --viz kit \
+   isaaclab -p submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/annotate_demos.py \
+     --viz newton \
      --device cpu \
      --input_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_recorded.hdf5 \
      --output_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_annotated.hdf5 \
@@ -130,7 +130,7 @@ recorded episodes in which one replay failed prints:
    Successful task completions: 4
 
 Annotation succeeds when at least one episode is exported. Some episodes may be
-skipped if PhysX non-determinism causes borderline successful trajectories to
+skipped if OVPhysX non-determinism causes borderline successful trajectories to
 fail the task during replay.
 
 .. important::
@@ -215,7 +215,7 @@ Generate the dataset:
      --embodiment g1_wbc_pink
 
 Data generation takes 1-4 hours depending on your CPU/GPU.
-Add ``--viz kit`` to visualize during data generation.
+Add ``--viz newton`` to visualize during data generation.
 
 
 Step 3: Validate Generated Dataset (Optional)
@@ -225,7 +225,7 @@ To visualize the data produced, you can replay the dataset using the following c
 
 .. note::
 
-   Non-determinism may be observed when replaying demonstrations with PhysX because
+   Non-determinism may be observed when replaying demonstrations with OVPhysX because
    physics in Isaac Lab is not deterministically reproducible across ``env.reset()``
    calls. A demonstration may therefore fail during replay even though it succeeded
    during generation; all generated demonstrations remain valid for training.
@@ -235,8 +235,8 @@ To visualize the data produced, you can replay the dataset using the following c
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/tools/replay_demos.py \
-     --viz kit \
+   isaaclab teleop replay \
+     --viz newton \
      --device cpu \
      --enable_cameras \
      --dataset_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_generated.hdf5 \

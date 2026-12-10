@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from pxr import PhysxSchema, Usd
+from pxr import Sdf, Usd
 
 
 def add_contact_report(prim: Usd.Prim) -> None:
@@ -12,5 +12,5 @@ def add_contact_report(prim: Usd.Prim) -> None:
     Args:
         prim: The prim to add the contact report API to.
     """
-    cr_api = PhysxSchema.PhysxContactReportAPI.Apply(prim)
-    cr_api.CreateThresholdAttr().Set(0)
+    prim.AddAppliedSchema("PhysxContactReportAPI")
+    prim.CreateAttribute("physxContactReport:threshold", Sdf.ValueTypeNames.Float, custom=False).Set(0.0)

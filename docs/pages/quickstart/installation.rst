@@ -75,11 +75,21 @@ Sync the environment and activate it:
     uv sync --locked --extra dev
     source .venv/bin/activate
 
-``uv sync --locked`` stops if the lockfile would need to change. It creates a Python virtual
-environment in ``.venv/`` (pinned by ``.python-version``), installs Isaac Lab Arena and Isaac Lab
-in editable mode, and pulls the matching Isaac Sim, PyTorch, and Newton
+``uv sync --locked`` stops if the lockfile would need to change. It creates a Python virtual environment in ``.venv/`` (pinned by
+``.python-version``), installs Isaac Lab Arena and Isaac Lab editable from
+``submodules/IsaacLab``, and pulls the matching Isaac Sim, OVPhysX, OVRTX, PyTorch, and Newton
 wheels at the versions pinned by the committed lockfile. The ``dev`` extra
 installs optional development tools, such as Jupyter, debugpy, and the Rerun SDK.
+
+Activation puts ``isaaclab`` on your shell's ``PATH``. In each new host shell, run
+``source .venv/bin/activate`` from the Arena repository root before using the CLI. See the
+:doc:`gear insertion walkthrough <../example_workflows/newton/gear_insertion>` for keyboard teleoperation,
+recording, and replay, and :doc:`policy training <../example_workflows/reinforcement_learning/step_2_policy_training>`
+for RSL-RL training.
+
+Arena's default physics and camera backends are OVPhysX and OVRTX. The standard install includes
+Isaac Sim for Kit tools such as review GUI thumbnails. See the
+:doc:`backend and viewer guide <../concepts/environment/physics_backend_selection>` for GUI options.
 
 Accept the Isaac Sim EULA for non-interactive launches and set the Lightwheel
 asset endpoint to match Arena's Docker image and native uv CI. Run these exports
@@ -101,13 +111,13 @@ environment 20 times with the zero-action policy:
       runs.smoke_test.policy.type=zero_action \
       runs.smoke_test.rollout_limit.num_steps=20
 
-Optionally, watch the rollout in the GUI visualizer by adding ``--viz kit`` (and a few more
+Optionally, watch the rollout in the GUI visualizer by adding ``--viz newton`` (and a few more
 steps so there is time to see it):
 
 .. code-block:: bash
 
     python isaaclab_arena/evaluation/experiment_runner.py \
-      --viz kit \
+      --viz newton \
       runs.smoke_test.environment.type=cube_goal_pose \
       runs.smoke_test.policy.type=zero_action \
       runs.smoke_test.rollout_limit.num_steps=200
@@ -122,6 +132,24 @@ Optionally verify the installation by running the test phases:
 
 With ``isaaclab_arena`` installed you're ready to build your first environment;
 see :doc:`arena_env`.
+
+.. _arena-ovxr-runtime:
+
+Optional OVXR headset support
+-----------------------------
+
+For headset teleoperation with OVPhysX and OVRTX, install the OVXR packages in the activated
+Arena environment. These versions match the pinned Isaac Lab 3.1 lockfile for Linux x86-64.
+
+.. code-block:: bash
+
+    uv pip install --index https://pypi.nvidia.com \
+      "isaaccapture[ovxr]==1.7.135" "ovxr==0.2.0.1794933073"
+
+Use ``isaaclab teleop run --ovxr`` or ``isaaclab teleop record --ovxr`` for a one-environment
+headset session. The headset client controls playback and reset. See the
+:doc:`headset walkthrough <../example_workflows/locomanipulation/step_2_teleoperation>`
+for connection and recording steps.
 
 
 Installation via Docker

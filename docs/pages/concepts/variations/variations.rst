@@ -120,7 +120,7 @@ Run it with:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_variations_experiment.yaml
 
 The same run with tunable variation control parameters spelled out as command-line overrides:
@@ -128,7 +128,7 @@ The same run with tunable variation control parameters spelled out as command-li
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_variations_experiment.yaml \
      "runs.variations_demo.variations.light.hdr_image.sampler_cfg.choices=[home_office_robolab,billiard_hall_robolab,garage_robolab]" \
      "runs.variations_demo.variations.droid_rel_joint_pos.camera_extrinsics_wrist_camera.sampler_cfg.low=[-0.01,-0.01,-0.01]" \

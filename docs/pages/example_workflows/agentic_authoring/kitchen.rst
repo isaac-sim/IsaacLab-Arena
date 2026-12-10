@@ -43,7 +43,7 @@ Preview the existing scene by running it with some zero actions using:
      --num_envs 1 \
      --num_steps 600 \
      --placement_seed 42 \
-     --viz kit
+     --viz newton
 
 .. figure:: ../../../images/kitchen_bench/kitchen_bench_replicator_g_shape_banana_and_orange_in_bowl_pi05.gif
    :align: center
@@ -274,7 +274,7 @@ To visualize the object placements in the environment, we can use the placement 
      --env_spec isaaclab_arena_environments/agent_generated/peninsula_banana_and_orange_in_bowls.yaml \
      --num_envs 1 \
      --placement_seed 42 \
-     --viz kit \
+     --viz newton \
      --render
 
 You should see something similar to the following video:

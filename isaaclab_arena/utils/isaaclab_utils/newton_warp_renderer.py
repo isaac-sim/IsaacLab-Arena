@@ -19,7 +19,7 @@ from newton import Mesh
 from newton.utils import ColorSpace
 
 RTX_INTENSITY_PER_NEWTON_RADIANCE = 1000.0
-"""Ratio of Arena's light intensities, set for Isaac RTX, to the radiance that Newton Warp cameras take.
+"""Ratio of Arena's light intensities, set for RTX, to the radiance that Newton Warp cameras take.
 
 Isaac Lab's Newton Warp renderer takes a dome or distant light's intensity as linear radiance, which saturates every
 surface to white above about one. Arena's lights have intensities of about a thousand."""
@@ -54,8 +54,7 @@ class ArenaNewtonWarpRenderer(NewtonWarpRenderer):
     """Newton Warp renderer that lights the scene with its lights divided by
     ``RTX_INTENSITY_PER_NEWTON_RADIANCE``.
 
-    The USD lights keep their intensities, so Isaac RTX cameras, the Kit viewport, and its recordings stay lit as
-    before.
+    The USD lights keep their intensities for OVRTX and viewport rendering.
     """
 
     def initialize(self) -> None:
@@ -91,7 +90,7 @@ def render_newton_warp_cameras_with_arena_lighting(scene_cfg: InteractiveSceneCf
             )
             assert not unsupported, (
                 f"Newton Warp cannot render {sorted(unsupported)} for camera '{name}'. "
-                "Select the Isaac RTX camera renderer for these outputs."
+                "Select the OVRTX camera renderer for these outputs."
             )
             renderer_cfg = camera_cfg.renderer_cfg.replace(class_type=ArenaNewtonWarpRenderer)
             setattr(scene_cfg, name, camera_cfg.replace(renderer_cfg=renderer_cfg))

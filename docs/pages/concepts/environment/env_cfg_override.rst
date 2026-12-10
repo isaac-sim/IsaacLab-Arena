@@ -13,7 +13,7 @@ Minimal graph fragment
 ----------------------
 
 Set the backend with ``default_physics_backend``. Tune solver fields under ``env_cfg_override``;
-do not swap PhysX for Newton (or the reverse) through overrides.
+select OVPhysX or Newton through the environment default or a preset.
 
 .. code-block:: yaml
 

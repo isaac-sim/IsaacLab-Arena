@@ -31,6 +31,25 @@ or you can download a pre-trained one as described below.
    use the default folder from the ``export`` command above.
 
 
+Play a local checkpoint
+^^^^^^^^^^^^^^^^^^^^^^^
+
+To watch the latest locally trained ``lift_object`` policy in the Newton viewer:
+
+.. code-block:: bash
+
+   isaaclab play \
+     --rl_library rsl_rl \
+     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+     --task lift_object \
+     --checkpoint latest \
+     --num_envs 1 \
+     --viz newton
+
+Press ``Ctrl+C`` to finish playback. To collect Arena success metrics and an evaluation report,
+run one of the Experiments below.
+
+
 Evaluation Methods
 ^^^^^^^^^^^^^^^^^^
 
@@ -57,7 +76,7 @@ Run it with the Experiment Runner:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/reinforcement_learning/lift_object_rsl_rl_experiment.yaml
 
 .. note::
@@ -69,7 +88,7 @@ Run it with the Experiment Runner:
    .. code-block:: bash
 
       python isaaclab_arena/evaluation/experiment_runner.py \
-        --viz kit \
+        --viz newton \
         --experiment_config isaaclab_arena_environments/experiment_configs/reinforcement_learning/lift_object_rsl_rl_experiment.yaml \
         runs.lift_object_rsl_rl.policy.checkpoint_path=logs/rsl_rl/generic_experiment/<timestamp>/model_1999.pt
 
@@ -97,7 +116,7 @@ episodes on the command line:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/reinforcement_learning/lift_object_rsl_rl_experiment.yaml \
      runs.lift_object_rsl_rl.environment_builder.num_envs=64 \
      runs.lift_object_rsl_rl.environment_builder.env_spacing=2.5 \
@@ -132,7 +151,7 @@ Run both checkpoints with one command:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/reinforcement_learning/lift_object_rsl_rl_checkpoints_experiment.yaml
 
 To evaluate the models you trained yourself, override the checkpoint path of each Run. Replace
@@ -142,7 +161,7 @@ directory:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/reinforcement_learning/lift_object_rsl_rl_checkpoints_experiment.yaml \
      runs.lift_object_model_1000.policy.checkpoint_path=logs/rsl_rl/generic_experiment/<timestamp>/model_1000.pt \
      runs.lift_object_model_1999.policy.checkpoint_path=logs/rsl_rl/generic_experiment/<timestamp>/model_1999.pt

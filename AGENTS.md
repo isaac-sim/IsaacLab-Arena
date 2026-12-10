@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents (Claude Code, OpenAI Codex, etc.
 
 ## Project
 
-Isaac Lab-Arena is a composable environment-creation and policy-evaluation library for robotics simulation, built on Isaac Sim 6.2 and Isaac Lab 3.0. Status: alpha (`v0.4.x`); APIs are unstable. `main` is the active development branch.
+Isaac Lab-Arena is a composable environment-creation and policy-evaluation library for robotics simulation, built on Isaac Sim 6.2 and Isaac Lab 3.1. Status: alpha (`v0.4.x`); APIs are unstable. `main` is the active development branch.
 
 ## Skill library
 
@@ -106,11 +106,11 @@ env.unwrapped.device                    # access Isaac Lab device
 
 ### Writing Tests
 
-Simulation tests use an inner/outer function pattern to handle Isaac Sim's process lifecycle:
+Simulation tests use an inner/outer function pattern to set up the runtime and tear down the USD stage between tests:
 
 ```python
-def _test_foo(simulation_app):  # runs inside SimulationApp
-    from isaaclab_arena.X import Y  # deferred imports after sim init
+def _test_foo(simulation_app):  # runs inside the Arena simulation runtime
+    from isaaclab_arena.X import Y  # deferred imports after runtime setup
     ...
     return True  # indicates pass
 
@@ -119,8 +119,8 @@ def test_foo():  # pytest-visible outer function
     assert result
 ```
 
-- **Don't** call CLI paths that may invoke `sys.exit`—such as argparse `--help`, invalid arguments, or `parser.error()`—directly inside pytest. After Isaac Sim starts, catching `SystemExit` still leaves Kit shutdown queued.
-- **Instead**, run the CLI with `subprocess.run([TestConstants.python_path, ...])` and assert the child result. Use `with_subprocess` only when the child starts Isaac Sim; the marker does not create a child process.
+- **Don't** call CLI paths that may invoke `sys.exit`—such as argparse `--help`, invalid arguments, or `parser.error()`—directly inside pytest. In tests that explicitly start Kit, catching `SystemExit` still leaves Kit shutdown queued.
+- **Instead**, run the CLI with `subprocess.run([TestConstants.python_path, ...])` and assert the child result. Use `with_subprocess` for tests that launch a simulation in a child process. The marker selects the test phase.
 
 ## Boundaries
 

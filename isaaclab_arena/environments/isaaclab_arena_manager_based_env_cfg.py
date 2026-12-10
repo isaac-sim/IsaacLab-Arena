@@ -16,8 +16,7 @@ from isaaclab.utils.configclass import configclass
 # Import from the package root so this resolves whether MJWarpSolverCfg lives in
 # newton_manager_cfg (older isaaclab_newton) or mjwarp_manager_cfg (Isaac Lab Beta 2).
 from isaaclab_newton.physics import MJWarpSolver, MJWarpSolverCfg, NewtonCfg
-from isaaclab_physx.physics import PhysxCfg
-from isaaclab_physx.renderers import IsaacRtxRendererGlobalSettingsCfg
+from isaaclab_ov.physics import OvPhysxCfg
 from isaaclab_tasks.utils import PresetCfg
 
 from isaaclab_arena.progress_tracking.task_progress_cfg import TaskProgressCfg
@@ -102,12 +101,13 @@ class NewtonArenaMJWarpSolver(MJWarpSolver):
 class ArenaPhysicsCfg(PresetCfg):
     """Physics backend presets available to all Arena environments.
 
-    ``default`` / ``physx`` use the stock PhysX backend.
+    ``default`` / ``physx`` use standalone OVPhysX.
     ``newton`` uses MuJoCo-Warp via Newton with solver parameters tuned
     for dexterous manipulation, with larger contact and constraint buffers.
     """
 
-    physx = PhysxCfg()
+    physx = OvPhysxCfg()
+    ovphysx = physx
     newton = NewtonCfg(
         solver_cfg=MJWarpSolverCfg(
             class_type=NewtonArenaMJWarpSolver,
@@ -160,24 +160,12 @@ class IsaacLabArenaManagerBasedRLEnvCfg(ManagerBasedRLEnvCfg):
     sim: SimulationCfg = SimulationCfg(
         dt=1 / 120,
         render_interval=2,
+        physics=ArenaPhysicsCfg().physx,
     )
     decimation: int = 8
     wait_for_textures: bool = False
     num_rerenders_on_reset: int = 1
     """Render reset states before camera observations are consumed."""
-
-
-def apply_arena_global_settings() -> None:
-    """Apply Arena's process-global RTX settings before environment construction."""
-    # The utility imports Kit modules that are unavailable until SimulationApp launches.
-    from isaaclab_physx.renderers.isaac_rtx_renderer_utils import apply_isaac_rtx_global_settings
-
-    apply_isaac_rtx_global_settings(
-        IsaacRtxRendererGlobalSettingsCfg(
-            # Disable RTX's built-in scene ambient so USD light prims fully control illumination.
-            ambient_light_intensity=0.0,
-        )
-    )
 
 
 def set_control_rate_50hz(env_cfg: IsaacLabArenaManagerBasedRLEnvCfg) -> IsaacLabArenaManagerBasedRLEnvCfg:

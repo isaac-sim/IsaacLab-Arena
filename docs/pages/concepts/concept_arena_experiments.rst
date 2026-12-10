@@ -131,8 +131,7 @@ One definition, two execution paths
    .. grid-item-card:: Local — Experiment Runner
       :class-card: sd-shadow-sm
 
-      Loads the YAML once and executes its Runs in order in one process and one
-      SimulationApp. Every Run builds a fresh environment. The runner stops at the first failure
+      Loads the YAML once and executes its Runs in order in one simulation process. Every Run builds a fresh environment. The runner stops at the first failure
       unless ``--continue_on_error`` is set.
 
    .. grid-item-card:: Managed — OSMO

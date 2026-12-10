@@ -164,7 +164,7 @@ for each one.
 
 .. note::
 
-   Commands using ``--viz kit`` require an available graphical display. In a
+   Commands using ``--viz newton`` require an available graphical display. In a
    remote or container session, configure display forwarding and set
    ``DISPLAY`` to the active X display, for example ``export DISPLAY=:1``.
 
@@ -173,7 +173,7 @@ Run the Experiment with:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/concepts/maple_table_additional_objects_experiment.yaml
 
 .. figure:: ../../images/adaptive_object_placement.gif
@@ -191,7 +191,7 @@ do this from the command line without editing the YAML:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/concepts/maple_table_additional_objects_experiment.yaml \
      "runs.additional_objects.environment.additional_table_objects=[sugar_box,mustard_bottle,power_drill]"
 

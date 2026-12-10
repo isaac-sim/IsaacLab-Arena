@@ -48,10 +48,9 @@ of the scene running in parallel, which you will launch on the next page.
 Run the Environment
 -------------------
 
-For this first look, the **Environment Runner** opens one environment in Kit and applies zero
-actions, so no policy or model weights are required. It keeps running until you close Kit or press
-``Ctrl-C``. While it runs, hold ``Shift`` and left-drag an object to move it and inspect its physical
-behavior.
+The **Environment Runner** opens one environment in the Newton visualizer and applies zero actions.
+It runs until you close the viewer or press ``Ctrl-C``. With Newton physics, right-click and drag a
+supported rigid body to move it.
 
 :runtime_setup_tabs:
 
@@ -172,7 +171,7 @@ For more detail, see :doc:`Assets <../concepts/scene/concept_assets_design>`,
 :doc:`Scenes <../concepts/scene/index>`, :doc:`Embodiments <../concepts/embodiment/index>`,
 :doc:`Tasks <../concepts/task/index>`, and
 :doc:`Environment Builder <../concepts/environment/env_builder>`.
-PhysX vs Newton selection and ``--presets`` precedence are described in
+OVPhysX and Newton selection and ``--presets`` precedence are described in
 :doc:`Physics backend selection <../concepts/environment/physics_backend_selection>`.
 
 .. dropdown:: Environment definition: ``pick_and_place_maple_table_environment.py``

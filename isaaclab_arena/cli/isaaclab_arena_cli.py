@@ -5,7 +5,7 @@
 
 import argparse
 
-from isaaclab.app import AppLauncher
+from isaaclab.app import add_launcher_args
 
 from isaaclab_arena.cli.dataclass_cli import dataclass_from_cli
 from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
@@ -24,7 +24,10 @@ def arena_env_builder_cfg_from_argparse(args_cli: argparse.Namespace) -> ArenaEn
     Returns:
         The configuration consumed by ``ArenaEnvBuilder``.
     """
-    return dataclass_from_cli(ArenaEnvBuilderCfg, args_cli)
+    cfg = dataclass_from_cli(ArenaEnvBuilderCfg, args_cli)
+    if cfg.device is None:
+        cfg.device = ArenaEnvBuilderCfg().device
+    return cfg
 
 
 # TODO(cvolk, 2026-07-03): [typed-config-migration] Delete this parser pipeline and its add_* helpers after
@@ -32,7 +35,7 @@ def arena_env_builder_cfg_from_argparse(args_cli: argparse.Namespace) -> ArenaEn
 def get_isaaclab_arena_cli_parser() -> argparse.ArgumentParser:
     """Get a complete argument parser with both Isaac Lab and IsaacLab Arena arguments."""
     parser = argparse.ArgumentParser(description="IsaacLab Arena CLI parser.")
-    AppLauncher.add_app_launcher_args(parser)
+    add_launcher_args(parser)
     add_isaac_lab_cli_args(parser)
     add_isaaclab_arena_cli_args(parser)
     add_env_graph_spec_cli_args(parser)
@@ -73,8 +76,6 @@ def add_isaaclab_arena_cli_args(parser: argparse.ArgumentParser) -> None:
         "Isaac Lab Arena Arguments", "Arguments specific to Isaac Lab Arena framework"
     )
 
-    # Arena builds its environment after AppLauncher starts, so this flag both selects
-    # optional environment cameras and enables camera rendering during app startup.
     arena_group.add_argument(
         "--enable_cameras",
         action="store_true",
@@ -103,14 +104,14 @@ def add_isaaclab_arena_cli_args(parser: argparse.ArgumentParser) -> None:
         type=PhysicsBackend,
         choices=list(PhysicsBackend),
         default=None,
-        help="Arena physics backend preset: 'physx' or 'newton'. When not set, each environment uses its own default.",
+        help="Arena physics preset: 'physx' (also 'ovphysx') or 'newton'. Omit to use the environment's default.",
     )
     arena_group.add_argument(
         "--camera_renderer",
         type=CameraRenderer,
         choices=list(CameraRenderer),
-        default=CameraRenderer.ISAAC_RTX,
-        help="Renderer of the embodiment cameras: 'isaac_rtx' or 'newton_warp', which renders tiled cameras only.",
+        default=CameraRenderer.OVRTX,
+        help="Renderer of the embodiment cameras: 'ovrtx' (default) or 'newton_warp' (tiled cameras only).",
     )
     arena_group.add_argument(
         "--resolve_on_reset",

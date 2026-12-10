@@ -57,10 +57,13 @@ zero-action policy and requires no model or policy server.
 
 ## Select execution options
 
-- Default to `--viz none` for unattended execution. Use `--viz kit` only when requested.
-- Record viewport or camera video only when requested. Camera recording enables camera support and
+- Default to `--viz none` for unattended execution. For a GUI, use `--viz newton` for OpenGL or
+  `--viz newton_rtx` for an OVRTX viewport. Use a Newton visualizer with an OVPhysX or OVRTX run.
+- The standard physics preset selects OVPhysX and camera-enabled Runs default to OVRTX. Remember that
+  `environment_builder.camera_renderer` controls the images the policy receives and `--viz` controls the viewport.
+- Record viewport or camera video only when requested. Camera recording enables each Run's RGB cameras and
   can materially increase GPU memory and output size. `--record_viewport_video` records from a
-  visualizer and fails under `--viz none`: omit `--viz` to record from a headless Kit visualizer.
+  visualizer. Omit `--viz` to record from a headless Newton visualizer.
   Each rebuild writes `<run>/viewport-rebuild<i>_0000.mp4`.
 - Preserve the runner's default stop-on-first-error behavior. Add `--continue_on_error` only when
   the user wants the remaining Runs attempted after a failure.
@@ -121,7 +124,7 @@ declares.
 ## Execute and monitor
 
 Run the command in the selected ready runtime and wait for it to finish. Runs execute in YAML order
-inside one SimulationApp; each Run builds a fresh environment. Report meaningful progress during a
+in one simulation process; each Run builds a fresh environment. Report meaningful progress during a
 long evaluation.
 
 On failure, preserve the logs and partial output. Do not delete artifacts or silently rerun with

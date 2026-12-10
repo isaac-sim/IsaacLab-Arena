@@ -62,10 +62,10 @@ class ArenaEnvBuilderCfg:
     ``PolicyBase.default_image_size``.
     """
 
-    camera_renderer: CameraRenderer = CameraRenderer.ISAAC_RTX
+    camera_renderer: CameraRenderer = CameraRenderer.OVRTX
     """Which renderer draws the embodiment cameras.
 
-    ``ISAAC_RTX`` renders through Kit. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
+    ``OVRTX`` renders in the standalone runtime. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
     cameras with the same intrinsics in every environment.
     """
 

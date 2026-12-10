@@ -34,10 +34,10 @@ def close_environment(env: gym.Env | None) -> None:
     if env is None:
         return
     try:
-        teardown_simulation_app(suppress_exceptions=False, make_new_stage=True)
+        env.close()
     finally:
         try:
-            env.close()
+            teardown_simulation_app(suppress_exceptions=False, make_new_stage=True)
         finally:
             collect_garbage_and_clear_cuda_cache()
 

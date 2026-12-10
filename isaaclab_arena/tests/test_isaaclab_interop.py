@@ -80,7 +80,6 @@ def _test_registered_environment_preserves_runtime_recorders(
     builder = arena_env_builder.ArenaEnvBuilder(arena_env, ArenaEnvBuilderCfg(device="cpu"))
     entry_point = f"{__name__}:_RecordingEnv" if entry_point_is_string else _RecordingEnv
     monkeypatch.setattr(builder, "get_entry_point", lambda: entry_point)
-    monkeypatch.setattr(arena_env_builder, "apply_arena_global_settings", lambda: None)
     monkeypatch.setattr(arena_env_builder, "parse_env_cfg", lambda *args, **kwargs: cfg)
     env_kwargs = {
         "variation_recorder": recorder,
@@ -135,7 +134,6 @@ def _test_registration_callback_routes_variation_overrides(_simulation_app, monk
     task_name = "arena_interop_variations_test"
     factory = object()
     monkeypatch.setitem(isaaclab_interop.EnvironmentRegistry()._components, task_name, factory)
-    monkeypatch.setattr(isaaclab_interop, "is_simulation_app_running", lambda: True)
     monkeypatch.setattr(isaaclab_interop, "ensure_environments_registered", lambda: None)
     monkeypatch.setattr(isaaclab_interop, "add_environment_cli_args", lambda parser, factory: None)
     monkeypatch.setattr(isaaclab_interop, "build_environment_from_cli", lambda factory, args: arena_env)
@@ -172,7 +170,6 @@ def _test_registration_callback_points_an_unknown_task_to_arena_plugins(_simulat
     """Name Arena plugins when --task names no registered environment."""
     from isaaclab_arena.environments import isaaclab_interop
 
-    monkeypatch.setattr(isaaclab_interop, "is_simulation_app_running", lambda: True)
     monkeypatch.setattr(sys, "argv", ["train.py", "--task", "not_a_registered_environment"])
 
     with pytest.raises(

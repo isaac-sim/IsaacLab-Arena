@@ -233,10 +233,10 @@ Run the example from the repository root:
 
    python \
      isaaclab_arena_examples/relations/isaac_sim_kitchen_background_collision_notebook.py \
-     --viz kit \
+     --viz newton \
      --view_steps 0
 
-``--viz kit`` opens the viewer, and ``--view_steps 0`` keeps it open until you
+``--viz newton`` opens the viewer, and ``--view_steps 0`` keeps it open until you
 close the application.
 
 This example is intentionally challenging: it places five objects in a

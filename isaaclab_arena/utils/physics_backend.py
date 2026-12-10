@@ -12,7 +12,14 @@ class PhysicsBackend(str, Enum):
     """Physics backends supported by Arena."""
 
     PHYSX = "physx"
+    OVPHYSX = PHYSX
     NEWTON = "newton"
+
+    @classmethod
+    def _missing_(cls, value: object):
+        if value == "ovphysx":
+            return cls.PHYSX
+        return None
 
     def __str__(self) -> str:
         return self.value
