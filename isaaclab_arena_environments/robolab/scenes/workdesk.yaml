@@ -116,3 +116,8 @@ relations:
   subject: spoon_big
   reference: table_oak_robolab
   params: {}
+- kind: rotate_around_solution
+  subject: computer_mouse
+  reference: null
+  params:
+    roll_rad: 1.5707963
