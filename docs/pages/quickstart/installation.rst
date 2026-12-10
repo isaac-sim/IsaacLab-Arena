@@ -14,6 +14,32 @@ Hardware requirements for Isaac Lab Arena are shared with Isaac Sim, and are det
 
 Isaac Lab Arena requires NVIDIA driver 580 or newer, because it uses PyTorch built for CUDA 13.0.
 
+.. _gpu-memory-sizing:
+
+GPU memory, RAM, and disk
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+GPU memory depends mostly on the cameras. These numbers were measured for the DROID pick-and-place
+task on a 48 GB NVIDIA RTX 5880 Ada GPU:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 60 40
+
+   * - Workload
+     - GPU memory
+   * - No cameras, 1 to 64 environments
+     - about 3 GB
+   * - Three 1280x720 cameras, 1 environment
+     - about 6 GB
+   * - Each additional environment with cameras
+     - about 1 GB more
+   * - pi0.5 policy server
+     - half of the GPU memory by default
+
+Plan for at least 32 GB of RAM. Isaac Sim's caches, downloaded assets, and policy checkpoints are
+stored in ``~/.cache`` and can grow past 20 GB.
+
 
 .. _native-uv-setup:
 
