@@ -22,8 +22,13 @@ from isaaclab_physx.sim.schemas import PhysxCollisionCfg, PhysxDeformableBodyPro
 from isaaclab_physx.sim.spawners.materials import PhysxDeformableBodyMaterialCfg, PhysxSurfaceDeformableBodyMaterialCfg
 
 from isaaclab_arena.assets.deformable_object import DeformableObject
+from isaaclab_arena.assets.nucleus import ARENA_STAGING_STORAGE_DIR
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.utils.pose import Pose, PosePerEnv
+
+_DEFORMABLE_CUBE_TETMESH_USD_PATH = (
+    f"{ARENA_STAGING_STORAGE_DIR}/Arena/assets/object_library/deformable/deformable_cube_tetmesh.usda"
+)
 
 
 class LibraryDeformableObject(DeformableObject):
@@ -103,6 +108,33 @@ class DeformableCubeNewton(LibraryDeformableObject):
             density=300.0,
             particle_radius=0.0025,
         ),
+    )
+
+
+@register_asset
+class DeformableCubeTetMeshPhysx(DeformableCubePhysx):
+    """PhysX deformable cube with a fixed simulation mesh for replay."""
+
+    registry_name = "deformable_cube_tetmesh_physx"
+    spawner_cfg = sim_utils.UsdFileCfg(
+        usd_path=_DEFORMABLE_CUBE_TETMESH_USD_PATH,
+        deformable_props=DeformableCubePhysx.spawner_cfg.deformable_props,
+        collision_props=DeformableCubePhysx.spawner_cfg.collision_props,
+        visual_material=DeformableCubePhysx.spawner_cfg.visual_material,
+        physics_material=DeformableCubePhysx.spawner_cfg.physics_material,
+    )
+
+
+@register_asset
+class DeformableCubeTetMeshNewton(DeformableCubeNewton):
+    """Newton deformable cube with a fixed simulation mesh for replay."""
+
+    registry_name = "deformable_cube_tetmesh_newton"
+    spawner_cfg = sim_utils.UsdFileCfg(
+        usd_path=_DEFORMABLE_CUBE_TETMESH_USD_PATH,
+        deformable_props=DeformableCubeNewton.spawner_cfg.deformable_props,
+        visual_material=DeformableCubeNewton.spawner_cfg.visual_material,
+        physics_material=DeformableCubeNewton.spawner_cfg.physics_material,
     )
 
 

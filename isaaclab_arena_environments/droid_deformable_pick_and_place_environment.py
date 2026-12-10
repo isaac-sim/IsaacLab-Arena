@@ -144,16 +144,15 @@ class DroidDeformablePickAndPlaceEnvironment(ArenaEnvironmentFactory[DroidDeform
             self.device_registry.get_device_by_name(cfg.teleop_device)() if cfg.teleop_device is not None else None
         )
 
+        pick_object_description = cfg.pick_object.removesuffix(f"_{pick_object.physics_preset.value}")
+        pick_object_description = pick_object_description.removesuffix("_tetmesh").replace("_", " ")
         task = PickAndPlaceTask(
             pick_up_object=pick_object,
             destination_location=destination,
             background_scene=table,
             episode_length_s=30.0,
             placement_consecutive_steps=3,
-            task_description=(
-                f"Pick up the {cfg.pick_object.removesuffix(f'_{pick_object.physics_preset.value}').replace('_', ' ')} "
-                "and place it on the plate."
-            ),
+            task_description=f"Pick up the {pick_object_description} and place it on the plate.",
         )
         return IsaacLabArenaEnvironment(
             name=self.name,
