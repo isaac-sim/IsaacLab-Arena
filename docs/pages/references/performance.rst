@@ -10,7 +10,8 @@ This page reports reference measurements for two parts of evaluation execution:
 * **Independent Runs across GPUs:** using OSMO to execute Runs concurrently and reduce the time
   needed to finish an Experiment.
 
-It also reports how long :ref:`VLM agent policies <performance-vlm-agent>` wait for their model.
+It also reports how long object placement takes before the first step, and how long
+:ref:`VLM agent policies <performance-vlm-agent>` wait for their model.
 
 An environment-step is one simulation step completed by one environment. A vectorized step
 advances every parallel environment in a Run once. For example, one vectorized step with 256
@@ -58,6 +59,18 @@ Ubuntu 24.04.5, and NVIDIA driver 610.67.
 
 Going from 1 to 256 parallel environments increased rollout throughput 196 times, while each
 vectorized step took only 31% longer.
+
+
+.. _performance-setup-time:
+
+Setup time
+----------
+
+Before the first step, each Run places the objects in all of its environments. This takes longer
+with more environments, and Arena shows no progress while it runs. In the single-GPU benchmark,
+object placement took about 17 s with 1 environment, 70 s with 64, and 222 s with 256. With 1,024
+environments, it can take more than 20 minutes. To try out a configuration, start with fewer
+environments.
 
 
 .. _performance-distributed-runs:
