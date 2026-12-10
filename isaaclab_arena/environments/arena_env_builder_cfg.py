@@ -66,8 +66,11 @@ class ArenaEnvBuilderCfg:
     """Which renderer draws the embodiment cameras.
 
     ``ISAAC_RTX`` renders through Kit. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
-    cameras and the Newton physics backend: with PhysX, cameras on robot links stay at their start pose.
+    cameras with the same intrinsics in every environment.
     """
+
+    visualizer: list[str] | None = None
+    """Isaac Lab visualizers selected with --viz, or None to use the environment's declarations."""
 
     env_cfg_override: dict[str, Any] = field(default_factory=dict)
     """Validated Isaac Lab config overrides applied after the environment's existing callback.
