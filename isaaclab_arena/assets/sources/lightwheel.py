@@ -7,11 +7,21 @@
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Callable
 from typing import Any
 
 from isaaclab_arena.assets.sources.base import UsdSource
+
+DEFAULT_LIGHTWHEEL_API_ENDPOINT = "https://api-dev.lightwheel.net"
+"""Lightwheel API endpoint that Arena uses when ``LW_API_ENDPOINT`` is not set."""
+
+# The SDK's own default, api.lightwheel.net, returns HTTP 504 for asset lookups, so Arena's Docker image and CI use the
+# dev endpoint. Set the same default here so that native installs need no export. The SDK reads LW_API_ENDPOINT once,
+# when it is first imported, and Arena imports it only from this module, so this runs first. A value set by the user
+# still wins. Remove this once api.lightwheel.net serves asset lookups again.
+os.environ.setdefault("LW_API_ENDPOINT", DEFAULT_LIGHTWHEEL_API_ENDPOINT)
 
 _MISSING = object()
 
