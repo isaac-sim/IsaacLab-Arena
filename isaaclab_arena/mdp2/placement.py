@@ -64,15 +64,15 @@ def make_layout_pool_term(layouts: torch.Tensor) -> Term:
     )
 
 
-def make_layout_task_cfg(placement_sampler: PlacementSampler, pool_size: int) -> mdp2.TaskCfg:
-    """Return a partial task with a reset event that writes relation-solved layouts of the movable assets.
+def make_layout_event(placement_sampler: PlacementSampler, pool_size: int) -> mdp2.Event:
+    """Return a reset event that writes relation-solved layouts of the movable assets.
 
     Args:
         placement_sampler: The live placement sampler, whose pool holds solved layouts.
         pool_size: Number of layouts drawn from the sampler's pool to fill the event's pool.
 
     Returns:
-        A partial task config with the event :data:`LAYOUT_EVENT_NAME`.
+        The event, whose name in the task is :data:`LAYOUT_EVENT_NAME`.
     """
     scene_keys = [key for asset in placement_sampler.write_assets for key in asset.get_scene_root_keys()]
     rows = []
@@ -85,9 +85,8 @@ def make_layout_task_cfg(placement_sampler: PlacementSampler, pool_size: int) ->
         entity = mdp2.Entity(key)
         outputs[f"pose_{k}"] = entity.root_link_pose_w
         outputs[f"vel_{k}"] = entity.root_com_vel_w
-    event = mdp2.Event(
+    return mdp2.Event(
         make_layout_pool_term(torch.tensor(rows, dtype=torch.float32)),
         inputs={"env_origins": mdp2.Entity("scene").env_origins},
         outputs=outputs,
     )
-    return mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: event})
