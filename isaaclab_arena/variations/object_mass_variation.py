@@ -25,7 +25,8 @@ from isaaclab_arena.variations.variation_base import RunTimeVariationBase, Varia
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.mdp2.variations import MDP2Variation
 
 # Smallest physically meaningful mass [kg]. Sampled masses below this would inject invalid
 # (near-zero / NaN-prone) values into the physics engine, so they are rejected rather than clamped.
@@ -85,8 +86,8 @@ class ObjectMassVariation(RunTimeVariationBase):
         )
         return event_name, event_cfg
 
-    def get_mdp2_task_cfg(self, seed: int) -> mdp2.TaskCfg:
-        from isaaclab_arena.mdp2.variations import object_mass_task
+    def get_mdp2_variation(self, seed: int) -> MDP2Variation:
+        from isaaclab_arena.mdp2.variations import make_object_mass_variation
 
         sampler_cfg = self.cfg.sampler_cfg
         assert isinstance(sampler_cfg, UniformSamplerCfg) and len(sampler_cfg.low) == len(sampler_cfg.high) == 1, (
@@ -97,7 +98,7 @@ class ObjectMassVariation(RunTimeVariationBase):
             f"ObjectMassVariation on '{self.asset_name}' would draw masses below the minimum physical mass"
             f" ({_MIN_PHYSICAL_MASS_KG} kg); constrain sampler_cfg.low."
         )
-        return object_mass_task(
+        return make_object_mass_variation(
             event=f"{self.asset_name}_mass_variation",
             asset_name=self.asset_name,
             low=sampler_cfg.low[0],

@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.mdp2.variations import MDP2Variation
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
 
 
@@ -36,7 +37,7 @@ def build_mdp2_env_cfg(builder: ArenaEnvBuilder, layout_pool_size: int = 256) ->
 
     The builder's Hydra overrides enable and tune the variations, and build-time variations change the assets before the
     scene config is built. Each enabled run-time variation becomes a reset event after placement, from the variation's
-    ``get_mdp2_task_cfg()``, whose value every episode record holds.
+    ``get_mdp2_variation()``, whose value every episode record holds.
 
     The cameras keep the size and renderer that the environment and the builder's ``cfg.camera_renderer`` select, and
     the Newton Warp cameras convert the lights' intensities, after build-time variations, to radiance, since Arena sets
@@ -151,7 +152,8 @@ def build_mdp2_task_cfg(
         # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler, layout_pool_size))
     # Variations reset after placement, since a variation can move an object that placement placed.
-    parts += build_variation_task_cfgs(enabled_variations, builder.cfg.seed)
+    for mdp2_variation in _get_mdp2_variations(enabled_variations, builder.cfg.seed).values():
+        parts.append(build_variation_task_cfg(mdp2_variation))
     return mdp2.compose(*parts)
 
 
@@ -184,20 +186,11 @@ def build_placement_task_cfg(placement_sampler: PlacementSampler, layout_pool_si
     return mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: make_layout_event(placement_sampler, layout_pool_size)})
 
 
-def build_variation_task_cfgs(enabled_variations: dict[str, VariationBase], seed: int) -> list[mdp2.TaskCfg]:
-    """Build a partial MDP2 task config per enabled run-time variation, whose reset event draws the variation's values.
+def build_variation_task_cfg(mdp2_variation: MDP2Variation) -> mdp2.TaskCfg:
+    """Build the partial MDP2 task config of a run-time variation: its reset event and its recorded quantities."""
+    from isaaclab_experimental import mdp2
 
-    Args:
-        enabled_variations: The enabled variations, by key. Build-time variations have no MDP2 task config.
-        seed: The environment's seed. Each variation's draws are seeded by it and the variation's key.
-    """
-    from isaaclab_arena.mdp2.variations import variation_seed
-
-    task_cfgs = []
-    for key, variation in enabled_variations.items():
-        if isinstance(variation, RunTimeVariationBase):
-            task_cfgs.append(variation.get_mdp2_task_cfg(seed=variation_seed(seed, key)))
-    return task_cfgs
+    return mdp2.TaskCfg(events={mdp2_variation.event_name: mdp2_variation.event}, quantities=mdp2_variation.quantities)
 
 
 def _assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
@@ -221,6 +214,22 @@ def _set_up_mdp2_variations(builder: ArenaEnvBuilder) -> dict[str, VariationBase
     for variation in enabled_variations.values():
         variation.assert_supported_in_mdp2()
     return enabled_variations
+
+
+def _get_mdp2_variations(enabled_variations: dict[str, VariationBase], seed: int) -> dict[str, MDP2Variation]:
+    """Return the MDP2 versions of the enabled run-time variations, by key.
+
+    Args:
+        enabled_variations: The enabled variations, by key. Build-time variations have no MDP2 version.
+        seed: The environment's seed. Each variation's draws are seeded by it and the variation's key.
+    """
+    from isaaclab_arena.mdp2.variations import variation_seed
+
+    mdp2_variations = {}
+    for key, variation in enabled_variations.items():
+        if isinstance(variation, RunTimeVariationBase):
+            mdp2_variations[key] = variation.get_mdp2_variation(seed=variation_seed(seed, key))
+    return mdp2_variations
 
 
 def _assert_cameras_can_be_captured(scene_cfg: Any, camera_renderer: CameraRenderer) -> None:

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import torch
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import warp as wp
@@ -29,6 +30,21 @@ from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 from isaaclab_experimental.mdp2.rng import uniform
 
 from isaaclab_arena.utils.random import derive_seed
+
+
+@dataclass(frozen=True)
+class MDP2Variation:
+    """A run-time variation in MDP2: the reset event that applies it, and the quantities that record its value."""
+
+    event_name: str
+    """Name of the reset event."""
+
+    event: mdp2.Event
+    """Reset event that draws the variation's value for every episode and applies it."""
+
+    quantities: dict[str, mdp2.Quantity]
+    """Recorded quantities by name, which is also their record column, that hold the value of every episode."""
+
 
 _UINT32 = 0xFFFFFFFF
 
@@ -121,10 +137,10 @@ state ``value``. With ``recompute_inertia``, the inertias scale with the masses,
 ``body_ids`` selects every body of the asset, and sizes the state."""
 
 
-def object_mass_task(
+def make_object_mass_variation(
     event: str, asset_name: str, low: float, high: float, recompute_inertia: bool, seed: int
-) -> mdp2.TaskCfg:
-    """Return the mass variation of a rigid object as a partial MDP2 task.
+) -> MDP2Variation:
+    """Return the mass variation of a rigid object in MDP2.
 
     Args:
         event: Name of the reset event, and of the recorded quantity that holds the mass of each episode [kg].
@@ -135,7 +151,7 @@ def object_mass_task(
         seed: Seed of the draws, see :func:`variation_seed`.
 
     Returns:
-        The partial task config.
+        The variation's reset event, and the recorded quantity that holds the mass.
     """
     assert 0.0 < low <= high, f"The mass range must satisfy 0 < low <= high; got [{low}, {high}]"
     entity = mdp2.Entity(asset_name)
@@ -146,7 +162,7 @@ def object_mass_task(
         outputs={"asset": entity},
         params={"low": float(low), "high": float(high), "seed": seed, "recompute_inertia": recompute_inertia},
     )
-    return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
+    return MDP2Variation(event_name=event, event=event_cfg, quantities={event: recorded_state(event, "value")})
 
 
 def _object_disappear(
@@ -182,10 +198,10 @@ object_disappear_variation = Term(
 ``probability``, and keep the draw, 1 or 0, as the state ``value``."""
 
 
-def object_disappear_task(
+def make_object_disappear_variation(
     event: str, asset_name: str, probability: float, away_position_xyz: Sequence[float], seed: int
-) -> mdp2.TaskCfg:
-    """Return the variation that removes an object from its world as a partial MDP2 task.
+) -> MDP2Variation:
+    """Return the variation that removes an object from its world in MDP2.
 
     Args:
         event: Name of the reset event, and of the recorded quantity that holds whether the object disappeared, 1 or 0.
@@ -195,7 +211,7 @@ def object_disappear_task(
         seed: Seed of the draws, see :func:`variation_seed`.
 
     Returns:
-        The partial task config.
+        The variation's reset event, and the recorded quantity that holds whether the object disappeared.
     """
     assert 0.0 <= probability <= 1.0, f"probability must be in [0, 1]; got {probability}"
     assert len(away_position_xyz) == 3, "away_position_xyz must hold three values"
@@ -210,7 +226,7 @@ def object_disappear_task(
             "seed": seed,
         },
     )
-    return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
+    return MDP2Variation(event_name=event, event=event_cfg, quantities={event: recorded_state(event, "value")})
 
 
 _ROS_TO_CAMERA = (1.0, -1.0, -1.0)
@@ -278,10 +294,10 @@ camera_extrinsics_variation = Term(
 uniformly from ``[low, high)`` per axis, and keep the offset as the states ``value_x``, ``value_y``, and ``value_z``."""
 
 
-def camera_extrinsics_task(
+def make_camera_extrinsics_variation(
     event: str, camera_name: str, low: Sequence[float], high: Sequence[float], seed: int
-) -> mdp2.TaskCfg:
-    """Return the variation that offsets a camera from its nominal mount as a partial MDP2 task.
+) -> MDP2Variation:
+    """Return the variation that offsets a camera from its nominal mount in MDP2.
 
     Args:
         event: Name of the reset event, and the prefix of the recorded quantities that hold the offset of each episode
@@ -292,7 +308,7 @@ def camera_extrinsics_task(
         seed: Seed of the draws, see :func:`variation_seed`.
 
     Returns:
-        The partial task config.
+        The variation's reset event, and the recorded quantities that hold the offset.
     """
     assert len(low) == len(high) == 3, "Camera offsets have three axes"
     assert all(lo <= hi for lo, hi in zip(low, high)), f"Camera offset bounds must satisfy low <= high: {low}, {high}"
@@ -302,7 +318,7 @@ def camera_extrinsics_task(
         params={"low": tuple(map(float, low)), "high": tuple(map(float, high)), "seed": seed},
     )
     quantities = {f"{event}_{axis}": recorded_state(event, f"value_{axis}") for axis in "xyz"}
-    return mdp2.TaskCfg(events={event: event_cfg}, quantities=quantities)
+    return MDP2Variation(event_name=event, event=event_cfg, quantities=quantities)
 
 
 def assert_newton_cameras_render(light: Any, variation: str) -> None:

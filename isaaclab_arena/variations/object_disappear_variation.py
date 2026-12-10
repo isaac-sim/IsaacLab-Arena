@@ -34,7 +34,8 @@ from isaaclab_arena.variations.variation_base import RunTimeVariationBase, Varia
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.mdp2.variations import MDP2Variation
 
 
 @configclass
@@ -111,14 +112,14 @@ class ObjectDisappearVariation(RunTimeVariationBase):
             ),
         )
 
-    def get_mdp2_task_cfg(self, seed: int) -> mdp2.TaskCfg:
-        from isaaclab_arena.mdp2.variations import object_disappear_task
+    def get_mdp2_variation(self, seed: int) -> MDP2Variation:
+        from isaaclab_arena.mdp2.variations import make_object_disappear_variation
 
         assert isinstance(self.cfg.sampler_cfg, BernoulliSamplerCfg), (
             f"ObjectDisappearVariation on '{self.asset_name}' runs in MDP2 environments with a BernoulliSamplerCfg"
             f" only; got {self.cfg.sampler_cfg}."
         )
-        return object_disappear_task(
+        return make_object_disappear_variation(
             event=f"{self.asset_name}_{self.name}",
             asset_name=self.asset_name,
             probability=self.cfg.sampler_cfg.probability,
