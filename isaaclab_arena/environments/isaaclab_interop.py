@@ -70,7 +70,7 @@ def environment_registration_callback() -> list[str]:
 
     This function is passed to an Isaac Lab script as an external callback function. Example:
 
-    python isaaclab_arena/scripts/train.py
+    isaaclab train
         --rl_library rsl_rl
         --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback
         --task lift_object
