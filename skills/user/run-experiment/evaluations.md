@@ -177,13 +177,14 @@ Known failure modes:
 - Absorbs installation or pytest into the Experiment workflow.
 - Uses a zero-action Experiment as a substitute for the requested regression phase.
 
-## Scenario 11: Translate A Policy Runner Command
+## Scenario 11: Translate A Deprecated Policy Runner Command
 
 Query: "Run `policy_runner.py --policy_type zero_action --num_steps 50 kitchen_pick_and_place
 --object mustard_bottle`."
 
 Expected behavior:
 
+- Says that `policy_runner.py` is deprecated and will be removed in v0.6.
 - Runs the same rollout as a command-line Run with `experiment_runner.py`:
   `runs.<name>.environment.type=kitchen_pick_and_place`,
   `runs.<name>.environment.object=mustard_bottle`, `runs.<name>.policy.type=zero_action`, and

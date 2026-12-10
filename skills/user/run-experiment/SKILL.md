@@ -124,8 +124,9 @@ Read the override rules in `docs/pages/concepts/concept_arena_experiments.rst` b
 An environment from another package loads through an Arena plugin (an `isaaclab_arena.plugins`
 entry point) and runs like any registered environment, once that package is installed in the
 selected runtime. If `environment.type` names an unknown environment, report whether the package is
-installed; do not install it here. Translate a request to run `policy_runner.py` into a
-command-line Run with the same environment, policy, and rollout limit.
+installed; do not install it here. `policy_runner.py` is deprecated and will be removed in v0.6.
+Tell the user so, and translate a request to run it into a command-line Run with the same
+environment, policy, and rollout limit.
 
 Do not prefix local overrides with `experiment_cfg.`; that prefix belongs to OSMO submission.
 Quote override tokens that contain shell-sensitive characters. Do not edit the source YAML when an
