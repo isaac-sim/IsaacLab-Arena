@@ -83,7 +83,10 @@ def greedy_sphere_decomposition(
     points = trimesh.sample.sample_surface(mesh, n_surface, seed=rng)[0]
     cloud = trimesh.PointCloud(points)
 
-    work_mesh = mesh if mesh.is_watertight else mesh.convex_hull
+    source_mesh = mesh if mesh.is_watertight else mesh.convex_hull
+    # Embree can segfault during placement in Kit. The cause is unknown: it does not depend on the mesh or on the
+    # number of calls. Ray-cast against a separate mesh that uses trimesh's triangle intersector instead.
+    work_mesh = trimesh.Trimesh(source_mesh.vertices, source_mesh.faces, process=False, use_embree=False)
     candidates = points[:n_candidates]
     try:
         centers, radii = trimesh.proximity.max_tangent_sphere(work_mesh, candidates)
