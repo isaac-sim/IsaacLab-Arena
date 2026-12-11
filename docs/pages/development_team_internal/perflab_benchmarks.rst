@@ -149,7 +149,7 @@ visible:
 
    cd /workspaces/isaaclab_arena
 
-   ./submodules/IsaacLab/isaaclab.sh -p -c "import isaaclab_arena; print(isaaclab_arena.__file__)"
+   isaaclab -p -c "import isaaclab_arena; print(isaaclab_arena.__file__)"
    nvidia-smi
    test -d "$HOME/eval" && test -w "$HOME/eval"
 
@@ -157,10 +157,8 @@ The import path must be below ``/workspaces/isaaclab_arena``, and the final comm
 status zero. The ``-e`` mount is applied only when the launcher creates the container; attaching to
 an older container does not change its mounts.
 
-Every Python command in this guide runs ``./submodules/IsaacLab/isaaclab.sh -p`` from
-``/workspaces/isaaclab_arena``. This works in the launcher's shell and in shells attached later
-with ``docker exec``, where ``isaaclab.sh`` is not on ``PATH``. ``isaaclab.sh`` prints a
-deprecation warning on every call; it does not affect the run.
+Run the commands below from ``/workspaces/isaaclab_arena``. The installed ``isaaclab -p`` launcher
+is available in both the initial shell and shells attached with ``docker exec``.
 
 Create only the common output root. Do not create a trial's exact output directory before its
 command runs:
@@ -192,7 +190,7 @@ per-Run metrics in the Run's subdirectory: ``arena_experiment_timings.json`` and
 ``arena_run_resource_usage.json`` for resource usage.
 
 PerfLab's harness should capture stdout and stderr outside the Arena output directory. Start the
-trial wall-clock immediately before ``isaaclab.sh`` and stop it when that process exits. Container
+trial wall-clock immediately before ``isaaclab -p`` and stop it when that process exits. Container
 startup, image downloads, asset downloads, and policy-server startup are preparation and must not
 be included in this trial time.
 
@@ -208,7 +206,7 @@ Run this command inside the Arena container:
 .. code-block:: bash
 
    env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y \
-     ./submodules/IsaacLab/isaaclab.sh -p isaaclab_arena/evaluation/experiment_runner.py \
+     isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
      --experiment_config \
        isaaclab_arena_environments/performance/experiment_configs/camera_free_benchmark_experiment.yaml \
      --experiment_output_directory \
@@ -239,7 +237,7 @@ Every environment uses the same apple asset. Cameras and policy inference are of
 .. code-block:: bash
 
    env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y \
-     ./submodules/IsaacLab/isaaclab.sh -p isaaclab_arena/evaluation/experiment_runner.py \
+     isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
      --experiment_config \
        isaaclab_arena_environments/performance/experiment_configs/same_object_benchmark_experiment.yaml \
      --experiment_output_directory \
@@ -260,7 +258,7 @@ The environments use ten fruit assets in a repeating order. Cameras and policy i
 .. code-block:: bash
 
    env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y \
-     ./submodules/IsaacLab/isaaclab.sh -p isaaclab_arena/evaluation/experiment_runner.py \
+     isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
      --experiment_config \
        isaaclab_arena_environments/performance/experiment_configs/mixed_object_benchmark_experiment.yaml \
      --experiment_output_directory \
@@ -286,7 +284,7 @@ Run this command inside the Arena container:
 .. code-block:: bash
 
    env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y \
-     ./submodules/IsaacLab/isaaclab.sh -p isaaclab_arena/evaluation/experiment_runner.py \
+     isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
      --experiment_config \
        isaaclab_arena_environments/performance/experiment_configs/production_camera_benchmark_experiment.yaml \
      --experiment_output_directory \
@@ -352,7 +350,7 @@ Run this command inside the Arena container:
 .. code-block:: bash
 
    env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y \
-     ./submodules/IsaacLab/isaaclab.sh -p isaaclab_arena/evaluation/experiment_runner.py \
+     isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
      --experiment_config \
        isaaclab_arena_environments/performance/experiment_configs/pi05_benchmark_experiment.yaml \
      --experiment_output_directory \
@@ -415,7 +413,7 @@ Then run:
 .. code-block:: bash
 
    env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y \
-     ./submodules/IsaacLab/isaaclab.sh -p isaaclab_arena/evaluation/experiment_runner.py \
+     isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
      --experiment_config \
        isaaclab_arena_environments/performance/experiment_configs/cosmos_benchmark_experiment.yaml \
      --experiment_output_directory \
@@ -480,7 +478,7 @@ Then run:
 .. code-block:: bash
 
    env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y \
-     ./submodules/IsaacLab/isaaclab.sh -p isaaclab_arena/evaluation/experiment_runner.py \
+     isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
      --experiment_config \
        isaaclab_arena_environments/performance/experiment_configs/gr00t_benchmark_experiment.yaml \
      --experiment_output_directory \
