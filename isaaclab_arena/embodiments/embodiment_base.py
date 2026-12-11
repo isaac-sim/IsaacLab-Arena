@@ -273,6 +273,13 @@ class EmbodimentBase(PlaceableAsset):
         """Return the embodiment's MDP2 events by name, such as the resets of its joints; none by default."""
         return {}
 
+    def to_task_cfg(self) -> mdp2.TaskCfg:
+        """Return the embodiment's partial MDP2 task config, its scene entities and its MDP2 actions, observations,
+        and events, so that ``mdp2.compose`` takes the embodiment as a part of a task."""
+        from isaaclab_arena.mdp2.task_parts import embodiment_to_task_cfg
+
+        return embodiment_to_task_cfg(self)
+
     def get_mimic_env(self) -> ManagerBasedRLMimicEnv:
         return self.mimic_env
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from isaaclab.assets import ArticulationCfg
     from isaaclab_experimental.envs import MDP2RLEnvCfg
 
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
@@ -19,19 +20,22 @@ def gear_insertion_newton_env_cfg_callback(
     env_cfg: IsaacLabArenaManagerBasedRLEnvCfg,
 ) -> IsaacLabArenaManagerBasedRLEnvCfg:
     """Configure Newton contact dynamics, control rate, and robot friction for gear insertion."""
-    _configure_gear_insertion_newton(env_cfg)
+    _configure_gear_insertion_newton(env_cfg, env_cfg.scene.robot)
     env_cfg.events.randomize_franka_joint_state = None
     return env_cfg
 
 
 def configure_gear_insertion_mdp2_env_cfg(env_cfg: MDP2RLEnvCfg) -> MDP2RLEnvCfg:
     """Configure Newton contact dynamics, control rate, and robot friction for MDP2 gear insertion."""
-    _configure_gear_insertion_newton(env_cfg)
+    # The MDP2 build's robot is a scene entity of its task config, which the embodiment brings.
+    _configure_gear_insertion_newton(env_cfg, env_cfg.task.scene["robot"])
     return env_cfg
 
 
-def _configure_gear_insertion_newton(env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg) -> None:
-    """Set the simulation, control rate, and scene settings that both builds of gear insertion share."""
+def _configure_gear_insertion_newton(
+    env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg, robot_cfg: ArticulationCfg
+) -> None:
+    """Set the simulation, control rate, scene, and robot settings that both builds of gear insertion share."""
     from isaaclab_newton.physics import NewtonCfg
 
     assert isinstance(env_cfg.sim.physics, NewtonCfg), "gear_insertion requires the Newton physics backend"
@@ -56,7 +60,7 @@ def _configure_gear_insertion_newton(env_cfg: IsaacLabArenaManagerBasedRLEnvCfg 
     env_cfg.scene.env_spacing = 1.5
     # The five passive Robotiq joints share the effort of a single motor. At
     # 1 Nm the pads lose the gear hub during the lift on MuJoCo Warp 4.1.
-    env_cfg.scene.robot.actuators["gripper"].joint_effort_limit = 2.5
-    env_cfg.scene.robot.spawn.physics_material.static_friction = 0.8
-    env_cfg.scene.robot.spawn.physics_material.dynamic_friction = 0.8
-    env_cfg.scene.robot.spawn.physics_material.torsional_friction = 0.005
+    robot_cfg.actuators["gripper"].joint_effort_limit = 2.5
+    robot_cfg.spawn.physics_material.static_friction = 0.8
+    robot_cfg.spawn.physics_material.dynamic_friction = 0.8
+    robot_cfg.spawn.physics_material.torsional_friction = 0.005

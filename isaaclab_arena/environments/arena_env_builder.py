@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import copy
 import datetime
 import gymnasium as gym
 from typing import TYPE_CHECKING, Any
@@ -605,14 +606,7 @@ class ArenaEnvBuilder:
         Returns:
             An (embodiment, task, scene_cfg) tuple; a missing embodiment or task is replaced by its no-op version.
         """
-        embodiment = self.arena_env.embodiment or NoEmbodiment()
-        embodiment.configure_physics_backend(self.resolved_physics_backend)
-        # Fit the cameras and select their renderer before embodiment.get_scene_cfg() and the observation cfgs read
-        # their dimensions.
-        self._apply_camera_resolution_mode()
-        self._apply_camera_renderer()
-        task = self.arena_env.task or NoTask()
-        task.configure_for_embodiment(embodiment)
+        embodiment, task = self._configure_components()
         scene_cfg = combine_configclass_instances(
             "SceneCfg",
             self.interactive_scene_cfg,
@@ -621,6 +615,22 @@ class ArenaEnvBuilder:
             task.get_scene_cfg(),
         )
         return embodiment, task, scene_cfg
+
+    def _configure_components(self) -> tuple[EmbodimentBase, TaskBase]:
+        """Configure the embodiment and task for this build and return them.
+
+        Returns:
+            An (embodiment, task) tuple; a missing embodiment or task is replaced by its no-op version.
+        """
+        embodiment = self.arena_env.embodiment or NoEmbodiment()
+        embodiment.configure_physics_backend(self.resolved_physics_backend)
+        # Fit the cameras and select their renderer before embodiment.get_scene_cfg() and the observation cfgs read
+        # their dimensions.
+        self._apply_camera_resolution_mode()
+        self._apply_camera_renderer()
+        task = self.arena_env.task or NoTask()
+        task.configure_for_embodiment(embodiment)
+        return embodiment, task
 
     def _build_mdp2_env_cfg(self) -> MDP2RLEnvCfg:
         """Build the Isaac Lab MDP2 environment config of the Arena environment."""
@@ -637,7 +647,9 @@ class ArenaEnvBuilder:
         # Build-time variations can change object geometry, so relation placement runs after them.
         self._apply_build_time_variations()
         placement_sampler = self._prepare_relation_placement(variation_setup.scheduler)
-        embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
+        embodiment, task = self._configure_components()
+        # The objects, the embodiment, and the task bring their scene entities as parts of the MDP2 task config.
+        scene_cfg = copy.deepcopy(self.interactive_scene_cfg)
         env_cfg, recording = build_mdp2_env_cfg(
             self.arena_env.scene, embodiment, task, scene_cfg, placement_sampler, variation_setup, self.cfg.seed
         )

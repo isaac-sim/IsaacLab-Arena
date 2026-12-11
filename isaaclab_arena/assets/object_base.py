@@ -6,12 +6,13 @@
 from __future__ import annotations
 
 import torch
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg, RigidObjectCfg
 from isaaclab.envs import ManagerBasedEnv
 from isaaclab.managers import EventTermCfg, SceneEntityCfg
 from isaaclab.sensors.contact_sensor.contact_sensor_cfg import ContactSensorCfg
+from isaaclab_experimental import mdp2
 from isaaclab_tasks.contrib.stack.mdp.franka_stack_events import randomize_object_pose
 
 from isaaclab_arena.assets.object_type import ObjectType
@@ -23,8 +24,13 @@ from isaaclab_arena.variations.object_disappear_variation import ObjectDisappear
 from isaaclab_arena.variations.object_mass_variation import ObjectMassVariation
 
 
-class ObjectBase(PlaceableAsset, ABC):
-    """Parent class for Arena scene objects."""
+class ObjectBase(PlaceableAsset, mdp2.SceneObject):
+    """Parent class for Arena scene objects.
+
+    Each is an Isaac Lab ``mdp2.SceneObject``: a part of an MDP2 task that brings its scene entity and the uses that come
+    with it, so that ``mdp2.compose`` takes it beside the embodiment and the task. Arena adds the relations that place
+    it, its variations, and its manager-based events.
+    """
 
     def __init__(
         self,
@@ -52,6 +58,10 @@ class ObjectBase(PlaceableAsset, ABC):
             self.object_cfg is not None
         ), f"Object '{self.name}' ({type(self).__name__}) did not initialize its object config."
         return self.name, self.object_cfg
+
+    def get_asset_cfg(self) -> AssetBaseCfg:
+        """Return the config of the object's scene entity."""
+        return self.get_object_cfg()[1]
 
     def get_event_cfgs(self) -> list[tuple[str, EventTermCfg]]:
         """Return this object's reset events, each paired with its event name."""
@@ -132,6 +142,50 @@ class RootedObjectBase(ObjectBase):
             )
             event_cfgs.append((f"{self.name}_joints", joint_reset_cfg))
         return event_cfgs
+
+    def get_uses(self) -> mdp2.TaskCfg:
+        """Return the object's MDP2 reset events, which mirror its manager-based ones.
+
+        An object whose manager-based build resets its pose gets ``reset_<name>_pose``, which restores the default
+        root pose and velocity, plus a uniform offset for a ``PoseRange``. Relation placement clears that event for the
+        objects it places, whose poses its own event writes. An articulation also gets ``reset_<name>_joints``, which
+        restores its default joint state.
+        """
+        events = {}
+        if self.has_pose_reset_event():
+            events[f"reset_{self.name}_pose"] = self._build_mdp2_pose_reset_event()
+        if self.object_type == ObjectType.ARTICULATION:
+            from isaaclab_arena.mdp2.embodiment_terms import reset_joints_event
+
+            events[f"reset_{self.name}_joints"] = reset_joints_event(self.entity)
+        return mdp2.TaskCfg(events=events)
+
+    def _build_mdp2_pose_reset_event(self) -> mdp2.Event:
+        """Build the MDP2 event that resets the object's root pose and velocity to their defaults, the construction
+        pose and the initial velocity, offset by uniform samples within the object's ``PoseRange``, if it has one."""
+        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
+
+        initial_pose = self.get_initial_pose()
+        assert not isinstance(initial_pose, PosePerEnv), (
+            f"Object '{self.name}' resets to a pose per environment, which MDP2 environments do not support yet;"
+            " place it with relations instead."
+        )
+        obj = self.entity
+        return mdp2.Event(
+            mdp2_mdp.reset_root_state_uniform,
+            inputs={
+                "default_root_pose": obj.default_root_pose,
+                "default_root_vel": obj.default_root_vel,
+                "env_origins": mdp2.Entity("scene").env_origins,
+            },
+            outputs={"root_link_pose_w": obj.root_link_pose_w, "root_com_vel_w": obj.root_com_vel_w},
+            params={
+                "pose_range": (
+                    _pose_offset_ranges(initial_pose) if isinstance(initial_pose, PoseRange) else _ZERO_RANGES
+                ),
+                "velocity_range": _ZERO_RANGES,
+            },
+        )
 
     def _build_reset_event(self) -> EventTermCfg | None:
         """Build the ``EventTermCfg`` for resetting this object's pose and velocity."""
@@ -223,3 +277,29 @@ class RootedObjectBase(ObjectBase):
     def _generate_base_cfg(self) -> AssetBaseCfg:
         # Subclasses must implement this method
         pass
+
+
+_ZERO_RANGES = ((0.0, 0.0),) * 6
+"""Ranges of a uniform offset that is always zero, for MDP2's ``reset_root_state_uniform``."""
+
+
+def _pose_offset_ranges(pose_range: PoseRange) -> tuple[tuple[float, float], ...]:
+    """Return the ranges of the offset from the midpoint of a ``PoseRange``, the default root pose, for MDP2's
+    ``reset_root_state_uniform``: x, y, z [m], then roll, pitch, yaw [rad].
+
+    MDP2 rotates the default orientation by the sampled roll, pitch, and yaw, which samples the same orientations as
+    the manager-based event only when the yaw alone varies about an upright pose, or the orientation does not vary.
+    """
+    midpoint_xyz = [(low + high) / 2 for low, high in zip(pose_range.position_xyz_min, pose_range.position_xyz_max)]
+    position_ranges = [
+        (low - mid, high - mid)
+        for low, high, mid in zip(pose_range.position_xyz_min, pose_range.position_xyz_max, midpoint_xyz)
+    ]
+    roll_pitch_fixed = tuple(pose_range.rpy_min[:2]) == tuple(pose_range.rpy_max[:2])
+    yaw_fixed = pose_range.rpy_min[2] == pose_range.rpy_max[2]
+    assert roll_pitch_fixed and (yaw_fixed or tuple(pose_range.rpy_min[:2]) == (0.0, 0.0)), (
+        "MDP2 resets a PoseRange whose yaw alone varies about an upright pose, got roll and pitch from"
+        f" {pose_range.rpy_min[:2]} to {pose_range.rpy_max[:2]}"
+    )
+    half_yaw = (pose_range.rpy_max[2] - pose_range.rpy_min[2]) / 2
+    return (*position_ranges, (0.0, 0.0), (0.0, 0.0), (-half_yaw, half_yaw))

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from typing import Any
 
 import warp as wp
 from isaaclab.scene import InteractiveSceneCfg
@@ -87,16 +88,26 @@ def configure_arena_newton_warp_renderer(scene_cfg: InteractiveSceneCfg) -> None
         scene_cfg: Scene config of an environment. Its cameras include any that an environment callback added as
             attributes.
     """
-    for name, camera_cfg in vars(scene_cfg).items():
-        if not isinstance(camera_cfg, CameraCfg) or not isinstance(camera_cfg.renderer_cfg, NewtonWarpRendererCfg):
-            continue
-        unsupported = set(render_data_types(camera_cfg)).difference(camera_cfg.renderer_cfg.supported_output_types())
-        assert not unsupported, (
-            f"Newton Warp cannot render {sorted(unsupported)} for camera '{name}'. "
-            "Select the Isaac RTX camera renderer for these outputs."
-        )
-        if camera_cfg.renderer_cfg.class_type is ArenaNewtonWarpRenderer:
-            continue
-        renderer_cfg = camera_cfg.renderer_cfg.replace(class_type=ArenaNewtonWarpRenderer)
-        # Replacing the value of an existing attribute leaves the iterated attribute names unchanged.
-        setattr(scene_cfg, name, camera_cfg.replace(renderer_cfg=renderer_cfg))
+    for name, entity_cfg in list(vars(scene_cfg).items()):
+        setattr(scene_cfg, name, with_arena_lighting(name, entity_cfg))
+
+
+def with_arena_lighting(name: str, entity_cfg: Any) -> Any:
+    """Return a scene entity config, with :class:`ArenaNewtonWarpRenderer` as the renderer if it is a Newton Warp
+    camera, and unchanged otherwise.
+
+    Args:
+        name: The entity's name in the scene.
+        entity_cfg: The entity's config.
+    """
+    if not (isinstance(entity_cfg, CameraCfg) and isinstance(entity_cfg.renderer_cfg, NewtonWarpRendererCfg)):
+        return entity_cfg
+    unsupported = set(render_data_types(entity_cfg)).difference(entity_cfg.renderer_cfg.supported_output_types())
+    assert not unsupported, (
+        f"Newton Warp cannot render {sorted(unsupported)} for camera '{name}'. "
+        "Select the Isaac RTX camera renderer for these outputs."
+    )
+    if entity_cfg.renderer_cfg.class_type is ArenaNewtonWarpRenderer:
+        return entity_cfg
+    renderer_cfg = entity_cfg.renderer_cfg.replace(class_type=ArenaNewtonWarpRenderer)
+    return entity_cfg.replace(renderer_cfg=renderer_cfg)

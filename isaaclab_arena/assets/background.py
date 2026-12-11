@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from isaaclab.assets import AssetBaseCfg
 from isaaclab.envs.common import ViewerCfg
 from isaaclab.managers import EventTermCfg
+from isaaclab.sim import GroundPlaneCfg
 from isaaclab.sim.spawners.from_files import spawn_from_usd
 from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.sim.utils import clone
@@ -135,6 +137,15 @@ class Background(Object):
             f"{self.prim_path}/{relative_path}": object_type for relative_path, object_type in physics_roots.items()
         }
 
+    def get_scene_entities(self) -> dict[str, AssetBaseCfg]:
+        """Return the background's scene entity and, with a ``ground_plane_z``, the ground plane that it shares with
+        every environment, named ``<name>_ground_plane``."""
+        entities = super().get_scene_entities()
+        if self.ground_plane_z is not None:
+            ground_plane_name = f"{self.name}_ground_plane"
+            entities[ground_plane_name] = _get_shared_ground_plane_cfg(ground_plane_name, self)
+        return entities
+
     def get_viewer_cfg(self) -> ViewerCfg | None:
         """Return a custom viewer camera framing for this background, or None to auto-frame."""
 
@@ -201,3 +212,29 @@ def _spawn_background_from_usd(
     # After de-instancing, so scenes inside those subtrees are editable too.
     deactivate_physics_scenes(prim)
     return prim
+
+
+def _get_shared_ground_plane_cfg(ground_plane_name: str, background: Background) -> AssetBaseCfg:
+    """Return an invisible ground plane spawned once for all environments at the background's ground_plane_z.
+
+    One shared plane keeps PhysX's broad-phase pair count linear in the number of environments; an infinite
+    plane in every environment would pair with the bodies of every other environment.
+
+    Args:
+        ground_plane_name: Name of the plane prim under /World.
+        background: Background whose initial pose, scale and ground_plane_z set the plane height.
+    """
+    background_pose = background.get_initial_pose()
+    assert background_pose is None or isinstance(
+        background_pose, Pose
+    ), f"Background '{background.name}' needs one initial pose for all environments to share a ground plane."
+    background_z = background_pose.position_xyz[2] if background_pose is not None else 0.0
+    # The height is in the background root's frame, so it scales with the background.
+    ground_plane_z = background_z + background.scale[2] * background.ground_plane_z
+    return AssetBaseCfg(
+        prim_path=f"/World/{ground_plane_name}",
+        spawn=GroundPlaneCfg(visible=False),
+        init_state=AssetBaseCfg.InitialStateCfg(pos=(0.0, 0.0, ground_plane_z)),
+        # Collide with every environment despite Isaac Lab's per-environment collision groups.
+        collision_group=-1,
+    )

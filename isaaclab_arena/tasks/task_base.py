@@ -59,6 +59,13 @@ class TaskBase(ABC):
             The partial task config, or None if the task has no MDP2 version.
         """
 
+    def to_task_cfg(self) -> mdp2.TaskCfg:
+        """Return the task's partial MDP2 task config, the scene entities it adds and :meth:`get_mdp2_task_cfg`, so
+        that ``mdp2.compose`` takes the task as a part of a task."""
+        from isaaclab_arena.mdp2.task_parts import task_to_task_cfg
+
+        return task_to_task_cfg(self)
+
     def get_mdp2_tracked_events(self) -> dict[str, mdp2.TaskCfg]:
         """Return the task's tracked events as MDP2 subtasks, by event name, as Arena's tracked events: each time one is
         done, the environment records it, and neither success nor the score counts it. One of a single condition is

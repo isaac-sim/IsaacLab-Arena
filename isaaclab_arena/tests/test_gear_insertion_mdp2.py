@@ -120,7 +120,9 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
             assert white < 0.25, f"Camera {name} saturated {white:.0%} of its pixels to white."
 
         # The cameras converted the lights, which keep their RTX intensities.
-        assert env.cfg.scene.light.spawn.intensity == arena.scene.assets["light"].spawner_cfg.intensity == 1000.0
+        assert (
+            env.cfg.task.scene["light"].spawn.intensity == arena.scene.assets["light"].spawner_cfg.intensity == 1000.0
+        )
 
         # The relation-placement event put both parts within their position limits.
         robot, base, gear = env.scene["robot"], env.scene[BASE_NAME], env.scene[GEAR_NAME]
@@ -247,7 +249,7 @@ def _test_mdp2_gear_insertion_variations(simulation_app) -> bool:
         # convert to radiance.
         dome_intensity = arena.scene.assets["light"].spawner_cfg.intensity
         assert 500.0 <= dome_intensity <= 1500.0
-        assert env.cfg.scene.light.spawn.intensity == pytest.approx(dome_intensity)
+        assert env.cfg.task.scene["light"].spawn.intensity == pytest.approx(dome_intensity)
 
         env.reset()
         starts = [_episode_starts(env)]
