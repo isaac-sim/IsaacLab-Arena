@@ -89,9 +89,8 @@ COPY --parents \
 RUN --mount=type=bind,source=docker/setup/repair_venv_permissions.sh,target=/tmp/repair_venv_permissions.sh \
     uv pip install --no-deps --no-build-isolation --editable "${WORKDIR}" && \
     bash /tmp/repair_venv_permissions.sh
-# Let omni.client start its cache for the host-matched user in the isaac-sim group.
-ENV HUB__ARGS__DETECT_ONLY=false
-RUN chmod 2775 /var/cache/hub
+# Skip OmniHub, which otherwise adds about 10 s to every simulator startup.
+ENV OMNICLIENT_HUB_MODE=disabled
 # Newton uses MuJoCo for physics. Its EGL renderer would override the windowed viewer's GL platform.
 ENV MUJOCO_GL=disable
 ENV LW_API_ENDPOINT="https://api-dev.lightwheel.net"
