@@ -8,9 +8,8 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urljoin
 
-from isaaclab.utils.assets import retrieve_file_path
+from isaaclab.utils.assets import ISAACLAB_NUCLEUS_DIR, retrieve_file_path
 
-from isaaclab_arena.assets.nucleus import ARENA_NUCLEUS_DIR
 from isaaclab_arena_g1.g1_env.g1_supplemental_info import (
     G1SupplementalInfo,
     G1SupplementalInfoWaistLowerAndUpperBody,
@@ -47,7 +46,7 @@ def instantiate_g1_robot_model(
         RobotModel: Configured G1 robot model
     """
 
-    urdf_url = f"{ARENA_NUCLEUS_DIR}/Arena/wbc_policy/robot_model/g1/g1_29dof_with_hand.urdf"
+    urdf_url = f"{ISAACLAB_NUCLEUS_DIR}/Arena/wbc_policy/robot_model/g1/g1_29dof_with_hand.urdf"
     urdf_path_local, asset_path_local = _retrieve_urdf_assets(urdf_url)
 
     assert waist_location in [
