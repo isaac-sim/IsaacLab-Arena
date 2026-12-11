@@ -46,9 +46,12 @@ def _make_mdp2_gear_env(
     hydra_overrides: list[str] | None = None,
     num_envs: int = NUM_ENVS,
     enable_cameras: bool = True,
+    seed: int = 42,
+    recorded_variation_samples_path: str | None = None,
 ):
     """Build the registered gear insertion environment with DROID joint position actions as an MDP2 environment, with
-    the variations that ``hydra_overrides`` enable."""
+    the variations that ``hydra_overrides`` enable, replaying the episode results at ``recorded_variation_samples_path``
+    if given. Returns the environment, the Arena environment, the placement's position limit, and the builder."""
     import argparse
 
     from isaaclab_experimental.envs import MDP2RLEnv
@@ -72,12 +75,18 @@ def _make_mdp2_gear_env(
     arena = build_environment_from_cli(factory_type, args)
     # MDP2 captures the physics in CUDA graphs, which Isaac RTX cameras cannot take part in.
     builder_cfg = ArenaEnvBuilderCfg(
-        env_type="mdp2", num_envs=num_envs, seed=42, placement_seed=42, camera_renderer="newton_warp"
+        env_type="mdp2",
+        num_envs=num_envs,
+        seed=seed,
+        placement_seed=seed,
+        camera_renderer="newton_warp",
+        recorded_variation_samples_path=recorded_variation_samples_path,
     )
-    cfg, _ = ArenaEnvBuilder(arena, builder_cfg, hydra_overrides=hydra_overrides).build_env_cfg()
+    builder = ArenaEnvBuilder(arena, builder_cfg, hydra_overrides=hydra_overrides)
+    cfg, _ = builder.build_env_cfg()
     cfg.sim.device = "cuda:0"
     cfg.episode_budget = episode_budget
-    return MDP2RLEnv(cfg), arena, args.position_randomization_m
+    return MDP2RLEnv(cfg), arena, args.position_randomization_m, builder
 
 
 def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
@@ -87,7 +96,7 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
 
     from isaaclab_arena_environments.gear_insertion_environment import GEAR_BASE_XY, GEAR_INITIAL_XY
 
-    env, arena, offset = _make_mdp2_gear_env(episode_budget=BUDGET)
+    env, arena, offset, _ = _make_mdp2_gear_env(episode_budget=BUDGET)
     try:
         obs, _ = env.reset()
         policy, cameras = obs["policy"], obs["camera_obs"]
@@ -203,7 +212,8 @@ def _drop_gears(env) -> None:
 
 def _episode_starts(env) -> list[dict]:
     """Return, per world, what its episode started with: the gear's mass, and the masses of the MuJoCo Warp model's
-    bodies in the world, the base position in the world's frame, and the wrist camera's pose on its parent body."""
+    bodies in the world, the gear and base positions in the world's frame, and the wrist camera's pose on its parent
+    body."""
     import warp as wp
     from isaaclab.sim import SimulationContext
 
@@ -211,11 +221,12 @@ def _episode_starts(env) -> list[dict]:
     masses = env.scene[GEAR_NAME].data.body_mass.torch[:, 0].tolist()
     solver_masses = wp.to_torch(SimulationContext.instance().backend_manager.backend.solver.mjw_model.body_mass)
     solver_masses = solver_masses.expand(env.num_envs, -1).tolist()
+    gears = (env.scene[GEAR_NAME].data.root_link_pose_w.torch[:, :3] - origins).tolist()
     bases = (env.scene[BASE_NAME].data.root_link_pose_w.torch[:, :3] - origins).tolist()
     t_P_C, q_P_C = (pose.torch.tolist() for pose in env.scene["wrist_camera"]._view.get_local_poses())
     return [
-        {"mass": mass, "solver_masses": solver, "base": t_E_B, "camera": (t, q)}
-        for mass, solver, t_E_B, t, q in zip(masses, solver_masses, bases, t_P_C, q_P_C)
+        {"mass": mass, "solver_masses": solver, "gear": t_E_G, "base": t_E_B, "camera": (t, q)}
+        for mass, solver, t_E_G, t_E_B, t, q in zip(masses, solver_masses, gears, bases, t_P_C, q_P_C)
     ]
 
 
@@ -225,7 +236,7 @@ def _test_mdp2_gear_insertion_variations(simulation_app) -> bool:
     from isaaclab.utils.math import quat_apply
 
     budget = 2 * NUM_ENVS
-    env, arena, _ = _make_mdp2_gear_env(
+    env, arena, _, _ = _make_mdp2_gear_env(
         episode_budget=budget, hydra_overrides=VARIATION_OVERRIDES + CAMERA_VARIATION_OVERRIDES
     )
     try:
@@ -290,7 +301,7 @@ def _test_mdp2_gear_insertion_variation_draws_do_not_depend_on_num_envs(simulati
     def record(num_envs: int) -> dict:
         """Run the budget's episodes in ``num_envs`` worlds, ended together by dropping the gears, so that the records,
         in the order the episodes ended, are in the order they started."""
-        env, _, _ = _make_mdp2_gear_env(
+        env, _, _, _ = _make_mdp2_gear_env(
             episode_budget=budget, hydra_overrides=VARIATION_OVERRIDES, num_envs=num_envs, enable_cameras=False
         )
         try:
@@ -311,6 +322,121 @@ def _test_mdp2_gear_insertion_variation_draws_do_not_depend_on_num_envs(simulati
         assert two_worlds[column].tolist() == three_worlds[column].tolist()
     # The draws differ from episode to episode.
     assert len(set(two_worlds[MASS_COLUMN].tolist())) == budget
+    return True
+
+
+def _assert_start_matches(start: dict, result: dict) -> list[float]:
+    """Assert that an episode started with the layout and the variation samples that an episode result holds, and
+    return the wrist camera's mount without the episode's offset, which is the same for every episode."""
+    import torch
+
+    from isaaclab.utils.math import quat_apply
+
+    variations, poses = result["variations"], result["placement"]["poses"]
+    mass = variations[MASS][0]
+    assert start["mass"] == pytest.approx(mass, abs=1e-7)
+    assert any(solver_mass == pytest.approx(mass, abs=1e-7) for solver_mass in start["solver_masses"])
+    assert start["gear"] == pytest.approx(poses[GEAR_NAME]["position_xyz"], abs=1e-5)
+    # A disappeared base waits at the variation's away position, which float32 resolves to about 1e-4 m.
+    expected_base = [1000.0, 0.0, 0.0] if variations[DISAPPEAR] else poses[BASE_NAME]["position_xyz"]
+    assert start["base"] == pytest.approx(expected_base, abs=1e-3)
+    # The camera moved by its offset in its ROS optical frame, which a half turn about +X takes to the camera's frame.
+    t_P_C, q_P_C = (torch.tensor(value) for value in start["camera"])
+    t_C_Cnew_in_C = torch.tensor(variations[EXTRINSICS]) * torch.tensor([1.0, -1.0, -1.0])
+    return (t_P_C - quat_apply(q_P_C[None], t_C_Cnew_in_C[None])[0]).tolist()
+
+
+def _test_mdp2_gear_insertion_records_and_replays_episodes(simulation_app) -> bool:
+    import tempfile
+    from pathlib import Path
+
+    from isaaclab_arena.mdp2.placement import LAYOUT_ROW
+    from isaaclab_arena.recording.episode_results import read_episode_records
+
+    budget = 4
+
+    def run(num_envs: int, seed: int, replay: Path | None = None) -> tuple:
+        """Run the budget's episodes in ``num_envs`` worlds, ended together by dropping the gears, so that the records,
+        in the order the episodes ended, are in the order they started. Returns what each episode started with, by world
+        and episode, the episode records, what turns them into episode results, and the dome light's intensity."""
+        env, arena, _, builder = _make_mdp2_gear_env(
+            episode_budget=budget,
+            hydra_overrides=VARIATION_OVERRIDES + CAMERA_VARIATION_OVERRIDES,
+            num_envs=num_envs,
+            seed=seed,
+            recorded_variation_samples_path=None if replay is None else str(replay),
+        )
+        try:
+            env.reset()
+            starts, episodes = {}, [0] * num_envs
+            actions = _hold_actions(env)
+            while True:
+                for world, start in enumerate(_episode_starts(env)):
+                    # Worlds start episodes only while the budget lasts.
+                    if env.episode_length_buf[world] == 0:
+                        starts[(world, episodes[world])] = start
+                        episodes[world] += 1
+                if env.episodes_completed == budget:
+                    break
+                _drop_gears(env)
+                env.step(actions)
+            assert len(starts) == budget
+            return (
+                starts,
+                env.episode_records(),
+                builder.episode_results,
+                arena.scene.assets["light"].spawner_cfg.intensity,
+            )
+        finally:
+            env.close()
+
+    with tempfile.TemporaryDirectory() as directory:
+        # Record: every episode result holds the layout and the variation samples that the episode started with.
+        path = Path(directory) / "episode_results.jsonl"
+        starts, records, episode_results, dome_intensity = run(num_envs=2, seed=42)
+        results = episode_results.write(path, records)
+        assert read_episode_records(path) == results
+        assert [(result["env_id"], result["episode_in_env"]) for result in results] == [(0, 0), (1, 0), (0, 1), (1, 1)]
+        mounts = []
+        for result in results:
+            assert result["seed"] == 42 and result["success"] is False and result["episode_length"] >= 1
+            assert "replay_source_record_index" not in result
+            # The task's peak speed, which manager-based results hold as the episode recorder term object_peak_speed.
+            assert result["object_peak_speed"] >= 0.0
+            variations = result["variations"]
+            # Build-time: the same for every episode.
+            assert variations[DOME_INTENSITY] == pytest.approx([dome_intensity])
+            assert 0.01 <= variations[MASS][0] < 0.05
+            assert isinstance(variations[DISAPPEAR], bool)
+            assert all(-0.02 <= offset < 0.02 for offset in variations[EXTRINSICS])
+            mounts.append(_assert_start_matches(starts[(result["env_id"], result["episode_in_env"])], result))
+
+        # Replay with 3 worlds and another seed, which would draw other values: as in manager-based environments, the
+        # k-th episode to start takes the k-th result. Episode 2 is now world 2's first, and episode 3 world 0's second.
+        replay_starts, replay_records, replay_episode_results, replay_dome_intensity = run(
+            num_envs=3, seed=7, replay=path
+        )
+        assert replay_dome_intensity == dome_intensity
+        rows = replay_records[LAYOUT_ROW].long().tolist()
+        assert rows == list(range(budget))
+        for event in (MASS_COLUMN, DISAPPEAR_COLUMN, "wrist_camera_extrinsics_variation"):
+            assert replay_records[f"{event}_row"].long().tolist() == rows
+        replay_results = replay_episode_results.from_records(replay_records)
+        assert [(result["env_id"], result["episode_in_env"]) for result in replay_results] == [
+            (0, 0),
+            (1, 0),
+            (2, 0),
+            (0, 1),
+        ]
+        for result in replay_results:
+            source = results[result["replay_source_record_index"]]
+            assert result["seed"] == 7
+            assert result["variations"] == source["variations"]
+            assert result["placement"] == source["placement"]
+            mounts.append(_assert_start_matches(replay_starts[(result["env_id"], result["episode_in_env"])], source))
+    # Every episode's camera sat at the same mount, moved by its own offset.
+    for mount in mounts[1:]:
+        assert mount == pytest.approx(mounts[0], abs=1e-6)
     return True
 
 
@@ -366,6 +492,14 @@ def test_mdp2_gear_insertion_variations():
 def test_mdp2_gear_insertion_variation_draws_do_not_depend_on_num_envs():
     assert run_function_with_persistent_simulation_app(
         _test_mdp2_gear_insertion_variation_draws_do_not_depend_on_num_envs
+    )
+
+
+@pytest.mark.with_newton
+@pytest.mark.with_cameras
+def test_mdp2_gear_insertion_records_and_replays_episodes():
+    assert run_function_with_persistent_simulation_app(
+        _test_mdp2_gear_insertion_records_and_replays_episodes, enable_cameras=True
     )
 
 

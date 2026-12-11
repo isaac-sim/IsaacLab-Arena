@@ -69,6 +69,7 @@ from isaaclab_arena.variations.variation_replay_scheduler import VariationReplay
 if TYPE_CHECKING:
     from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
 
+    from isaaclab_arena.mdp2.episode_results import MDP2EpisodeResults
     from isaaclab_arena.policy.policy_base import PolicyCfg
 
 
@@ -107,6 +108,9 @@ class ArenaEnvBuilder:
         # How live relation placement filled its pool in the last build_env_cfg(), or None when that build solved no
         # relations or failed.
         self.placement_diagnostics: PlacementDiagnostics | None = None
+        # Turns the episode records of the last MDP2 environment built into Arena's episode results, or None before
+        # an MDP2 build.
+        self.episode_results: MDP2EpisodeResults | None = None
 
     def _apply_camera_resolution_mode(self) -> None:
         """Resize the embodiment camera rig as selected by ``cfg.camera_resolution_mode``."""
@@ -346,7 +350,8 @@ class ArenaEnvBuilder:
             # MDP2 is experimental, so its module loads only for MDP2 builds.
             from isaaclab_arena.mdp2.env_builder import build_mdp2_env_cfg
 
-            return build_mdp2_env_cfg(self), {}
+            env_cfg, self.episode_results = build_mdp2_env_cfg(self)
+            return env_cfg, {}
         # Apply Hydra variation overrides. Needs to happen before build-time variations are applied.
         variations = self.get_variations_with_overrides()
 

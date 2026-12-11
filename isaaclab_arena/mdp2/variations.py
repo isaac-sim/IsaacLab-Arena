@@ -9,7 +9,8 @@ A run-time variation becomes a reset event that draws a value for every episode,
 quantity that the record of every episode holds. As in manager-based environments, an episode's draws depend on the
 variation's seed and on the episode's index in the order that episodes start, not on the world that runs it: the k-th
 episode draws the same values whatever the number of worlds. The events draw from streams keyed by both, rather than
-from MDP2's streams of each world.
+from MDP2's streams of each world. To replay recorded episodes, an event takes recorded values instead, in the same
+order: the k-th episode to start takes the k-th recorded value.
 
 Build-time variations apply before the scene config is built, as for manager-based configs.
 :func:`assert_newton_cameras_render` checks that the Newton Warp cameras show the light that a light variation changes.
@@ -18,7 +19,7 @@ Build-time variations apply before the scene config is built, as for manager-bas
 from __future__ import annotations
 
 import torch
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -34,16 +35,30 @@ from isaaclab_arena.utils.random import derive_seed
 
 @dataclass(frozen=True)
 class MDP2Variation:
-    """A run-time variation in MDP2: the reset event that applies it, and the quantities that record its value."""
+    """A run-time variation in MDP2: the reset event that applies it, the quantities that record its value, and the
+    record columns that hold the value."""
 
     event_name: str
     """Name of the reset event."""
 
     event: mdp2.Event
-    """Reset event that draws the variation's value for every episode and applies it."""
+    """Reset event that draws the variation's value for every episode, or takes the next recorded value, and
+    applies it."""
 
     quantities: dict[str, mdp2.Quantity]
-    """Recorded quantities by name, which is also their record column, that hold the value of every episode."""
+    """Recorded quantities by name, which is also their record column: those that hold the value of every episode,
+    and, when the variation replays recorded values, :attr:`replay_row`."""
+
+    value_columns: tuple[str, ...]
+    """Record columns that hold the value of each episode, one per element of the value."""
+
+    to_sample: Callable[..., Any]
+    """Converts the recorded values of an episode, one per value column, into the sample that Arena's episode
+    results hold for the variation."""
+
+    replay_row: str | None = None
+    """Recorded quantity, and record column, that holds the row of the recorded value that each episode took, when the
+    variation replays recorded values, or None."""
 
 
 _UINT32 = 0xFFFFFFFF
@@ -54,7 +69,8 @@ _EPISODE_PERIOD = 1 << 24
 
 def variation_seed(seed: int, key: str) -> int:
     """Return the seed of a variation's draws, derived from the environment's seed and the variation's
-    ``<asset_name>.<variation_name>`` key, as manager-based environments seed each variation's generator."""
+    ``<asset_name>.<variation_name>`` key, as manager-based environments seed each variation's generator. Relation
+    placement's draws take the name of its event as their key."""
     return derive_seed(seed, key) & _UINT32
 
 
@@ -85,9 +101,66 @@ def episode_uniform(
     return uniform(_hash32((seed + _hash32(index & _UINT32)) & _UINT32), low, high, shape)
 
 
+def replay_rows(mask: torch.Tensor, num_rows: int, row: torch.Tensor, taken: torch.Tensor) -> torch.Tensor:
+    """Return the rows of a table of ``num_rows`` that the masked worlds take, and keep each one's row in ``row``.
+
+    The resets take the rows in order, from the first again once all were taken, and worlds that reset at the same step
+    take them in world order, as manager-based environments assign recorded episodes, so that the k-th episode to start
+    takes row k whatever the number of worlds. ``taken`` counts the rows taken so far.
+    """
+    rank = torch.cumsum(mask.long(), dim=0) - 1
+    rows = (taken.long() + rank) % num_rows
+    row.copy_(torch.where(mask, rows.float(), row))
+    # Modulo the table, so that the count stays exact in float32.
+    taken.copy_((taken + mask.sum()) % num_rows)
+    return rows
+
+
+def replay_row_quantity(event: str) -> str:
+    """Return the name of the recorded quantity that holds the row of the recorded value that each episode of a
+    replaying variation event took."""
+    return f"{event}_row"
+
+
 def recorded_state(event: str, state: str) -> mdp2.Quantity:
     """Return a quantity that holds the state ``state`` of the event ``event``, which every episode record holds."""
     return mdp2.Quantity(mdp2_mdp.value, inputs={"value": mdp2.term_state(f"events.{event}", state)}, record=True)
+
+
+def _recorded_quantities(event: str, values: dict[str, str], replay: bool) -> dict[str, mdp2.Quantity]:
+    """Return the recorded quantities of a variation event: ``values`` maps each quantity that holds its value to the
+    event's state that holds it, and, when the event replays, :func:`replay_row_quantity` holds its row."""
+    quantities = {name: recorded_state(event, state) for name, state in values.items()}
+    if replay:
+        quantities[replay_row_quantity(event)] = recorded_state(event, "row")
+    return quantities
+
+
+_REPLAY_STATE = {
+    "started": State((1,), persistent=True),
+    "table": State(("num_values",), persistent=True),
+    "row": State(persistent=True),
+    "taken": State((1,), persistent=True),
+}
+"""State of a variation event that draws or replays: the count of started episodes, whose indices key the draws, the
+table of recorded values, the row that each world's episode took, and the count of rows taken."""
+
+
+def _replay_params(replay_values: Sequence[float] | None, width: int = 1) -> dict[str, Any]:
+    """Return the params of a variation event that replays ``replay_values``, ``width`` values per recorded sample side
+    by side, or that draws its values when there are none."""
+    values = tuple(map(float, replay_values or ()))
+    assert replay_values is None or values, "Replaying a variation needs at least one recorded value"
+    assert len(values) % width == 0, f"Recorded values must come {width} per sample"
+    # The table has one row when the event draws its values, as a state cannot be empty.
+    return {"values": values, "num_values": max(len(values) // width, 1)}
+
+
+def _fill_table(ctx: TermContext, values: tuple[float, ...] = (), **_) -> None:
+    """Fill the table of recorded values, row by row."""
+    if values:
+        table = ctx.state["table"]
+        table.copy_(torch.tensor(values, dtype=torch.float32).reshape(table.shape))
 
 
 def _object_mass(
@@ -95,15 +168,22 @@ def _object_mass(
     asset: Any,
     value: torch.Tensor,
     started: torch.Tensor,
+    table: torch.Tensor,
+    row: torch.Tensor,
+    taken: torch.Tensor,
     mass: torch.Tensor,
     inertia: torch.Tensor,
     *,
     low: float,
     high: float,
     seed: int,
+    values: tuple[float, ...],
     recompute_inertia: bool,
 ) -> None:
-    drawn = episode_uniform(start_episodes(mask, started), seed, low, high)
+    if values:
+        drawn = table[replay_rows(mask, table.shape[0], row, taken)]
+    else:
+        drawn = episode_uniform(start_episodes(mask, started), seed, low, high)
     value.copy_(torch.where(mask, drawn, value))
     # The mask setters take every world and body, and write the masked worlds without reading the mask on the host, so
     # that a graph can capture them. They also tell the solver that the masses changed, which every replay repeats.
@@ -115,8 +195,9 @@ def _object_mass(
         asset.set_inertias_mask(inertias=inertia * (masses / mass)[..., None], env_mask=env_mask)
 
 
-def _init_object_mass(ctx: TermContext, **_) -> None:
-    """Keep the startup masses and inertias of the asset's bodies."""
+def _init_object_mass(ctx: TermContext, values: tuple[float, ...] = (), **_) -> None:
+    """Fill the table of recorded masses, and keep the startup masses and inertias of the asset's bodies."""
+    _fill_table(ctx, values)
     asset = ctx.entity("body_ids")
     ctx.state["mass"].copy_(asset.data.body_mass.torch)
     ctx.state["inertia"].copy_(asset.data.body_inertia.torch)
@@ -127,18 +208,24 @@ object_mass_variation = Term(
     init=_init_object_mass,
     state={
         "value": State(persistent=True),
-        "started": State((1,), persistent=True),
+        **_REPLAY_STATE,
         "mass": State(("worlds", "body_ids"), persistent=True),
         "inertia": State(("worlds", "body_ids", 9), persistent=True),
     },
 )
-"""Set the mass [kg] of every body of ``asset``, drawn per episode uniformly from ``[low, high)``, and keep it as the
-state ``value``. With ``recompute_inertia``, the inertias scale with the masses, from the inertias at startup.
-``body_ids`` selects every body of the asset, and sizes the state."""
+"""Set the mass [kg] of every body of ``asset``, drawn per episode uniformly from ``[low, high)``, or the next of the
+recorded ``values``, and keep it as the state ``value``. With ``recompute_inertia``, the inertias scale with the masses,
+from the inertias at startup. ``body_ids`` selects every body of the asset, and sizes the state."""
 
 
 def make_object_mass_variation(
-    event: str, asset_name: str, low: float, high: float, recompute_inertia: bool, seed: int
+    event: str,
+    asset_name: str,
+    low: float,
+    high: float,
+    recompute_inertia: bool,
+    seed: int,
+    replay_values: Sequence[float] | None = None,
 ) -> MDP2Variation:
     """Return the mass variation of a rigid object in MDP2.
 
@@ -149,20 +236,36 @@ def make_object_mass_variation(
         high: Largest mass to draw [kg].
         recompute_inertia: Whether the inertia scales with the mass.
         seed: Seed of the draws, see :func:`variation_seed`.
+        replay_values: Recorded masses [kg] that the episodes take in the order they start, or None to draw them.
 
     Returns:
-        The variation's reset event, and the recorded quantity that holds the mass.
+        The variation, whose samples are one-element lists, as its uniform sampler's are.
     """
     assert 0.0 < low <= high, f"The mass range must satisfy 0 < low <= high; got [{low}, {high}]"
+    assert replay_values is None or min(replay_values) > 0.0, "Recorded masses must be positive"
     entity = mdp2.Entity(asset_name)
     event_cfg = mdp2.Event(
         object_mass_variation,
         inputs={"body_ids": entity.bodies(".*")},
         # The event writes the masses through the asset's methods.
         outputs={"asset": entity},
-        params={"low": float(low), "high": float(high), "seed": seed, "recompute_inertia": recompute_inertia},
+        params={
+            "low": float(low),
+            "high": float(high),
+            "seed": seed,
+            "recompute_inertia": recompute_inertia,
+            **_replay_params(replay_values),
+        },
     )
-    return MDP2Variation(event_name=event, event=event_cfg, quantities={event: recorded_state(event, "value")})
+    replay = replay_values is not None
+    return MDP2Variation(
+        event_name=event,
+        event=event_cfg,
+        quantities=_recorded_quantities(event, {event: "value"}, replay),
+        value_columns=(event,),
+        to_sample=lambda mass: [mass],
+        replay_row=replay_row_quantity(event) if replay else None,
+    )
 
 
 def _object_disappear(
@@ -172,12 +275,19 @@ def _object_disappear(
     root_com_vel_w: torch.Tensor,
     value: torch.Tensor,
     started: torch.Tensor,
+    table: torch.Tensor,
+    row: torch.Tensor,
+    taken: torch.Tensor,
     *,
     probability: float,
     away_position_xyz: tuple[float, float, float],
     seed: int,
+    values: tuple[float, ...],
 ) -> None:
-    drawn = (episode_uniform(start_episodes(mask, started), seed, 0.0, 1.0) < probability).float()
+    if values:
+        drawn = table[replay_rows(mask, table.shape[0], row, taken)]
+    else:
+        drawn = (episode_uniform(start_episodes(mask, started), seed, 0.0, 1.0) < probability).float()
     value.copy_(torch.where(mask, drawn, value))
     away = (mask & (value > 0.5))[:, None]
     # The away position in each world's frame, unrotated: element by element, so that no host data is copied while a
@@ -192,14 +302,20 @@ def _object_disappear(
 
 object_disappear_variation = Term(
     torch=_object_disappear,
-    state={"value": State(persistent=True), "started": State((1,), persistent=True)},
+    init=_fill_table,
+    state={"value": State(persistent=True), **_REPLAY_STATE},
 )
 """Move the object to ``away_position_xyz`` in its world's frame, at rest, in the episodes whose draw is true, with
-``probability``, and keep the draw, 1 or 0, as the state ``value``."""
+``probability``, or whose next recorded value is 1, and keep the draw, 1 or 0, as the state ``value``."""
 
 
 def make_object_disappear_variation(
-    event: str, asset_name: str, probability: float, away_position_xyz: Sequence[float], seed: int
+    event: str,
+    asset_name: str,
+    probability: float,
+    away_position_xyz: Sequence[float],
+    seed: int,
+    replay_values: Sequence[bool] | None = None,
 ) -> MDP2Variation:
     """Return the variation that removes an object from its world in MDP2.
 
@@ -209,9 +325,10 @@ def make_object_disappear_variation(
         probability: Chance that the object disappears at a reset.
         away_position_xyz: Position in the frame of the world's origin to move a disappeared object to [m].
         seed: Seed of the draws, see :func:`variation_seed`.
+        replay_values: Recorded draws that the episodes take in the order they start, or None to draw them.
 
     Returns:
-        The variation's reset event, and the recorded quantity that holds whether the object disappeared.
+        The variation, whose samples are booleans, as its Bernoulli sampler's are.
     """
     assert 0.0 <= probability <= 1.0, f"probability must be in [0, 1]; got {probability}"
     assert len(away_position_xyz) == 3, "away_position_xyz must hold three values"
@@ -224,9 +341,18 @@ def make_object_disappear_variation(
             "probability": float(probability),
             "away_position_xyz": tuple(map(float, away_position_xyz)),
             "seed": seed,
+            **_replay_params(None if replay_values is None else [float(bool(draw)) for draw in replay_values]),
         },
     )
-    return MDP2Variation(event_name=event, event=event_cfg, quantities={event: recorded_state(event, "value")})
+    replay = replay_values is not None
+    return MDP2Variation(
+        event_name=event,
+        event=event_cfg,
+        quantities=_recorded_quantities(event, {event: "value"}, replay),
+        value_columns=(event,),
+        to_sample=lambda draw: draw > 0.5,
+        replay_row=replay_row_quantity(event) if replay else None,
+    )
 
 
 _ROS_TO_CAMERA = (1.0, -1.0, -1.0)
@@ -241,18 +367,28 @@ def _camera_extrinsics(
     value_y: torch.Tensor,
     value_z: torch.Tensor,
     started: torch.Tensor,
+    table: torch.Tensor,
+    row: torch.Tensor,
+    taken: torch.Tensor,
     nominal_pos: torch.Tensor,
     nominal_quat: torch.Tensor,
     *,
     low: tuple[float, float, float],
     high: tuple[float, float, float],
     seed: int,
+    values: tuple[float, ...],
 ) -> None:
-    unit = episode_uniform(start_episodes(mask, started), seed, 0.0, 1.0, shape=(3,))
+    if values:
+        offsets = table[replay_rows(mask, table.shape[0], row, taken)]
+    else:
+        unit = episode_uniform(start_episodes(mask, started), seed, 0.0, 1.0, shape=(3,))
     t_C_Cnew = []
     for axis, value in enumerate((value_x, value_y, value_z)):
-        # Axis by axis, so that no host data is copied while a graph captures the step.
-        drawn = unit[:, axis] * (high[axis] - low[axis]) + low[axis]
+        if values:
+            drawn = offsets[:, axis]
+        else:
+            # Axis by axis, so that no host data is copied while a graph captures the step.
+            drawn = unit[:, axis] * (high[axis] - low[axis]) + low[axis]
         value.copy_(torch.where(mask, drawn, value))
         t_C_Cnew.append(value * _ROS_TO_CAMERA[axis])
     # Every world's camera at its nominal mount on its parent P, moved by its offset, which only reset worlds changed.
@@ -265,8 +401,9 @@ def _camera_extrinsics(
     site_local[wp.to_torch(view._site_indices).long(), :3] = t_P_Cnew
 
 
-def _init_camera_extrinsics(ctx: TermContext, **_) -> None:
-    """Keep the nominal mount of the camera on its parent in every world."""
+def _init_camera_extrinsics(ctx: TermContext, values: tuple[float, ...] = (), **_) -> None:
+    """Fill the table of recorded offsets, and keep the nominal mount of the camera on its parent in every world."""
+    _fill_table(ctx, values)
     view = ctx.entity("camera")._view
     assert hasattr(view, "_site_local"), (
         "Camera extrinsics in MDP2 environments move the Newton site that a camera's pose follows, but the camera's"
@@ -285,17 +422,24 @@ camera_extrinsics_variation = Term(
         "value_x": State(persistent=True),
         "value_y": State(persistent=True),
         "value_z": State(persistent=True),
-        "started": State((1,), persistent=True),
+        **_REPLAY_STATE,
+        "table": State(("num_values", 3), persistent=True),
         "nominal_pos": State(("worlds", 3), persistent=True),
         "nominal_quat": State(("worlds", 4), persistent=True),
     },
 )
 """Move a camera from its nominal mount on its parent by an offset in its ROS optical frame [m], drawn per episode
-uniformly from ``[low, high)`` per axis, and keep the offset as the states ``value_x``, ``value_y``, and ``value_z``."""
+uniformly from ``[low, high)`` per axis, or the next of the recorded ``values``, three per offset, and keep the offset as
+the states ``value_x``, ``value_y``, and ``value_z``."""
 
 
 def make_camera_extrinsics_variation(
-    event: str, camera_name: str, low: Sequence[float], high: Sequence[float], seed: int
+    event: str,
+    camera_name: str,
+    low: Sequence[float],
+    high: Sequence[float],
+    seed: int,
+    replay_values: Sequence[Sequence[float]] | None = None,
 ) -> MDP2Variation:
     """Return the variation that offsets a camera from its nominal mount in MDP2.
 
@@ -306,19 +450,35 @@ def make_camera_extrinsics_variation(
         low: Smallest offset to draw along each axis of the camera's ROS optical frame [m].
         high: Largest offset to draw along each axis [m].
         seed: Seed of the draws, see :func:`variation_seed`.
+        replay_values: Recorded offsets [m] that the episodes take in the order they start, or None to draw them.
 
     Returns:
-        The variation's reset event, and the recorded quantities that hold the offset.
+        The variation, whose samples are three-element lists, as its uniform sampler's are.
     """
     assert len(low) == len(high) == 3, "Camera offsets have three axes"
     assert all(lo <= hi for lo, hi in zip(low, high)), f"Camera offset bounds must satisfy low <= high: {low}, {high}"
+    assert replay_values is None or all(len(offset) == 3 for offset in replay_values), "Recorded offsets have 3 axes"
+    flat_values = None if replay_values is None else [value for offset in replay_values for value in offset]
     event_cfg = mdp2.Event(
         camera_extrinsics_variation,
         inputs={"camera": mdp2.Entity(camera_name)},
-        params={"low": tuple(map(float, low)), "high": tuple(map(float, high)), "seed": seed},
+        params={
+            "low": tuple(map(float, low)),
+            "high": tuple(map(float, high)),
+            "seed": seed,
+            **_replay_params(flat_values, width=3),
+        },
     )
-    quantities = {f"{event}_{axis}": recorded_state(event, f"value_{axis}") for axis in "xyz"}
-    return MDP2Variation(event_name=event, event=event_cfg, quantities=quantities)
+    replay = replay_values is not None
+    axes = {f"{event}_{axis}": f"value_{axis}" for axis in "xyz"}
+    return MDP2Variation(
+        event_name=event,
+        event=event_cfg,
+        quantities=_recorded_quantities(event, axes, replay),
+        value_columns=tuple(axes),
+        to_sample=lambda x, y, z: [x, y, z],
+        replay_row=replay_row_quantity(event) if replay else None,
+    )
 
 
 def assert_newton_cameras_render(light: Any, variation: str) -> None:

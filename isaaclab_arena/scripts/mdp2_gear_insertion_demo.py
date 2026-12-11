@@ -32,6 +32,14 @@ every episode, which the episode records print; build-time variations draw once,
         gear_insertion_medium_gear.mass.enabled=true \
         droid_abs_joint_pos.camera_extrinsics_wrist_camera.enabled=true \
         light.intensity.enabled=true 'light.intensity.sampler_cfg.low=[500.0]' 'light.intensity.sampler_cfg.high=[1500.0]'
+
+Write Arena's episode results, with the layout and the variation values of every episode, then replay them with another
+number of worlds. The replay needs the same variations enabled; its k-th episode to start takes the k-th result:
+
+    python isaaclab_arena/scripts/mdp2_gear_insertion_demo.py --num_envs 3 --episodes 6 \
+        --episode_results /tmp/mdp2_episode_results.jsonl gear_insertion_medium_gear.mass.enabled=true
+    python isaaclab_arena/scripts/mdp2_gear_insertion_demo.py --num_envs 2 --episodes 6 \
+        --replay /tmp/mdp2_episode_results.jsonl gear_insertion_medium_gear.mass.enabled=true
 """
 
 from __future__ import annotations
@@ -51,6 +59,7 @@ if TYPE_CHECKING:
     from isaaclab_experimental.envs import MDP2RLEnv
 
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
+    from isaaclab_arena.mdp2.episode_results import MDP2EpisodeResults
 
 SEAT, DROP, LEAVE = 0, 1, 2
 """What the demo does with the gear of world ``k``, by ``k % 3``."""
@@ -58,9 +67,17 @@ SEAT, DROP, LEAVE = 0, 1, 2
 GIF_CAMERA = "external_camera"
 """Camera whose images of all worlds, side by side, make the frames of the GIF."""
 
-RECORD_COLUMNS = ("world", "episode", "length", "terminated", "truncated", "object_peak_speed")
+RECORD_COLUMNS = (
+    "world",
+    "episode",
+    "length",
+    "terminated",
+    "truncated",
+    "object_peak_speed",
+    "relation_placement_row",
+)
 """Episode record columns that every run has, apart from ``termination/*`` and ``progress/*``. The others hold the
-values that run-time variations drew."""
+values that run-time variations drew, and, in a replay, the rows of the recorded episodes that the episodes took."""
 
 
 def _parse_args() -> tuple[argparse.Namespace, list[str]]:
@@ -93,6 +110,15 @@ def _parse_args() -> tuple[argparse.Namespace, list[str]]:
         "--save_gif", type=Path, default=None, help=f"Write the {GIF_CAMERA} images of every step to this GIF."
     )
     parser.add_argument("--real_time", action="store_true", help="Step no faster than simulated time.")
+    parser.add_argument(
+        "--episode_results", type=Path, default=None, help="Write Arena's episode results to this JSONL file."
+    )
+    parser.add_argument(
+        "--replay",
+        type=Path,
+        default=None,
+        help="Replay the layouts and variation values of the episode results in this JSONL file, in order.",
+    )
     args, hydra_overrides = parser.parse_known_args()
     assert_hydra_overrides(hydra_overrides, parser)
     assert args.num_envs > 0 and args.episodes > 0, "--num_envs and --episodes must be positive"
@@ -102,12 +128,15 @@ def _parse_args() -> tuple[argparse.Namespace, list[str]]:
     return args, hydra_overrides
 
 
-def _build_env(args: argparse.Namespace, hydra_overrides: list[str]) -> tuple[MDP2RLEnv, IsaacLabArenaEnvironment]:
+def _build_env(
+    args: argparse.Namespace, hydra_overrides: list[str]
+) -> tuple[MDP2RLEnv, IsaacLabArenaEnvironment, MDP2EpisodeResults]:
     """Build the registered gear insertion environment with DROID joint position actions as an MDP2 environment, with
     the variations that ``hydra_overrides`` enable.
 
     Returns:
-        The environment, before its first reset, and the Arena environment it was built from.
+        The environment, before its first reset, the Arena environment it was built from, and what turns its episode
+        records into Arena's episode results.
     """
     from isaaclab.visualizers import VisualizerCfg
     from isaaclab_experimental.envs import MDP2RLEnv
@@ -139,9 +168,15 @@ def _build_env(args: argparse.Namespace, hydra_overrides: list[str]) -> tuple[MD
 
     # MDP2 captures the physics in CUDA graphs, which Isaac RTX cameras cannot take part in.
     builder_cfg = ArenaEnvBuilderCfg(
-        env_type="mdp2", num_envs=args.num_envs, seed=args.seed, placement_seed=args.seed, camera_renderer="newton_warp"
+        env_type="mdp2",
+        num_envs=args.num_envs,
+        seed=args.seed,
+        placement_seed=args.seed,
+        camera_renderer="newton_warp",
+        recorded_variation_samples_path=None if args.replay is None else str(args.replay),
     )
-    env_cfg, _ = ArenaEnvBuilder(arena_env, builder_cfg, hydra_overrides=hydra_overrides).build_env_cfg()
+    builder = ArenaEnvBuilder(arena_env, builder_cfg, hydra_overrides=hydra_overrides)
+    env_cfg, _ = builder.build_env_cfg()
     env_cfg.sim.device = args.device or "cuda:0"
     env_cfg.episode_budget = args.episodes
     if args.visualizer is not None and "newton" in args.visualizer:
@@ -149,7 +184,7 @@ def _build_env(args: argparse.Namespace, hydra_overrides: list[str]) -> tuple[MD
         env_cfg.sim.visualizer_cfgs = [
             VisualizerCfg(backend=NewtonGLBackendCfg(), eye=viewer.eye, lookat=viewer.lookat)
         ]
-    return MDP2RLEnv(env_cfg), arena_env
+    return MDP2RLEnv(env_cfg), arena_env, builder.episode_results
 
 
 def _move_gears(env: MDP2RLEnv, arena_env: IsaacLabArenaEnvironment, act_after_steps: int) -> None:
@@ -187,7 +222,11 @@ def _print_episode_records(records: dict[str, torch.Tensor]) -> None:
     values that run-time variations drew for it."""
     endings = [name.removeprefix("termination/") for name in records if name.startswith("termination/")]
     drawn = [
-        name for name in records if name not in RECORD_COLUMNS and not name.startswith(("termination/", "progress/"))
+        name
+        for name in records
+        if name not in RECORD_COLUMNS
+        and not name.startswith(("termination/", "progress/"))
+        and not name.endswith("_row")
     ]
     print(
         f"\n{'world':>5} {'episode':>7} {'steps':>5}  {'ended by':<14} {'insert_gear':>11} {'peak speed':>10}"
@@ -211,7 +250,7 @@ def run_demo(args: argparse.Namespace, hydra_overrides: list[str]) -> None:
     """Run the episode budget with the arm held still and the gears moved by world, then print the episode records."""
     from isaaclab_arena.utils.rate_limiter import RateLimiter
 
-    env, arena_env = _build_env(args, hydra_overrides)
+    env, arena_env, episode_results = _build_env(args, hydra_overrides)
     step_dt = env.step_dt
     frames = []
     try:
@@ -244,7 +283,11 @@ def run_demo(args: argparse.Namespace, hydra_overrides: list[str]) -> None:
         )
         if steps > 2:
             print(f"Replayed steps: {1000.0 * elapsed / (steps - 2):.2f} ms per control step")
-        _print_episode_records(env.episode_records())
+        records = env.episode_records()
+        _print_episode_records(records)
+        if args.episode_results is not None:
+            results = episode_results.write(args.episode_results, records, job_name="mdp2_gear_insertion_demo")
+            print(f"Wrote {len(results)} episode results to {args.episode_results}")
     finally:
         env.close()
     if args.save_gif is not None and frames:
