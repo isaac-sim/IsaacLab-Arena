@@ -11,6 +11,20 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
 
 
+def _test_droid_wrist_camera_tracks_pose_with_ovrtx(simulation_app):
+    from isaaclab_arena.embodiments.droid.droid import DroidCameraCfg
+
+    rig = DroidCameraCfg()
+    rig.set_renderer(CameraRenderer.OVRTX)
+    assert rig.get_cfg().wrist_camera.update_latest_camera_pose
+    return True
+
+
+def test_droid_wrist_camera_tracks_pose_with_ovrtx():
+    """Refresh the camera pose when the gripper moves."""
+    assert run_function_with_persistent_simulation_app(_test_droid_wrist_camera_tracks_pose_with_ovrtx)
+
+
 def _test_camera_rig_selects_newton_warp_for_every_camera(simulation_app):
     from isaaclab_newton.renderers import NewtonWarpRendererCfg
     from isaaclab_ov.renderers import OVRTXRendererCfg
