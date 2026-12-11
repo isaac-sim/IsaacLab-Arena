@@ -12,7 +12,11 @@ from collections import defaultdict
 from typing import Any
 
 import warp as wp
-from isaaclab_newton.renderers import NewtonWarpRenderer
+from isaaclab.sensors import CameraCfg
+from isaaclab.sensors.camera.camera_cfg import render_data_types
+from isaaclab_newton.renderers import NewtonWarpRenderer, NewtonWarpRendererCfg
+from newton import Mesh
+from newton.utils import ColorSpace
 
 RTX_INTENSITY_PER_NEWTON_RADIANCE = 1000.0
 """Ratio of Arena's light intensities, set for Isaac RTX, to the radiance that Newton Warp cameras take.
@@ -23,8 +27,6 @@ surface to white above about one. Arena's lights have intensities of about a tho
 
 def _load_encoded_udim_textures(model) -> None:
     """Load UDIM albedo atlases when Kit percent-encodes their token in a remote URL."""
-    from newton import Mesh
-
     # Newton already packs the sampled tiles and remaps mesh UVs for literal <UDIM>
     # paths. Kit's remote resolver can return %3CUDIM%3E, bypassing that import path.
     meshes_by_pattern = defaultdict(dict)
@@ -37,8 +39,8 @@ def _load_encoded_udim_textures(model) -> None:
         return
 
     # TODO(qianl, 2026-12-10): Remove once Newton's USD importer reads %3CUDIM%3E paths.
+    # Deferred so a Newton update that moves this private class only affects scenes that need it.
     from newton._src.usd._mesh_loading import _UdimTexture
-    from newton.utils import ColorSpace
 
     for pattern, meshes in meshes_by_pattern.items():
         # Each shared mesh must receive its UV transform only once. As in Newton's
@@ -82,10 +84,6 @@ def render_newton_warp_cameras_with_arena_lighting(scene_cfg: Any) -> None:
         scene_cfg: Scene config of an environment. Its cameras include any that an environment callback added as
             attributes.
     """
-    from isaaclab.sensors import CameraCfg
-    from isaaclab.sensors.camera.camera_cfg import render_data_types
-    from isaaclab_newton.renderers import NewtonWarpRendererCfg
-
     for name, camera_cfg in list(vars(scene_cfg).items()):
         if isinstance(camera_cfg, CameraCfg) and isinstance(camera_cfg.renderer_cfg, NewtonWarpRendererCfg):
             unsupported = set(render_data_types(camera_cfg)).difference(
