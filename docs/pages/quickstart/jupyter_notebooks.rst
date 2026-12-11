@@ -34,7 +34,7 @@ Start the Jupyter server:
       .. code-block:: bash
 
          cd /workspaces/isaaclab_arena
-         ISAAC_JUPYTER_KERNEL=1 isaaclab.sh -p -m jupyter notebook --ip=0.0.0.0 --no-browser
+         ISAAC_JUPYTER_KERNEL=1 isaaclab -p -m jupyter notebook --ip=0.0.0.0 --no-browser
 
       This shell runs as your user, and running ``./docker/run_docker.sh`` again opens another one in
       the same container. Shells opened by attaching an editor to the container run as root, and

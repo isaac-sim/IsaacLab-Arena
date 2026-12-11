@@ -24,6 +24,21 @@ A Lightwheel asset found in the SDK cache (``~/.cache/lightwheel_sdk``) is used 
 Lightwheel servers.
 
 
+Isaac Lab launcher
+------------------
+
+Isaac Lab 3.1 replaces ``isaaclab.sh`` with the ``isaaclab`` command, and the Arena image no longer provides
+``isaaclab.sh``. In the container, scripts and ``docker exec`` commands call ``isaaclab -p``:
+
+.. code-block:: bash
+
+   # v0.4
+   docker exec <container> isaaclab.sh -p isaaclab_arena/evaluation/policy_runner.py ...
+
+   # v0.5
+   docker exec <container> isaaclab -p isaaclab_arena/evaluation/policy_runner.py ...
+
+
 Reinforcement learning training
 -------------------------------
 
