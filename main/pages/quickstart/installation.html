@@ -587,6 +587,13 @@ The dependencies are installed automatically by either workflow below.
 Hardware requirements for Isaac Lab Arena are shared with Isaac Sim, and are detailed in
 <a class="reference external" href="https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html">Isaac Sim Requirements</a>.</p>
 <p>Isaac Lab Arena requires NVIDIA driver 580 or newer, because it uses PyTorch built for CUDA 13.0.</p>
+<p>Both installation methods use Git LFS for the HDF5 demonstrations used by replay and data-generation tests.
+On Ubuntu, enable Git LFS on the host before cloning Arena:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>git-lfs
+git<span class="w"> </span>lfs<span class="w"> </span>install
+</pre></div>
+</div>
+<p>If you already cloned Arena, run <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">lfs</span> <span class="pre">pull</span></code> from the checkout on the host.</p>
 <p>If something goes wrong, see <a class="reference internal" href="../references/troubleshooting.html"><span class="doc">Troubleshooting and Known Limitations</span></a>.</p>
 <section id="gpu-memory-ram-and-disk">
 <span id="gpu-memory-sizing"></span><h3>GPU memory, RAM, and disk<a class="headerlink" href="#gpu-memory-ram-and-disk" title="Link to this heading">#</a></h3>
