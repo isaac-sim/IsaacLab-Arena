@@ -47,7 +47,9 @@ def build_mdp2_env_cfg(builder: ArenaEnvBuilder, layout_pool_size: int = 256) ->
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, make_layout_event
     from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import render_newton_warp_cameras_with_arena_lighting
 
-    assert builder.resolved_physics_backend is PhysicsBackend.NEWTON, "MDP2 environments run on Newton"
+    # Arena configures MDP2 environments for Newton physics and cameras only, although Isaac Lab also runs MDP2 on
+    # OvPhysX.
+    assert builder.resolved_physics_backend is PhysicsBackend.NEWTON, "Arena builds MDP2 environments on Newton only"
     arena_env = builder.arena_env
     embodiment, task = arena_env.embodiment, arena_env.task
     assert embodiment is not None and task is not None, "An MDP2 environment needs an embodiment and a task"
