@@ -11,6 +11,7 @@ import numpy as np
 import torch
 
 import isaaclab.sim as sim_utils
+import warp as wp
 from isaaclab import cloner
 from isaaclab.scene import InteractiveScene
 from isaaclab.sim.views import FrameView
@@ -226,6 +227,20 @@ class SceneExtraPoseReader:
         self._num_envs = scene.num_envs
         scene_extra_prim_path = getattr(scene.cfg, scene_extra_key).prim_path.format(ENV_REGEX_NS=scene.env_regex_ns)
         prims = sim_utils.find_matching_prims(scene_extra_prim_path, stage=scene.stage)
+        self._physx_body_view = None
+        self._physx_row_by_environment = None
+        simulation_context = sim_utils.SimulationContext.instance()
+        backend_manager = None if simulation_context is None else simulation_context.backend_manager
+        if (
+            prims
+            and backend_manager is not None
+            and backend_manager.backend_name == "physx"
+            and all(prim.HasAPI(UsdPhysics.RigidBodyAPI) for prim in prims)
+        ):
+            # TODO(xyao, 2026-12-10): Remove once Isaac Lab's Fabric FrameView reads PhysX bodies nested under a
+            # transformed parent correctly. It currently applies the parent transform on top of the body's world pose.
+            self._read_poses_from_physx_body_view(scene, scene_extra_prim_path, backend_manager)
+            return
         # Reauthoring an already valid collider frame can invalidate live physics views.
         needs_standardization = False
         for prim in prims:
@@ -254,12 +269,37 @@ class SceneExtraPoseReader:
                 f"not environment '{environment_prim_path}'."
             )
 
+    def _read_poses_from_physx_body_view(self, scene: InteractiveScene, scene_extra_prim_path: str, backend_manager):
+        """Create a PhysX rigid-body view over the scene extra's bodies, with rows mapped to environments."""
+        physics_sim_view = backend_manager.get_physics_sim_view()
+        assert physics_sim_view is not None, "Reading a rigid-body scene extra requires a started PhysX simulation."
+        self._physx_body_view = physics_sim_view.create_rigid_body_view(
+            sim_utils.path_expr_to_glob(scene_extra_prim_path)
+        )
+        body_paths = list(self._physx_body_view.prim_paths)
+        assert len(body_paths) == scene.num_envs, (
+            f"Scene extra '{self._scene_extra_key}' resolved to {len(body_paths)} PhysX bodies; "
+            f"expected {scene.num_envs}."
+        )
+        rows = []
+        for environment_prim_path in scene.env_prim_paths:
+            matching_rows = [row for row, path in enumerate(body_paths) if path.startswith(f"{environment_prim_path}/")]
+            assert len(matching_rows) == 1, (
+                f"Scene extra '{self._scene_extra_key}' must have one PhysX body in '{environment_prim_path}'; "
+                f"got {len(matching_rows)}."
+            )
+            rows.append(matching_rows[0])
+        self._physx_row_by_environment = torch.tensor(rows, dtype=torch.long, device=scene.device)
+
     def get_pose_w(self) -> torch.Tensor:
         """Return T_W_F with shape (num_envs, 7), ordered as (x, y, z, qx, qy, qz, qw)."""
-        position_w_buffer, orientation_w_buffer = self._frame_view.get_world_poses()
-        t_W_F = position_w_buffer.torch
-        q_W_F = orientation_w_buffer.torch
-        T_W_F = torch.cat((t_W_F, q_W_F), dim=-1)
+        if self._physx_body_view is not None:
+            T_W_F = wp.to_torch(self._physx_body_view.get_transforms())[self._physx_row_by_environment]
+        else:
+            position_w_buffer, orientation_w_buffer = self._frame_view.get_world_poses()
+            t_W_F = position_w_buffer.torch
+            q_W_F = orientation_w_buffer.torch
+            T_W_F = torch.cat((t_W_F, q_W_F), dim=-1)
         assert T_W_F.shape == (self._num_envs, 7), (
             f"Scene extra '{self._scene_extra_key}' returned pose shape {tuple(T_W_F.shape)}; "
             f"expected ({self._num_envs}, 7)."
