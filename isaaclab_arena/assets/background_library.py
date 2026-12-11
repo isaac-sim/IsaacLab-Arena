@@ -7,11 +7,10 @@ from typing import Any
 
 import isaaclab.sim as sim_utils
 from isaaclab.envs.common import ViewerCfg
-from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
+from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR, ISAACLAB_NUCLEUS_DIR
 
 from isaaclab_arena.assets.background import Background
 from isaaclab_arena.assets.lightwheel_kitchen_factory import register_lightwheel_kitchens
-from isaaclab_arena.assets.nucleus import ARENA_NUCLEUS_DIR, ISAAC_STAGING_NUCLEUS_DIR
 from isaaclab_arena.assets.physics_config import ZeroVelocityCfg
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.assets.sources.base import UsdSource
@@ -60,7 +59,7 @@ class KitchenBackground(LibraryBackground):
 
     registry_name = "kitchen"
     tags = ["background"]
-    usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/background_library/kitchen_background/kitchen_background.usd"
+    usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/background_library/kitchen_background/kitchen_background.usd"
     initial_pose = Pose(position_xyz=(0.772, 3.39, -0.895), rotation_xyzw=(0, 0, -0.70711, 0.70711))
     object_min_z = -0.2
 
@@ -74,7 +73,7 @@ class KitchenWithOpenDrawerBackground(LibraryBackground):
     registry_name = "kitchen_with_open_drawer"
     tags = ["background"]
     usd_path = (
-        f"{ARENA_NUCLEUS_DIR}/Arena/assets/background_library/kitchen_scene_teleop_v3/kitchen_scene_teleop_v3.usd"
+        f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/background_library/kitchen_scene_teleop_v3/kitchen_scene_teleop_v3.usd"
     )
     initial_pose = Pose(position_xyz=(0.772, 3.39, -0.895), rotation_xyzw=(0, 0, -0.70711, 0.70711))
     object_min_z = -0.2
@@ -88,7 +87,7 @@ class PackingTableBackground(LibraryBackground):
 
     registry_name = "packing_table"
     tags = ["background"]
-    usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/background_library/packing_table/packing_table.usd"
+    usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/background_library/packing_table/packing_table.usd"
     initial_pose = Pose(position_xyz=(0.72193, -0.04727, -0.92512), rotation_xyzw=(0.0, 0.0, -0.70711, 0.70711))
     object_min_z = -0.2
 
@@ -101,7 +100,7 @@ class GalileoBackground(LibraryBackground):
 
     registry_name = "galileo"
     tags = ["background"]
-    usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/background_library/galileo_simplified/galileo_simplified.usd"
+    usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/background_library/galileo_simplified/galileo_simplified.usd"
     initial_pose = Pose(position_xyz=(4.420, 1.408, -0.795), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))
     object_min_z = -0.2
 
@@ -114,7 +113,7 @@ class GalileoLocomanipBackground(LibraryBackground):
 
     registry_name = "galileo_locomanip"
     tags = ["background"]
-    usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/background_library/galileo_locomanip/galileo_locomanip.usd"
+    usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/background_library/galileo_locomanip/galileo_locomanip.usd"
     initial_pose = Pose(position_xyz=(4.420, 1.408, -0.795), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))
     object_min_z = -0.2
 
@@ -143,7 +142,7 @@ class OfficeTableBackground(LibraryBackground):
 
     registry_name = "office_table_background"
     tags = ["background"]
-    usd_path = f"{ARENA_NUCLEUS_DIR}/Mimic/nut_pour_task/nut_pour_assets/table.usd"
+    usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Mimic/nut_pour_task/nut_pour_assets/table.usd"
     object_min_z = -0.05
     scale = (1.0, 1.0, 0.7)
     spawn_cfg_addon = {
@@ -217,7 +216,7 @@ class RobolabMapleTable(LibraryBackground):
 
     registry_name = "maple_table_robolab"
     tags = ["background", "robolab"]
-    usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/scenes/maple_table.usda"
+    usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/scenes/maple_table.usda"
     object_min_z = -0.05
     # maple_table.usda has its own infinite ground plane. With a copy in every environment, PhysX's pair count
     # grows with num_envs squared, so collision_props below disables the copies and all environments share one.
@@ -242,7 +241,7 @@ class RobolabOakTable(LibraryBackground):
 
     registry_name = "table_oak_robolab"
     tags = ["background", "robolab"]
-    usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/fixtures/table_oak.usd"
+    usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/fixtures/table_oak.usd"
     initial_pose = ROBOLAB_TABLE_FIXTURE_POSE
     object_min_z = -0.05
     spawn_cfg_addon = ROBOLAB_TABLE_FIXTURE_SPAWN_CFG_ADDON
@@ -254,7 +253,7 @@ class RobolabBlackTable(LibraryBackground):
 
     registry_name = "table_black_robolab"
     tags = ["background", "robolab"]
-    usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/fixtures/table_black.usd"
+    usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/fixtures/table_black.usd"
     initial_pose = ROBOLAB_TABLE_FIXTURE_POSE
     object_min_z = -0.05
     spawn_cfg_addon = ROBOLAB_TABLE_FIXTURE_SPAWN_CFG_ADDON
@@ -266,7 +265,7 @@ class RobolabBambooTable(LibraryBackground):
 
     registry_name = "table_bamboo_robolab"
     tags = ["background", "robolab"]
-    usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/fixtures/table_bamboo.usd"
+    usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/fixtures/table_bamboo.usd"
     initial_pose = ROBOLAB_TABLE_FIXTURE_POSE
     object_min_z = -0.05
     spawn_cfg_addon = ROBOLAB_TABLE_FIXTURE_SPAWN_CFG_ADDON
@@ -293,7 +292,7 @@ class ReplicatorKitchenGShape(ReplicatorKitchenBackground):
     """Replicator G-shaped kitchen."""
 
     registry_name = "replicator_kitchen_g_shape"
-    usd_path = f"{ISAAC_STAGING_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_g_shape.usda"
+    usd_path = f"{ISAAC_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_g_shape.usda"
 
 
 @register_asset
@@ -301,7 +300,7 @@ class ReplicatorKitchenLIsland(ReplicatorKitchenBackground):
     """Replicator L-shaped kitchen with an island."""
 
     registry_name = "replicator_kitchen_l_island"
-    usd_path = f"{ISAAC_STAGING_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_l_island.usda"
+    usd_path = f"{ISAAC_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_l_island.usda"
 
 
 @register_asset
@@ -309,7 +308,7 @@ class ReplicatorKitchenLShape(ReplicatorKitchenBackground):
     """Replicator L-shaped kitchen."""
 
     registry_name = "replicator_kitchen_l_shape"
-    usd_path = f"{ISAAC_STAGING_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_l_shape.usda"
+    usd_path = f"{ISAAC_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_l_shape.usda"
 
 
 @register_asset
@@ -317,7 +316,7 @@ class ReplicatorKitchenPeninsula(ReplicatorKitchenBackground):
     """Replicator kitchen with a peninsula."""
 
     registry_name = "replicator_kitchen_peninsula"
-    usd_path = f"{ISAAC_STAGING_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_peninsula.usda"
+    usd_path = f"{ISAAC_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_peninsula.usda"
 
 
 @register_asset
@@ -325,7 +324,7 @@ class ReplicatorKitchenUShape(ReplicatorKitchenBackground):
     """Replicator U-shaped kitchen."""
 
     registry_name = "replicator_kitchen_u_shape"
-    usd_path = f"{ISAAC_STAGING_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_u_shape.usda"
+    usd_path = f"{ISAAC_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_u_shape.usda"
 
 
 @register_asset
@@ -334,5 +333,5 @@ class SimReadyCentralWorkbench(LibraryBackground):
 
     registry_name = "simready_central_workbench"
     tags = ["background", "sim-ready", "workbench"]
-    usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/workbench/workbench.usda"
+    usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/workbench/workbench.usda"
     object_min_z = 0.0
