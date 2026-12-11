@@ -118,6 +118,19 @@ env_cfg_override:
     desired_subtask_success_state:
     - true
     - true
+  scene:
+    external_camera_2:
+      offset:
+        pos:
+        - -0.3
+        - -0.45
+        - 0.75
+        rot:
+        - 0.48544671626814606
+        - -0.2881772384514907
+        - -0.4213404963900171
+        - 0.7097658423767382
+        convention: opengl
   terminations:
     object_dropped_subtask_0:
       params:

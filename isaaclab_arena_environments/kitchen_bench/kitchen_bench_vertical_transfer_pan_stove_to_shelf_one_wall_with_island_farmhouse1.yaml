@@ -130,6 +130,34 @@ env_cfg_override:
     - true
   scene:
     env_spacing: 30.0
+    external_camera:
+      offset:
+        pos:
+        - -0.4050000000000002
+        - 0.6809999999999999
+        - 0.94
+        rot:
+        - -0.25341007910335395
+        - 0.45721453755634767
+        - 0.7456234550017354
+        - -0.41326004138706895
+        convention: opengl
+      spawn:
+        focal_length: 2.3
+    external_camera_2:
+      offset:
+        pos:
+        - -0.15499999999999983
+        - -0.8689999999999998
+        - 0.94
+        rot:
+        - 0.4526419185133734
+        - -0.21058533220030626
+        - -0.3654941107195802
+        - 0.7856100600781041
+        convention: opengl
+      spawn:
+        focal_length: 2.3
   terminations:
     object_dropped_subtask_0:
       params:

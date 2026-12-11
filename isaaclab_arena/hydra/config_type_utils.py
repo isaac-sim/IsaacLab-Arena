@@ -17,8 +17,11 @@ from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
 @cache
 def field_annotation(owner: type, field_name: str) -> Any:
-    """Resolve one inherited dataclass field annotation without resolving unrelated fields."""
+    """Resolve one inherited or combined config field annotation without resolving unrelated fields."""
     for cls in owner.__mro__:
+        field_sources = cls.__dict__.get("__arena_config_field_sources__", {})
+        if field_name in field_sources:
+            return field_annotation(field_sources[field_name], field_name)
         # Isaac Lab copies inherited annotations into each configclass. Use its
         # original field declarations to find the module that owns the imports.
         own_fields = cls.__dict__.get("__configclass_own_fields__")

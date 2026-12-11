@@ -12,6 +12,30 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 HEADLESS = True
 
 
+def _test_env_cfg_override_combined_camera_offset(simulation_app) -> bool:
+    from isaaclab_arena.embodiments.droid.droid import DroidCameraCfg
+    from isaaclab_arena.hydra.config_override import apply_config_override
+    from isaaclab_arena.utils.configclass import combine_configclass_instances
+
+    original = DroidCameraCfg()
+    scene = combine_configclass_instances("CameraSceneCfg", original.copy())
+    scene = combine_configclass_instances("CombinedSceneCfg", scene)
+    apply_config_override(
+        scene,
+        {"external_camera": {"offset": {"pos": [-0.35, 0.57, 0.66]}}},
+        override_name="camera",
+        path="camera",
+    )
+    assert scene.external_camera.offset.pos == (-0.35, 0.57, 0.66)
+    assert original.external_camera.offset.pos == (0.05, 0.57, 0.66)
+    assert scene.external_camera.offset.rot == original.external_camera.offset.rot
+    return True
+
+
+def test_env_cfg_override_combined_camera_offset():
+    assert run_function_with_persistent_simulation_app(_test_env_cfg_override_combined_camera_offset)
+
+
 def _test_arena_physics_cfg_presets(simulation_app) -> bool:
     from types import SimpleNamespace
     from unittest.mock import patch

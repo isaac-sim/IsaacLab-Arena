@@ -46,6 +46,19 @@ runs:
       env_cfg_override:
         sim:
           render_interval: 8
+        scene:
+          external_camera_2:
+            offset:
+              pos:
+              - -0.3
+              - -0.45
+              - 0.75
+              rot:
+              - 0.48544671626814606
+              - -0.2881772384514907
+              - -0.4213404963900171
+              - 0.7097658423767382
+              convention: opengl
   cup_shelf_cupboard_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_cup_shelf_in_cupboard_u_shaped_with_island_farmhouse2.yaml
@@ -54,6 +67,19 @@ runs:
       env_cfg_override:
         sim:
           render_interval: 8
+        scene:
+          external_camera_2:
+            offset:
+              pos:
+              - -0.3
+              - -0.45
+              - 0.75
+              rot:
+              - 0.48544671626814606
+              - -0.2881772384514907
+              - -0.4213404963900171
+              - 0.7097658423767382
+              convention: opengl
   serving_bowl_sink_counter_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_serving_bowl_sink_to_counter_replicator_l_shape.yaml
@@ -79,6 +105,35 @@ runs:
         sim:
           render_interval: 8
         num_rerenders_on_reset: 2
+        scene:
+          external_camera:
+            offset:
+              pos:
+              - -0.4050000000000002
+              - 0.6809999999999999
+              - 0.94
+              rot:
+              - -0.25341007910335395
+              - 0.45721453755634767
+              - 0.7456234550017354
+              - -0.41326004138706895
+              convention: opengl
+            spawn:
+              focal_length: 2.3
+          external_camera_2:
+            offset:
+              pos:
+              - -0.15499999999999983
+              - -0.8689999999999998
+              - 0.94
+              rot:
+              - 0.4526419185133734
+              - -0.21058533220030626
+              - -0.3654941107195802
+              - 0.7856100600781041
+              convention: opengl
+            spawn:
+              focal_length: 2.3
       language_instruction: Put the frying pan on the lower shelf.
   pan_stove_shelf_cosmos:
     environment:
@@ -89,6 +144,35 @@ runs:
         sim:
           render_interval: 8
         num_rerenders_on_reset: 2
+        scene:
+          external_camera:
+            offset:
+              pos:
+              - -0.4050000000000002
+              - 0.6809999999999999
+              - 0.94
+              rot:
+              - -0.25341007910335395
+              - 0.45721453755634767
+              - 0.7456234550017354
+              - -0.41326004138706895
+              convention: opengl
+            spawn:
+              focal_length: 2.3
+          external_camera_2:
+            offset:
+              pos:
+              - -0.15499999999999983
+              - -0.8689999999999998
+              - 0.94
+              rot:
+              - 0.4526419185133734
+              - -0.21058533220030626
+              - -0.3654941107195802
+              - 0.7856100600781041
+              convention: opengl
+            spawn:
+              focal_length: 2.3
       language_instruction: Put the frying pan on the lower shelf.
   soup_can_counter_upper_cabinet_pi05:
     environment:
@@ -99,6 +183,21 @@ runs:
         num_rerenders_on_reset: 2
         sim:
           render_interval: 8
+        scene:
+          external_camera_2:
+            offset:
+              pos:
+              - -0.45
+              - 0.0
+              - 0.75
+              rot:
+              - -0.32654925188885053
+              - 0.32654925188885053
+              - 0.6271886367679441
+              - -0.6271886367679441
+              convention: opengl
+            spawn:
+              focal_length: 2.5
   soup_can_counter_upper_cabinet_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_soup_can_counter_to_upper_cabinet_l_shaped_scandinavian.yaml
@@ -108,6 +207,21 @@ runs:
         num_rerenders_on_reset: 2
         sim:
           render_interval: 8
+        scene:
+          external_camera_2:
+            offset:
+              pos:
+              - -0.45
+              - 0.0
+              - 0.75
+              rot:
+              - -0.32654925188885053
+              - 0.32654925188885053
+              - 0.6271886367679441
+              - -0.6271886367679441
+              convention: opengl
+            spawn:
+              focal_length: 2.5
   ladle_drawer_counter_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_ladle_drawer_to_counter_galley_industrial.yaml
@@ -143,6 +257,35 @@ runs:
         num_rerenders_on_reset: 2
         sim:
           render_interval: 8
+        scene:
+          external_camera:
+            offset:
+              pos:
+              - 0.05
+              - -0.57
+              - 0.66
+              rot:
+              - 0.399
+              - -0.195
+              - -0.393
+              - 0.805
+              convention: opengl
+            spawn:
+              focal_length: 2.1
+          external_camera_2:
+            offset:
+              pos:
+              - -0.4
+              - -0.8
+              - 0.7
+              rot:
+              - 0.3650541882314062
+              - -0.25298272334984584
+              - -0.5103312854335892
+              - 0.7364082837997581
+              convention: opengl
+            spawn:
+              focal_length: 2.5
   masher_drawer_counter_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_masher_lower_drawer_to_counter_g_shaped_rustic.yaml
@@ -152,6 +295,35 @@ runs:
         num_rerenders_on_reset: 2
         sim:
           render_interval: 8
+        scene:
+          external_camera:
+            offset:
+              pos:
+              - 0.05
+              - -0.57
+              - 0.66
+              rot:
+              - 0.399
+              - -0.195
+              - -0.393
+              - 0.805
+              convention: opengl
+            spawn:
+              focal_length: 2.1
+          external_camera_2:
+            offset:
+              pos:
+              - -0.4
+              - -0.8
+              - 0.7
+              rot:
+              - 0.3650541882314062
+              - -0.25298272334984584
+              - -0.5103312854335892
+              - 0.7364082837997581
+              convention: opengl
+            spawn:
+              focal_length: 2.5
   mug_sink_counter_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_mug_sink_to_counter_one_wall_farmhouse1.yaml
