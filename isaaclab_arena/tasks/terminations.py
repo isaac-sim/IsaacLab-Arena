@@ -46,6 +46,32 @@ def task_success_from_progress(env: IsaacLabArenaManagerBasedRLEnv) -> torch.Ten
     return tracker.is_complete()
 
 
+ROBOT_STATE_NON_FINITE_TERM = "robot_state_non_finite"
+"""Name of the termination term that ends an episode whose robot state is NaN or infinite."""
+
+
+def robot_state_non_finite(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Return True for each environment whose robot joint positions, joint velocities or root pose are NaN or infinite.
+
+    An unstable simulation can produce such a state. Ending the episode there resets the environment before the
+    state reaches the policy.
+
+    Args:
+        env: The RL environment instance.
+        asset_cfg: The robot articulation.
+
+    Returns:
+        A boolean tensor of shape (num_envs,).
+    """
+    data = env.scene[asset_cfg.name].data
+    finite = (
+        torch.isfinite(data.joint_pos.torch).all(dim=-1)
+        & torch.isfinite(data.joint_vel.torch).all(dim=-1)
+        & torch.isfinite(data.root_pose_w.torch).all(dim=-1)
+    )
+    return ~finite
+
+
 def check_success(
     env: ManagerBasedRLEnv,
     predicates: list[TerminationTermCfg],

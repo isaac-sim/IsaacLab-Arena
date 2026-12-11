@@ -21,6 +21,8 @@ from typing import Any
 from isaaclab.managers import ManagerBase, ManagerTermBase, ManagerTermBaseCfg
 from isaaclab.utils.configclass import configclass
 
+from isaaclab_arena.tasks.terminations import ROBOT_STATE_NON_FINITE_TERM
+
 
 @configclass
 class EpisodeRecorderTermCfg(ManagerTermBaseCfg):
@@ -173,6 +175,12 @@ class EpisodeRecorderManager(ManagerBase):
         success = None
         if "success" in env.termination_manager.active_terms:
             success = bool(env.termination_manager.get_term("success")[env_id].item())
+        robot_state_non_finite = None
+        if ROBOT_STATE_NON_FINITE_TERM in env.termination_manager.active_terms:
+            robot_state_non_finite = bool(env.termination_manager.get_term(ROBOT_STATE_NON_FINITE_TERM)[env_id].item())
+            # Predicates evaluated on a NaN state are meaningless, so such an episode is never a success.
+            if robot_state_non_finite and success:
+                success = False
         fields = {
             "job_name": self._job_name,
             "env_id": env_id,
@@ -183,6 +191,8 @@ class EpisodeRecorderManager(ManagerBase):
             "language_instruction": env.get_language_instruction(),
             "timestamp": datetime.datetime.now().isoformat(),
         }
+        if robot_state_non_finite is not None:
+            fields["robot_state_non_finite"] = robot_state_non_finite
         scheduler = env.variation_replay_scheduler
         if scheduler is not None:
             fields["replay_source_record_index"] = scheduler.source_record_index_for_env(env_id)
