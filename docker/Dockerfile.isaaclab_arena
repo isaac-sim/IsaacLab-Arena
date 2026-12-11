@@ -51,8 +51,6 @@ RUN --mount=type=bind,source=docker/setup/install_isaaclab.sh,target=/tmp/instal
     --mount=type=bind,source=docker/setup/repair_venv_permissions.sh,target=/tmp/repair_venv_permissions.sh \
     --mount=type=cache,target=/root/.cache/uv \
     bash /tmp/install_isaaclab.sh workspace
-# Existing CI and OSMO jobs invoke isaaclab.sh -p. The installed CLI accepts the same arguments.
-RUN ln -s "${VIRTUAL_ENV}/bin/isaaclab" /usr/local/bin/isaaclab.sh
 
 ################################
 # STAGE: arena-deps
