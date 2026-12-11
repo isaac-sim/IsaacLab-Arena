@@ -215,6 +215,67 @@ def compute_spawned_geometry_bounds_in_local_frame(
     )
 
 
+def _get_physx_backend_manager():
+    """Return the active simulation's backend manager when it runs PhysX, otherwise None."""
+    simulation_context = sim_utils.SimulationContext.instance()
+    if simulation_context is None:
+        return None
+    backend_manager = simulation_context.backend_manager
+    return backend_manager if backend_manager.backend_name == "physx" else None
+
+
+def _all_prims_are_rigid_bodies(prims: list[Usd.Prim]) -> bool:
+    """Return whether prims is non-empty and every prim has a rigid-body API."""
+    return bool(prims) and all(prim.HasAPI(UsdPhysics.RigidBodyAPI) for prim in prims)
+
+
+def _create_physx_rigid_body_view(physx_backend_manager, prim_path_expr: str):
+    """Create a PhysX rigid-body view over the bodies matching prim_path_expr."""
+    physics_sim_view = physx_backend_manager.get_physics_sim_view()
+    assert physics_sim_view is not None, "Reading rigid-body poses from PhysX requires a started simulation."
+    return physics_sim_view.create_rigid_body_view(sim_utils.path_expr_to_glob(prim_path_expr))
+
+
+def _get_row_index_by_environment(
+    row_prim_paths: list[str],
+    environment_prim_paths: list[str],
+    scene_extra_key: str,
+    device: str,
+) -> torch.Tensor:
+    """Return, for each environment, the index of the single view row whose prim lies in that environment.
+
+    Args:
+        row_prim_paths: Prim path of each view row, in view order.
+        environment_prim_paths: Environment root prim paths, in environment order.
+        scene_extra_key: Scene key named in assertion messages.
+        device: Device of the returned tensor.
+
+    Returns:
+        Row indices with shape (num_envs,).
+    """
+    assert len(row_prim_paths) == len(environment_prim_paths), (
+        f"Scene extra '{scene_extra_key}' resolved to {len(row_prim_paths)} PhysX bodies; "
+        f"expected {len(environment_prim_paths)}."
+    )
+    row_index_by_environment = []
+    for environment_prim_path in environment_prim_paths:
+        matching_rows = []
+        for row, prim_path in enumerate(row_prim_paths):
+            if prim_path.startswith(f"{environment_prim_path}/"):
+                matching_rows.append(row)
+        assert len(matching_rows) == 1, (
+            f"Scene extra '{scene_extra_key}' must have one PhysX body in '{environment_prim_path}'; "
+            f"got {len(matching_rows)}."
+        )
+        row_index_by_environment.append(matching_rows[0])
+    return torch.tensor(row_index_by_environment, dtype=torch.long, device=device)
+
+
+def _read_physx_body_poses_w(physx_body_view, row_index_by_environment: torch.Tensor) -> torch.Tensor:
+    """Return T_W_F from a PhysX rigid-body view in environment order, ordered as (x, y, z, qx, qy, qz, qw)."""
+    return wp.to_torch(physx_body_view.get_transforms())[row_index_by_environment]
+
+
 class SceneExtraPoseReader:
     """Read current T_W_F poses for an InteractiveScene.extras entry defining frame F."""
 
@@ -229,17 +290,17 @@ class SceneExtraPoseReader:
         prims = sim_utils.find_matching_prims(scene_extra_prim_path, stage=scene.stage)
         self._physx_body_view = None
         self._physx_row_by_environment = None
-        simulation_context = sim_utils.SimulationContext.instance()
-        backend_manager = None if simulation_context is None else simulation_context.backend_manager
-        if (
-            prims
-            and backend_manager is not None
-            and backend_manager.backend_name == "physx"
-            and all(prim.HasAPI(UsdPhysics.RigidBodyAPI) for prim in prims)
-        ):
+        physx_backend_manager = _get_physx_backend_manager()
+        if physx_backend_manager is not None and _all_prims_are_rigid_bodies(prims):
             # TODO(xyao, 2026-12-10): Remove once Isaac Lab's Fabric FrameView reads PhysX bodies nested under a
             # transformed parent correctly. It currently applies the parent transform on top of the body's world pose.
-            self._read_poses_from_physx_body_view(scene, scene_extra_prim_path, backend_manager)
+            self._physx_body_view = _create_physx_rigid_body_view(physx_backend_manager, scene_extra_prim_path)
+            self._physx_row_by_environment = _get_row_index_by_environment(
+                row_prim_paths=list(self._physx_body_view.prim_paths),
+                environment_prim_paths=scene.env_prim_paths,
+                scene_extra_key=scene_extra_key,
+                device=scene.device,
+            )
             return
         # Reauthoring an already valid collider frame can invalidate live physics views.
         needs_standardization = False
@@ -269,32 +330,10 @@ class SceneExtraPoseReader:
                 f"not environment '{environment_prim_path}'."
             )
 
-    def _read_poses_from_physx_body_view(self, scene: InteractiveScene, scene_extra_prim_path: str, backend_manager):
-        """Create a PhysX rigid-body view over the scene extra's bodies, with rows mapped to environments."""
-        physics_sim_view = backend_manager.get_physics_sim_view()
-        assert physics_sim_view is not None, "Reading a rigid-body scene extra requires a started PhysX simulation."
-        self._physx_body_view = physics_sim_view.create_rigid_body_view(
-            sim_utils.path_expr_to_glob(scene_extra_prim_path)
-        )
-        body_paths = list(self._physx_body_view.prim_paths)
-        assert len(body_paths) == scene.num_envs, (
-            f"Scene extra '{self._scene_extra_key}' resolved to {len(body_paths)} PhysX bodies; "
-            f"expected {scene.num_envs}."
-        )
-        rows = []
-        for environment_prim_path in scene.env_prim_paths:
-            matching_rows = [row for row, path in enumerate(body_paths) if path.startswith(f"{environment_prim_path}/")]
-            assert len(matching_rows) == 1, (
-                f"Scene extra '{self._scene_extra_key}' must have one PhysX body in '{environment_prim_path}'; "
-                f"got {len(matching_rows)}."
-            )
-            rows.append(matching_rows[0])
-        self._physx_row_by_environment = torch.tensor(rows, dtype=torch.long, device=scene.device)
-
     def get_pose_w(self) -> torch.Tensor:
         """Return T_W_F with shape (num_envs, 7), ordered as (x, y, z, qx, qy, qz, qw)."""
         if self._physx_body_view is not None:
-            T_W_F = wp.to_torch(self._physx_body_view.get_transforms())[self._physx_row_by_environment]
+            T_W_F = _read_physx_body_poses_w(self._physx_body_view, self._physx_row_by_environment)
         else:
             position_w_buffer, orientation_w_buffer = self._frame_view.get_world_poses()
             t_W_F = position_w_buffer.torch
