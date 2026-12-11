@@ -156,16 +156,7 @@ Record and Replay Demonstrations
 For recording and replay, select a cube with a tetrahedral simulation mesh already stored in its USD.
 The procedural cubes used above are tetrahedralized by fTetWild at spawn time, so their node count and
 connectivity can change between launches. An HDF5 demonstration stores the initial nodal state and replay
-requires the same topology. Use the same USD-backed cube and robot embodiment for both commands. Record
-a new dataset if your existing demos used a procedural cube.
-
-Both backends load the same baked mesh from internal Omniverse storage. Follow the
-:doc:`Storage API access instructions <../../advanced/private_omniverse>`, then set the
-discovery endpoint in the shell you use for both commands.
-
-.. code-block:: bash
-
-   export OMNI_STORAGE_DISCOVERY=https://rc.storage.omni.nvidia.com
+requires the same topology.
 
 Choose a backend and set the cube and dataset for both commands:
 

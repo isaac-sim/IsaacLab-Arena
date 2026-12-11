@@ -22,12 +22,12 @@ from isaaclab_physx.sim.schemas import PhysxCollisionCfg, PhysxDeformableBodyPro
 from isaaclab_physx.sim.spawners.materials import PhysxDeformableBodyMaterialCfg, PhysxSurfaceDeformableBodyMaterialCfg
 
 from isaaclab_arena.assets.deformable_object import DeformableObject
-from isaaclab_arena.assets.nucleus import ARENA_STAGING_STORAGE_DIR
+from isaaclab_arena.assets.nucleus import ARENA_NUCLEUS_DIR
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.utils.pose import Pose, PosePerEnv
 
 _DEFORMABLE_CUBE_TETMESH_USD_PATH = (
-    f"{ARENA_STAGING_STORAGE_DIR}/Arena/assets/object_library/deformable/deformable_cube_tetmesh.usda"
+    f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/deformable/deformable_cube_tetmesh.usda"
 )
 
 
