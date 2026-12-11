@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import warp as wp
+from isaaclab.app.settings_manager import get_settings_manager
 from isaaclab.renderers import RenderBufferKind
 from isaaclab.renderers.camera_render_spec import CameraRenderSpec
 from isaaclab.sensors import CameraCfg
@@ -52,13 +53,9 @@ class UnTiledIsaacRtxRenderer(IsaacRtxRenderer):
             annotator = rep.AnnotatorRegistry.get_annotator("rgb", device=spec.device, do_array_copy=False)
             annotator.attach([product.path])
             # Reuse the RTX buffer-writing and cleanup code for each product.
-            children.append(
-                IsaacRtxRenderData(
-                    annotators={"rgba": annotator},
-                    render_product=product,
-                    spec=child_spec,
-                )
-            )
+            child = IsaacRtxRenderData(annotators={"rgba": annotator}, render_product=product, spec=child_spec)
+            _register_color_render_product(child)
+            children.append(child)
         return children
 
     def set_outputs(self, render_data: list[IsaacRtxRenderData], output_data: dict[str, ProxyArray]) -> None:
@@ -97,6 +94,18 @@ class UnTiledIsaacRtxRenderer(IsaacRtxRenderer):
             for child in render_data:
                 if child.render_product is not None:
                     super().cleanup(child)
+
+
+def _register_color_render_product(render_data: IsaacRtxRenderData) -> None:
+    """Count render_data as a color product and keep RTX color rendering on, as IsaacRtxRenderer does for its own.
+
+    In headless runs, IsaacRtxRenderer.cleanup turns color rendering off once no color product remains, which would
+    leave an uncounted product rendering black frames. Its cleanup also removes this count.
+    """
+    # IsaacRtxRenderer has no public hook for this count, so this mirrors its create_render_data.
+    render_data.color_render_registered = True
+    IsaacRtxRenderer._active_color_products += 1
+    get_settings_manager().set("/rtx/sdg/force/disableColorRender", False)
 
 
 def assert_camera_cfg_compatible_with_independent_rendering(camera_cfg: CameraCfg) -> None:

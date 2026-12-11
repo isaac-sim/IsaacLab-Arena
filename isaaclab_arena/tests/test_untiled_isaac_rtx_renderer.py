@@ -12,6 +12,9 @@ from isaaclab_arena.tests.utils.subprocess import run_subprocess
 def _test_untiled_isaac_rtx_renderer_produces_images_and_cleans_up(simulation_app):
     import torch
 
+    from isaaclab.app.settings_manager import get_settings_manager
+    from isaaclab_physx.renderers.isaac_rtx_renderer import IsaacRtxRenderer
+
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.utils.isaaclab_utils.untiled_isaac_rtx_renderer import UnTiledIsaacRtxRenderer
@@ -25,6 +28,7 @@ def _test_untiled_isaac_rtx_renderer_produces_images_and_cleans_up(simulation_ap
     rig.set_use_tiled_camera(False)
     for name in rig.camera_names():
         getattr(rig, name).data_types = ["rgb", "rgba"]
+    num_color_products_before = IsaacRtxRenderer._active_color_products
     env = ArenaEnvBuilder(arena_env, ArenaEnvBuilderCfg(num_envs=2)).make_registered()
     try:
         env.reset()
@@ -45,6 +49,10 @@ def _test_untiled_isaac_rtx_renderer_produces_images_and_cleans_up(simulation_ap
         render_data = [camera._render_data for camera in cameras]
         products = [child.render_product.path for data in render_data for child in data]
         assert len(set(products)) == 2 * len(cameras)
+        # Each product counts as color output, so another camera's cleanup cannot turn color rendering off.
+        assert all(child.color_render_registered for data in render_data for child in data)
+        assert IsaacRtxRenderer._active_color_products == num_color_products_before + len(products)
+        assert not get_settings_manager().get("/rtx/sdg/force/disableColorRender")
         for camera in cameras:
             output = camera.data.output
             assert output["rgba"].torch.shape == (*output["rgb"].torch.shape[:-1], 4)
@@ -54,6 +62,7 @@ def _test_untiled_isaac_rtx_renderer_produces_images_and_cleans_up(simulation_ap
     finally:
         env.close()
     assert all(child.render_product is None for data in render_data for child in data)
+    assert IsaacRtxRenderer._active_color_products == num_color_products_before
     for data in render_data:
         renderer.cleanup(data)
     renderer.cleanup(None)
