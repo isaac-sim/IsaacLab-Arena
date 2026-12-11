@@ -15,9 +15,12 @@ from isaaclab_arena.utils.configclass import combine_configclass_instances
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
 if TYPE_CHECKING:
+    from isaaclab_experimental import mdp2
     from isaaclab_experimental.envs import MDP2RLEnvCfg
 
+    from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
 
 
 def build_mdp2_env_cfg(builder: ArenaEnvBuilder, layout_pool_size: int = 256) -> MDP2RLEnvCfg:
@@ -44,7 +47,6 @@ def build_mdp2_env_cfg(builder: ArenaEnvBuilder, layout_pool_size: int = 256) ->
     from isaaclab_experimental.envs import MDP2RLEnvCfg, ResetStep
 
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import ArenaPhysicsCfg
-    from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, make_layout_event
     from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import render_newton_warp_cameras_with_arena_lighting
 
     # Isaac Lab release/3.1.0, which Arena pins, runs MDP2 on Newton only. Lab main also runs it on OvPhysX.
@@ -59,26 +61,14 @@ def build_mdp2_env_cfg(builder: ArenaEnvBuilder, layout_pool_size: int = 256) ->
     builder._apply_camera_resolution_mode()
     builder._apply_camera_renderer()
     task.configure_for_embodiment(embodiment)
-    scene_cfg = combine_configclass_instances(
-        "SceneCfg",
-        builder.interactive_scene_cfg,
-        arena_env.scene.get_scene_cfg(),
-        embodiment.get_scene_cfg(),
-        task.get_scene_cfg(),
-    )
-    _assert_cameras_can_be_captured(scene_cfg, builder.cfg.camera_renderer)
+    scene_cfg = build_mdp2_scene_cfg(builder)
 
-    actions = embodiment.get_mdp2_actions()
-    assert actions is not None, f"The embodiment '{embodiment.name}' has no MDP2 version"
     # The task gathers the embodiment's actions, observations, and events into one part, before its own.
-    embodiment_part = mdp2.TaskCfg(
-        actions=actions, observations=embodiment.get_mdp2_observations(), events=embodiment.get_mdp2_events()
-    )
+    embodiment_part = build_embodiment_task_cfg(embodiment)
     parts = [part for part in (embodiment_part, task.get_mdp2_task_cfg()) if part is not None]
     if placement_sampler is not None:
         # Last, so that it places the assets after the reset events that set their defaults.
-        layout_event = make_layout_event(placement_sampler, layout_pool_size)
-        parts.append(mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: layout_event}))
+        parts.append(build_placement_task_cfg(placement_sampler, layout_pool_size))
 
     env_cfg = MDP2RLEnvCfg(
         sim=sim_utils.SimulationCfg(dt=1 / 120, render_interval=8, physics=ArenaPhysicsCfg().newton),
@@ -95,6 +85,57 @@ def build_mdp2_env_cfg(builder: ArenaEnvBuilder, layout_pool_size: int = 256) ->
     # the cameras that the environment callback adds, renders with them converted to radiance.
     render_newton_warp_cameras_with_arena_lighting(env_cfg.scene)
     return env_cfg
+
+
+def build_mdp2_scene_cfg(builder: ArenaEnvBuilder) -> Any:
+    """Build the scene config of the builder's Arena environment, and assert that MDP2 can capture its cameras.
+
+    It merges the scene configs of the builder, the scene, the embodiment, and the task, as a manager-based build does.
+    Their scene configs depend on the embodiment's physics backend and cameras, and on the task's configuration for the
+    embodiment, so set those first.
+
+    Args:
+        builder: The builder whose Arena environment and options to build.
+    """
+    arena_env = builder.arena_env
+    scene_cfg = combine_configclass_instances(
+        "SceneCfg",
+        builder.interactive_scene_cfg,
+        arena_env.scene.get_scene_cfg(),
+        arena_env.embodiment.get_scene_cfg(),
+        arena_env.task.get_scene_cfg(),
+    )
+    _assert_cameras_can_be_captured(scene_cfg, builder.cfg.camera_renderer)
+    return scene_cfg
+
+
+def build_embodiment_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
+    """Build the partial MDP2 task config of the embodiment's actions, observations, and events.
+
+    Args:
+        embodiment: The embodiment, which must have MDP2 actions.
+    """
+    from isaaclab_experimental import mdp2
+
+    actions = embodiment.get_mdp2_actions()
+    assert actions is not None, f"The embodiment '{embodiment.name}' has no MDP2 version"
+    return mdp2.TaskCfg(
+        actions=actions, observations=embodiment.get_mdp2_observations(), events=embodiment.get_mdp2_events()
+    )
+
+
+def build_placement_task_cfg(placement_sampler: PlacementSampler, layout_pool_size: int) -> mdp2.TaskCfg:
+    """Build the partial MDP2 task config of relation placement: a reset event that writes solved layouts.
+
+    Args:
+        placement_sampler: The live placement sampler, whose pool holds solved layouts.
+        layout_pool_size: Number of layouts drawn from the sampler's pool, which reset worlds draw from.
+    """
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, make_layout_event
+
+    return mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: make_layout_event(placement_sampler, layout_pool_size)})
 
 
 def _assert_cameras_can_be_captured(scene_cfg: Any, camera_renderer: CameraRenderer) -> None:
