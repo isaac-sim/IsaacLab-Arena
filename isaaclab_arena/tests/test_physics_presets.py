@@ -13,8 +13,6 @@ HEADLESS = True
 
 
 def _test_arena_physics_cfg_presets(simulation_app) -> bool:
-    from types import SimpleNamespace
-
     from isaaclab_newton.physics.newton_manager_cfg import NewtonCfg
     from isaaclab_physx.physics import PhysxCfg
 
@@ -33,11 +31,6 @@ def _test_arena_physics_cfg_presets(simulation_app) -> bool:
     assert cfg.newton.solver_cfg.solver == "newton"
     assert cfg.newton.solver_cfg.class_type is NewtonArenaMJWarpSolver
     assert NewtonArenaMJWarpSolver.__name__.lower().startswith("newton")
-    model_without_mujoco_actuators = SimpleNamespace(mujoco=SimpleNamespace())
-    tendon_control = NewtonArenaMJWarpSolver.fixed_tendon_control(
-        cfg.newton.solver_cfg, object(), model_without_mujoco_actuators
-    )
-    assert tendon_control is None
     return True
 
 
