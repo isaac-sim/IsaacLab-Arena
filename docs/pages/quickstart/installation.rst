@@ -81,14 +81,12 @@ in editable mode, and pulls the matching Isaac Sim, PyTorch, and Newton
 wheels at the versions pinned by the committed lockfile. The ``dev`` extra
 installs optional development tools, such as Jupyter, debugpy, and the Rerun SDK.
 
-Accept the Isaac Sim EULA for non-interactive launches and set the Lightwheel
-asset endpoint to match Arena's Docker image and native uv CI. Run these exports
-in each shell before launching Arena or running its tests.
+Accept the Isaac Sim EULA for non-interactive launches. Run this export in each
+shell before launching Arena or running its tests.
 
 .. code-block:: bash
 
     export OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y
-    export LW_API_ENDPOINT=https://api-dev.lightwheel.net
 
 Launch a short zero-action rollout as a visual validation that things are
 running. This command runs one Run, ``smoke_test``, that steps the ``cube_goal_pose``
