@@ -582,8 +582,8 @@
   <section id="deformable-pick-and-place">
 <h1>Deformable Pick and Place<a class="headerlink" href="#deformable-pick-and-place" title="Link to this heading">#</a></h1>
 <p>Pick up a deformable cube with the DROID robot and place it on a plate. The same task can run
-with either the Newton or PhysX deformable-body backend. This walkthrough covers previewing
-the environment, teleoperating it, and evaluating an OpenPI policy.</p>
+with either the Newton or PhysX deformable-body backend. This walkthrough covers previewing and
+teleoperating the environment, recording and replaying demonstrations, and evaluating an OpenPI policy.</p>
 <section id="task-overview">
 <h2>Task Overview<a class="headerlink" href="#task-overview" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -798,16 +798,65 @@ SpaceMouse</label><div class="sd-tab-content docutils">
 </div>
 </div>
 </div>
+</section>
+<section id="record-and-replay-demonstrations">
+<h2>Record and Replay Demonstrations<a class="headerlink" href="#record-and-replay-demonstrations" title="Link to this heading">#</a></h2>
+<p>For recording and replay, select a cube with a tetrahedral simulation mesh already stored in its USD.
+The procedural cubes used above are tetrahedralized by fTetWild at spawn time, so their node count and
+connectivity can change between launches. An HDF5 demonstration stores the initial nodal state and replay
+requires the same topology.</p>
+<div class="sd-tab-set docutils">
+<input checked="checked" id="sd-tab-item-4" name="sd-tab-set-2" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-4">
+Newton</label><div class="sd-tab-content docutils">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/tools/record_demos.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--task<span class="w"> </span>droid_deformable_pick_and_place<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pick_object<span class="w"> </span>deformable_cube_tetmesh_newton<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--embodiment<span class="w"> </span>droid_differential_ik<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--teleop_device<span class="w"> </span>keyboard<span class="w"> </span>--cloudxr_env<span class="w"> </span>none<span class="w"> </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--num_demos<span class="w"> </span><span class="m">1</span><span class="w"> </span>--num_success_steps<span class="w"> </span><span class="m">1</span><span class="w"> </span>--no-reset_sim_buffer_each_episode<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dataset_file<span class="w"> </span>datasets/deformable_pick_and_place_newton.hdf5
+
+python<span class="w"> </span>submodules/IsaacLab/scripts/tools/replay_demos.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--task<span class="w"> </span>droid_deformable_pick_and_place<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pick_object<span class="w"> </span>deformable_cube_tetmesh_newton<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--embodiment<span class="w"> </span>droid_differential_ik<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span>--num_envs<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dataset_file<span class="w"> </span>datasets/deformable_pick_and_place_newton.hdf5
+</pre></div>
+</div>
+</div>
+<input id="sd-tab-item-5" name="sd-tab-set-2" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-5">
+PhysX</label><div class="sd-tab-content docutils">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/tools/record_demos.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--task<span class="w"> </span>droid_deformable_pick_and_place<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pick_object<span class="w"> </span>deformable_cube_tetmesh_physx<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--embodiment<span class="w"> </span>droid_differential_ik<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--teleop_device<span class="w"> </span>keyboard<span class="w"> </span>--cloudxr_env<span class="w"> </span>none<span class="w"> </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--num_demos<span class="w"> </span><span class="m">1</span><span class="w"> </span>--num_success_steps<span class="w"> </span><span class="m">1</span><span class="w"> </span>--no-reset_sim_buffer_each_episode<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dataset_file<span class="w"> </span>datasets/deformable_pick_and_place_physx.hdf5
+
+python<span class="w"> </span>submodules/IsaacLab/scripts/tools/replay_demos.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--task<span class="w"> </span>droid_deformable_pick_and_place<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pick_object<span class="w"> </span>deformable_cube_tetmesh_physx<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--embodiment<span class="w"> </span>droid_differential_ik<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span>--num_envs<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dataset_file<span class="w"> </span>datasets/deformable_pick_and_place_physx.hdf5
+</pre></div>
+</div>
+</div>
+</div>
+<p>Place the cube on the plate and let it settle. The recorder saves the successful attempt and exits.</p>
+<p>Replay restores the recorded initial state, applies the recorded actions, and reports how many
+episodes it replayed. The baked USD fixes the mesh topology. The simulated trajectory can still
+vary across runs.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>The cube in this example uses <code class="docutils literal notranslate"><span class="pre">MeshCuboidCfg</span></code>, which initially authors only a triangle
-surface mesh. A volume deformable also needs a tetrahedral simulation mesh, so Isaac Lab
-calls fTetWild during scene creation when it cannot find an existing <code class="docutils literal notranslate"><span class="pre">UsdGeom.TetMesh</span></code>.
-This on-the-fly conversion is nondeterministic between process launches and may produce
-different node counts or connectivity. Demonstration datasets include the initial nodal
-state, which can be restored only into the same topology. If deterministic topology is
-required, including for recording and replay, pre-generate a USD containing a
-<code class="docutils literal notranslate"><span class="pre">UsdGeom.TetMesh</span></code> and use that asset instead.</p>
 <p>Known bug: on the <strong>PhysX</strong> deformable backend, the first Isaac RTX camera frame after
 <code class="docutils literal notranslate"><span class="pre">reset()</span></code> still shows the previous visual mesh even though the physics state has already
 been updated, resulting in an incorrect first frame in recording for every episode.
@@ -823,8 +872,8 @@ This does not affect Newton.</p>
 </div>
 <p>Then evaluate four parallel environments for 16 completed episodes:</p>
 <div class="sd-tab-set docutils">
-<input checked="checked" id="sd-tab-item-4" name="sd-tab-set-2" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-4">
+<input checked="checked" id="sd-tab-item-6" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-6">
 Newton</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy<span class="w"> </span><span class="se">\</span>
@@ -839,8 +888,8 @@ Newton</label><div class="sd-tab-content docutils">
 <p>A local 16-episode OpenPI <code class="docutils literal notranslate"><span class="pre">pi05</span></code> validation run succeeded in 9 episodes (56.25%).
 This small stochastic run validates the workflow.</p>
 </div>
-<input id="sd-tab-item-5" name="sd-tab-set-2" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-5">
+<input id="sd-tab-item-7" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-7">
 PhysX</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy<span class="w"> </span><span class="se">\</span>
@@ -915,6 +964,7 @@ robot wrist camera:</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#prerequisites">Prerequisites</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#preview-the-environment">Preview the Environment</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#teleoperate-the-task">Teleoperate the Task</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#record-and-replay-demonstrations">Record and Replay Demonstrations</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#evaluate-with-openpi">Evaluate with OpenPI</a></li>
 </ul>
   </nav></div>
