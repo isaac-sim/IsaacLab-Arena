@@ -30,9 +30,9 @@ from isaaclab.sensors.camera.camera_cfg import CameraCfg
 from isaaclab.sensors.frame_transformer.frame_transformer_cfg import FrameTransformerCfg, OffsetCfg
 from isaaclab.sim.spawners.from_files import spawn_from_usd
 from isaaclab.sim.utils import clone
+from isaaclab.utils.assets import ISAACLAB_NUCLEUS_DIR
 from isaaclab.utils.configclass import configclass
 
-from isaaclab_arena.assets.nucleus import ARENA_NUCLEUS_DIR
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.droid.actions import BinaryJointPositionZeroToOneAction
@@ -58,7 +58,7 @@ if TYPE_CHECKING:
     import trimesh
 
 _DROID_ROBOT_PRIM = RobotPrimSpec(
-    robot_usd_path=f"{ARENA_NUCLEUS_DIR}/Arena/assets/robot_library/droid/franka_robotiq_2f_85_flattened_v2.usd",
+    robot_usd_path=f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/robot_library/droid/franka_robotiq_2f_85_flattened_v2.usd",
     root_prim_path="/panda",
     robot_base_prim_name="panda_link0",
     stand_prim_name="stand_instanceable",
@@ -69,7 +69,9 @@ The Robotiq 2F-85 gripper in this USD authors its collision schemas on its meshe
 Newton creates the gripper's shapes and PhysX applies the masses authored on the gripper meshes.
 """
 _DROID_STAND_PRIM = StandPrimSpec(
-    stand_usd_path=f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/robots/franka_stand_grey.usda",
+    stand_usd_path=(
+        f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/robots/franka_stand_grey.usda"
+    ),
     ref_prim_path="/World/franka_table",
     payload_child_name="franka_table",
     footprint_translate_xyz=(-0.05, 0.0, 0.0),

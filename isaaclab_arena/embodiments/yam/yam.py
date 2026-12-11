@@ -20,10 +20,10 @@ from isaaclab.managers import ObservationGroupCfg as ObsGroup
 from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.sensors.frame_transformer.frame_transformer_cfg import FrameTransformerCfg, OffsetCfg
+from isaaclab.utils.assets import ISAACLAB_NUCLEUS_DIR
 from isaaclab.utils.configclass import configclass
 from pxr import Usd, UsdPhysics
 
-from isaaclab_arena.assets.nucleus import ARENA_NUCLEUS_DIR
 from isaaclab_arena.assets.physics_config import UsdPrimSpawnPhysicsCfg
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
@@ -36,7 +36,7 @@ from isaaclab_arena.utils.pose import Pose, PosePerEnv
 if TYPE_CHECKING:
     import trimesh
 
-YAM_USD_PATH = f"{ARENA_NUCLEUS_DIR}/Arena/assets/robot_library/yam/i2rt_yam_default.usda"
+YAM_USD_PATH = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/robot_library/yam/i2rt_yam_default.usda"
 """AUTOLab's MuJoCo YAM model converted to USD, with its contact, joint and gravity-compensation settings.
 
 Both PhysX and Newton (MJWarp) spawn this USD. Isaac Sim's ``Robots_Multiphysics/I2RT/yam`` asset is not used:
