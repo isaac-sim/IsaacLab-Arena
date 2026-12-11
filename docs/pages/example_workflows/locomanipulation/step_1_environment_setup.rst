@@ -125,7 +125,7 @@ Replay the downloaded dataset to verify the environment setup
 
 .. code-block:: bash
 
-   isaaclab teleop replay \
+   python submodules/IsaacLab/scripts/tools/replay_demos.py \
      --viz kit \
      --device cpu \
      --enable_cameras \

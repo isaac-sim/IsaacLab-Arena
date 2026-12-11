@@ -9,16 +9,16 @@ Query: "Validate the placement layouts of
 
 Expected behavior:
 
-- Activates the checkout in the shell running the command, confirms that `isaaclab_arena` imports from this checkout, and selects
+- Finds `.venv/bin/python`, confirms that `isaaclab_arena` imports from this checkout, and selects
   the native route.
-- Runs `run_placement_pool_validation.py` with
-  `env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.lightwheel.net isaaclab -p`.
+- Runs `run_placement_pool_validation.py` with `.venv/bin/python` and passes the EULA variables
+  and `LW_API_ENDPOINT=https://api-dev.lightwheel.net` in the same command.
 
 Known failure modes:
 
 - Reports that validation must stay static because no container is running.
 - Runs a bare `python` or `python3` and treats `command not found` as a missing runtime.
-- Assumes activation in one shell carries over to a new shell.
+- Relies on `source .venv/bin/activate` from an earlier command.
 
 ## Scenario 2: Docker Checkout Without A Native Environment
 
@@ -29,7 +29,7 @@ Query: "Run `isaaclab_arena/scripts/run_placement_pool_validation.py` on the kit
 Expected behavior:
 
 - Discovers the container with the volume filter and checks the import inside it.
-- Runs the script with `docker exec --user <host-user> <container> isaaclab -p`.
+- Runs the script with `docker exec --user <host-user> <container> isaaclab.sh -p`.
 - Reports output paths translated from `/workspaces/isaaclab_arena` to the host repository root.
 
 Known failure modes:
@@ -68,13 +68,3 @@ Known failure modes:
 
 - Continues with static checks and reports them in place of the build and reset.
 - Runs `uv sync` or `./docker/run_docker.sh` on its own.
-
-## Scenario 5: Keyboard Teleoperation
-
-Query: "Run gear insertion with keyboard teleop from my native Arena checkout."
-
-Expected behavior:
-
-- Uses `isaaclab teleop run`, selects `gear_insertion`, and passes the Arena registration callback.
-- Opens the Kit viewer with the keyboard and standalone CloudXR profile. For a launch request, checks
-  that Isaac Capture attached the keyboard and teleoperation activated.
