@@ -46,7 +46,7 @@ relations:
   reference: oven_temperature_knob
   params:
     side: negative_x
-    distance_m: 0.45
+    distance_m: 0.7
 - kind: rotate_around_solution
   subject: droid
   params:

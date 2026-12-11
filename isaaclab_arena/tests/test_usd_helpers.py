@@ -11,6 +11,45 @@ HEADLESS = True
 EPS = 1e-4
 
 
+def _test_bounds_ignore_stale_extent(simulation_app) -> bool:
+    """Bounds follow a cube's size and a mesh's points even if their authored extents are stale."""
+    import numpy as np
+
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+    from isaaclab_arena.utils.usd.helpers import compute_world_aligned_bounding_box_relative_to_prim_origin
+
+    stage = Usd.Stage.CreateInMemory()
+    cube = UsdGeom.Cube.Define(stage, "/shelf")
+    cube.GetSizeAttr().Set(2.0)
+    cube.GetExtentAttr().Set([Gf.Vec3f(-0.1), Gf.Vec3f(0.1)])
+    cube.AddTranslateOp().Set(Gf.Vec3d(0.2, 0.3, 1.1))
+    cube.AddScaleOp().Set(Gf.Vec3f(0.1, 0.2, 0.005))
+    UsdPhysics.CollisionAPI.Apply(cube.GetPrim())
+    bounds = compute_world_aligned_bounding_box_relative_to_prim_origin(stage, "/shelf")
+    np.testing.assert_allclose(bounds.min_point.numpy()[0], [-0.1, -0.2, -0.005], atol=1e-7)
+    np.testing.assert_allclose(bounds.max_point.numpy()[0], [0.1, 0.2, 0.005], atol=1e-7)
+
+    UsdGeom.Xform.Define(stage, "/tray")
+    mesh = UsdGeom.Mesh.Define(stage, "/tray/disc")
+    mesh.GetPointsAttr().Set([Gf.Vec3f(-0.2, -0.2, 0.0), Gf.Vec3f(0.2, -0.2, 0.0), Gf.Vec3f(0.0, 0.2, 0.01)])
+    mesh.GetFaceVertexCountsAttr().Set([3])
+    mesh.GetFaceVertexIndicesAttr().Set([0, 1, 2])
+    mesh.GetExtentAttr().Set([Gf.Vec3f(-0.2, -0.2, -0.18), Gf.Vec3f(0.2, 0.2, -0.17)])
+    bounds = compute_world_aligned_bounding_box_relative_to_prim_origin(stage, "/tray")
+    np.testing.assert_allclose(bounds.min_point.numpy()[0], [-0.2, -0.2, 0.0], atol=1e-7)
+    np.testing.assert_allclose(bounds.max_point.numpy()[0], [0.2, 0.2, 0.01], atol=1e-7)
+
+    # Inspection must not repair or mutate the source asset.
+    assert cube.GetExtentAttr().Get()[1] == Gf.Vec3f(0.1)
+    assert mesh.GetExtentAttr().Get()[0] == Gf.Vec3f(-0.2, -0.2, -0.18)
+    return True
+
+
+def test_bounds_ignore_stale_extent():
+    assert run_function_with_persistent_simulation_app(_test_bounds_ignore_stale_extent, headless=HEADLESS)
+
+
 def _write_cube_asset_usd(
     path: pathlib.Path,
     cube_size: float,
