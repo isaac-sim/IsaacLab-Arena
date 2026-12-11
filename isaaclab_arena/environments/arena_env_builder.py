@@ -58,6 +58,7 @@ from isaaclab_arena.tasks.terminations import task_success_from_progress
 from isaaclab_arena.terms.events import ResetBackgroundPhysics
 from isaaclab_arena.terms.recorders import ArenaEnvRecorderManagerCfg
 from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
+from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import render_newton_warp_cameras_with_arena_lighting
 from isaaclab_arena.utils.multiprocess import get_local_rank
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations import variations_hydra, variations_printing
@@ -582,10 +583,6 @@ class ArenaEnvBuilder:
             ), "Environment configuration changed the physics backend away from Newton."
         # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance, including
         # the cameras that the environment callback adds.
-        from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import (
-            render_newton_warp_cameras_with_arena_lighting,
-        )
-
         render_newton_warp_cameras_with_arena_lighting(env_cfg.scene)
         if self.cfg.visualizer is not None:
             # Arena starts Kit before building the scene. Apply the launcher's viewer
