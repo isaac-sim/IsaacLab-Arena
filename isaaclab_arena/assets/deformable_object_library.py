@@ -37,6 +37,9 @@ class LibraryDeformableObject(DeformableObject):
     registry_name: str
     """Key of this asset class in the asset registry."""
 
+    description: str
+    """Object label used in task instructions."""
+
     tags: list[str]
     spawner_cfg: DeformableObjectSpawnerCfg
 
@@ -71,6 +74,7 @@ class DeformableCubePhysx(LibraryDeformableObject):
     """PhysX deformable cube used by the DROID pick-and-place environment."""
 
     registry_name = "deformable_cube_physx"
+    description = "deformable cube"
     tags = ["object", "deformable", "physx"]
     spawner_cfg = sim_utils.MeshCuboidCfg(
         size=(0.15, 0.04, 0.04),
@@ -94,6 +98,7 @@ class DeformableCubeNewton(LibraryDeformableObject):
     """Newton equivalent of the DROID pick-and-place deformable cube."""
 
     registry_name = "deformable_cube_newton"
+    description = "deformable cube"
     tags = ["object", "deformable", "newton_only"]
     spawner_cfg = sim_utils.MeshCuboidCfg(
         size=(0.15, 0.04, 0.04),
@@ -113,7 +118,10 @@ class DeformableCubeNewton(LibraryDeformableObject):
 
 @register_asset
 class DeformableCubeTetMeshPhysx(DeformableCubePhysx):
-    """PhysX deformable cube with a fixed simulation mesh for replay."""
+    """PhysX cube using the shared fixed mesh of 69 nodes and 156 tetrahedra.
+
+    This mesh replaces procedural meshing at ``edge_refinement=4.0``; matching dynamics are not guaranteed.
+    """
 
     registry_name = "deformable_cube_tetmesh_physx"
     spawner_cfg = sim_utils.UsdFileCfg(
@@ -127,7 +135,10 @@ class DeformableCubeTetMeshPhysx(DeformableCubePhysx):
 
 @register_asset
 class DeformableCubeTetMeshNewton(DeformableCubeNewton):
-    """Newton deformable cube with a fixed simulation mesh for replay."""
+    """Newton cube using the shared fixed mesh of 69 nodes and 156 tetrahedra.
+
+    This mesh replaces procedural meshing at ``edge_refinement=8.0``; matching dynamics are not guaranteed.
+    """
 
     registry_name = "deformable_cube_tetmesh_newton"
     spawner_cfg = sim_utils.UsdFileCfg(
@@ -143,6 +154,7 @@ class DeformableSurfacePhysx(LibraryDeformableObject):
     """PhysX surface matching Isaac Lab's Franka cloth lift geometry."""
 
     registry_name = "deformable_surface_physx"
+    description = "deformable surface"
     tags = ["object", "deformable", "physx"]
     spawner_cfg = sim_utils.MeshRectangleCfg(
         size=(0.2, 0.2),
@@ -169,6 +181,7 @@ class DeformableSurfaceNewton(LibraryDeformableObject):
     """Newton surface using Isaac Lab's Franka cloth lift material."""
 
     registry_name = "deformable_surface_newton"
+    description = "deformable surface"
     tags = ["object", "deformable", "newton_only"]
     spawner_cfg = sim_utils.MeshRectangleCfg(
         size=(0.2, 0.2),
@@ -192,6 +205,7 @@ class DeformableTeddyBearPhysx(LibraryDeformableObject):
     """PhysX teddy bear from Isaac Lab's Franka lift environment."""
 
     registry_name = "deformable_teddy_bear_physx"
+    description = "deformable teddy bear"
     tags = ["object", "deformable", "physx"]
     spawner_cfg = sim_utils.UsdFileCfg(
         usd_path=f"{ISAACLAB_NUCLEUS_DIR}/Objects/Teddy_Bear/teddy_bear.usd",
@@ -208,6 +222,7 @@ class DeformableTeddyBearNewton(LibraryDeformableObject):
     """Newton teddy bear matching Isaac Lab's deformables demo."""
 
     registry_name = "deformable_teddy_bear_newton"
+    description = "deformable teddy bear"
     tags = ["object", "deformable", "newton_only"]
     spawner_cfg = sim_utils.UsdFileCfg(
         usd_path=f"{ISAACLAB_NUCLEUS_DIR}/Objects/Teddy_Bear/teddy_bear.usd",

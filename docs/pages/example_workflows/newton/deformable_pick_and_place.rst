@@ -158,8 +158,6 @@ The procedural cubes used above are tetrahedralized by fTetWild at spawn time, s
 connectivity can change between launches. An HDF5 demonstration stores the initial nodal state and replay
 requires the same topology.
 
-Choose a backend and set the cube and dataset for both commands:
-
 .. tab-set::
 
    .. tab-item:: Newton
@@ -167,42 +165,45 @@ Choose a backend and set the cube and dataset for both commands:
 
       .. code-block:: bash
 
-         DEFORMABLE_PICK_OBJECT=deformable_cube_tetmesh_newton
-         DEFORMABLE_DATASET=datasets/deformable_pick_and_place_newton.hdf5
+         python submodules/IsaacLab/scripts/tools/record_demos.py \
+           --task droid_deformable_pick_and_place \
+           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+           --pick_object deformable_cube_tetmesh_newton \
+           --embodiment droid_differential_ik \
+           --teleop_device keyboard --cloudxr_env none --viz kit \
+           --num_demos 1 --num_success_steps 1 --no-reset_sim_buffer_each_episode \
+           --dataset_file datasets/deformable_pick_and_place_newton.hdf5
+
+         python submodules/IsaacLab/scripts/tools/replay_demos.py \
+           --task droid_deformable_pick_and_place \
+           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+           --pick_object deformable_cube_tetmesh_newton \
+           --embodiment droid_differential_ik \
+           --viz kit --num_envs 1 \
+           --dataset_file datasets/deformable_pick_and_place_newton.hdf5
 
    .. tab-item:: PhysX
 
       .. code-block:: bash
 
-         DEFORMABLE_PICK_OBJECT=deformable_cube_tetmesh_physx
-         DEFORMABLE_DATASET=datasets/deformable_pick_and_place_physx.hdf5
+         python submodules/IsaacLab/scripts/tools/record_demos.py \
+           --task droid_deformable_pick_and_place \
+           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+           --pick_object deformable_cube_tetmesh_physx \
+           --embodiment droid_differential_ik \
+           --teleop_device keyboard --cloudxr_env none --viz kit \
+           --num_demos 1 --num_success_steps 1 --no-reset_sim_buffer_each_episode \
+           --dataset_file datasets/deformable_pick_and_place_physx.hdf5
 
-Record one successful demonstration with the keyboard controls from the teleoperation section.
-Use a new dataset path for each recording you want to keep.
-
-.. code-block:: bash
-
-   python submodules/IsaacLab/scripts/tools/record_demos.py \
-     --task droid_deformable_pick_and_place \
-     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
-     --pick_object "${DEFORMABLE_PICK_OBJECT}" \
-     --embodiment droid_differential_ik \
-     --teleop_device keyboard --cloudxr_env none --viz kit \
-     --num_demos 1 --num_success_steps 1 --no-reset_sim_buffer_each_episode \
-     --dataset_file "${DEFORMABLE_DATASET}"
+         python submodules/IsaacLab/scripts/tools/replay_demos.py \
+           --task droid_deformable_pick_and_place \
+           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+           --pick_object deformable_cube_tetmesh_physx \
+           --embodiment droid_differential_ik \
+           --viz kit --num_envs 1 \
+           --dataset_file datasets/deformable_pick_and_place_physx.hdf5
 
 Place the cube on the plate and let it settle. The recorder saves the successful attempt and exits.
-Then launch replay in a new process from the same shell:
-
-.. code-block:: bash
-
-   python submodules/IsaacLab/scripts/tools/replay_demos.py \
-     --task droid_deformable_pick_and_place \
-     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
-     --pick_object "${DEFORMABLE_PICK_OBJECT}" \
-     --embodiment droid_differential_ik \
-     --viz kit --num_envs 1 \
-     --dataset_file "${DEFORMABLE_DATASET}"
 
 Replay restores the recorded initial state, applies the recorded actions, and reports how many
 episodes it replayed. The baked USD fixes the mesh topology. The simulated trajectory can still
