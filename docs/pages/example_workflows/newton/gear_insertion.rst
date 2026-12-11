@@ -103,26 +103,6 @@ The preview exits automatically after one episode. Press ``Ctrl+C`` in the termi
    :height: 400px
 
 
-Live keyboard control
-^^^^^^^^^^^^^^^^^^^^^
-
-To control DROID in the Kit viewer, run this command and focus the simulation window.
-The standalone CloudXR profile starts the local runtime that Isaac Capture uses for keyboard input.
-
-.. code-block:: bash
-
-   isaaclab teleop run \
-     --task gear_insertion \
-     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
-     --teleop_device keyboard \
-     --device cuda:0 \
-     --viz kit \
-     --cloudxr_env standalone
-
-Use ``W/S``, ``A/D``, and ``Q/E`` to move the gripper and ``K`` to open or close it.
-Press ``Ctrl+C`` in the terminal to end live teleoperation before recording.
-
-
 Step 2: Record Demonstrations
 -----------------------------
 
