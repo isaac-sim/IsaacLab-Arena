@@ -3,10 +3,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import tempfile
 import torch
 from collections.abc import Sequence
 from dataclasses import MISSING
+from importlib.resources import files
 
 import isaaclab.envs.mdp as base_mdp
 import isaaclab.sim as sim_utils  # noqa: F401
@@ -169,10 +169,10 @@ class GR1T2PinkEmbodiment(GR1T2EmbodimentBase):
             stiffness=1e9,
             damping=1e9,
         )
-        # Defer USD-to-URDF conversion until Pink initializes inside Isaac Sim.
-        self.temp_urdf_dir = tempfile.gettempdir()
-        self.action_config.upper_body_ik.controller.usd_path = self.scene_config.robot.spawn.usd_path
-        self.action_config.upper_body_ik.controller.urdf_output_dir = self.temp_urdf_dir
+        # Lab ships the kinematics-only URDF for this robot, so Pink can initialize without Kit.
+        self.action_config.upper_body_ik.controller.urdf_path = str(
+            files("isaaclab_tasks.contrib.pick_place").joinpath("assets/GR1T2_fourier_hand_6dof_kinematics.urdf")
+        )
 
 
 @configclass

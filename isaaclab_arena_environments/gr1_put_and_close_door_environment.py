@@ -130,6 +130,9 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
             convention="opengl",
         )
         kitchen_background = self.asset_registry.get_asset_by_name(cfg.kitchen_background)()
+        if cfg.kitchen_background == "lightwheel_kitchen_one_wall_farmhouse1":
+            # TODO(qianl, 2026-12-11): Calibrate Refrigerator034 and the other farmhouse fixtures in their source USDs.
+            kitchen_background.ovphysx_joint_friction.setdefault(".*", None)
         kitchen_background.object_min_z = 0.5
         kitchen_prim_path = f"{{ENV_REGEX_NS}}/{kitchen_background.name}"
 
@@ -163,6 +166,14 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
             openable_joint_name="fridge_door_joint",
             openable_threshold=0.5,
         )
+
+        if cfg.kitchen_background == "lightwheel_kitchen_one_wall_farmhouse1":
+            # The published GR1 demos store Refrigerator034 joint states in this order.
+            refrigerator.object_cfg.joint_ordering = (
+                "freezer0_door_joint",
+                "fridge_door_joint",
+                "fridge_drawer0_joint",
+            )
 
         # Create refrigerator shelf reference (destination for pick and place)
         refrigerator_shelf = ObjectReference(
