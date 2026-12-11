@@ -192,6 +192,88 @@ class PickAndPlaceTask(TaskBase):
             )
         }
 
+    def get_mdp2_task_cfg(self):
+        """Return the partial MDP2 task config of pick and place: the completion criterion ``pick_and_place`` as a
+        sequence of its predicates, which ends the episode as a success once done, the dropped-object failure, the time
+        limit, and the object's largest displacement. Episode records hold the step at which each predicate was done
+        and the largest displacement, as manager-based episode results hold the criterion's progress and
+        ``object_maximum_displacement``.
+
+        Returns:
+            The partial task config.
+        """
+        from isaaclab_experimental import mdp2
+        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
+
+        from isaaclab_arena.mdp2 import task_terms
+        from isaaclab_arena.tasks.predicates.object_settling import (
+            DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
+            DEFAULT_LINEAR_VELOCITY_THRESHOLD,
+        )
+
+        assert self.contact_sensor_name is not None, (
+            "The MDP2 pick-and-place task takes the destination's support from a contact sensor, which a deformable"
+            " object does not have"
+        )
+        pick_up_object = mdp2.Entity(self.pick_up_object.name)
+        destination = mdp2.Entity(self.destination_location.name)
+        quantities = {
+            "object_is_above_height": mdp2.Quantity(
+                task_terms.above_rest_height,
+                inputs={
+                    "root_link_pose_w": pick_up_object.root_link_pose_w,
+                    "root_com_vel_w": pick_up_object.root_com_vel_w,
+                },
+                # The rest that object_is_above_height records with use_settled_state.
+                params={
+                    "max_linear_speed": DEFAULT_LINEAR_VELOCITY_THRESHOLD,
+                    "max_angular_speed": DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
+                    "distance": 1e-2,
+                },
+            ),
+            "object_on_destination": mdp2.Quantity(
+                task_terms.on_destination,
+                inputs={
+                    "object_pose_w": pick_up_object.root_link_pose_w,
+                    "object_vel_w": pick_up_object.root_com_vel_w,
+                    "destination_pose_w": destination.root_link_pose_w,
+                    "normal_force_matrix_w": mdp2.Entity(self.contact_sensor_name).normal_force_matrix_w,
+                },
+                params={
+                    "force_threshold": self.force_threshold,
+                    "max_linear_speed": self.velocity_threshold,
+                    "support_cone_half_angle_rad": self.support_cone_half_angle_rad,
+                },
+            ),
+            "object_maximum_displacement": mdp2.Quantity(
+                task_terms.maximum_displacement,
+                inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
+                record=True,
+            ),
+        }
+        terminations = {
+            "time_out": mdp2.TimeLimit(episode_length_s=self.episode_length_s),
+            "success": mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done}),
+            "object_dropped": mdp2.Termination(
+                mdp2_mdp.root_height_below_minimum,
+                inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
+                params={"minimum_height": self.background_scene.object_min_z},
+            ),
+        }
+        # The predicates of the completion criterion, in order, as get_termination_cfg() defines them; the last one
+        # holds for consecutive steps.
+        return mdp2.compose(
+            mdp2.TaskCfg(quantities=quantities, terminations=terminations),
+            pick_and_place=mdp2.sequence(
+                object_is_above_height=mdp2.Milestone(mdp2.quantities.object_is_above_height),
+                object_on_destination=mdp2.Milestone(
+                    mdp2.quantities.object_on_destination, hold=self.placement_consecutive_steps
+                ),
+            ),
+            # Beside the criterion, which they do not count towards.
+            **self.get_mdp2_tracked_events(),
+        )
+
     def get_viewer_cfg(self) -> ViewerCfg:
         return get_viewer_cfg_look_at_object(
             lookat_object=self.pick_up_object,
