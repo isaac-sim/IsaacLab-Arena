@@ -158,6 +158,15 @@ env_cfg_override:
         convention: opengl
       spawn:
         focal_length: 2.3
+    lightwheel_kitchen_one_wall_with_island_farmhouse1:
+      spawn:
+        joint_drive_props:
+          /stovetop_main_group/.*/knob_.*_joint:
+          - _target_: isaaclab.sim.UsdPhysicsDriveCfg
+            drive_type: force
+            stiffness: 0.0
+            damping: 2.0
+            max_force: 10.0
   terminations:
     object_dropped_subtask_0:
       params:

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
-from typing import Any, TypeVar
+from typing import Any, TypeVar, get_args, get_origin
 
 from hydra.utils import get_class
 from isaaclab.utils.dict import update_class_from_dict
@@ -56,7 +56,7 @@ def apply_config_override(
 
     # Commit polymorphic replacements only after the residual merge succeeds.
     for target_obj, key, value in pending_assignments:
-        if isinstance(target_obj, list):
+        if isinstance(target_obj, (dict, list)):
             target_obj[key] = value
         else:
             setattr(target_obj, key, value)
@@ -127,6 +127,27 @@ def _materialize_value(
     current_value: Any,
 ) -> Any:
     """Dispatch materialization based on the override value's structure."""
+    members = config_type_utils.union_members(annotation)
+    if members is not None and isinstance(value, (dict, list)) and _HYDRA_TARGET_KEY not in value:
+        container_type = dict if isinstance(value, dict) else list
+        containers = [member for member in members if get_origin(member) is container_type]
+        if len(containers) == 1:
+            annotation = containers[0]
+    if get_origin(annotation) is dict and isinstance(value, dict):
+        key_type, item_type = get_args(annotation)
+        payload = {}
+        for key, item in value.items():
+            assert config_type_utils.annotation_accepts_value(key_type, key), f"Invalid key at '{path}.{key}'"
+            payload[key] = _materialize_value(
+                item_type,
+                item,
+                path=f"{path}.{key}",
+                construct_structured=construct_structured or key not in (current_value or {}),
+                strict=strict,
+                current_value=current_value.get(key) if isinstance(current_value, dict) else None,
+            )
+        return payload
+
     # Handle typed lists.
     list_element_type = config_type_utils.list_element_type(annotation)
     if list_element_type is not None:
@@ -218,7 +239,13 @@ def _materialize_dataclass_mapping(
 
     payload = dict(value)
     nested_target = concrete_type if construct_structured else current_value
-    _materialize_targets(nested_target, payload, path=path, construct_structured=construct_structured, strict=strict)
+    _materialize_targets(
+        nested_target,
+        payload,
+        path=path,
+        construct_structured=construct_structured,
+        strict=strict,
+    )
     if construct_structured:
         return _construct_configclass(concrete_type, payload, path=path)
     return payload
@@ -245,6 +272,9 @@ def _extract_materialized_values(
         if not hasattr(target_obj, key) and not isinstance(target_obj, dict):
             continue
         value = values[key]
+        if isinstance(target_obj, dict) and key not in target_obj:
+            pending_assignments.append((target_obj, key, values.pop(key)))
+            continue
         child_obj = target_obj[key] if isinstance(target_obj, dict) else getattr(target_obj, key)
         is_new_optional_value = child_obj is None and value is not None and not isinstance(target_obj, dict)
         is_materialized_config = dataclasses.is_dataclass(value)
