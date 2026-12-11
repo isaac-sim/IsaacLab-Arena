@@ -24,21 +24,20 @@ if TYPE_CHECKING:
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
 
 
-def build_mdp2_env_cfg(builder: ArenaEnvBuilder, layout_pool_size: int = 256) -> MDP2RLEnvCfg:
+def build_mdp2_env_cfg(builder: ArenaEnvBuilder) -> MDP2RLEnvCfg:
     """Build the Isaac Lab MDP2 environment config of the builder's Arena environment.
 
     The scene comes from the scene, embodiment, and task. The MDP is assembled from parts: the embodiment's MDP2
     actions, observations, and events form one part of the task, the task's partial MDP2 task config,
     ``get_mdp2_task_cfg()``, another, and ``mdp2.compose`` merges the parts entry by entry. Only the task returns a task
-    config: relation placement returns a reset event, which draws solved layouts from a pool on the GPU, and becomes a
-    part here.
+    config: relation placement returns a reset event, which places each reset world's assets with Arena's placement
+    sampler, and becomes a part here.
 
     The cameras keep the size and renderer that the environment and the builder's ``cfg.cameras.renderer`` select, and
     the Newton Warp cameras convert the lights' intensities to radiance, since Arena sets them for Isaac RTX.
 
     Args:
         builder: The builder whose Arena environment and options to build.
-        layout_pool_size: Number of relation-solved layouts that reset worlds draw from.
 
     Returns:
         The environment config, for ``MDP2RLEnv``, after the environment's ``env_cfg_callback`` tunes it.
@@ -57,7 +56,7 @@ def build_mdp2_env_cfg(builder: ArenaEnvBuilder, layout_pool_size: int = 256) ->
     builder._apply_camera_renderer()
     task.configure_for_embodiment(embodiment)
     scene_cfg = build_mdp2_scene_cfg(builder)
-    task_cfg = build_mdp2_task_cfg(builder, placement_sampler, layout_pool_size)
+    task_cfg = build_mdp2_task_cfg(builder, placement_sampler)
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
@@ -112,9 +111,7 @@ def build_mdp2_scene_cfg(builder: ArenaEnvBuilder) -> Any:
     return scene_cfg
 
 
-def build_mdp2_task_cfg(
-    builder: ArenaEnvBuilder, placement_sampler: PlacementSampler | None, layout_pool_size: int
-) -> mdp2.TaskCfg:
+def build_mdp2_task_cfg(builder: ArenaEnvBuilder, placement_sampler: PlacementSampler | None) -> mdp2.TaskCfg:
     """Build the MDP2 task config of the builder's Arena environment from its parts, merged by ``mdp2.compose``.
 
     The parts are the embodiment's, the task's, and relation placement's, in this order. The embodiment and the task
@@ -123,7 +120,6 @@ def build_mdp2_task_cfg(
     Args:
         builder: The builder whose Arena environment and options to build.
         placement_sampler: The live placement sampler, or None when no relations place objects.
-        layout_pool_size: Number of relation-solved layouts that reset worlds draw from.
     """
     from isaaclab_experimental import mdp2
 
@@ -133,7 +129,7 @@ def build_mdp2_task_cfg(
     parts = [part for part in (embodiment_part, task.get_mdp2_task_cfg()) if part is not None]
     if placement_sampler is not None:
         # Last, so that it places the assets after the reset events that set their defaults.
-        parts.append(build_placement_task_cfg(placement_sampler, layout_pool_size))
+        parts.append(build_placement_task_cfg(placement_sampler))
     return mdp2.compose(*parts)
 
 
@@ -152,18 +148,17 @@ def build_embodiment_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
     )
 
 
-def build_placement_task_cfg(placement_sampler: PlacementSampler, layout_pool_size: int) -> mdp2.TaskCfg:
-    """Build the partial MDP2 task config of relation placement: a reset event that writes solved layouts.
+def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCfg:
+    """Build the partial MDP2 task config of relation placement: a reset event that places each reset world's assets.
 
     Args:
-        placement_sampler: The live placement sampler, whose pool holds solved layouts.
-        layout_pool_size: Number of layouts drawn from the sampler's pool, which reset worlds draw from.
+        placement_sampler: The live placement sampler, which gives each reset world its next solved layout.
     """
     from isaaclab_experimental import mdp2
 
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, make_layout_event
 
-    return mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: make_layout_event(placement_sampler, layout_pool_size)})
+    return mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: make_layout_event(placement_sampler)})
 
 
 def _assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
