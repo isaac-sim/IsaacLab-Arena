@@ -26,6 +26,23 @@ class CameraResolutionMode(str, Enum):
         return self.value
 
 
+class EnvType(str, Enum):
+    """Which kind of Isaac Lab environment the builder builds."""
+
+    MANAGER_BASED = "manager_based"
+    """A manager-based environment, whose managers compute the MDP's terms in Python on every step."""
+
+    MDP2 = "mdp2"
+    """An Isaac Lab MDP2 environment, ``MDP2RLEnv``, whose step replays as CUDA graphs.
+
+    Experimental: the embodiment and the task must declare MDP2 terms, and it runs on Newton. Isaac Lab release/3.1.0,
+    which Arena pins, runs MDP2 on Newton only; Lab main also runs it on OvPhysX.
+    """
+
+    def __str__(self) -> str:
+        return self.value
+
+
 # TODO(cvolk, 2026-07-06): [typed-config-migration] Replace this flat legacy-CLI-shaped configuration with
 # nested scene, placement, and physics configs once the typed run configuration
 # owns configuration composition.
@@ -41,6 +58,11 @@ class ArenaEnvBuilderCfg:
     resolve_on_reset: bool | None = None
     disable_fabric: bool = False
     mimic: bool = False
+    env_type: EnvType = EnvType.MANAGER_BASED
+    """Which kind of Isaac Lab environment to build: manager-based, or an experimental MDP2 environment.
+
+    The policy runner and Experiment Runs support manager-based environments only.
+    """
     presets: PhysicsBackend | None = None
     device: str = "cuda:0"
     language_instruction: str | None = None
@@ -82,3 +104,5 @@ class ArenaEnvBuilderCfg:
             self.presets = PhysicsBackend(self.presets)
         self.camera_resolution_mode = CameraResolutionMode(self.camera_resolution_mode)
         self.camera_renderer = CameraRenderer(self.camera_renderer)
+        self.env_type = EnvType(self.env_type)
+        assert not (self.mimic and self.env_type is EnvType.MDP2), "Mimic environments are manager-based, not MDP2"

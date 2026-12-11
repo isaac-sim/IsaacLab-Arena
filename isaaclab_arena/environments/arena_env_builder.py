@@ -25,7 +25,7 @@ import isaaclab_arena_curobo  # noqa: F401
 from isaaclab_arena.assets.registries import DeviceRegistry, PolicyRegistry
 from isaaclab_arena.embodiments.no_embodiment import NoEmbodiment
 from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
-from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode
+from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode, EnvType
 from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
 from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
     ArenaPhysicsCfg,
@@ -67,11 +67,16 @@ from isaaclab_arena.variations.variation_recorder import VariationRecorder
 from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
 
 if TYPE_CHECKING:
+    from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
+
     from isaaclab_arena.policy.policy_base import PolicyCfg
 
 
 class ArenaEnvBuilder:
-    """Build Isaac Lab configurations and registered environments from an Arena environment."""
+    """Build Isaac Lab configurations and registered environments from an Arena environment.
+
+    ``cfg.env_type`` selects a manager-based environment or an experimental Isaac Lab MDP2 environment.
+    """
 
     def __init__(
         self,
@@ -325,17 +330,23 @@ class ArenaEnvBuilder:
         fields = [(name, EpisodeRecorderTermCfg, term_cfg) for name, term_cfg in terms.items()]
         return make_configclass("EpisodeRecorderManagerCfg", fields)()
 
-    def build_env_cfg(self) -> tuple[IsaacLabArenaManagerBasedRLEnvCfg, dict[str, Any]]:
+    def build_env_cfg(self) -> tuple[IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg, dict[str, Any]]:
         """Build the environment configuration and constructor arguments without registering it.
 
         Applies variation overrides and build-time variations, prepares relation placement,
         and combines scene, embodiment, and task settings. Updates the components of ``arena_env`` in place.
+        ``cfg.env_type`` selects a manager-based or an MDP2 config; an MDP2 environment takes no constructor arguments.
 
         Returns:
             An (env_cfg, env_kwargs) tuple, with constructor arguments to forward to gym.make.
         """
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
+        if self.cfg.env_type is EnvType.MDP2:
+            # MDP2 is experimental, so its module loads only for MDP2 builds.
+            from isaaclab_arena.mdp2.env_builder import build_mdp2_env_cfg
+
+            return build_mdp2_env_cfg(self), {}
         # Apply Hydra variation overrides. Needs to happen before build-time variations are applied.
         variations = self.get_variations_with_overrides()
 
@@ -606,6 +617,8 @@ class ArenaEnvBuilder:
 
     def get_entry_point(self) -> str | type[ManagerBasedRLMimicEnv]:
         """Return the entry point of the environment."""
+        if self.cfg.env_type is EnvType.MDP2:
+            return "isaaclab_experimental.envs:MDP2RLEnv"
         if self.cfg.mimic:
             embodiment = self.arena_env.embodiment
             assert embodiment is not None and not isinstance(
@@ -617,9 +630,9 @@ class ArenaEnvBuilder:
 
     def build_registered(
         self,
-        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg = None,
+        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg = None,
         env_kwargs: dict[str, Any] | None = None,
-    ) -> tuple[str, IsaacLabArenaManagerBasedRLEnvCfg, dict[str, Any]]:
+    ) -> tuple[str, IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg, dict[str, Any]]:
         """Build env cfg and register the env with gym. Stop short of env.make().
 
         The default operation is to call with no arguments, in which case the env_cfg is built from the
@@ -656,7 +669,8 @@ class ArenaEnvBuilder:
         kwargs = {
             "env_cfg_entry_point": env_cfg,
         }
-        if env_cfg.demo_recorder_config is not None:
+        # MDP2 configs have no demo recorder.
+        if self.cfg.env_type is EnvType.MANAGER_BASED and env_cfg.demo_recorder_config is not None:
             kwargs["demo_recorder_cfg_entry_point"] = env_cfg.demo_recorder_config
         if self.arena_env.rl_framework_entry_point is not None:
             kwargs[self.arena_env.rl_framework_entry_point] = self.arena_env.rl_policy_cfg
@@ -676,10 +690,10 @@ class ArenaEnvBuilder:
 
     def make_registered(
         self,
-        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg = None,
+        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg = None,
         env_kwargs: dict[str, Any] | None = None,
         render_mode: str | None = None,
-    ) -> ManagerBasedEnv:
+    ) -> ManagerBasedEnv | MDP2RLEnv:
         """Build env cfg, register the env with gym, and make the env.
 
         The default operation is to call with no arguments, in which case the env_cfg is built from the
@@ -698,10 +712,10 @@ class ArenaEnvBuilder:
 
     def make_registered_and_return_cfg(
         self,
-        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg = None,
+        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg = None,
         env_kwargs: dict[str, Any] | None = None,
         render_mode: str | None = None,
-    ) -> tuple[ManagerBasedEnv, IsaacLabArenaManagerBasedRLEnvCfg]:
+    ) -> tuple[ManagerBasedEnv | MDP2RLEnv, IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg]:
         """Build env cfg, register the env with gym, and make the env.
 
         The default operation is to call with no arguments, in which case the env_cfg is built from the
