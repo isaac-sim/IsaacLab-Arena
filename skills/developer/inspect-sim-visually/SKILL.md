@@ -26,7 +26,7 @@ code, and `sim_helpers.py` adds one-line helpers. One launch serves any number o
    ```bash
    mkdir -p /tmp/<run>
    docker exec -e OPENBLAS_NUM_THREADS=1 -w /workspaces/isaaclab_arena --user "$(id --user --name)" <container> bash -c \
-     "env -u DISPLAY setsid nohup isaaclab.sh -p isaaclab_arena/evaluation/experiment_runner.py \
+     "env -u DISPLAY setsid nohup isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
         --experiment_config <experiment.yaml> --output_base_dir /tmp/<run>/outputs \
         --kit_args '--enable isaacsim.code_editor.python_server --/exts/isaacsim.code_editor.python_server/port=<port>' \
         --viz kit > /tmp/<run>/run.log 2>&1 < /dev/null & echo \$!"

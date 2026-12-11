@@ -31,6 +31,25 @@ or you can download a pre-trained one as described below.
    use the default folder from the ``export`` command above.
 
 
+Play a local checkpoint
+^^^^^^^^^^^^^^^^^^^^^^^
+
+To watch the latest locally trained ``lift_object`` policy in the Kit viewer:
+
+.. code-block:: bash
+
+   isaaclab play \
+     --rl_library rsl_rl \
+     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+     --task lift_object \
+     --checkpoint latest \
+     --num_envs 1 \
+     --viz kit
+
+Press ``Ctrl+C`` to finish playback. To collect Arena success metrics and an evaluation report,
+run one of the Experiments below.
+
+
 Evaluation Methods
 ^^^^^^^^^^^^^^^^^^
 

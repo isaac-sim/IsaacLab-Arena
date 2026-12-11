@@ -146,7 +146,7 @@ it nested in the YAML, for example ``light: {hdr_image: {enabled: true}}``, or a
 To see the available variations and control parameters for a specific environment,
 see :ref:`discovering-available-variations`.
 
-With Isaac Lab's ``record_demos.py`` and Arena's ``environment_registration_callback``,
+With ``isaaclab teleop record`` and Arena's ``environment_registration_callback``,
 append variation overrides as ``<path>=<value>`` tokens to the recording command, for example
 ``pick_up_object.mass.enabled=true`` for ``pick_and_place_maple_table``.
 Arena consumes its variation overrides and returns the remaining arguments to the Isaac Lab script.
