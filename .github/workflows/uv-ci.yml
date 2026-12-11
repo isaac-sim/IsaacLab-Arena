@@ -70,6 +70,9 @@ jobs:
       LW_API_ENDPOINT: "https://api-dev.lightwheel.net"
       # Large CUDA wheels (e.g. nvidia-cublas-cu12) can exceed uv's 30s default.
       UV_HTTP_TIMEOUT: "300"
+      # The runner's job-started hook hands HOME (/github/home) to its own user, and Isaac Lab's
+      # ovstorage downloader refuses an auth directory another user owns. Keep it in the container.
+      OVSTORAGE_AUTH_DIR: /tmp/ovstorage-auth
 
     # Validates the native workflow in a clean ubuntu:24.04 container.
     container: &uv_container
