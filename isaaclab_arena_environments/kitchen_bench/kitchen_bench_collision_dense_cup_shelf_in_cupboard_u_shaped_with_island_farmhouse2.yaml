@@ -119,6 +119,10 @@ env_cfg_override:
     - true
     - true
   scene:
+    robot:
+      actuators:
+        gripper:
+          damping: 2.0
     external_camera_2:
       offset:
         pos:

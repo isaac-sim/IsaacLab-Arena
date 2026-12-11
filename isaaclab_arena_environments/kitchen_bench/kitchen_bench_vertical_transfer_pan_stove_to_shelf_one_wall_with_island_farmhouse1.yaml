@@ -130,6 +130,10 @@ env_cfg_override:
     - true
   scene:
     env_spacing: 30.0
+    robot:
+      actuators:
+        gripper:
+          damping: 2.0
     external_camera:
       offset:
         pos:
