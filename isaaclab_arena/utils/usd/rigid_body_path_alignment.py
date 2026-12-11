@@ -99,6 +99,7 @@ def _assert_settings_do_not_name_asset_prims(spawn_cfg: UsdFileCfg) -> None:
         "surface_deformable_props": spawn_cfg.surface_deformable_props,
         "rigid_props": spawn_cfg.rigid_props,
         "collision_props": spawn_cfg.collision_props,
+        "mesh_collision_props": spawn_cfg.mesh_collision_props,
         "articulation_props": spawn_cfg.articulation_props,
         "fixed_tendons_props": spawn_cfg.fixed_tendons_props,
         "spatial_tendons_props": spawn_cfg.spatial_tendons_props,

@@ -97,6 +97,10 @@ class ArenaCameraCfg:
                 "not on the returned configuration"
             )
             if self._renderer is CameraRenderer.NEWTON_WARP:
+                # TODO(xyao, 2026-12-09): Newton Warp renders tiled cameras only, with the same intrinsics in every
+                # environment, so the camera intrinsics variation, which needs both, still needs Isaac RTX. Allow
+                # untiled cameras here once Newton Warp renders them; Arena needs that before it moves to an Isaac Lab
+                # without Isaac RTX, which Isaac Lab main removed (isaac-sim/IsaacLab#9428).
                 assert self._use_tiled_camera, (
                     f"Camera '{name}' is untiled, but Newton Warp renders tiled cameras only. Keep the rig tiled"
                     " (the camera intrinsics variation makes it untiled) or select the Isaac RTX camera renderer."

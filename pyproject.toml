@@ -15,15 +15,15 @@ dependencies = [
     "typing_extensions",
     "onnxruntime",
     "vuer",
-    # Arena imports isaacteleop directly; keep it aligned with Isaac Lab's
-    # supported 1.4 teleoperation stack.
-    "isaacteleop[retargeters,ui,cloudxr]~=1.4.145",
-    "websockets==16.1.1",
+    # Arena imports isaacteleop directly; keep it aligned with Isaac Lab's teleoperation stack. Isaac Lab in
+    # submodules/IsaacLab requires isaaccapture 1.7, which requires isaacteleop 1.6 to 1.8.
+    "isaacteleop[retargeters,ui,cloudxr]>=1!1.6.dev0,<1!1.9",
+    "websockets>=17.3",
     "lightwheel-sdk",
     "pytest",
     "pydantic>=2.0",
     # Match Isaac Lab's lockfile so native uv and Docker use the same override parser.
-    "hydra-core==1.4.0.dev10",
+    "hydra-core==1.4.0rc3",
     # TODO(qianl, 2026-12-10): NVBug 7233112. Update TensorDict to 0.15.7 without orjson.
     # Remove this once the Lab version is upgraded.
     "tensordict==0.15.7",
@@ -49,6 +49,8 @@ dependencies = [
     # cuRobo IK for the build-time ik_reachable placement check (isaaclab_arena_curobo). The cu13 extra brings the
     # cuda.core runtime that compiles cuRobo's kernels on first use, matching torch's CUDA 13.0 build.
     "nvidia-curobo[cu13]",
+    # SimReady Central assets download from Hugging Face datasets.
+    "huggingface-hub>=0.36",
 ]
 
 [project.optional-dependencies]
@@ -64,7 +66,6 @@ dev = [
     # its own: it adds one wheel, since Isaac Sim already brings everything it depends on, and an
     # extra only bought a way to install the review GUI with its asset search missing.
     "simready-search>=2026.4.2",
-    "huggingface-hub>=0.36",
 ]
 # Sphinx docs build; autodoc imports isaaclab_arena, so these install alongside it.
 docs = [
@@ -96,10 +97,11 @@ isaaclab-from-source = [
     "isaaclab-assets",
     "isaaclab-contrib",
     "isaaclab-experimental",
+    "isaaclab-isaacsim",
     "isaaclab-mimic",
+    "isaaclab-neural",
     "isaaclab-newton",
     "isaaclab-ov",
-    "isaaclab-physx",
     "isaaclab-ppisp",
     "isaaclab-rl",
     "isaaclab-tasks",
@@ -146,9 +148,8 @@ index-strategy = "first-index"
 # Pin coverage and packaging to versions compatible with the Isaac Sim 6.2 wheel
 # stack. These overrides resolve stricter transitive constraints that do not
 # reflect the versions used successfully in the Docker runtime.
-# Pin websockets to the Docker-validated 16.1.1. Isaac Sim 6.2's
-# isaacsim-kernel requires websockets>=12,<15, while isaacteleop[cloudxr]
-# requires >=14. This must be an override to replace the kernel's upper bound.
+# As in Isaac Lab: Isaac Capture's CloudXR requires websockets>=17.3, and isaacsim-kernel
+# caps it below 15. This must be an override to replace the kernel's upper bound.
 # Pin the AWS/HTTP stack to the versions Isaac Sim requires: simready-search
 # asks for boto3==1.42.58, requests>=2.32.5 and s3transfer 0.16.x, all of which
 # are over-strict. The Docker image runs its S3 asset searches against the
@@ -157,20 +158,31 @@ index-strategy = "first-index"
 # environment at all, leaving the asset search with no installable runtime.
 override-dependencies = [
     "numpy==2.3.1",
-    "mujoco~=3.12.0",
-    "mujoco-warp~=3.12.0",
-    "newton[sim]==1.6.1",
-    "newton-usd-schemas>=0.5.0",
+    # Match Isaac Lab in submodules/IsaacLab: Newton 1.9 and MuJoCo 4.1.
+    "mujoco~=4.1.0",
+    "mujoco-warp~=4.1.0",
+    "newton[sim]==1.9.0",
+    "newton-usd-schemas>=0.9.0",
+    # As in Isaac Lab: Isaac Sim 6.2 pins scipy 1.17.0, whose bundled OpenBLAS crashes when threads fork concurrently.
+    "scipy>=1.18.0",
+    # As in Isaac Lab: isaacsim-kernel 6.2 caps Pillow at <13 and pins aiohttp 3.14.3, both below their security
+    # releases. aiohttp 3.14.5 requires yarl>=1.25.1; isaacsim-kernel 6.2 pins yarl 1.18.3.
+    "pillow>=13.0.0",
+    "aiohttp>=3.14.5",
+    "yarl>=1.25.1",
+    # Isaac Lab's standalone importer requires these converters; Isaac Sim 6.2 pins older releases.
+    "urdf-usd-converter==0.3.4",
+    "mujoco-usd-converter==0.11.0",
     "usd-exchange==3.0.1",
     "usd-optimize~=1.3.1",
     "torch==2.11.0",
     "torchvision==0.26.0",
     "fsspec>=2026.6.0",
-    "warp-lang==1.17.0",
+    "warp-lang==1.20.0",
     "coverage==7.4.4",
     "packaging==26.0",
     "urllib3>=2.8.0",
-    "websockets==16.1.1",
+    "websockets>=17.3",
     "boto3==1.40.61",
     "botocore==1.40.61",
     "requests==2.32.3",
@@ -182,8 +194,9 @@ constraint-dependencies = [
     "pin-pink==3.3.0",
     "pyglet<3",
     "tinyobjloader==2.0.0rc13",
-    "mujoco-usd-converter==0.6.1",
     "typer<0.26",
+    # Isaac Lab requires hydra-core>=1.4.0rc3, which requires an omegaconf release candidate.
+    "omegaconf>=2.4.1rc1",
 ]
 # Use a uv-managed CPython 3.12 rather than whatever happens to be on PATH.
 python-preference = "only-managed"
@@ -224,10 +237,11 @@ isaaclab = [{ path = "submodules/IsaacLab/source/isaaclab", editable = true, gro
 isaaclab-assets = [{ path = "submodules/IsaacLab/source/isaaclab_assets", editable = true, group = "isaaclab-from-source" }]
 isaaclab-contrib = [{ path = "submodules/IsaacLab/source/isaaclab_contrib", editable = true, group = "isaaclab-from-source" }]
 isaaclab-experimental = [{ path = "submodules/IsaacLab/source/isaaclab_experimental", editable = true, group = "isaaclab-from-source" }]
+isaaclab-isaacsim = [{ path = "submodules/IsaacLab/source/isaaclab_isaacsim", editable = true, group = "isaaclab-from-source" }]
 isaaclab-mimic = [{ path = "submodules/IsaacLab/source/isaaclab_mimic", editable = true, group = "isaaclab-from-source" }]
+isaaclab-neural = [{ path = "submodules/IsaacLab/source/isaaclab_neural", editable = true, group = "isaaclab-from-source" }]
 isaaclab-newton = [{ path = "submodules/IsaacLab/source/isaaclab_newton", editable = true, group = "isaaclab-from-source" }]
 isaaclab-ov = [{ path = "submodules/IsaacLab/source/isaaclab_ov", editable = true, group = "isaaclab-from-source" }]
-isaaclab-physx = [{ path = "submodules/IsaacLab/source/isaaclab_physx", editable = true, group = "isaaclab-from-source" }]
 isaaclab-ppisp = [{ path = "submodules/IsaacLab/source/isaaclab_ppisp", editable = true, group = "isaaclab-from-source" }]
 isaaclab-rl = [{ path = "submodules/IsaacLab/source/isaaclab_rl", editable = true, group = "isaaclab-from-source" }]
 isaaclab-tasks = [{ path = "submodules/IsaacLab/source/isaaclab_tasks", editable = true, group = "isaaclab-from-source" }]

@@ -3,8 +3,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+from isaaclab.utils.assets import ISAACLAB_NUCLEUS_DIR
+
 from isaaclab_arena.assets.hdr_image import HDRImage, TextureFormat
-from isaaclab_arena.assets.nucleus import ARENA_NUCLEUS_DIR
 from isaaclab_arena.assets.register import register_hdr
 
 
@@ -34,7 +35,7 @@ class HomeOfficeHDRRobolab(LibraryHDR):
     registry_name = "home_office_robolab"
     tags = ["indoor"]
     texture_file = (
-        f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/default/home_office.exr"
+        f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/default/home_office.exr"
     )
 
 
@@ -43,7 +44,7 @@ class EmptyWarehouseHDRRobolab(LibraryHDR):
     registry_name = "empty_warehouse_robolab"
     tags = ["indoor", "industrial"]
     texture_file = (
-        f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/default/empty_warehouse.hdr"
+        f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/default/empty_warehouse.hdr"
     )
 
 
@@ -51,7 +52,7 @@ class EmptyWarehouseHDRRobolab(LibraryHDR):
 class AerodynamicsWorkshopHDRRobolab(LibraryHDR):
     registry_name = "aerodynamics_workshop_robolab"
     tags = ["indoor", "industrial"]
-    texture_file = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/default/aerodynamics_workshop.hdr"
+    texture_file = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/default/aerodynamics_workshop.hdr"
 
 
 @register_hdr
@@ -59,7 +60,7 @@ class BilliardHallHDRRobolab(LibraryHDR):
     registry_name = "billiard_hall_robolab"
     tags = ["indoor"]
     texture_file = (
-        f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/default/billiard_hall.hdr"
+        f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/default/billiard_hall.hdr"
     )
 
 
@@ -67,9 +68,7 @@ class BilliardHallHDRRobolab(LibraryHDR):
 class BrownPhotostudioHDRRobolab(LibraryHDR):
     registry_name = "brown_photostudio_robolab"
     tags = ["indoor", "studio"]
-    texture_file = (
-        f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/default/brown_photostudio.hdr"
-    )
+    texture_file = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/default/brown_photostudio.hdr"
 
 
 @register_hdr
@@ -77,7 +76,7 @@ class BlindsHDRRobolab(LibraryHDR):
     registry_name = "blinds_robolab"
     tags = ["indoor", "kitchen"]
     texture_file = (
-        f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/blinds_2k.hdr"
+        f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/blinds_2k.hdr"
     )
 
 
@@ -85,9 +84,7 @@ class BlindsHDRRobolab(LibraryHDR):
 class KiaraInteriorHDRRobolab(LibraryHDR):
     registry_name = "kiara_interior_robolab"
     tags = ["indoor", "kitchen"]
-    texture_file = (
-        f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/kiara_interior_2k.hdr"
-    )
+    texture_file = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/kiara_interior_2k.hdr"
 
 
 @register_hdr
@@ -95,7 +92,7 @@ class GarageHDRRobolab(LibraryHDR):
     registry_name = "garage_robolab"
     tags = ["indoor"]
     texture_file = (
-        f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/garage_2k.hdr"
+        f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/garage_2k.hdr"
     )
 
 
@@ -103,22 +100,18 @@ class GarageHDRRobolab(LibraryHDR):
 class WoodenLoungeHDRRobolab(LibraryHDR):
     registry_name = "wooden_lounge_robolab"
     tags = ["indoor"]
-    texture_file = (
-        f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/wooden_lounge_2k.hdr"
-    )
+    texture_file = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/wooden_lounge_2k.hdr"
 
 
 @register_hdr
 class PhotoStudioHDRRobolab(LibraryHDR):
     registry_name = "photo_studio_robolab"
     tags = ["indoor", "studio"]
-    texture_file = (
-        f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/photo_studio_01_2k.hdr"
-    )
+    texture_file = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/photo_studio_01_2k.hdr"
 
 
 @register_hdr
 class CarpentryShopHDRRobolab(LibraryHDR):
     registry_name = "carpentry_shop_robolab"
     tags = ["indoor", "workshop"]
-    texture_file = f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/carpentry_shop_01_2k.hdr"
+    texture_file = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/backgrounds/indoors/carpentry_shop_01_2k.hdr"

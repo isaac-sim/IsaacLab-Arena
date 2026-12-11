@@ -43,6 +43,8 @@ def add_isaac_lab_cli_args(parser: argparse.ArgumentParser) -> None:
     """Add the existing Isaac Lab builder and distributed CLI flags."""
 
     isaac_lab_group = parser.add_argument_group("Isaac Lab Arguments", "Arguments specific to Isaac Lab framework")
+    # Isaac Lab's launcher leaves --device unset by default; Arena builds its environments on the builder's device.
+    parser.set_defaults(device=ArenaEnvBuilderCfg.device)
 
     # TODO(cvolk, 2026-07-06): [typed-config-migration] Delete these manual builder flags after runner scripts
     # receive ArenaEnvBuilderCfg directly. The adapter tests keep their defaults aligned
@@ -108,10 +110,7 @@ def add_isaaclab_arena_cli_args(parser: argparse.ArgumentParser) -> None:
         type=CameraRenderer,
         choices=list(CameraRenderer),
         default=CameraRenderer.ISAAC_RTX,
-        help=(
-            "Renderer of the embodiment cameras: 'isaac_rtx' or 'newton_warp'. 'newton_warp' requires Newton physics:"
-            " with PhysX, cameras on robot links stay at their start pose."
-        ),
+        help="Renderer of the embodiment cameras: 'isaac_rtx' or 'newton_warp', which renders tiled cameras only.",
     )
     arena_group.add_argument(
         "--resolve_on_reset",

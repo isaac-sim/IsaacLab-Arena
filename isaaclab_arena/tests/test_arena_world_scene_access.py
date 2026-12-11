@@ -424,6 +424,53 @@ def _check_scene_extra_pose_reader_uses_current_frame_view_poses(scene_access_mo
     )
 
 
+def _check_scene_extra_pose_reader_reads_physx_bodies_in_environment_order(scene_access_module) -> None:
+    """Check that rigid-body scene extras on PhysX read body-view poses reordered to environment rows."""
+    import torch
+
+    import warp as wp
+    from pxr import Usd, UsdPhysics
+
+    stage = Usd.Stage.CreateInMemory()
+    for environment_id in range(2):
+        prim = stage.DefinePrim(f"/World/envs/env_{environment_id}/drawer", "Xform")
+        UsdPhysics.RigidBodyAPI.Apply(prim)
+
+    # PhysX lists env_1's body first, so the reader must reorder rows.
+    T_W_F_by_body_row = torch.tensor([
+        [1.0, 0.0, 0.5, 0.0, 0.0, 0.0, 1.0],
+        [0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 1.0],
+    ])
+
+    class RigidBodyViewDouble:
+        prim_paths = ["/World/envs/env_1/drawer", "/World/envs/env_0/drawer"]
+
+        def get_transforms(self):
+            return wp.from_torch(T_W_F_by_body_row)
+
+    body_view = RigidBodyViewDouble()
+    physics_sim_view = SimpleNamespace(create_rigid_body_view=lambda glob: body_view)
+    backend_manager = SimpleNamespace(backend_name="physx", get_physics_sim_view=lambda: physics_sim_view)
+    simulation_context = SimpleNamespace(backend_manager=backend_manager)
+    scene = SimpleNamespace(
+        num_envs=2,
+        device="cpu",
+        stage=stage,
+        extras={"drawer": object()},
+        cfg=SimpleNamespace(drawer=SimpleNamespace(prim_path="{ENV_REGEX_NS}/drawer")),
+        env_regex_ns="/World/envs/env_.*",
+        env_prim_paths=["/World/envs/env_0", "/World/envs/env_1"],
+    )
+    with (
+        patch.object(scene_access_module.sim_utils.SimulationContext, "instance", return_value=simulation_context),
+        patch.object(scene_access_module, "FrameView") as make_frame_view,
+    ):
+        T_W_F = scene_access_module.SceneExtraPoseReader(scene, "drawer").get_pose_w()
+
+    make_frame_view.assert_not_called()
+    torch.testing.assert_close(T_W_F, T_W_F_by_body_row[[1, 0]])
+
+
 def _test_arena_world_scene_access(_simulation_app) -> bool:
     import isaaclab_arena.environments.arena_world as arena_world
     import isaaclab_arena.environments.arena_world_scene_access as scene_access
@@ -440,6 +487,7 @@ def _test_arena_world_scene_access(_simulation_app) -> bool:
     _check_arena_world_reuses_scene_extra_pose_reader(arena_world, scene_access)
     _check_arena_world_rejects_unsupported_pose_scene_key(arena_world)
     _check_scene_extra_pose_reader_uses_current_frame_view_poses(scene_access)
+    _check_scene_extra_pose_reader_reads_physx_bodies_in_environment_order(scene_access)
     return True
 
 

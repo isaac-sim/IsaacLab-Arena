@@ -218,7 +218,6 @@ def _test_class_term_is_stepped_and_reset_per_env(simulation_app, output_dir):
 
     output_path = output_dir / "records.jsonl"
     manager = _make_manager({"step_count": EpisodeRecorderTermCfg(func=StepCount)}, output_path)
-    assert manager.has_post_step_terms
 
     manager.reset(torch.tensor([0, 1]))
     for _ in range(3):
@@ -249,7 +248,6 @@ def _test_function_terms_need_no_per_step_hook(simulation_app, output_dir):
     manager = _make_manager(
         {"bucket": EpisodeRecorderTermCfg(func=lambda env, env_id: {"value": 1})}, output_dir / "r.jsonl"
     )
-    assert not manager.has_post_step_terms
     # Stepping and resetting stay safe no-ops for function terms.
     manager.post_step()
     assert manager.reset(None) == {}
@@ -290,6 +288,7 @@ def test_class_term_without_post_step_fails_when_built(tmp_path):
 
 def _test_post_step_term_is_found_before_the_simulation_plays(simulation_app):
     from types import SimpleNamespace
+    from unittest.mock import Mock
 
     from isaaclab_arena.recording.episode_recorder_manager import (
         EpisodeRecorderManager,
@@ -301,27 +300,32 @@ def _test_post_step_term_is_found_before_the_simulation_plays(simulation_app):
     class StepCount(EpisodeRecorderTerm):
         """Follows the episode step by step."""
 
+        steps = 0
+
         def post_step(self):
-            pass
+            self.steps += 1
 
         def reset(self, env_ids=None):
             pass
 
         def __call__(self, env, env_id):
-            return {"steps": 0}
+            return {"steps": self.steps}
 
     env = _make_env()
     # Before the simulation plays, Isaac Lab keeps the class in func and creates the term when the simulation starts.
-    callback_handle = SimpleNamespace(deregister=lambda: None)
+    register_callback = Mock(return_value=SimpleNamespace(deregister=lambda: None))
     env.sim = SimpleNamespace(
         is_playing=lambda: False,
-        physics_manager=SimpleNamespace(register_callback=lambda *args, **kwargs: callback_handle),
+        backend_manager=SimpleNamespace(register_callback=register_callback),
     )
     term_fields = [("step_count", EpisodeRecorderTermCfg, EpisodeRecorderTermCfg(func=StepCount))]
     manager = EpisodeRecorderManager(make_configclass("TestEpisodeRecordersCfg", term_fields)(), env)
 
     assert manager.cfg.step_count.func is StepCount
-    assert manager.has_post_step_terms
+    on_physics_ready = register_callback.call_args.args[0]
+    on_physics_ready(None)
+    manager.post_step()
+    assert manager.cfg.step_count.func.steps == 1
     return True
 
 

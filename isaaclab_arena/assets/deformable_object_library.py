@@ -22,12 +22,11 @@ from isaaclab_physx.sim.schemas import PhysxCollisionCfg, PhysxDeformableBodyPro
 from isaaclab_physx.sim.spawners.materials import PhysxDeformableBodyMaterialCfg, PhysxSurfaceDeformableBodyMaterialCfg
 
 from isaaclab_arena.assets.deformable_object import DeformableObject
-from isaaclab_arena.assets.nucleus import ARENA_NUCLEUS_DIR
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.utils.pose import Pose, PosePerEnv
 
 _DEFORMABLE_CUBE_TETMESH_USD_PATH = (
-    f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/deformable/deformable_cube_tetmesh.usda"
+    f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/deformable/deformable_cube_tetmesh.usda"
 )
 
 
@@ -211,8 +210,6 @@ class DeformableTeddyBearPhysx(LibraryDeformableObject):
         usd_path=f"{ISAACLAB_NUCLEUS_DIR}/Objects/Teddy_Bear/teddy_bear.usd",
         scale=(0.01, 0.01, 0.01),
         deformable_props=PhysxDeformableBodyPropertiesCfg(),
-        # Material override to match Newton's visual mesh.
-        visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.45, 0.30, 0.15)),
         physics_material=PhysxDeformableBodyMaterialCfg(),
     )
 
@@ -228,8 +225,5 @@ class DeformableTeddyBearNewton(LibraryDeformableObject):
         usd_path=f"{ISAACLAB_NUCLEUS_DIR}/Objects/Teddy_Bear/teddy_bear.usd",
         scale=(0.01, 0.01, 0.01),
         deformable_props=NewtonDeformableBodyPropertiesCfg(),
-        # TODO(qianl, 2026-11-30): Remove material overrides once Lab preserves
-        # Newton's visual-mesh topology and UVs instead of replacing them with the tet surface.
-        visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.45, 0.30, 0.15)),
         physics_material=NewtonDeformableBodyMaterialCfg(),
     )
