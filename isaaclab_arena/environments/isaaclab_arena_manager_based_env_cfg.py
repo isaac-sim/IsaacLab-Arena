@@ -91,8 +91,9 @@ class NewtonArenaMJWarpSolver(MJWarpSolver):
         """
         super().check_step(debug)
         assert self._buffer_monitor is not None, "Newton buffer monitor is not initialized"
-        # A coupled solver entry is stepped by Newton directly, so step() above never records it.
-        # Record the final substep here so the check also covers coupled entries.
+        # A coupled solver entry is stepped by Newton directly, so step() above never records it. Record the final
+        # substep here. For a coupled entry this covers only that substep's constraint rows and MuJoCo-Warp flags:
+        # Newton clamps nacon to naconmax, so contact overflow is not detected there.
         self._buffer_monitor.record_solver_status()
         self._buffer_monitor.check()
 
