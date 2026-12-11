@@ -36,6 +36,62 @@ def test_env_cfg_override_combined_camera_offset():
     assert run_function_with_persistent_simulation_app(_test_env_cfg_override_combined_camera_offset)
 
 
+def _test_env_cfg_override_adds_actuator_and_event_parameter(simulation_app) -> bool:
+    from isaaclab.actuators import ImplicitActuatorCfg
+    from isaaclab.assets import ArticulationCfg
+    from isaaclab.utils.configclass import configclass
+
+    from isaaclab_arena.hydra.config_override import apply_config_override
+
+    @configclass
+    class FixtureCfg:
+        articulation: ArticulationCfg = ArticulationCfg(prim_path="/World/oven", actuators={})
+        params: dict[str, bool] = {"existing": False}
+
+    cfg = FixtureCfg()
+    override = {
+        "articulation": {
+            "actuators": {
+                "door_hold": {
+                    "_target_": "isaaclab.actuators.ImplicitActuatorCfg",
+                    "joint_names_expr": ["door_joint"],
+                    "stiffness": 300.0,
+                    "damping": 30.0,
+                }
+            }
+        },
+        "params": {"reset_joint_targets": True},
+    }
+    apply_config_override(cfg, override, override_name="fixture", path="fixture")
+    actuator = cfg.articulation.actuators["door_hold"]
+    assert isinstance(actuator, ImplicitActuatorCfg)
+    assert actuator.joint_names_expr == ["door_joint"]
+    assert actuator.stiffness == 300.0
+    assert cfg.params == {"existing": False, "reset_joint_targets": True}
+    assert "_target_" in override["articulation"]["actuators"]["door_hold"]
+    apply_config_override(
+        cfg,
+        {"articulation": {"actuators": {"door_hold": {"damping": 40.0}}}},
+        override_name="fixture",
+        path="fixture",
+    )
+    assert cfg.articulation.actuators["door_hold"] is actuator
+    assert actuator.damping == 40.0
+    with pytest.raises(AssertionError, match="incompatible"):
+        apply_config_override(
+            cfg,
+            {"articulation": {"actuators": {"invalid": {"_target_": "isaaclab.assets.ArticulationCfg"}}}},
+            override_name="fixture",
+            path="fixture",
+        )
+    assert "invalid" not in cfg.articulation.actuators
+    return True
+
+
+def test_env_cfg_override_adds_actuator_and_event_parameter():
+    assert run_function_with_persistent_simulation_app(_test_env_cfg_override_adds_actuator_and_event_parameter)
+
+
 def _test_arena_physics_cfg_presets(simulation_app) -> bool:
     from types import SimpleNamespace
     from unittest.mock import patch

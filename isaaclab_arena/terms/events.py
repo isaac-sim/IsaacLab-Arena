@@ -360,8 +360,9 @@ def reset_articulation_joints(
     env: ManagerBasedEnv,
     env_ids: torch.Tensor,
     asset_cfg: SceneEntityCfg,
+    reset_joint_targets: bool = False,
 ) -> None:
-    """Restore default joint positions and velocities for selected articulation instances."""
+    """Restore default joint state and optionally actuator targets for selected instances."""
     if env_ids is None:
         return
     asset = env.scene[asset_cfg.name]
@@ -369,6 +370,9 @@ def reset_articulation_joints(
     joint_velocity = asset.data.default_joint_vel.torch[env_ids].clone()
     asset.write_joint_position_to_sim_index(position=joint_position, env_ids=env_ids)
     asset.write_joint_velocity_to_sim_index(velocity=joint_velocity, env_ids=env_ids)
+    if reset_joint_targets:
+        asset.actuators.target_command.set_position_index(value=joint_position, env_ids=env_ids)
+        asset.actuators.target_command.set_velocity_index(value=joint_velocity, env_ids=env_ids)
 
 
 def set_object_pose_per_env(
