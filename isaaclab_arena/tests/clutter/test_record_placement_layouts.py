@@ -92,7 +92,8 @@ def Xform "Body" (
             "--viz",
             "none",
         ],
-        timeout_sec=180,
+        # A cold Warp kernel cache makes the first Newton run compile for about 150 s.
+        timeout_sec=600,
     )
     assert source.read_bytes() == original
     records = [json.loads(line)["placement"] for line in output.read_text().splitlines()]
