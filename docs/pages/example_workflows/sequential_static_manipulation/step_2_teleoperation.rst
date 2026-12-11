@@ -58,7 +58,7 @@ Step 1: Start Recording
    .. code-block:: bash
 
       export CLOUDXR_ENV=cloudxrjs  # Use "avp" for Apple Vision Pro.
-      isaaclab teleop record \
+      python submodules/IsaacLab/scripts/tools/record_demos.py \
         --device cpu \
         --viz kit \
         --xr \
@@ -72,11 +72,15 @@ Step 1: Start Recording
         --embodiment gr1_pink \
         --arena_teleop_device openxr
 
-   The CloudXR service can stay running between sessions. To stop it after the last session:
+   .. warning::
 
-   .. code-block:: bash
+      If you exit Sim with Ctrl-C, you need to manually clean up the spawned CloudXR
+      process with::
 
-      isaaclab -p -m isaaccapture.cloudxr.service stop
+         pkill -KILL -f '[i]saacteleop.cloudxr.runtime'
+
+      Otherwise the next ``record_demos.py`` run will crash with an error looking like
+      ``XR_ERROR_INSTANCE_LOST in xrPollEvent: Call to "xrt_session_poll_events" failed``.
 
 #. In the running application, start the session from the **XR** tab in the application window.
 
@@ -166,7 +170,7 @@ For detailed instructions, refer to `Connect an XR Device <https://isaac-sim.git
 
 .. note::
 
-   ``isaaclab teleop record`` only auto-resets on task termination: task success, or failure when the object is
+   ``record_demos.py`` only auto-resets on task termination: task success, or failure when the object is
    dropped below the table. It disables the task timeout, so it does **not** reset if the scene becomes hard to
    continue, for example, the bottle slides to an unreachable spot on the table, or the refrigerator door
    opens fully and is unreachable by the robot. Press **Reset** on the XR control panel in those cases.

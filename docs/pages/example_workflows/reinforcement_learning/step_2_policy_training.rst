@@ -6,12 +6,13 @@ Policy Training
 Training Command
 ^^^^^^^^^^^^^^^^
 
-Isaac Lab's RSL-RL trainer calls Arena's ``--external_callback`` to build the environment named by
-``--task`` and register it with Gymnasium before training starts.
+Training uses Arena's bridge to Isaac Lab's unified training script. The ``--external_callback``
+argument points to an Arena function that reads the ``--task`` argument, builds the environment,
+and registers it with gym before training starts.
 
 .. code-block:: bash
 
-   isaaclab train \
+   python isaaclab_arena/scripts/train.py \
      --rl_library rsl_rl \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task lift_object \
@@ -36,8 +37,8 @@ and can be overridden with Hydra syntax appended to the training command:
 
 .. code-block:: bash
 
-   # Change the actor and critic activation functions to relu (default: elu)
-   agent.actor.activation=relu agent.critic.activation=relu
+   # Change network activation function to relu (default: elu)
+   agent.policy.activation=relu
 
    # Adjust the learning rate (default: 0.0001)
    agent.algorithm.learning_rate=0.001
@@ -49,14 +50,14 @@ For example, to train with relu activation and a higher learning rate:
 
 .. code-block:: bash
 
-   isaaclab train \
+   python isaaclab_arena/scripts/train.py \
      --rl_library rsl_rl \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task lift_object \
      --rl_training_mode \
      --num_envs 4096 \
      --max_iterations 2000 \
-     agent.actor.activation=relu agent.critic.activation=relu \
+     agent.policy.activation=relu \
      agent.algorithm.learning_rate=0.001
 
 
@@ -68,7 +69,7 @@ most recent compatible run of the same task in the experiment's log directory.
 
 .. code-block:: bash
 
-   isaaclab train \
+   python isaaclab_arena/scripts/train.py \
      --rl_library rsl_rl \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task lift_object \
@@ -134,18 +135,18 @@ Timings and metric values vary with hardware, configuration, and random seed.
 Multi-GPU Training
 ^^^^^^^^^^^^^^^^^^
 
-Use ``train_multigpu`` to launch one training process per visible GPU:
+Add ``--distributed`` to spread environments across all available GPUs:
 
 .. code-block:: bash
 
-   isaaclab train_multigpu \
+   python isaaclab_arena/scripts/train.py \
      --rl_library rsl_rl \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --task lift_object \
      --rl_training_mode \
      --num_envs 4096 \
      --max_iterations 2000 \
-     --num_gpus gpu
+     --distributed
 
 
 Expected Results
