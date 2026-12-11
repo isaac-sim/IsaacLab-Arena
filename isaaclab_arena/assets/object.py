@@ -44,6 +44,7 @@ class Object(RootedObjectBase):
         initial_pose: Pose | None = None,
         relations: list[RelationBase] = [],
         spawner_cfg: SpawnerCfg | None = None,
+        ovphysx_joint_friction: dict[str, tuple[float, float, float] | None] | None = None,
         **kwargs,
     ):
         # Pull out addons (and remove them from kwargs before passing to super)
@@ -70,6 +71,8 @@ class Object(RootedObjectBase):
         super().__init__(name=name, prim_path=prim_path, object_type=object_type, **kwargs)
         self.usd_path = usd_path
         self.usd_source = usd_source
+        self.ovphysx_joint_friction = deepcopy(ovphysx_joint_friction or {})
+        """Asset-relative joint path regexes mapped to calibrated OVPhysX efforts or an explicit omission."""
         self.spawner_cfg = spawner_cfg
         self.scale = scale
         self.initial_pose = initial_pose
