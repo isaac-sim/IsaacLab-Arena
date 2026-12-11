@@ -298,7 +298,7 @@ def _compute_world_range_from_geometry(prim: Usd.Prim, purpose: str) -> Gf.Range
     prim_range = iter(Usd.PrimRange(prim, Usd.TraverseInstanceProxies()))
     for descendant in prim_range:
         imageable = UsdGeom.Imageable(descendant)
-        if imageable and imageable.ComputeVisibility(time_code) == UsdGeom.Tokens.invisible:
+        if imageable and imageable.GetVisibilityAttr().Get(time_code) == UsdGeom.Tokens.invisible:
             prim_range.PruneChildren()
             continue
         if not descendant.IsA(UsdGeom.Boundable) or imageable.ComputePurpose() != purpose:

@@ -36,9 +36,23 @@ def _test_bounds_ignore_stale_extent(simulation_app) -> bool:
     mesh.GetFaceVertexCountsAttr().Set([3])
     mesh.GetFaceVertexIndicesAttr().Set([0, 1, 2])
     mesh.GetExtentAttr().Set([Gf.Vec3f(-0.2, -0.2, -0.18), Gf.Vec3f(0.2, 0.2, -0.17)])
+    # Hidden and non-default-purpose geometry must not widen the bounds.
+    hidden_group = UsdGeom.Xform.Define(stage, "/tray/hidden_group")
+    hidden_group.MakeInvisible()
+    UsdGeom.Cube.Define(stage, "/tray/hidden_group/cube").GetSizeAttr().Set(10.0)
+    proxy_cube = UsdGeom.Cube.Define(stage, "/tray/proxy_cube")
+    proxy_cube.GetSizeAttr().Set(10.0)
+    proxy_cube.GetPurposeAttr().Set(UsdGeom.Tokens.proxy)
     bounds = compute_world_aligned_bounding_box_relative_to_prim_origin(stage, "/tray")
     np.testing.assert_allclose(bounds.min_point.numpy()[0], [-0.2, -0.2, 0.0], atol=1e-7)
     np.testing.assert_allclose(bounds.max_point.numpy()[0], [0.2, 0.2, 0.01], atol=1e-7)
+
+    # A prim inside an invisible group is still bounded when it is the prim requested.
+    hidden_collider = UsdGeom.Cube.Define(stage, "/tray/hidden_group/collider")
+    hidden_collider.GetSizeAttr().Set(0.2)
+    bounds = compute_world_aligned_bounding_box_relative_to_prim_origin(stage, "/tray/hidden_group/collider")
+    np.testing.assert_allclose(bounds.min_point.numpy()[0], [-0.1, -0.1, -0.1], atol=1e-7)
+    np.testing.assert_allclose(bounds.max_point.numpy()[0], [0.1, 0.1, 0.1], atol=1e-7)
 
     # Inspection must not repair or mutate the source asset.
     assert cube.GetExtentAttr().Get()[1] == Gf.Vec3f(0.1)
