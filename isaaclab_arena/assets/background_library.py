@@ -11,6 +11,7 @@ from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR, ISAACLAB_NUCLEUS_DIR
 
 from isaaclab_arena.assets.background import Background
 from isaaclab_arena.assets.lightwheel_kitchen_factory import register_lightwheel_kitchens
+from isaaclab_arena.assets.nucleus import REPLICATOR_KITCHEN_DIR
 from isaaclab_arena.assets.physics_config import ZeroVelocityCfg
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.assets.sources.base import UsdSource
@@ -292,7 +293,7 @@ class ReplicatorKitchenGShape(ReplicatorKitchenBackground):
     """Replicator G-shaped kitchen."""
 
     registry_name = "replicator_kitchen_g_shape"
-    usd_path = f"{ISAAC_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_g_shape.usda"
+    usd_path = f"{REPLICATOR_KITCHEN_DIR}/kitchen_g_shape.usda"
 
 
 @register_asset
@@ -300,7 +301,7 @@ class ReplicatorKitchenLIsland(ReplicatorKitchenBackground):
     """Replicator L-shaped kitchen with an island."""
 
     registry_name = "replicator_kitchen_l_island"
-    usd_path = f"{ISAAC_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_l_island.usda"
+    usd_path = f"{REPLICATOR_KITCHEN_DIR}/kitchen_l_island.usda"
 
 
 @register_asset
@@ -308,7 +309,7 @@ class ReplicatorKitchenLShape(ReplicatorKitchenBackground):
     """Replicator L-shaped kitchen."""
 
     registry_name = "replicator_kitchen_l_shape"
-    usd_path = f"{ISAAC_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_l_shape.usda"
+    usd_path = f"{REPLICATOR_KITCHEN_DIR}/kitchen_l_shape.usda"
 
 
 @register_asset
@@ -316,7 +317,7 @@ class ReplicatorKitchenPeninsula(ReplicatorKitchenBackground):
     """Replicator kitchen with a peninsula."""
 
     registry_name = "replicator_kitchen_peninsula"
-    usd_path = f"{ISAAC_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_peninsula.usda"
+    usd_path = f"{REPLICATOR_KITCHEN_DIR}/kitchen_peninsula.usda"
 
 
 @register_asset
@@ -324,7 +325,7 @@ class ReplicatorKitchenUShape(ReplicatorKitchenBackground):
     """Replicator U-shaped kitchen."""
 
     registry_name = "replicator_kitchen_u_shape"
-    usd_path = f"{ISAAC_NUCLEUS_DIR}/Environments/replicator_kitchen/kitchen_u_shape.usda"
+    usd_path = f"{REPLICATOR_KITCHEN_DIR}/kitchen_u_shape.usda"
 
 
 @register_asset
