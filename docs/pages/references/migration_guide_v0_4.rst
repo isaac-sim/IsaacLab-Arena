@@ -473,7 +473,7 @@ The host datasets, models and evaluation directories are mounted at ``/home/<use
 Reinforcement learning training
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Arena v0.4.0 introduced ``train.py``, a wrapper for Isaac Lab's unified training entry point.
+Train Arena tasks with Arena's ``train.py``, which wraps Isaac Lab's unified training entry point.
 Select the RL library with ``--rl_library``. The other arguments are unchanged (v0.3.1, #1166).
 
 .. code-block:: bash

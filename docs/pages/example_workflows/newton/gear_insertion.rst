@@ -2,7 +2,7 @@ Gear Insertion
 ==============
 
 Use a keyboard or SpaceMouse to teleoperate and pick up a gear with the DROID robot and insert it onto the
-peg board. This walkthrough covers live teleoperation, recording demonstrations,
+peg board. This walkthrough covers previewing the environment, recording demonstrations,
 replaying the saved dataset, and evaluating a vision-language model (VLM) agent as the policy.
 
 Task Overview
@@ -57,8 +57,7 @@ Unplug and reconnect the SpaceMouse, then log out and back in.
 Open the Arena Runtime
 ^^^^^^^^^^^^^^^^^^^^^^
 
-For a native install, run ``source .venv/bin/activate`` from the repository root in this terminal.
-For Docker, start the container from the repository root on the host:
+If using Docker, start the container from the repository root on the host:
 
 .. code-block:: bash
 
@@ -103,26 +102,6 @@ The preview exits automatically after one episode. Press ``Ctrl+C`` in the termi
    :height: 400px
 
 
-Live keyboard control
-^^^^^^^^^^^^^^^^^^^^^
-
-To control DROID in the Kit viewer, run this command and focus the simulation window.
-The standalone CloudXR profile starts the local runtime that Isaac Capture uses for keyboard input.
-
-.. code-block:: bash
-
-   isaaclab teleop run \
-     --task gear_insertion \
-     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
-     --teleop_device keyboard \
-     --device cuda:0 \
-     --viz kit \
-     --cloudxr_env standalone
-
-Use ``W/S``, ``A/D``, and ``Q/E`` to move the gripper and ``K`` to open or close it.
-Press ``Ctrl+C`` in the terminal to end live teleoperation before recording.
-
-
 Step 2: Record Demonstrations
 -----------------------------
 
@@ -135,14 +114,12 @@ Choose the tab for your input device.
 
       .. code-block:: bash
 
-         isaaclab teleop record \
+         python submodules/IsaacLab/scripts/tools/record_demos.py \
            --task gear_insertion \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
            --viz kit \
            --teleop_device keyboard \
-           --cloudxr_env standalone \
-           --enable_cameras \
            --num_demos 1 \
            --num_success_steps 1 \
            --no-reset_sim_buffer_each_episode \
@@ -154,14 +131,12 @@ Choose the tab for your input device.
 
       .. code-block:: bash
 
-         isaaclab teleop record \
+         python submodules/IsaacLab/scripts/tools/record_demos.py \
            --task gear_insertion \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
            --viz kit \
            --teleop_device spacemouse \
-           --cloudxr_env standalone \
-           --enable_cameras \
            --num_demos 1 \
            --num_success_steps 1 \
            --no-reset_sim_buffer_each_episode \
@@ -187,7 +162,6 @@ The script exits after saving ``--num_demos`` successful demonstrations. Increas
 
 The recording options used here are:
 
-* ``--enable_cameras`` includes DROID camera observations in the saved demonstration.
 * ``--num_demos 1``: collect one successful demonstration.
 * ``--num_success_steps 1``: save as soon as the environment reports success. The task's own
   checks still require the gear to remain seated and settled before reporting success.
@@ -206,7 +180,7 @@ After recording finishes, replay the saved dataset:
 
 .. code-block:: bash
 
-   isaaclab teleop replay \
+   python submodules/IsaacLab/scripts/tools/replay_demos.py \
      --task gear_insertion \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --device cuda:0 \
