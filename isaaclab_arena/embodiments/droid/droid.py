@@ -620,6 +620,7 @@ class DroidCameraCfg(ArenaCameraCfg):
     )
     wrist_camera: CameraCfg = CameraCfg(
         prim_path="{ENV_REGEX_NS}/Robot/Gripper/Robotiq_2F_85/base_link/wrist_camera",
+        update_latest_camera_pose=True,
         height=720,
         width=1280,
         data_types=["rgb"],
