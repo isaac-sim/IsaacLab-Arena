@@ -2,7 +2,7 @@
 name: run-tests
 description: Runs the Isaac Lab-Arena pytest suite across its three required phases (no-cameras, with-cameras, with-subprocess) in the checkout's native uv environment or running isaaclab_arena Docker container. Use when the user asks to run the tests, test their changes, verify the test suite passes, check whether a change broke anything (e.g. "did I break anything", "do the tests still pass", "is everything still working"), run only one specific phase (e.g. "run Phase 1", "run only the no-camera tests", "skip the camera and subprocess tests"), or run coverage for a specific module.
 argument-hint: "[phase1|phase2|phase3]"
-allowed-tools: Bash(git rev-parse --show-toplevel) Bash(id --user --name) Bash(source .venv/bin/activate) Bash(test -x .venv/bin/isaaclab) Bash(env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.lightwheel.net isaaclab -p -m pytest *) Bash(docker exec *) Bash(docker ps *)
+allowed-tools: Bash(git rev-parse --show-toplevel) Bash(id --user --name) Bash(test -x .venv/bin/python) Bash(env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.lightwheel.net .venv/bin/python *) Bash(docker exec *) Bash(docker ps *)
 ---
 
 # Run Tests
@@ -21,13 +21,12 @@ At the start of a session, use the `arena-runtime` skill to select the checkout'
 Every command below starts with `<arena-pytest>`. Replace it with the selected route's launcher:
 
 ```bash
-# Host, in the same shell as the pytest command
-source .venv/bin/activate &&
-  env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.lightwheel.net \
-    isaaclab -p -m pytest
+# Native uv, from the repository root
+env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.lightwheel.net \
+  .venv/bin/python -m pytest
 
 # Docker, with the container that mounts this checkout
-docker exec --user "$(id --user --name)" "$ARENA_CONTAINER" isaaclab -p -m pytest
+docker exec --user "$(id --user --name)" "$ARENA_CONTAINER" isaaclab.sh -p -m pytest
 ```
 
 For Docker, run the phase commands in the shell that set `$ARENA_CONTAINER`, or substitute the literal name.

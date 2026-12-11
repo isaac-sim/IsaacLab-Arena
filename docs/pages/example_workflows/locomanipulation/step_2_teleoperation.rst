@@ -35,11 +35,10 @@ Step 1: Start Arena Teleop
 
    .. code-block:: bash
 
-      isaaclab teleop run \
+      python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
         --viz kit \
         --device cpu \
         --xr \
-        --cloudxr_env cloudxrjs \
         --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
         --task galileo_g1_locomanip_pick_and_place \
         --arena_teleop_device openxr
@@ -100,11 +99,10 @@ Step 3: Record with Quest 3
       mkdir -p $DATASET_DIR
 
       # Record demonstrations with OpenXR teleop
-      isaaclab teleop record \
+      python submodules/IsaacLab/scripts/tools/record_demos.py \
         --viz kit \
         --device cpu \
         --xr \
-        --cloudxr_env cloudxrjs \
         --dataset_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_recorded.hdf5 \
         --num_demos 10 \
         --num_success_steps 2 \
@@ -112,11 +110,15 @@ Step 3: Record with Quest 3
         --task galileo_g1_locomanip_pick_and_place \
         --arena_teleop_device openxr
 
-   The CloudXR service can stay running between sessions. To stop it after the last session:
+   .. warning::
 
-   .. code-block:: bash
+      If you exit Sim with Ctrl-C, you need to manually clean up the spawned CloudXR
+      process with::
 
-      isaaclab -p -m isaaccapture.cloudxr.service stop
+         pkill -KILL -f '[i]saacteleop.cloudxr.runtime'
+
+      Otherwise the next ``record_demos.py`` run will crash with an error looking like
+      ``XR_ERROR_INSTANCE_LOST in xrPollEvent: Call to "xrt_session_poll_events" failed``.
 
 #. In the running application, start the session from the XR tab in the application window.
 
@@ -157,7 +159,7 @@ To replay the recorded demos:
 .. code-block:: bash
 
    # Replay from the recorded HDF5 dataset
-   isaaclab teleop replay \
+   python submodules/IsaacLab/scripts/tools/replay_demos.py \
      --viz kit \
      --device cpu \
      --dataset_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_recorded.hdf5 \
