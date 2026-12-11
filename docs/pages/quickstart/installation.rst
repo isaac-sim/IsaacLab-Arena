@@ -14,6 +14,16 @@ Hardware requirements for Isaac Lab Arena are shared with Isaac Sim, and are det
 
 Isaac Lab Arena requires NVIDIA driver 580 or newer, because it uses PyTorch built for CUDA 13.0.
 
+Both installation methods use Git LFS for the HDF5 demonstrations used by replay and data-generation tests.
+On Ubuntu, enable Git LFS on the host before cloning Arena:
+
+.. code-block:: bash
+
+    sudo apt-get install git-lfs
+    git lfs install
+
+If you already cloned Arena, run ``git lfs pull`` from the checkout on the host.
+
 If something goes wrong, see :doc:`../references/troubleshooting`.
 
 .. _gpu-memory-sizing:
