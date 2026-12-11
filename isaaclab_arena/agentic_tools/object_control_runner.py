@@ -7,7 +7,7 @@ r"""Launch an Arena environment and execute an object-control demo.
 
 Run a complete checked-in JSONL recipe inside the Arena container::
 
-    isaaclab.sh -p isaaclab_arena/agentic_tools/object_control_runner.py \
+    isaaclab -p isaaclab_arena/agentic_tools/object_control_runner.py \
       --env_spec isaaclab_arena_environments/kitchen_bench/\
 kitchen_bench_lightwheel_open_cabinet_u_shaped_with_island_farmhouse2.yaml \
       --commands isaaclab_arena_environments/kitchen_bench/\
@@ -19,7 +19,7 @@ For live mode, create the JSONL file first, including any ``setup_joint`` record
 ``--follow_commands``. Append newline-terminated runtime commands from another shell; the runner
 waits for each complete line and stops on ``{"action":"finish"}``::
 
-    isaaclab.sh -p isaaclab_arena/agentic_tools/object_control_runner.py \
+    isaaclab -p isaaclab_arena/agentic_tools/object_control_runner.py \
       --env_spec isaaclab_arena_environments/kitchen_bench/\
 kitchen_bench_lightwheel_open_cabinet_u_shaped_with_island_farmhouse2.yaml \
       --commands /tmp/object_control.jsonl --follow_commands --visualizer kit
