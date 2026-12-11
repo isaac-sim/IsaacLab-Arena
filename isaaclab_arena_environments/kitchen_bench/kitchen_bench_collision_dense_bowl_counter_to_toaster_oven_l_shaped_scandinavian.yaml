@@ -97,3 +97,14 @@ task:
       background_scene: kitchen
       placement_consecutive_steps: 15
 env_name: kitchen_bench_collision_dense_bowl_counter_to_toaster_oven_l_shaped_scandinavian
+env_cfg_override:
+  scene:
+    lightwheel_kitchen_l_shaped_scandinavian:
+      spawn:
+        joint_drive_props:
+          /toaster_oven_main_group/.*/knob_.*_joint:
+          - _target_: isaaclab.sim.UsdPhysicsDriveCfg
+            damping: 2.0
+            drive_type: force
+            max_force: 10.0
+            stiffness: 0.0

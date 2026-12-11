@@ -134,6 +134,10 @@ env_cfg_override:
     - true
     - true
   scene:
+    robot:
+      actuators:
+        gripper:
+          damping: 2.0
     env_spacing: 30.0
   terminations:
     object_dropped_subtask_0:
