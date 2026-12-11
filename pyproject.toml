@@ -18,7 +18,7 @@ dependencies = [
     # Arena imports isaacteleop directly; keep it aligned with Isaac Lab's teleoperation stack. Isaac Lab in
     # submodules/IsaacLab requires isaaccapture 1.7, which requires isaacteleop 1.6 to 1.8.
     "isaacteleop[retargeters,ui,cloudxr]>=1!1.6.dev0,<1!1.9",
-    "websockets==16.1.1",
+    "websockets>=17.3",
     "lightwheel-sdk",
     "pytest",
     "pydantic>=2.0",
@@ -147,9 +147,8 @@ index-strategy = "first-index"
 # Pin coverage and packaging to versions compatible with the Isaac Sim 6.2 wheel
 # stack. These overrides resolve stricter transitive constraints that do not
 # reflect the versions used successfully in the Docker runtime.
-# Pin websockets to the Docker-validated 16.1.1. Isaac Sim 6.2's
-# isaacsim-kernel requires websockets>=12,<15, while isaacteleop[cloudxr]
-# requires >=14. This must be an override to replace the kernel's upper bound.
+# As in Isaac Lab: Isaac Capture's CloudXR requires websockets>=17.3, and isaacsim-kernel
+# caps it below 15. This must be an override to replace the kernel's upper bound.
 # Pin the AWS/HTTP stack to the versions Isaac Sim requires: simready-search
 # asks for boto3==1.42.58, requests>=2.32.5 and s3transfer 0.16.x, all of which
 # are over-strict. The Docker image runs its S3 asset searches against the
@@ -182,7 +181,7 @@ override-dependencies = [
     "coverage==7.4.4",
     "packaging==26.0",
     "urllib3>=2.8.0",
-    "websockets==16.1.1",
+    "websockets>=17.3",
     "boto3==1.40.61",
     "botocore==1.40.61",
     "requests==2.32.3",
