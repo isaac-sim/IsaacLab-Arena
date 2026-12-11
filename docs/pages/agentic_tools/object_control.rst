@@ -42,7 +42,7 @@ Run the checked-in cabinet recipe inside the Arena container:
 
 .. code-block:: bash
 
-   isaaclab.sh -p isaaclab_arena/agentic_tools/object_control_runner.py \
+   isaaclab -p isaaclab_arena/agentic_tools/object_control_runner.py \
      --env_spec isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_open_cabinet_u_shaped_with_island_farmhouse2.yaml \
      --commands isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_open_cabinet_u_shaped_with_island_farmhouse2_object_control.jsonl \
      --output artifacts/object_control/open_cabinet \
@@ -69,7 +69,7 @@ Run the checked-in banana-placement recipe:
 
 .. code-block:: bash
 
-   isaaclab.sh -p isaaclab_arena/agentic_tools/object_control_runner.py \
+   isaaclab -p isaaclab_arena/agentic_tools/object_control_runner.py \
      --env_spec isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_place_bananas_in_wooden_bowl_u_shaped_with_island_farmhouse2.yaml \
      --commands isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_place_bananas_in_wooden_bowl_u_shaped_with_island_farmhouse2_object_control.jsonl \
      --output artifacts/object_control/place_bananas \

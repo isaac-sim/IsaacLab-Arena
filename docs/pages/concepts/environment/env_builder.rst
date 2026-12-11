@@ -147,12 +147,6 @@ Passing ``--mimic`` at the command line compiles a
 The mimic environment is used for demonstration generation and includes
 subtask configurations from the task. Recorders are excluded in mimic mode.
 
-.. code-block:: bash
-
-   python submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/generate_dataset.py \
-     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
-     --mimic ...
-
 Next Steps
 ----------
 

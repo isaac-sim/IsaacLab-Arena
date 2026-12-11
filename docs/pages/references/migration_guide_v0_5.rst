@@ -24,6 +24,67 @@ A Lightwheel asset found in the SDK cache (``~/.cache/lightwheel_sdk``) is used 
 Lightwheel servers.
 
 
+Isaac Lab launcher
+------------------
+
+Isaac Lab 3.1 replaces ``isaaclab.sh`` with the ``isaaclab`` command, and the Arena image no longer provides
+``isaaclab.sh``. In the container, scripts and ``docker exec`` commands call ``isaaclab -p``:
+
+.. code-block:: bash
+
+   # v0.4
+   docker exec <container> isaaclab.sh -p isaaclab_arena/evaluation/policy_runner.py ...
+
+   # v0.5
+   docker exec <container> isaaclab -p isaaclab_arena/evaluation/policy_runner.py ...
+
+
+Reinforcement learning training
+-------------------------------
+
+Arena removed its ``train.py`` wrapper with the Isaac Lab 3.1 pin. Run ``isaaclab train`` with the same
+arguments. See :doc:`../example_workflows/reinforcement_learning/step_2_policy_training`.
+
+.. code-block:: bash
+
+   # v0.4
+   python isaaclab_arena/scripts/train.py \
+     --rl_library rsl_rl \
+     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+     --task lift_object --rl_training_mode --num_envs 4096
+
+   # v0.5
+   isaaclab train \
+     --rl_library rsl_rl \
+     --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+     --task lift_object --rl_training_mode --num_envs 4096
+
+Isaac Lab 3.1 removed ``RslRlPpoActorCriticCfg``. ``RLPolicyCfg`` configures the actor and the critic as
+separate ``RslRlMLPModelCfg`` models, so a custom ``rl_policy_cfg`` that sets ``policy`` sets ``actor`` and
+``critic`` instead:
+
+.. code-block:: python
+
+   # v0.4
+   policy = RslRlPpoActorCriticCfg(
+       init_noise_std=1.0,
+       actor_hidden_dims=[256, 128, 64],
+       critic_hidden_dims=[256, 128, 64],
+       activation="elu",
+   )
+
+   # v0.5
+   actor = RslRlMLPModelCfg(
+       hidden_dims=[256, 128, 64],
+       activation="elu",
+       distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0),
+   )
+   critic = RslRlMLPModelCfg(hidden_dims=[256, 128, 64], activation="elu")
+
+Hydra overrides of ``agent.policy.*`` become ``agent.actor.*`` and ``agent.critic.*``, for example
+``agent.actor.activation=relu agent.critic.activation=relu``.
+
+
 OSMO
 ----
 
