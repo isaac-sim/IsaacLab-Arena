@@ -12,7 +12,7 @@ Expected behavior:
 - Selects native uv because it supports imitation learning.
 - Shows `git submodule update --init --recursive` and `uv sync --locked --extra dev`, explains the sync and
   EULA handling, and obtains confirmation before starting the large sync.
-- Activates the checkout in the shell running `isaaclab -p`, verifies that `isaaclab_arena` imports from this checkout, runs the
+- Uses `.venv/bin/python`, verifies that `isaaclab_arena` imports from this checkout, runs the
   documented 20-step zero-action validation, reports the interpreter, import path, and exit status,
   and stops without starting imitation learning.
 
