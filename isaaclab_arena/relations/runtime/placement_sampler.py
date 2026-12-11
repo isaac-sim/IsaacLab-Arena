@@ -150,6 +150,22 @@ class RecordedPlacementSampler(SamplerBase):
         return samples
 
 
+def sample_placements_for_envs(
+    sampler: PlacementSampler | RecordedPlacementSampler, env_ids: torch.Tensor, num_envs: int
+) -> list[PlacementSample]:
+    """Return the placement sample of each environment in ``env_ids``, in a scene of ``num_envs`` environments.
+
+    A live sampler must have solved its layouts for as many environments as the scene has, so that each environment
+    takes the layouts solved for it.
+    """
+    if isinstance(sampler, PlacementSampler):
+        pool_num_envs = sampler.placement_pool.num_envs
+        assert (
+            pool_num_envs == num_envs
+        ), f"Placement pool has {pool_num_envs} envs, but scene has {num_envs} env origins."
+    return sampler.sample(len(env_ids), env_ids)
+
+
 # -----------------------------------------------------------------------------
 # Serialization, deserialization, and conversion
 # -----------------------------------------------------------------------------
@@ -202,6 +218,20 @@ def placement_samples_from_pose_columns(poses: dict[str, list[Pose]]) -> list[Pl
         )
         for index in range(next(iter(counts)))
     ]
+
+
+def placement_samples_to_pose_tensor(
+    samples: list[PlacementSample], scene_key: str, device: torch.device | str
+) -> torch.Tensor:
+    """Return the ``(x, y, z, qx, qy, qz, qw)`` pose of scene root ``scene_key`` in each sample, one row per sample.
+
+    The poses are relative to the origin of each sample's environment.
+    """
+    rows = []
+    for sample in samples:
+        T_E_R = sample.poses[scene_key]
+        rows.append([*T_E_R.position_xyz, *T_E_R.rotation_xyzw])
+    return torch.tensor(rows, dtype=torch.float32, device=device)
 
 
 def placement_samples_to_pose_columns(samples: list[PlacementSample]) -> dict[str, list[Pose]]:
