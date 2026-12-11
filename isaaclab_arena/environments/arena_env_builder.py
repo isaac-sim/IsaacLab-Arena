@@ -580,6 +580,11 @@ class ArenaEnvBuilder:
             assert isinstance(
                 env_cfg.sim.physics, OvPhysxCfg
             ), "Environment configuration changed the physics backend away from PhysX."
+            profiles = self.arena_env.scene.get_ovphysx_joint_friction(env_cfg.scene.clone_cfg.clone_template)
+            env_cfg.sim.physics.legacy_joint_friction_replacements = {
+                **profiles,
+                **env_cfg.sim.physics.legacy_joint_friction_replacements,
+            }
         elif resolved_physics_backend is PhysicsBackend.NEWTON:
             assert isinstance(
                 env_cfg.sim.physics, NewtonCfg

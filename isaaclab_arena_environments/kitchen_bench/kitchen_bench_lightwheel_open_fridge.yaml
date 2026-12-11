@@ -14,6 +14,12 @@ embodiment:
 background:
   id: kitchen
   registry_name: lightwheel_kitchen_one_wall_coastal
+  params:
+    # TODO(qianl, 2026-12-11): Migrate these fixtures to calibrated per-axis friction in the source USDs.
+    ovphysx_joint_friction:
+      fridge_main_group/Refrigerator032_fridge_door/fridge_door_joint: [0.0, 0.0, 0.04]
+      # Passive fixtures in this task retain their modern settings and omit uncalibrated legacy friction.
+      ".*": null
 objects: []
 object_references:
 - id: floor
