@@ -13,7 +13,6 @@ import trimesh
 from collections import defaultdict
 from collections.abc import Collection
 from heapq import heappop, heappush
-from trimesh.ray.ray_triangle import RayMeshIntersector
 from typing import TYPE_CHECKING
 
 import warp as wp
@@ -84,10 +83,10 @@ def greedy_sphere_decomposition(
     points = trimesh.sample.sample_surface(mesh, n_surface, seed=rng)[0]
     cloud = trimesh.PointCloud(points)
 
-    work_mesh = (mesh if mesh.is_watertight else mesh.convex_hull).copy()
-    # Embree can segfault in rtcNewGeometry during placement validation in Kit.
-    # Keep tangent-sphere geometry, but use triangle ray queries on a private mesh.
-    work_mesh.ray = RayMeshIntersector(work_mesh)
+    source_mesh = mesh if mesh.is_watertight else mesh.convex_hull
+    # Embree can segfault during placement in Kit. The cause is unknown: it does not depend on the mesh or on the
+    # number of calls. Ray-cast against a separate mesh that uses trimesh's triangle intersector instead.
+    work_mesh = trimesh.Trimesh(source_mesh.vertices, source_mesh.faces, process=False, use_embree=False)
     candidates = points[:n_candidates]
     try:
         centers, radii = trimesh.proximity.max_tangent_sphere(work_mesh, candidates)

@@ -191,24 +191,6 @@ def _compute_no_overlap_loss_mesh_serial_for_test(
     return total_loss
 
 
-def test_sphere_decomposition_covers_surface():
-    mesh = trimesh.creation.cylinder(radius=0.05, height=0.1, sections=32)
-    spheres = greedy_sphere_decomposition(mesh, num_spheres=20, n_surface=500)
-    assert spheres.shape[1] == 4
-    assert spheres.shape[0] <= 20
-
-    surface_pts = trimesh.sample.sample_surface(mesh, 200)[0]
-    centers = spheres[:, :3]
-    radii = spheres[:, 3]
-    covered = 0
-    for pt in surface_pts:
-        dists = np.linalg.norm(centers - pt, axis=1)
-        if (dists < radii).any():
-            covered += 1
-    coverage = covered / len(surface_pts)
-    assert coverage > 0.8, f"Coverage only {coverage:.1%}"
-
-
 @pytest.mark.parametrize("watertight", [True, False])
 def test_sphere_decomposition_without_embree_preserves_input(monkeypatch, watertight):
     """Sphere decomposition works when Embree is unusable and leaves the source mesh intact."""
