@@ -78,6 +78,13 @@ def test_isaaclab_uv_overrides_match_submodule():
         "usd-optimize",
         "fsspec",
         "urllib3",
+        "scipy",
+        "pillow",
+        "aiohttp",
+        "yarl",
+        "urdf-usd-converter",
+        "mujoco-usd-converter",
+        "websockets",
     }
     arena_overrides = tomllib.loads(_ARENA_PYPROJECT.read_text())["tool"]["uv"]["override-dependencies"]
     isaaclab_overrides = tomllib.loads(_ISAACLAB_PYPROJECT.read_text())["tool"]["uv"]["override-dependencies"]
