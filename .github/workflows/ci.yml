@@ -37,8 +37,6 @@ env:
   OMNI_PASS: ${{ secrets.OMNI_PASS }}
   OMNI_USER: ${{ secrets.OMNI_USER }}
   ARENA_IMAGE: nvcr.io/nvstaging/isaac-amr/isaaclab_arena
-  # Disable omniclient hub mode to avoid ~10s startup time for sim startup.
-  OMNICLIENT_HUB_MODE: disabled
   # The runner's job-started hook hands HOME (/github/home) to its own user, and Isaac Lab's
   # ovstorage downloader refuses an auth directory another user owns. Keep it in the container.
   OVSTORAGE_AUTH_DIR: /tmp/ovstorage-auth
