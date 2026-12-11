@@ -111,6 +111,11 @@ class LightDirectionVariation(BuildTimeVariationBase):
             )
             self._dome_light.set_intensity(self.cfg.dome_intensity_when_active)
 
+    def assert_supported_in_mdp2(self) -> None:
+        from isaaclab_arena.mdp2.variations import assert_newton_cameras_render
+
+        assert_newton_cameras_render(self._light, f"{type(self).__name__} '{self.name}'")
+
     def _realize_at_build_time(self) -> None:
         assert self.sampler is not None, "LightDirectionVariation: sampler not set."
         azimuth, elevation = self.sampler.sample(num_samples=1)[0].tolist()

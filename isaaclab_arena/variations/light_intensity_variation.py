@@ -45,6 +45,11 @@ class LightIntensityVariation(BuildTimeVariationBase):
         super().__init__(cfg=cfg if cfg is not None else LightIntensityVariationCfg(), name=name)
         self._light = light
 
+    def assert_supported_in_mdp2(self) -> None:
+        from isaaclab_arena.mdp2.variations import assert_newton_cameras_render
+
+        assert_newton_cameras_render(self._light, f"{type(self).__name__} '{self.name}'")
+
     def _realize_at_build_time(self) -> None:
         assert self.sampler is not None, "LightIntensityVariation: sampler not set."
         intensity = float(self.sampler.sample(num_samples=1)[0, 0])

@@ -45,6 +45,8 @@ class HDRImageVariation(BuildTimeVariationBase):
 
     cfg: HDRImageVariationCfg
 
+    mdp2_unsupported_reason = "their Newton Warp cameras ignore dome lights with an HDR texture."
+
     def __init__(
         self,
         light: DomeLight,
