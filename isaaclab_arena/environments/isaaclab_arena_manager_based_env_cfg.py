@@ -127,6 +127,13 @@ class ArenaPhysicsCfg(PresetCfg):
     default = physx
 
 
+ARENA_SIM_DT = 1 / 120
+"""Physics step of an Arena environment, in seconds."""
+
+ARENA_DECIMATION = 8
+"""Physics steps per control step of an Arena environment, for 15 Hz control at ``ARENA_SIM_DT``."""
+
+
 @configclass
 class IsaacLabArenaManagerBasedRLEnvCfg(ManagerBasedRLEnvCfg):
     """Configuration for an IsaacLab Arena environment."""
@@ -155,12 +162,11 @@ class IsaacLabArenaManagerBasedRLEnvCfg(ManagerBasedRLEnvCfg):
     # Task language description
     task_description: str | None = None
 
-    # Control rate: sim.dt (1/120 s) x decimation (8) = 15 Hz
     sim: SimulationCfg = SimulationCfg(
-        dt=1 / 120,
+        dt=ARENA_SIM_DT,
         render_interval=2,
     )
-    decimation: int = 8
+    decimation: int = ARENA_DECIMATION
     wait_for_textures: bool = False
     num_rerenders_on_reset: int = 1
     """Render reset states before camera observations are consumed."""
