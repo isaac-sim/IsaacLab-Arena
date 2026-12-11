@@ -159,8 +159,9 @@ Rollout benchmark scope
 Tested revisions
 ----------------
 
-* **Single-GPU benchmark at 1, 64, and 256 environments, November 2026:** Arena ``main``
-  (commit pending from PerfLab), Isaac Lab `e3f7d9ff1
+* **Single-GPU benchmark at 1, 64, and 256 environments, November 2026:** Arena ``main`` at
+  `f974095da <https://github.com/isaac-sim/IsaacLab-Arena/commit/f974095daaf8e1fc02e7bfcb6867287b03f2ec21>`_
+  (November 25, 2026), Isaac Lab `e3f7d9ff1
   <https://github.com/isaac-sim/IsaacLab/commit/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4>`_,
   Isaac Sim 6.2.0, and the `camera-free benchmark configuration
   <https://github.com/isaac-sim/IsaacLab-Arena/blob/668bb80b97e8721e47e90fa8e305b4cd97369d79/isaaclab_arena_environments/performance/experiment_configs/camera_free_benchmark_experiment.yaml>`_.
