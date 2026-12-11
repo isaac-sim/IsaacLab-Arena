@@ -175,6 +175,8 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description=__doc__)
     AppLauncher.add_app_launcher_args(parser)
+    # Isaac Lab's launcher leaves --device unset by default.
+    parser.set_defaults(device="cuda:0")
     launcher_args, overrides = parser.parse_known_args()
     assert_hydra_overrides(overrides, parser)
     cfg = load_recording_config(overrides)
