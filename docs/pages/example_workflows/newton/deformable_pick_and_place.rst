@@ -2,8 +2,8 @@ Deformable Pick and Place
 =========================
 
 Pick up a deformable cube with the DROID robot and place it on a plate. The same task can run
-with either the Newton or PhysX deformable-body backend. This walkthrough covers previewing
-the environment, teleoperating it, and evaluating an OpenPI policy.
+with either the Newton or PhysX deformable-body backend. This walkthrough covers previewing and
+teleoperating the environment, recording and replaying demonstrations, and evaluating an OpenPI policy.
 
 Task Overview
 -------------
@@ -150,45 +150,66 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
       .. include:: ../../_includes/spacemouse_controls.rst.inc
 
+Record and Replay Demonstrations
+--------------------------------
+
+For recording and replay, select a cube with a tetrahedral simulation mesh already stored in its USD.
+The procedural cubes used above are tetrahedralized by fTetWild at spawn time, so their node count and
+connectivity can change between launches. An HDF5 demonstration stores the initial nodal state and replay
+requires the same topology.
+
+.. tab-set::
+
+   .. tab-item:: Newton
+      :selected:
+
+      .. code-block:: bash
+
+         python submodules/IsaacLab/scripts/tools/record_demos.py \
+           --task droid_deformable_pick_and_place \
+           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+           --pick_object deformable_cube_tetmesh_newton \
+           --embodiment droid_differential_ik \
+           --teleop_device keyboard --cloudxr_env none --viz kit \
+           --num_demos 1 --num_success_steps 1 --no-reset_sim_buffer_each_episode \
+           --dataset_file datasets/deformable_pick_and_place_newton.hdf5
+
+         python submodules/IsaacLab/scripts/tools/replay_demos.py \
+           --task droid_deformable_pick_and_place \
+           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+           --pick_object deformable_cube_tetmesh_newton \
+           --embodiment droid_differential_ik \
+           --viz kit --num_envs 1 \
+           --dataset_file datasets/deformable_pick_and_place_newton.hdf5
+
+   .. tab-item:: PhysX
+
+      .. code-block:: bash
+
+         python submodules/IsaacLab/scripts/tools/record_demos.py \
+           --task droid_deformable_pick_and_place \
+           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+           --pick_object deformable_cube_tetmesh_physx \
+           --embodiment droid_differential_ik \
+           --teleop_device keyboard --cloudxr_env none --viz kit \
+           --num_demos 1 --num_success_steps 1 --no-reset_sim_buffer_each_episode \
+           --dataset_file datasets/deformable_pick_and_place_physx.hdf5
+
+         python submodules/IsaacLab/scripts/tools/replay_demos.py \
+           --task droid_deformable_pick_and_place \
+           --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
+           --pick_object deformable_cube_tetmesh_physx \
+           --embodiment droid_differential_ik \
+           --viz kit --num_envs 1 \
+           --dataset_file datasets/deformable_pick_and_place_physx.hdf5
+
+Place the cube on the plate and let it settle. The recorder saves the successful attempt and exits.
+
+Replay restores the recorded initial state, applies the recorded actions, and reports how many
+episodes it replayed. The baked USD fixes the mesh topology. The simulated trajectory can still
+vary across runs.
+
 .. note::
-
-   The cube in this example uses ``MeshCuboidCfg``, which initially authors only a triangle
-   surface mesh. A volume deformable also needs a tetrahedral simulation mesh, so Isaac Lab
-   calls fTetWild during scene creation when it cannot find an existing ``UsdGeom.TetMesh``.
-   This on-the-fly conversion is nondeterministic between process launches and may produce
-   different node counts or connectivity. Demonstration datasets include the initial nodal
-   state, which can be restored only into the same topology. Seeding the environment does
-   not make this conversion repeatable: the current ``pytetwild`` wrapper exposes no random
-   seed parameter.
-
-   Before recording demonstrations, bake the desired cube **once** into a USD containing a
-   ``UsdGeom.TetMesh``. Run the command for your backend from the repository root in your
-   activated Arena runtime, before changing the object library:
-
-   .. tab-set::
-
-      .. tab-item:: Newton
-         :selected:
-
-         .. code-block:: bash
-
-            python isaaclab_arena/assets/preprocessing/export_deformable_mesh.py \
-              --asset deformable_cube_newton \
-              --output /absolute/path/to/deformable_cube_newton.usda
-
-      .. tab-item:: PhysX
-
-         .. code-block:: bash
-
-            python isaaclab_arena/assets/preprocessing/export_deformable_mesh.py \
-              --asset deformable_cube_physx \
-              --output /absolute/path/to/deformable_cube_physx.usda
-
-   Next, edit ``isaaclab_arena/assets/deformable_object_library.py`` to load the generated USD file.
-   In ``DeformableCubeNewton`` and ``DeformableCubePhysx``, change ``spawner_cfg`` to use
-   ``UsdFileCfg``, set ``usd_path`` to the generated file's path, and remove ``size`` and
-   ``edge_refinement``, which ``UsdFileCfg`` does not accept. Record new demonstrations
-   using this USD; matching node counts alone do not make earlier procedural recordings compatible.
 
    Known bug: on the **PhysX** deformable backend, the first Isaac RTX camera frame after
    ``reset()`` still shows the previous visual mesh even though the physics state has already
