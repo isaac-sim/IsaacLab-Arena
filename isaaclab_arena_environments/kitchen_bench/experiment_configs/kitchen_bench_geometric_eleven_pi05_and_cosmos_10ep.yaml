@@ -42,38 +42,72 @@ runs:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_cup_shelf_in_cupboard_u_shaped_with_island_farmhouse2.yaml
     policy: *id001
+    environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
   cup_shelf_cupboard_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_cup_shelf_in_cupboard_u_shaped_with_island_farmhouse2.yaml
     policy: *id002
+    environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
   serving_bowl_sink_counter_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_serving_bowl_sink_to_counter_replicator_l_shape.yaml
     policy: *id001
+    environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
   serving_bowl_sink_counter_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_serving_bowl_sink_to_counter_replicator_l_shape.yaml
     policy: *id002
+    environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
   pan_stove_shelf_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_pan_stove_to_shelf_one_wall_with_island_farmhouse1.yaml
     policy: *id001
     environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
+        num_rerenders_on_reset: 2
       language_instruction: Put the frying pan on the lower shelf.
   pan_stove_shelf_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_pan_stove_to_shelf_one_wall_with_island_farmhouse1.yaml
     policy: *id002
     environment_builder:
+      env_cfg_override:
+        sim:
+          render_interval: 8
+        num_rerenders_on_reset: 2
       language_instruction: Put the frying pan on the lower shelf.
   soup_can_counter_upper_cabinet_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_soup_can_counter_to_upper_cabinet_l_shaped_scandinavian.yaml
     policy: *id001
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
   soup_can_counter_upper_cabinet_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_soup_can_counter_to_upper_cabinet_l_shaped_scandinavian.yaml
     policy: *id002
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
   ladle_drawer_counter_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_ladle_drawer_to_counter_galley_industrial.yaml
@@ -86,26 +120,56 @@ runs:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_can_counter_to_fridge_one_wall_coastal.yaml
     policy: *id001
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
   can_counter_fridge_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_can_counter_to_fridge_one_wall_coastal.yaml
     policy: *id002
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
   masher_drawer_counter_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_masher_lower_drawer_to_counter_g_shaped_rustic.yaml
     policy: *id001
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
   masher_drawer_counter_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_masher_lower_drawer_to_counter_g_shaped_rustic.yaml
     policy: *id002
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
   mug_sink_counter_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_mug_sink_to_counter_one_wall_farmhouse1.yaml
     policy: *id001
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
   mug_sink_counter_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_mug_sink_to_counter_one_wall_farmhouse1.yaml
     policy: *id002
+    environment_builder:
+      env_cfg_override:
+        num_rerenders_on_reset: 2
+        sim:
+          render_interval: 8
   mug_counter_microwave_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_mug_counter_to_microwave_l_shaped_scandinavian.yaml

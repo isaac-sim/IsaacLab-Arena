@@ -122,4 +122,6 @@ env_cfg_override:
     object_dropped_subtask_0:
       params:
         minimum_height: 0.3
+  sim:
+    render_interval: 8
   episode_length_s: 70
