@@ -10,12 +10,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import warp as wp
-from isaaclab.managers.recorder_manager import (
-    DatasetExportMode,
-    RecorderManager,
-    RecorderManagerBaseCfg,
-    RecorderTermCfg,
-)
+from isaaclab.managers.recorder_manager import RecorderManager, RecorderManagerBaseCfg
 
 if TYPE_CHECKING:
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env import IsaacLabArenaManagerBasedRLEnv
@@ -51,18 +46,12 @@ class ArenaRecorderManager(RecorderManager):
 
     def __init__(
         self,
-        cfg: RecorderManagerBaseCfg | dict[str, RecorderTermCfg | None] | None,
+        cfg: RecorderManagerBaseCfg | dict | None,
         env: IsaacLabArenaManagerBasedRLEnv,
     ) -> None:
         """Bind the environment for post-step updates even when trajectory recording is disabled."""
         # Lab skips ManagerBase.__init__ for None and empty dictionaries.
         self._env = env
-        if isinstance(cfg, dict) and cfg:
-            # Lab requires a typed configuration for any active trajectory terms.
-            recorder_cfg = RecorderManagerBaseCfg(dataset_export_mode=DatasetExportMode.EXPORT_NONE)
-            for name, term in cfg.items():
-                setattr(recorder_cfg, name, term)
-            cfg = recorder_cfg
         super().__init__(cfg, env)
 
     def record_post_step(self) -> None:
