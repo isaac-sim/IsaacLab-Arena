@@ -12,6 +12,8 @@ import re
 from pathlib import PurePosixPath
 from urllib.parse import urlsplit
 
+from huggingface_hub import snapshot_download
+
 from isaaclab_arena.assets.sources.base import UsdSource
 
 _ASSET_PATH_BY_URL: dict[str, str] = {}
@@ -31,8 +33,6 @@ class SimReadyCentralUsdSource(UsdSource):
     def to_local_usd_path(self) -> str:
         """Return the USD from a local copy of its package's ``simready_usd`` folder, without thumbnails."""
         # Isaac Lab's downloader does not follow the redirect that Hugging Face serves each file through.
-        from huggingface_hub import snapshot_download
-
         if self._download_url not in _ASSET_PATH_BY_URL:
             snapshot_path = snapshot_download(
                 repo_id=self._repo_id,

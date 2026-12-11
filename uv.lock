@@ -1643,6 +1643,7 @@ version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "decorator" },
+    { name = "huggingface-hub" },
     { name = "hydra-core" },
     { name = "imageio" },
     { name = "imageio-ffmpeg" },
@@ -1670,7 +1671,6 @@ dependencies = [
 [package.optional-dependencies]
 dev = [
     { name = "debugpy" },
-    { name = "huggingface-hub" },
     { name = "jupyter" },
     { name = "rerun-sdk" },
     { name = "simready-search" },
@@ -1723,7 +1723,7 @@ openpi = [
 requires-dist = [
     { name = "debugpy", marker = "extra == 'dev'" },
     { name = "decorator", specifier = ">=4.0.2,<5" },
-    { name = "huggingface-hub", marker = "extra == 'dev'", specifier = ">=0.36" },
+    { name = "huggingface-hub", specifier = ">=0.36" },
     { name = "hydra-core", specifier = "==1.4.0rc2" },
     { name = "imageio" },
     { name = "imageio-ffmpeg" },
