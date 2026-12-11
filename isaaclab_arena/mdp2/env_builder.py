@@ -152,7 +152,7 @@ def build_mdp2_task_cfg(
     """
     from isaaclab_experimental import mdp2
 
-    from isaaclab_arena.mdp2.placement import LAYOUT_ROW
+    from isaaclab_arena.mdp2.placement import LAYOUT_ROW, RelationPlacement
 
     task_part = task.get_mdp2_task_cfg()
     # Without the task's terminations and time limit, episodes would never end.
@@ -169,8 +169,9 @@ def build_mdp2_task_cfg(
     replay_rows = []
     if placement_sampler is not None:
         # After the reset events that set the defaults of the assets.
-        placement_part, layouts = build_placement_task_cfg(placement_sampler)
-        parts.append(placement_part)
+        placement = RelationPlacement(placement_sampler)
+        parts.append(placement)
+        layouts = placement.layouts
         if isinstance(placement_sampler, RecordedPlacementSampler):
             replay_rows.append(LAYOUT_ROW)
     # Variations reset after placement, since a variation can move an object that placement placed.
@@ -202,31 +203,6 @@ def build_progress_task_cfg(task_part: mdp2.TaskCfg, criteria: tuple[ProgressCri
     from isaaclab_arena.mdp2.progress import streak_quantities
 
     return mdp2.TaskCfg(quantities=streak_quantities(task_part, criteria))
-
-
-def build_placement_task_cfg(
-    placement_sampler: PlacementSampler | RecordedPlacementSampler,
-) -> tuple[mdp2.TaskCfg, list[PlacementSample]]:
-    """Build the partial MDP2 task config of relation placement: a reset event that places each reset world's assets,
-    and the recorded row of each episode's layout.
-
-    Args:
-        placement_sampler: The live placement sampler, which gives each reset world its next solved layout, or the
-            recorded one, which gives it the layout of the recorded episode that it replays.
-
-    Returns:
-        The task config, and the layouts that the recorded rows index. Placing assets adds the layouts of a live
-        sampler to the list.
-    """
-    from isaaclab_experimental import mdp2
-
-    from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, LAYOUT_ROW, make_layout_event, make_layout_row_quantity
-
-    layout_event = make_layout_event(placement_sampler)
-    task_cfg = mdp2.TaskCfg(
-        events={LAYOUT_EVENT_NAME: layout_event}, quantities={LAYOUT_ROW: make_layout_row_quantity()}
-    )
-    return task_cfg, layout_event.term.torch.compute.layouts
 
 
 def build_variation_task_cfg(mdp2_variation: MDP2Variation) -> mdp2.TaskCfg:

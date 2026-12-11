@@ -33,13 +33,17 @@ def embodiment_to_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
     """Return the embodiment's partial MDP2 task config: its scene entities, such as the robot and its cameras, and
     its actions, observations, and events.
 
-    Its scene entities depend on its physics backend, cameras, and the task's configuration for it, so set those first.
+    It configures the embodiment for Newton, which MDP2 runs on. Its scene entities also depend on its cameras and on
+    the task's configuration for it, so set those first.
 
     Args:
         embodiment: The embodiment, which must have MDP2 actions.
     """
     from isaaclab_experimental import mdp2
 
+    from isaaclab_arena.utils.physics_backend import PhysicsBackend
+
+    embodiment.configure_physics_backend(PhysicsBackend.NEWTON)
     actions = embodiment.get_mdp2_actions()
     assert actions is not None, f"The embodiment '{embodiment.name}' has no MDP2 version"
     return mdp2.TaskCfg(

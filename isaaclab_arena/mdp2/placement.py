@@ -4,11 +4,16 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """Relation placement in MDP2: a reset event that places the reset worlds' assets with Arena's placement sampler, and
-records the row of each episode's layout."""
+records the row of each episode's layout.
+
+:class:`RelationPlacement` is that placement as a part of a task, which ``mdp2.compose`` takes beside the objects that
+it places."""
 
 from __future__ import annotations
 
+import copy
 import torch
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_experimental import mdp2
@@ -23,6 +28,9 @@ from isaaclab_arena.relations.runtime.placement_sampler import (
 )
 
 if TYPE_CHECKING:
+    from isaaclab_arena.assets.asset import Asset
+    from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
+    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample, PlacementSampler
 
 LAYOUT_EVENT_NAME = "relation_placement"
@@ -142,3 +150,91 @@ def get_layout_event_sampler(env: Any) -> PlacementSampler | RecordedPlacementSa
     if event is None:
         return None
     return event.term.torch.compute.sampler
+
+
+
+class RelationPlacement:
+    """Relation placement as a part of an MDP2 task: a reset event that places the movable objects of each reset
+    world, and the recorded row of each episode's layout.
+
+    :meth:`solve` solves the relations of a scene's objects and sets the placed objects' spawn poses, so solve before
+    composing the objects::
+
+        mug.add_relation(On(table))
+        placement = RelationPlacement.solve([background, table, mug, light], num_envs=4, embodiment=robot)
+        task_cfg = mdp2.compose(background, table, mug, light, robot, task, placement)
+    """
+
+    def __init__(self, sampler: PlacementSampler | RecordedPlacementSampler | None) -> None:
+        """Wrap prepared placement as a part of a task.
+
+        Args:
+            sampler: The live or recorded placement sampler, whose movable assets the event places, or None when
+                nothing moves, which makes the part empty.
+        """
+        self.sampler = sampler
+        self.event = None if sampler is None else make_layout_event(sampler)
+        """The reset event, or None when nothing moves."""
+
+    @property
+    def layouts(self) -> list[PlacementSample] | None:
+        """The layouts that the recorded rows index, or None when nothing moves. A live sampler's layouts are added as
+        the event places them."""
+        return None if self.event is None else self.event.term.torch.compute.layouts
+
+    @classmethod
+    def solve(
+        cls,
+        objects: Iterable[Asset],
+        num_envs: int,
+        embodiment: EmbodimentBase | None = None,
+        placer_params: ObjectPlacerParams | None = None,
+        seed: int = 0,
+    ) -> RelationPlacement:
+        """Solve the relations of a scene's objects into a pool of layouts that reset worlds draw from.
+
+        Objects with spatial relations or an anchor are placed, and the others are obstacles. The embodiment is
+        placed too if it has relations, and its reachability checks layouts when the placer params enable it. Solving
+        sets the placed objects' spawn poses, so call it before the objects' task configs are built, as by
+        ``mdp2.compose``.
+
+        Args:
+            objects: Every object of the scene.
+            num_envs: Number of worlds, which sizes the solver's pool of layouts.
+            embodiment: The embodiment, for its relations and reachability, or None.
+            placer_params: Solver, pool, and validation settings, or None for the defaults without solver output. Not
+                changed.
+            seed: The placement seed.
+
+        Returns:
+            The placement, which is empty if no object moves.
+        """
+        from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
+        from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+        from isaaclab_arena.relations.placement_asset import PlaceableAsset
+        from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+
+        objects = list(objects)
+        placed = []
+        for obj in objects:
+            if isinstance(obj, PlaceableAsset) and (obj.get_spatial_relations() or obj.is_anchor):
+                placed.append(obj)
+        if embodiment is not None and embodiment.get_relations():
+            placed.append(embodiment)
+        if placer_params is None:
+            placer_params = ObjectPlacerParams(
+                solver_params=RelationSolverParams(verbose=False, save_position_history=False)
+            )
+        placer_params = copy.copy(placer_params)
+        placer_params.placement_seed = seed
+        placer_params.reachability_config = copy.copy(placer_params.reachability_config)
+        placer_params.reachability_config.embodiment = embodiment
+        return cls(prepare_live_relation_placement(placed, num_envs, placer_params, scene_assets=objects))
+
+    def to_task_cfg(self) -> mdp2.TaskCfg:
+        """Return the placement's partial MDP2 task config: the reset event ``LAYOUT_EVENT_NAME`` and the recorded
+        quantity ``LAYOUT_ROW``, or none if no object moves. Compose it after the objects, whose reset events set the
+        defaults that it overrides."""
+        if self.event is None:
+            return mdp2.TaskCfg()
+        return mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: self.event}, quantities={LAYOUT_ROW: make_layout_row_quantity()})
