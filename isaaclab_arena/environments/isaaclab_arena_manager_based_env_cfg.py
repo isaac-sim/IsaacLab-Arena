@@ -25,7 +25,6 @@ from isaaclab_arena.utils.newton_buffer_monitor import NewtonBufferMonitor
 
 if TYPE_CHECKING:
     import warp as wp
-    from isaaclab_newton.assets.articulation.articulation import Articulation
     from newton import Contacts, Control, Model, State
     from newton.solvers import SolverMuJoCo
 
@@ -38,7 +37,6 @@ class NewtonArenaMJWarpSolver(MJWarpSolver):
     The adapter delegates solver construction and stepping to Isaac Lab, adding checks that abort
     on buffer exhaustion and MuJoCo-Warp overflow flags. These failures may
     otherwise silently discard physics data while a run continues.
-    The adapter also handles models without MuJoCo actuators when creating fixed-tendon controls.
     Existing solver exceptions propagate normally.
     """
 
@@ -93,26 +91,10 @@ class NewtonArenaMJWarpSolver(MJWarpSolver):
         """
         super().check_step(debug)
         assert self._buffer_monitor is not None, "Newton buffer monitor is not initialized"
+        # A coupled solver entry is stepped by Newton directly, so step() above never records it.
+        # Record the final substep here so the check also covers coupled entries.
+        self._buffer_monitor.record_solver_status()
         self._buffer_monitor.check()
-
-    @classmethod
-    def fixed_tendon_control(cls, cfg: MJWarpSolverCfg, articulation: Articulation, model: Model):
-        """Create a tendon adapter only when the model has MuJoCo actuator metadata.
-
-        Newton-native actuators and passive tendons do not create the optional
-        ``model.mujoco.actuator_world`` array assumed by Isaac Lab's tendon adapter.
-
-        Args:
-            cfg: MuJoCo-Warp solver configuration.
-            articulation: Newton articulation whose fixed tendons should be controlled.
-            model: Finalized Newton model.
-
-        Returns:
-            Isaac Lab's tendon adapter, or None when no applicable MuJoCo actuators exist.
-        """
-        if not hasattr(model.mujoco, "actuator_world"):
-            return None
-        return super().fixed_tendon_control(cfg, articulation, model)
 
 
 @configclass
