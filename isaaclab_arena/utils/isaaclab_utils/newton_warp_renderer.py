@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from typing import Any
 
 import warp as wp
+from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sensors import CameraCfg
 from isaaclab.sensors.camera.camera_cfg import render_data_types
 from isaaclab_newton.renderers import NewtonWarpRenderer, NewtonWarpRendererCfg
@@ -52,7 +52,7 @@ def _load_encoded_udim_textures(model) -> None:
 
 class ArenaNewtonWarpRenderer(NewtonWarpRenderer):
     """Newton Warp renderer that lights the scene with its lights divided by
-    :data:`RTX_INTENSITY_PER_NEWTON_RADIANCE`.
+    ``RTX_INTENSITY_PER_NEWTON_RADIANCE``.
 
     The USD lights keep their intensities, so Isaac RTX cameras, the Kit viewport, and its recordings stay lit as
     before.
@@ -77,8 +77,8 @@ class ArenaNewtonWarpRenderer(NewtonWarpRenderer):
             )
 
 
-def render_newton_warp_cameras_with_arena_lighting(scene_cfg: Any) -> None:
-    """Render every Newton Warp camera of ``scene_cfg`` with :class:`ArenaNewtonWarpRenderer`, in place.
+def render_newton_warp_cameras_with_arena_lighting(scene_cfg: InteractiveSceneCfg) -> None:
+    """Render every Newton Warp camera of ``scene_cfg`` with ``ArenaNewtonWarpRenderer``, in place.
 
     Args:
         scene_cfg: Scene config of an environment. Its cameras include any that an environment callback added as
