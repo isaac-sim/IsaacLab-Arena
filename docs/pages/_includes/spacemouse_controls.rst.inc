@@ -12,5 +12,7 @@
      - Rotate the cap
    * - Open or close the gripper
      - Press the left button
-   * - Reset the current attempt
+   * - Reset the current attempt and pause
      - Press the right button
+   * - Start or resume teleoperation
+     - Press ``B`` in the simulation window
