@@ -668,16 +668,12 @@ def test_build_environment_tolerates_an_environment_without_recorders(monkeypatc
 def test_build_environment_adds_a_visualizer_only_to_record_the_viewport(
     monkeypatch, tmp_path, video_cfg, expected_visualizers
 ):
-    import isaaclab.app.settings_manager as settings_manager
-
-    # Stand in for a launch without --viz, whatever app this pytest process started.
-    monkeypatch.setattr(settings_manager, "get_settings_manager", lambda: SimpleNamespace(get=lambda path: None))
     builder = _builder(monkeypatch, None)
 
     run_execution._build_environment_from_cfg(_run(), video_cfg, output_dir=tmp_path)
 
     visualizer_cfgs = builder.made_with.env_cfg.sim.visualizer_cfgs
-    assert [(cfg.visualizer_type, cfg.headless) for cfg in visualizer_cfgs] == expected_visualizers
+    assert [(cfg.backend.visualizer_type, cfg.headless) for cfg in visualizer_cfgs] == expected_visualizers
 
 
 def test_execute_experiment_writes_one_timings_file_per_run(monkeypatch, tmp_path):

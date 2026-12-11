@@ -31,18 +31,16 @@ case "${1:-}" in
         ;;
     workspace)
         find "${ISAACLAB_PATH}" -type f -name "*.sh" -exec sed -i 's/\r$//' {} +
-        chmod 755 "${ISAACLAB_PATH}/isaaclab.sh"
-        "${ISAACLAB_PATH}/isaaclab.sh" -p \
+        "${VIRTUAL_ENV}/bin/python" \
             "${ISAACLAB_PATH}/tools/install_deps.py" apt "${ISAACLAB_PATH}/source"
         apt-get -y autoremove
         apt-get clean
         rm -rf /var/lib/apt/lists/*
         sync_isaaclab
-        # Prevent Sim 6.2's prebundled CUDA 12.8 Torch from shadowing Lab 3.0's
+        # Prevent Sim 6.2's prebundled CUDA 12.8 Torch from shadowing Lab's
         # locked Torch 2.11/CUDA 13.0 packages on launch paths.
-        # See submodules/IsaacLab/docker/Dockerfile.base:170-175
-        "${ISAACLAB_PATH}/isaaclab.sh" -p -c \
-            "from isaaclab.cli.commands.install import _repoint_prebundle_packages; _repoint_prebundle_packages()"
+        "${VIRTUAL_ENV}/bin/python" -c \
+            "from isaaclab.cli.prebundles import repoint_prebundle_packages; repoint_prebundle_packages()"
         ;;
     *)
         echo "Usage: $0 {dependencies|workspace}" >&2

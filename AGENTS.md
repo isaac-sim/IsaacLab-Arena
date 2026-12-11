@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents (Claude Code, OpenAI Codex, etc.
 
 ## Project
 
-Isaac Lab-Arena is a composable environment-creation and policy-evaluation library for robotics simulation, built on Isaac Sim 6.2 and Isaac Lab 3.0. Status: alpha (`v0.4.x`); APIs are unstable. `main` is the active development branch.
+Isaac Lab-Arena is a composable environment-creation and policy-evaluation library for robotics simulation, built on Isaac Sim 6.2 and Isaac Lab 3.1. Status: alpha (`v0.4.x`); APIs are unstable. `main` is the active development branch.
 
 ## Skill library
 
@@ -26,7 +26,7 @@ Use `run-experiment` when executing an existing evaluation.
 
 ## Runtime environment
 
-Commands that touch Isaac Sim or Arena's package code (tests, training, evaluation, runtime scripts) run in the checkout's ready runtime: the native uv environment at `.venv/bin/python` or the local clone's Docker container. Either route is sufficient on its own. Before running such a command, use the `arena-runtime` skill to select the route and build the command, and don't use a bare `python`.
+Use [arena-runtime](skills/user/arena-runtime/SKILL.md) to select the checkout's ready runtime. Run Lab workflows with `isaaclab` in the activated native environment or the Arena container. On the host, run `source .venv/bin/activate` from the checkout root in each new shell. Use the launcher's `-p` option for Arena Python scripts and `-p -m pytest` for tests.
 
 Lint and format tooling (`pre-commit` and the hooks it runs — black, flake8, isort, pyupgrade, codespell) runs **on the host**.
 

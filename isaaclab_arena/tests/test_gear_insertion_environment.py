@@ -273,6 +273,10 @@ def _test_gear_insertion_newton_warp_cameras_follow_the_arm(simulation_app):
                 assert isinstance(camera.cfg.renderer_cfg, NewtonWarpRendererCfg)
                 for frame in camera.data.output["rgb"].torch:
                     assert frame[..., :3].max() > frame[..., :3].min(), f"Camera {name} returned a blank frame."
+                    # Newton Warp takes light intensities as radiance, so Arena's lights, set for Isaac RTX, turn a third
+                    # to all of the image white unless they are converted; converted, bright surfaces still reach white.
+                    white = (frame[..., :3] == 255).all(dim=-1).float().mean().item()
+                    assert white < 0.25, f"Camera {name} saturated {white:.0%} of its pixels to white."
 
             gripper_start = robot.data.body_link_pos_w.torch[:, gripper_ids[0]].clone()
             wrist_start = wrist_camera.data.pos_w.torch.clone()

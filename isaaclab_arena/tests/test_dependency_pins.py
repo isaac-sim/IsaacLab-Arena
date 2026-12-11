@@ -27,6 +27,23 @@ def _requirement_name(requirement: str) -> str:
     return match.group(0).lower().replace("_", "-")
 
 
+def _overrides_without_extras(requirements: list[str]) -> dict[str, str]:
+    """Map package names to the overrides that apply when none of the project's extras is installed.
+
+    An ``extra == '<name>'`` entry is dropped, and an ``extra != '<name>'`` marker is removed from its requirement.
+    """
+    overrides = {}
+    for requirement in requirements:
+        requirement_spec, _, marker = requirement.partition(";")
+        marker = marker.strip()
+        if re.fullmatch(r"extra == '[^']+'", marker):
+            continue
+        if re.fullmatch(r"extra != '[^']+'", marker):
+            requirement = requirement_spec.strip()
+        overrides[_requirement_name(requirement)] = requirement
+    return overrides
+
+
 def _arena_constraint(package: str) -> str:
     """Return the requirement Arena declares for ``package`` in [tool.uv] constraint-dependencies."""
     constraints = tomllib.loads(_ARENA_PYPROJECT.read_text())["tool"]["uv"]["constraint-dependencies"]
@@ -46,7 +63,10 @@ def _isaaclab_pin(package: str) -> str:
 
 
 def test_isaaclab_uv_overrides_match_submodule():
-    """Arena mirrors the source checkout's backend and torch overrides exactly."""
+    """Arena mirrors the source checkout's backend and torch overrides exactly.
+
+    Arena defines none of Isaac Lab's extras, so it mirrors the overrides Isaac Lab applies without them.
+    """
     packages = {
         "mujoco",
         "mujoco-warp",
@@ -62,7 +82,7 @@ def test_isaaclab_uv_overrides_match_submodule():
     arena_overrides = tomllib.loads(_ARENA_PYPROJECT.read_text())["tool"]["uv"]["override-dependencies"]
     isaaclab_overrides = tomllib.loads(_ISAACLAB_PYPROJECT.read_text())["tool"]["uv"]["override-dependencies"]
     arena_by_package = {_requirement_name(requirement): requirement for requirement in arena_overrides}
-    isaaclab_by_package = {_requirement_name(requirement): requirement for requirement in isaaclab_overrides}
+    isaaclab_by_package = _overrides_without_extras(isaaclab_overrides)
     assert {package: arena_by_package[package] for package in packages} == {
         package: isaaclab_by_package[package] for package in packages
     }

@@ -223,22 +223,20 @@ def _test_builder_applies_camera_renderer(simulation_app):
             embodiment=SimpleNamespace(camera_config=FakeCameraRig()), default_physics_backend=default_physics_backend
         )
 
-    # Isaac RTX, the default, renders with either physics backend.
-    for physics_backend in PhysicsBackend:
-        environment = arena_environment(physics_backend)
-        ArenaEnvBuilder(environment, ArenaEnvBuilderCfg())._apply_camera_renderer()
-        assert environment.embodiment.camera_config.renderers == [CameraRenderer.ISAAC_RTX]
-
-    newton_warp_cfg = ArenaEnvBuilderCfg(camera_renderer="newton_warp")
-    newton_environment = arena_environment(PhysicsBackend.NEWTON)
-    ArenaEnvBuilder(newton_environment, newton_warp_cfg)._apply_camera_renderer()
-    assert newton_environment.embodiment.camera_config.renderers == [CameraRenderer.NEWTON_WARP]
-
-    with pytest.raises(AssertionError, match="requires the Newton physics backend"):
-        ArenaEnvBuilder(arena_environment(PhysicsBackend.PHYSX), newton_warp_cfg)._apply_camera_renderer()
+    # Isaac RTX, the default, and Newton Warp render with either physics backend.
+    for camera_renderer in CameraRenderer:
+        for physics_backend in PhysicsBackend:
+            environment = arena_environment(physics_backend)
+            builder_cfg = (
+                ArenaEnvBuilderCfg()
+                if camera_renderer is CameraRenderer.ISAAC_RTX
+                else ArenaEnvBuilderCfg(camera_renderer=camera_renderer.value)
+            )
+            ArenaEnvBuilder(environment, builder_cfg)._apply_camera_renderer()
+            assert environment.embodiment.camera_config.renderers == [camera_renderer]
     return True
 
 
 def test_builder_applies_camera_renderer():
-    """Pass the selected renderer to the embodiment camera rig, and reject Newton Warp without Newton physics."""
+    """Pass the selected renderer to the embodiment camera rig, with either physics backend."""
     assert run_function_with_persistent_simulation_app(_test_builder_applies_camera_renderer)

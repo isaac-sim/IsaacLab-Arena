@@ -9,66 +9,43 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 
 
 def _test_droid_teleop_device_commands(simulation_app):
-    import numpy as np
     import torch
-    from contextlib import redirect_stdout
-    from io import StringIO
     from types import SimpleNamespace
-    from unittest.mock import Mock, patch
 
-    from isaaclab.devices import Se3Keyboard, Se3SpaceMouse
+    from isaaccapture.retargeting_engine.interface import TensorGroup
+    from isaaccapture.schema import KeyAction, KeyboardOutput, KeyEvent, Point, SpaceMouseOutput
+    from isaaclab_teleop.action_policy import prepare_teleop_action
+    from isaaclab_teleop.device_selection import select_teleop_cfg
 
     from isaaclab_arena.assets.registries import DeviceRegistry
-    from isaaclab_arena.embodiments.droid.teleop import DroidSe3Keyboard, DroidSe3SpaceMouse
 
     registry = DeviceRegistry()
-
-    def initialize_buffers(device, cfg):
-        if isinstance(device, Se3Keyboard):
-            device._input = Mock()
-            device._keyboard = Mock()
-        else:
-            device._device = Mock()
-        device.gripper_term = cfg.gripper_term
-        device._sim_device = "cpu"
-        device._close_gripper = False
-        device._delta_pos = np.array([0.1, -0.2, 0.3])
-        device._delta_rot = np.array([0.04, -0.05, 0.06])
-
-    for name, parent_class, droid_class in (
-        ("keyboard", Se3Keyboard, DroidSe3Keyboard),
-        ("spacemouse", Se3SpaceMouse, DroidSe3SpaceMouse),
-    ):
+    for name in ("keyboard", "spacemouse"):
         device = registry.get_device_by_name(name)()
-        droid_cfg = registry.get_teleop_device_cfg(device, SimpleNamespace(registry_name="droid_differential_ik"))
-        assert droid_cfg.class_type is droid_class
+        cfg = registry.get_teleop_device_cfg(device, SimpleNamespace(registry_name="droid_differential_ik"))
         franka_cfg = registry.get_teleop_device_cfg(device, SimpleNamespace(registry_name="franka_ik"))
-        assert franka_cfg.class_type is not droid_class
+        assert franka_cfg.action_conditioner is None
+        env_cfg = SimpleNamespace(isaac_teleop=cfg, teleop_devices=SimpleNamespace(devices={name: cfg}))
+        assert select_teleop_cfg(env_cfg, name, {}, "cpu") is cfg
+        graph = cfg.pipeline_builder()
+        (source,) = graph.get_leaf_nodes()
+        input_name, group_type = next(iter(source.input_spec().items()))
+        group = TensorGroup(group_type)
 
-        # Exercise the real command generation without opening a GUI or HID device.
-        with (
-            patch.object(parent_class, "__init__", initialize_buffers),
-            patch.object(parent_class, "__del__", lambda self: None),
-        ):
-            output = StringIO()
-            with redirect_stdout(output):
-                controller = droid_cfg.class_type(droid_cfg)
-            controls = output.getvalue()
+        # Feed real Capture snapshots. W and SpaceMouse translation exercise the arm
+        # while K or the left button toggles the gripper on successive presses.
+        for pressed, closed in ((False, False), (True, True), (False, True), (True, False)):
             if name == "keyboard":
-                assert all(binding in controls for binding in ("W/S", "A/D", "Q/E", "Z/X", "T/G", "C/V", "K"))
-                assert "Press R to reset the current recording attempt" in controls
+                group[0] = KeyboardOutput([17], [KeyEvent(0, 37, KeyAction.PRESS)] if pressed else [])
             else:
-                assert "Right button: reset" in controls and "Left button: toggle gripper" in controls
-            for close_gripper in (False, True, False):
-                controller._close_gripper = close_gripper
-                lab_action = parent_class.advance(controller)
-                droid_action = controller.advance()
-                assert torch.equal(droid_action[:6], lab_action[:6]), "Arm controls must preserve Lab's convention"
-                assert droid_action[-1].item() == float(close_gripper), "DROID uses one to close and zero to open"
-                assert lab_action[-1].item() == (-1.0 if close_gripper else 1.0)
-            controller.gripper_term = False
-            assert torch.equal(controller.advance(), parent_class.advance(controller))
-            del controller
+                group[0] = SpaceMouseOutput(Point(0.25, 1.0, -0.5), Point(0.0, 0.5, 0.0), [int(pressed), 0], True)
+            outputs = graph.execute_pipeline({source.name: {input_name: group}})
+            action = torch.from_numpy(outputs["action"][0])
+            result, issue = prepare_teleop_action(None, action, cfg.action_conditioner, cfg.action_validator, {})
+            assert issue is None
+            assert action[:6].any() and torch.equal(result[:6], action[:6])
+            assert action[-1].item() == (-1.0 if closed else 1.0)
+            assert result[-1].item() == float(closed)
     return True
 
 

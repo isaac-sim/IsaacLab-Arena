@@ -30,44 +30,32 @@ def test_get_viewer_cfg_look_at_object_pose_per_env():
 def _test_arena_preserves_scene_authored_visualizer_background(simulation_app):
     """Arena environments show scene-authored HDR backgrounds by default."""
     from isaaclab.envs import ViewerCfg
-    from isaaclab_visualizers.kit import KitVisualizerCfg
+    from isaaclab.envs.common import _apply_deprecated_viewer_cfg
+    from isaaclab.visualizers import VisualizerCfg
+    from isaaclab_visualizers.kit import KitBackendCfg
 
-    from isaaclab_arena.environments.arena_env_builder import _configure_arena_visualizer_defaults
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
+    from isaaclab_arena.video.video_recording import add_viewport_visualizer
 
     cfg = IsaacLabArenaManagerBasedRLEnvCfg()
     cfg.viewer = ViewerCfg(
-        eye=(1.0, -2.0, 3.0),
-        lookat=(0.1, 0.2, 0.3),
-        origin_type="env",
-        env_index=2,
-        resolution=(640, 480),
+        eye=(1.0, -2.0, 3.0), lookat=(0.1, 0.2, 0.3), origin_type="env", env_index=2, resolution=(640, 480)
     )
-    _configure_arena_visualizer_defaults(cfg)
-    assert isinstance(cfg.sim.default_visualizer_cfg, KitVisualizerCfg)
-    assert cfg.sim.default_visualizer_cfg.background_color is None
-    assert cfg.sim.default_visualizer_cfg.eye == (1.0, -2.0, 3.0)
-    assert cfg.sim.default_visualizer_cfg.lookat == (0.1, 0.2, 0.3)
-    assert cfg.sim.default_visualizer_cfg.origin_type == "env"
-    assert cfg.sim.default_visualizer_cfg.origin_env_index == 2
-    assert cfg.sim.default_visualizer_cfg.window_width == 640
-    assert cfg.sim.default_visualizer_cfg.window_height == 480
+    add_viewport_visualizer(cfg)
+    # ManagerBasedEnv forwards the task's ViewerCfg to the active backend at startup.
+    _apply_deprecated_viewer_cfg(cfg)
+    (view,) = cfg.sim.visualizer_cfgs
+    assert view.background_color is None
+    assert view.eye == cfg.viewer.eye and view.lookat == cfg.viewer.lookat
+    assert view.backend.origin_type == "env" and view.backend.origin_env_index == 2
+    assert view.window.size == (640, 480)
 
-    cfg = IsaacLabArenaManagerBasedRLEnvCfg()
-    _configure_arena_visualizer_defaults(cfg)
-    assert cfg.sim.default_visualizer_cfg is not None
-    assert cfg.sim.default_visualizer_cfg.background_color is None
-
-    custom_eye = (3.0, -3.0, 2.0)
-    cfg.sim.default_visualizer_cfg = KitVisualizerCfg(eye=custom_eye)
-    _configure_arena_visualizer_defaults(cfg)
-    assert cfg.sim.default_visualizer_cfg.eye == custom_eye
-    assert cfg.sim.default_visualizer_cfg.background_color is None
-
-    custom_background = (0.1, 0.2, 0.3)
-    cfg.sim.default_visualizer_cfg.background_color = custom_background
-    _configure_arena_visualizer_defaults(cfg)
-    assert cfg.sim.default_visualizer_cfg.background_color == custom_background
+    view = VisualizerCfg(backend=KitBackendCfg(), eye=(3.0, -3.0, 2.0), background_color=(0.1, 0.2, 0.3))
+    cfg.sim.visualizer_cfgs = [view]
+    add_viewport_visualizer(cfg)
+    _apply_deprecated_viewer_cfg(cfg)
+    assert view.eye == (3.0, -3.0, 2.0)
+    assert view.background_color == (0.1, 0.2, 0.3)
     return True
 
 

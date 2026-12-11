@@ -9,14 +9,13 @@ import datetime
 import gymnasium as gym
 from typing import TYPE_CHECKING, Any
 
-from isaaclab.devices.device_base import DeviceCfg, DevicesCfg
-from isaaclab.envs import ManagerBasedRLMimicEnv, ViewerCfg
+from isaaclab.devices.device_base import DevicesCfg
+from isaaclab.envs import ManagerBasedRLMimicEnv
 from isaaclab.envs.manager_based_env import ManagerBasedEnv
 from isaaclab.envs.mdp import time_out
 from isaaclab.managers import EventTermCfg, TerminationTermCfg
 from isaaclab.managers.recorder_manager import RecorderManagerBaseCfg
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.visualizers import VisualizerCfg
 from isaaclab_newton.physics import NewtonCfg
 from isaaclab_physx.physics import PhysxCfg
 from isaaclab_tasks.utils import parse_env_cfg
@@ -58,9 +57,7 @@ from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 from isaaclab_arena.tasks.terminations import task_success_from_progress
 from isaaclab_arena.terms.events import ResetBackgroundPhysics
 from isaaclab_arena.terms.recorders import ArenaEnvRecorderManagerCfg
-from isaaclab_arena.utils.camera_renderer import CameraRenderer
 from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
-from isaaclab_arena.utils.isaaclab_utils.warp_patch import install_empty_cpu_warp_to_torch_patch
 from isaaclab_arena.utils.multiprocess import get_local_rank
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations import variations_hydra, variations_printing
@@ -71,27 +68,6 @@ from isaaclab_arena.variations.variation_replay_scheduler import VariationReplay
 
 if TYPE_CHECKING:
     from isaaclab_arena.policy.policy_base import PolicyCfg
-
-
-# TODO: peterd, 2026-09-16: Remove this once Arena migrates off ViewCfg and into KitVisualizerCfg.
-def _configure_arena_visualizer_defaults(env_cfg: IsaacLabArenaManagerBasedRLEnvCfg) -> None:
-    """Preserve Arena's native scene background and migrate its legacy task camera configuration.
-
-    Compatibility layer to enable Arena's legacy ViewerCfg to work with Lab's default_visualizer_cfg.
-    This can be removed once Arena migrates off ViewCfg and into KitVisualizerCfg.
-    """
-    from isaaclab.envs.common import _apply_deprecated_viewer_cfg
-
-    if env_cfg.sim.default_visualizer_cfg is None:
-        _apply_deprecated_viewer_cfg(env_cfg)
-    visualizer_cfg = env_cfg.sim.default_visualizer_cfg
-    if visualizer_cfg is None:
-        visualizer_cfg = VisualizerCfg(background_color=None)
-    elif visualizer_cfg.background_color == VisualizerCfg().background_color:
-        visualizer_cfg.background_color = None
-    env_cfg.sim.default_visualizer_cfg = visualizer_cfg
-    # Avoid a second deprecated conversion when ManagerBasedRLEnv initializes.
-    env_cfg.viewer = ViewerCfg()
 
 
 class ArenaEnvBuilder:
@@ -152,17 +128,6 @@ class ArenaEnvBuilder:
 
     def _apply_camera_renderer(self) -> None:
         """Select the renderer of the embodiment camera rig as ``cfg.camera_renderer`` asks."""
-        if self.cfg.camera_renderer is CameraRenderer.NEWTON_WARP:
-            # Isaac Lab also pairs Newton Warp with PhysX, but in Arena that leaves cameras on robot links at their
-            # start pose. Fixed cameras, such as the DROID external cameras, render correctly.
-            # TODO(xyao, 2026-11-25): Allow PhysX once Arena pins an Isaac Lab release with #8780, which refreshes
-            # the pose of link-mounted cameras under PhysX (release/3.1.0 has it; the current pin e3f7d9ff1f does not).
-            # Then delete test_physx_mounted_newton_warp_camera_still_misses_motion in test_camera_renderer.py.
-            assert self.resolved_physics_backend is PhysicsBackend.NEWTON, (
-                "camera_renderer 'newton_warp' requires the Newton physics backend, but this build uses"
-                f" '{self.resolved_physics_backend}'. With PhysX, Newton Warp leaves cameras on robot links at their"
-                " start pose."
-            )
         embodiment = self.arena_env.embodiment
         if embodiment is not None and embodiment.camera_config is not None:
             # Set the default too: the rig belongs to the environment, which a later build may reuse.
@@ -483,8 +448,8 @@ class ArenaEnvBuilder:
             device_cfg = device_registry.get_teleop_device_cfg(self.arena_env.teleop_device, self.arena_env.embodiment)
             if isinstance(device_cfg, IsaacTeleopCfg):
                 isaac_teleop_cfg = device_cfg
-            elif isinstance(device_cfg, DeviceCfg):
-                teleop_devices_cfg = DevicesCfg(devices={self.arena_env.teleop_device.name: device_cfg})
+            # Lab looks up an explicitly named device here, including Isaac Capture devices.
+            teleop_devices_cfg = DevicesCfg(devices={self.arena_env.teleop_device.name: device_cfg})
         # Base has to be specified explicitly to avoid type errors and not lose inheritance.
         recorder_manager_cfg = combine_configclass_instances(
             "RecorderManagerCfg",
@@ -615,6 +580,19 @@ class ArenaEnvBuilder:
             assert isinstance(
                 env_cfg.sim.physics, NewtonCfg
             ), "Environment configuration changed the physics backend away from Newton."
+        # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance, including
+        # the cameras that the environment callback adds.
+        from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import (
+            render_newton_warp_cameras_with_arena_lighting,
+        )
+
+        render_newton_warp_cameras_with_arena_lighting(env_cfg.scene)
+        if self.cfg.visualizer is not None:
+            # Arena starts Kit before building the scene. Apply the launcher's viewer
+            # selection to the actual environment configuration as well.
+            from isaaclab.app import validate_launch
+
+            validate_launch(env_cfg, {"visualizer": self.cfg.visualizer, "require_kit": True})
 
         env_kwargs: dict[str, Any] = {
             "variation_recorder": variation_recorder,
@@ -657,14 +635,12 @@ class ArenaEnvBuilder:
         Returns:
             A ``(name, cfg, env_kwargs)`` tuple.
         """
-        install_empty_cpu_warp_to_torch_patch()
         apply_arena_global_settings()
         name = self.arena_env.name
         if env_cfg is None:
             env_cfg, env_kwargs = self.build_env_cfg()
         elif env_kwargs is None:
             env_kwargs = {}
-        _configure_arena_visualizer_defaults(env_cfg)
         self.arena_env.scene.validate_simulation_cfg(env_cfg.sim)
         entry_point = self.get_entry_point()
         # The registered factory retains runtime objects for Gym-only callers.

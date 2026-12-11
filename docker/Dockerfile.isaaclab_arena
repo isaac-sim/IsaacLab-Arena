@@ -51,6 +51,8 @@ RUN --mount=type=bind,source=docker/setup/install_isaaclab.sh,target=/tmp/instal
     --mount=type=bind,source=docker/setup/repair_venv_permissions.sh,target=/tmp/repair_venv_permissions.sh \
     --mount=type=cache,target=/root/.cache/uv \
     bash /tmp/install_isaaclab.sh workspace
+# Existing CI and OSMO jobs invoke isaaclab.sh -p. The installed CLI accepts the same arguments.
+RUN ln -s "${VIRTUAL_ENV}/bin/isaaclab" /usr/local/bin/isaaclab.sh
 
 ################################
 # STAGE: arena-deps
@@ -89,6 +91,11 @@ COPY --parents \
 RUN --mount=type=bind,source=docker/setup/repair_venv_permissions.sh,target=/tmp/repair_venv_permissions.sh \
     uv pip install --no-deps --no-build-isolation --editable "${WORKDIR}" && \
     bash /tmp/repair_venv_permissions.sh
+# Let omni.client start its cache for the host-matched user in the isaac-sim group.
+ENV HUB__ARGS__DETECT_ONLY=false
+RUN chmod 2775 /var/cache/hub
+# Newton uses MuJoCo for physics. Its EGL renderer would override the windowed viewer's GL platform.
+ENV MUJOCO_GL=disable
 ENV LW_API_ENDPOINT="https://api-dev.lightwheel.net"
 RUN --mount=type=bind,source=docker/setup/configure_shell.sh,target=/tmp/configure_shell.sh \
     bash /tmp/configure_shell.sh

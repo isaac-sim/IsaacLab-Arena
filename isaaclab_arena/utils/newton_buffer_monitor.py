@@ -5,6 +5,7 @@
 
 from typing import TYPE_CHECKING
 
+import mujoco_warp
 import warp as wp
 
 if TYPE_CHECKING:
@@ -93,8 +94,10 @@ class NewtonBufferMonitor:
                 f"njmax: {num_constraints} constraint rows exceeded {self._data.njmax}; "
                 f"increase sim.physics.solver_cfg.njmax to at least {num_constraints} per world"
             )
-        if flags:
-            failures.append(f"MuJoCo-Warp overflow flags: {flags:#x}")
+        # Iteration limits mark an unconverged step, not an exhausted buffer.
+        capacity_flags = flags & ~int(mujoco_warp.OverflowType.ITERATIONS | mujoco_warp.OverflowType.LS_ITERATIONS)
+        if capacity_flags:
+            failures.append(f"MuJoCo-Warp overflow flags: {capacity_flags:#x}")
         assert not failures, (
             "Newton physics buffer overflow; simulation results are invalid. "
             + "; ".join(failures)
