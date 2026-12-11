@@ -83,7 +83,7 @@ def test_central_usd_source_downloads_canonical_package_once(scheme, endpoint, m
     monkeypatch.setattr(f"{LOADER}._ASSET_PATH_BY_URL", {})
     url = URL.replace("hf://", f"{scheme}://").replace("/resolve/", f"/{endpoint}/")
     canonical_url = URL.replace("hf://", "https://")
-    with patch("huggingface_hub.snapshot_download", return_value="/cache/snapshot") as download:
+    with patch(f"{LOADER}.snapshot_download", return_value="/cache/snapshot") as download:
         first_source = SimReadyCentralUsdSource(url)
         second_source = SimReadyCentralUsdSource(canonical_url)
         download.assert_not_called()
@@ -106,7 +106,8 @@ def test_central_usd_source_retries_after_download_failure(monkeypatch):
     monkeypatch.setattr(f"{LOADER}._ASSET_PATH_BY_URL", {})
     source = SimReadyCentralUsdSource(URL)
     with patch(
-        "huggingface_hub.snapshot_download", side_effect=[ConnectionError("offline"), "/cache/snapshot"]
+        f"{LOADER}.snapshot_download",
+        side_effect=[ConnectionError("offline"), "/cache/snapshot"],
     ) as download:
         with pytest.raises(ConnectionError, match="offline"):
             source.to_local_usd_path()

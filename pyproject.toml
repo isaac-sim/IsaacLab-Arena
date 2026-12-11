@@ -49,6 +49,8 @@ dependencies = [
     # cuRobo IK for the build-time ik_reachable placement check (isaaclab_arena_curobo). The cu13 extra brings the
     # cuda.core runtime that compiles cuRobo's kernels on first use, matching torch's CUDA 13.0 build.
     "nvidia-curobo[cu13]",
+    # SimReady Central assets download from Hugging Face datasets.
+    "huggingface-hub>=0.36",
 ]
 
 [project.optional-dependencies]
@@ -64,7 +66,6 @@ dev = [
     # its own: it adds one wheel, since Isaac Sim already brings everything it depends on, and an
     # extra only bought a way to install the review GUI with its asset search missing.
     "simready-search>=2026.4.2",
-    "huggingface-hub>=0.36",
 ]
 # Sphinx docs build; autodoc imports isaaclab_arena, so these install alongside it.
 docs = [
