@@ -35,6 +35,9 @@ def _make_monitor(device: str = "cpu") -> tuple[NewtonBufferMonitor, SimpleNames
         (1, [1, 7], [0, 0], "njmax.*at least 7"),
         (1, [1, 1], [0, 1], "overflow flags"),
         (1, [1, 1], [0, 16], "overflow flags"),
+        # Solver and line-search iteration limits are not capacity overflows.
+        (1, [1, 1], [512, 1024], None),
+        (1, [1, 1], [512, 1], "overflow flags: 0x1"),
     ],
 )
 def test_newton_buffer_limits(
