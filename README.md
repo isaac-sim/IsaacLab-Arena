@@ -81,7 +81,7 @@ See the [documentation overview](https://isaac-sim.github.io/IsaacLab-Arena/rele
 - NVIDIA GPU (see [Isaac Sim hardware requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html))
 - NVIDIA driver 580 or newer (Arena uses PyTorch built for CUDA 13.0)
 - [uv 0.12.9](https://github.com/astral-sh/uv/releases/tag/0.12.9) (for the native install), or Docker and the NVIDIA Container Toolkit (for the container install; the Arena image needs about 60 GB of disk)
-- Git
+- Git with Git LFS enabled on the host (`git lfs install` before cloning, or `git lfs pull` in an existing checkout after enabling LFS)
 - CMake and a C++ compiler for the native install (`uv sync` builds `egl-probe` from source; on Ubuntu: `sudo apt-get install -y build-essential cmake`)
 
 ### Installation

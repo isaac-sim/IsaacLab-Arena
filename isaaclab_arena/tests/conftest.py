@@ -13,10 +13,20 @@
 
 from __future__ import annotations
 
+import pytest
+
 # Expose agentic LLM test fixtures (``stub_openai``, etc.) to the suite.
 pytest_plugins = ["isaaclab_arena.tests.utils.agentic_environment_generation"]
 
 PYTEST_SESSION = None
+
+
+@pytest.fixture(autouse=True)
+def synchronous_kit_telemetry_startup(request, monkeypatch):
+    """Finish Kit telemetry initialization during startup in subprocess tests."""
+    if request.node.get_closest_marker("with_subprocess"):
+        # The telemetry worker can crash in getenv() while the test's child process starts Kit.
+        monkeypatch.setenv("OMNI_KIT_exts_omni.kit.telemetry_skipDeferredStartup", "true")
 
 
 def pytest_sessionstart(session):
