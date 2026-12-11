@@ -35,7 +35,8 @@ class EnvType(str, Enum):
     MDP2 = "mdp2"
     """An Isaac Lab MDP2 environment, ``MDP2RLEnv``, whose step replays as CUDA graphs.
 
-    Experimental: it runs on Newton only, and the embodiment and the task must declare MDP2 terms.
+    Experimental: the embodiment and the task must declare MDP2 terms, and it runs on Newton. Isaac Lab release/3.1.0,
+    which Arena pins, runs MDP2 on Newton only; Lab main also runs it on OvPhysX.
     """
 
     def __str__(self) -> str:
