@@ -53,7 +53,8 @@ def _test_external_success(simulation_app, mode):
         recorder_cfg.success_observer = RecorderTermCfg(class_type=SuccessObserver)
     elif mode == "record":
         termination_cfg = {"success": TerminationTermCfg(func=lambda env: torch.zeros(2, dtype=torch.bool))}
-        recorder_cfg = {"success_observer": RecorderTermCfg(class_type=SuccessObserver)}
+        recorder_cfg = RecorderManagerBaseCfg(dataset_export_mode=DatasetExportMode.EXPORT_NONE)
+        recorder_cfg.success_observer = RecorderTermCfg(class_type=SuccessObserver)
     else:
         termination_cfg = {}
         recorder_cfg = {"disabled_recorder": None} if mode == "replay_disabled_recorder" else {}
