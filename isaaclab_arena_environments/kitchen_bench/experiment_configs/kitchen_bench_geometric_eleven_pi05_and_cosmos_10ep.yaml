@@ -29,6 +29,13 @@ runs:
       remote_host: 127.0.0.1
       remote_port: 8000
       openpi_embodiment_adapter: droid
+    environment_builder:
+      env_cfg_override:
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
   orange_counter_shelf_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_orange_counter_to_shelf_u_shaped_with_island_farmhouse2.yaml
@@ -38,6 +45,13 @@ runs:
       policy_device: cuda:0
       remote_host: 127.0.0.1
       remote_port: 8000
+    environment_builder:
+      env_cfg_override:
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
   cup_shelf_cupboard_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_cup_shelf_in_cupboard_u_shaped_with_island_farmhouse2.yaml
@@ -88,6 +102,11 @@ runs:
       env_cfg_override:
         sim:
           render_interval: 8
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
   serving_bowl_sink_counter_cosmos:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_serving_bowl_sink_to_counter_replicator_l_shape.yaml
@@ -96,6 +115,11 @@ runs:
       env_cfg_override:
         sim:
           render_interval: 8
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
   pan_stove_shelf_pi05:
     environment:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_pan_stove_to_shelf_one_wall_with_island_farmhouse1.yaml
@@ -237,6 +261,11 @@ runs:
     environment_builder:
       env_cfg_override:
         num_rerenders_on_reset: 2
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
         sim:
           render_interval: 8
   can_counter_fridge_cosmos:
@@ -246,6 +275,11 @@ runs:
     environment_builder:
       env_cfg_override:
         num_rerenders_on_reset: 2
+        scene:
+          robot:
+            actuators:
+              gripper:
+                damping: 2.0
         sim:
           render_interval: 8
   masher_drawer_counter_pi05:

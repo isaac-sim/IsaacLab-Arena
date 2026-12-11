@@ -136,6 +136,10 @@ task:
 env_cfg_override:
   scene:
     env_spacing: 30.0
+    robot:
+      actuators:
+        gripper:
+          damping: 2.0
   terminations:
     object_dropped:
       params:

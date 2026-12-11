@@ -160,6 +160,10 @@ env_cfg_override:
         convention: opengl
       spawn:
         focal_length: 2.4
+    robot:
+      actuators:
+        gripper:
+          damping: 2.0
   terminations:
     object_dropped_subtask_0:
       params:
