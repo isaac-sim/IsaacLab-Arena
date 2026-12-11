@@ -135,3 +135,6 @@ env_cfg_override:
       params:
         minimum_height: 0.3
   episode_length_s: 70
+  sim:
+    render_interval: 8
+  num_rerenders_on_reset: 2

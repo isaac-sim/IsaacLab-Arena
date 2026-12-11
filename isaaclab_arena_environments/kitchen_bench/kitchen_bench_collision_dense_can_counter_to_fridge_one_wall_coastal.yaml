@@ -137,6 +137,9 @@ env_cfg_override:
       params:
         minimum_height: 0.3
   episode_length_s: 70
+  num_rerenders_on_reset: 2
+  sim:
+    render_interval: 8
 placer_params:
   reachability_config:
     grasp_z_offset_m: 0.06
