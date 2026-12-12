@@ -179,7 +179,7 @@ def _test_rigid_objects_have_disabled_asset_selection(simulation_app):
 def _test_scene_validates_the_selected_asset(simulation_app):
     from isaaclab.sim import SimulationCfg
     from isaaclab_newton.physics import NewtonCfg
-    from isaaclab_physx.physics import PhysxCfg
+    from isaaclab_ov.physics import OvPhysxCfg
 
     from isaaclab_arena.assets.object_library import CrackerBox, GearInsertionMediumGear
     from isaaclab_arena.scene.scene import Scene
@@ -203,10 +203,10 @@ def _test_scene_validates_the_selected_asset(simulation_app):
     scene = make_scene_with_selection(CrackerBox, "gear_insertion_medium_gear")
     scene.validate_simulation_cfg(SimulationCfg(physics=NewtonCfg()))
     with pytest.raises(AssertionError, match="'gear_insertion_medium_gear' requires the Newton physics backend"):
-        scene.validate_simulation_cfg(SimulationCfg(physics=PhysxCfg()))
+        scene.validate_simulation_cfg(SimulationCfg(physics=OvPhysxCfg()))
     # The declared gear is not spawned, so its check does not run.
     scene = make_scene_with_selection(GearInsertionMediumGear, "cracker_box")
-    scene.validate_simulation_cfg(SimulationCfg(physics=PhysxCfg()))
+    scene.validate_simulation_cfg(SimulationCfg(physics=OvPhysxCfg()))
     return True
 
 

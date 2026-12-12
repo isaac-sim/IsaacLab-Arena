@@ -37,7 +37,7 @@ oscilloscope, and a white bin. Preview it in Kit:
      --robot_control droid_differential_ik \
      --policy_type zero_action \
      --num_steps 1000 \
-     --viz kit
+     --viz newton
 
 You should see the workbench scene with objects and the DROID robot holding its pose. The preview
 exits after 1,000 steps. This preview does not attempt the task.
@@ -54,7 +54,7 @@ to see a force-based demonstration of all four subtasks:
      --output $HOME/eval/workbench/full_cleanup_demo \
      --seed 42 \
      --placement_seed 42 \
-     --visualizer kit
+     --visualizer newton
 
 On success, the runner prints the following summary:
 

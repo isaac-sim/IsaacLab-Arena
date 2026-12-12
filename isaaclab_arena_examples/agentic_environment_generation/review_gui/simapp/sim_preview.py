@@ -7,11 +7,14 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 import time
+import traceback
 import uuid
 from contextlib import nullcontext, suppress
+from pathlib import Path
 from typing import Any
 
 from isaaclab_arena.agentic_environment_generation.spec_io import safe_filename_stem
@@ -19,14 +22,10 @@ from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSp
 from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import (
     collect_garbage_and_clear_cuda_cache,
+    prepare_standalone_runtime,
     teardown_simulation_app,
 )
-from isaaclab_arena_examples.agentic_environment_generation.review_gui.simapp.boot import launch_args
-from isaaclab_arena_examples.agentic_environment_generation.review_gui.simapp.kit_viewport import (
-    CAPTURE_DONE_TAIL_UPDATES,
-    pump_app,
-    sim_preview_cache_dir,
-)
+from isaaclab_arena_examples.agentic_environment_generation.review_gui.simapp.kit_viewport import sim_preview_cache_dir
 
 # Placement pool size when preview uses resolve_on_reset=False (see ObjectPlacerParams).
 _PREVIEW_LAYOUTS_PER_ENV = 2
@@ -58,7 +57,7 @@ def _preview_cfg(*, num_envs: int, env_spacing: float) -> ArenaEnvBuilderCfg:
         resolve_on_reset=False,
         disable_fabric=True,
         device="cpu",
-        visualizer=launch_args().visualizer,
+        visualizer=["none"],
     )
 
 
@@ -66,7 +65,6 @@ def _close_env_and_reset_sim(
     env=None,
     *,
     suppress_exceptions: bool = False,
-    app=None,
 ) -> None:
     """Close env and reset sim for the next preview."""
     error_manager = suppress(Exception) if suppress_exceptions else nullcontext()
@@ -77,15 +75,10 @@ def _close_env_and_reset_sim(
 
     teardown_simulation_app(suppress_exceptions=suppress_exceptions, make_new_stage=True)
 
-    if app is not None:
-        with error_manager:
-            pump_app(app, count=CAPTURE_DONE_TAIL_UPDATES)
-
     collect_garbage_and_clear_cuda_cache()
 
 
 def run_sim_preview(
-    app,
     yaml_text: str,
     *,
     num_envs: int,
@@ -103,8 +96,7 @@ def run_sim_preview(
     started_at = time.monotonic()
     _preview_log(started_at, "run_sim_preview started")
 
-    _close_env_and_reset_sim(suppress_exceptions=True, app=app)
-    _preview_log(started_at, "cleared stale sim state")
+    prepare_standalone_runtime()
 
     raw = yaml.safe_load(yaml_text)
     if not isinstance(raw, dict):
@@ -174,9 +166,19 @@ def run_sim_preview(
             "num_steps": num_steps,
         }
     finally:
-        _close_env_and_reset_sim(env, app=app, suppress_exceptions=True)
+        _close_env_and_reset_sim(env, suppress_exceptions=True)
         if not completed:
             shutil.rmtree(video_dir, ignore_errors=True)
         with suppress(Exception):
             if preview_name in gym.registry:
                 del gym.registry[preview_name]
+
+
+if __name__ == "__main__":
+    try:
+        request = json.load(sys.stdin)
+        num_envs, num_steps, env_spacing = parse_sim_preview_params(request)
+        result = run_sim_preview(request["yaml_text"], num_envs=num_envs, num_steps=num_steps, env_spacing=env_spacing)
+    except Exception as exc:
+        result = {"ok": False, "error": f"sim preview failed: {exc}", "traceback": traceback.format_exc()}
+    Path(sys.argv[1]).write_text(json.dumps(result))

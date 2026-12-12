@@ -38,7 +38,7 @@ class VideoRecordingCfg:
         return self.record_viewport_video or self.record_camera_video
 
 
-_VIEWPORT_VISUALIZER_HINT = "Omit --viz to record from a headless Kit visualizer, or pass --viz kit."
+_VIEWPORT_VISUALIZER_HINT = "Omit --viz to record from a headless Newton visualizer, or pass --viz newton."
 
 
 def assert_viz_allows_viewport_recording(visualizers: list[str] | None) -> None:
@@ -54,7 +54,7 @@ def assert_viz_allows_viewport_recording(visualizers: list[str] | None) -> None:
 
 
 def add_viewport_visualizer(env_cfg) -> None:
-    """Add a headless Kit visualizer to ``env_cfg`` to record the viewport from, unless one is selected already.
+    """Add a headless Newton visualizer to ``env_cfg`` for viewport recording unless one is already selected.
 
     Call it only to record the viewport, before the environment is made: the simulation creates its
     visualizers with the environment. Camera recording needs no visualizer. Does nothing when ``--viz`` picks
@@ -64,7 +64,7 @@ def add_viewport_visualizer(env_cfg) -> None:
         env_cfg: Environment config whose ``sim.visualizer_cfgs`` may be set in place.
     """
     from isaaclab.visualizers import VisualizerCfg
-    from isaaclab_visualizers.kit import KitBackendCfg
+    from isaaclab_visualizers.newton import NewtonGLBackendCfg
 
     views = env_cfg.sim.visualizer_cfgs or []
     views = views if isinstance(views, list) else [views]
@@ -72,7 +72,7 @@ def add_viewport_visualizer(env_cfg) -> None:
         return
     # A declaration with no backend still carries the task's camera and window settings.
     view = views[0] if views else VisualizerCfg()
-    env_cfg.sim.visualizer_cfgs = [view.replace(backend=KitBackendCfg(), headless=True)]
+    env_cfg.sim.visualizer_cfgs = [view.replace(backend=NewtonGLBackendCfg(), headless=True)]
 
 
 def _add_viewport_video_recorder(env, video_cfg: VideoRecordingCfg, video_length: int) -> None:

@@ -10,9 +10,12 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import os
 import signal
 import socket
+import subprocess
 import sys
+import tempfile
 import traceback
 import yaml
 from pathlib import Path
@@ -42,6 +45,7 @@ def _serve_connection(
     app,
     render_fn,
     spec_cls,
+    standalone_env: dict[str, str],
 ) -> bool:
     """Handle JSON-RPC requests until disconnect; return True after ``shutdown``."""
     for raw_line in reader:
@@ -68,7 +72,7 @@ def _serve_connection(
             continue
 
         if cmd == "run_sim_preview":
-            _write_response(writer, _handle_run_sim_preview(app, req))
+            _write_response(writer, _handle_run_sim_preview(req, standalone_env))
             continue
 
         _write_response(writer, {"ok": False, "error": f"unknown cmd: {cmd!r}"})
@@ -80,6 +84,7 @@ def _serve_socket(socket_path: str) -> int:
     """Boot SimApp, bind ``socket_path``, and service requests sequentially."""
     _install_signal_handlers()
 
+    standalone_env = os.environ.copy()
     app = launch_simulation_app()
     if app is None:
         print("[simapp] SimulationApp launch returned None", file=sys.stderr)
@@ -113,6 +118,7 @@ def _serve_socket(socket_path: str) -> int:
                         app=app,
                         render_fn=render_thumbnails_with_app,
                         spec_cls=ArenaEnvGraphSpec,
+                        standalone_env=standalone_env,
                     )
                 finally:
                     reader.close()
@@ -157,32 +163,22 @@ def _handle_render_spec(
     }
 
 
-def _handle_run_sim_preview(app, req: dict[str, Any]) -> dict[str, Any]:
-    """Handle run_sim_preview JSON-RPC."""
-    from isaaclab_arena_examples.agentic_environment_generation.review_gui.simapp.sim_preview import (  # noqa: PLC0415
-        parse_sim_preview_params,
-        run_sim_preview,
-    )
-
-    yaml_text = req.get("yaml_text")
-    if not isinstance(yaml_text, str):
-        return {"ok": False, "error": "run_sim_preview requires string 'yaml_text'"}
-
-    try:
-        num_envs, num_steps, env_spacing = parse_sim_preview_params(req)
-    except (TypeError, ValueError, AssertionError) as exc:
-        return {"ok": False, "error": f"invalid sim preview params: {exc}"}
-
-    try:
-        return run_sim_preview(
-            app,
-            yaml_text,
-            num_envs=num_envs,
-            num_steps=num_steps,
-            env_spacing=env_spacing,
-        )
-    except Exception as exc:
-        return {"ok": False, "error": f"sim preview failed: {exc}", "traceback": traceback.format_exc()}
+def _handle_run_sim_preview(req: dict[str, Any], standalone_env: dict[str, str]) -> dict[str, Any]:
+    """Run OVPhysX and the Newton visualizer outside the thumbnail server's Kit process."""
+    module = "isaaclab_arena_examples.agentic_environment_generation.review_gui.simapp.sim_preview"
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        result_path = Path(tmp_dir) / "preview.json"
+        try:
+            subprocess.run(
+                [sys.executable, "-m", module, str(result_path)],
+                input=json.dumps(req),
+                text=True,
+                env=standalone_env,
+                check=True,
+            )
+            return json.loads(result_path.read_text())
+        except (subprocess.CalledProcessError, OSError, ValueError) as exc:
+            return {"ok": False, "error": f"sim preview worker failed: {exc}"}
 
 
 def _parse_args() -> argparse.Namespace:

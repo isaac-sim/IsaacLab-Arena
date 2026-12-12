@@ -11,6 +11,7 @@ import trimesh
 from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 
+from isaaclab.utils.assets import retrieve_file_path
 from pxr import Gf, Usd, UsdGeom, UsdLux, UsdPhysics
 
 from isaaclab_arena.assets.object_type import ObjectType
@@ -148,10 +149,15 @@ def get_prim_depth(prim: Usd.Prim) -> int:
     return len(str(prim.GetPath()).split("/")) - 2
 
 
+def open_usd_stage(path: str) -> Usd.Stage:
+    """Open a USD asset after localizing remote layers for standalone OpenUSD."""
+    return Usd.Stage.Open(retrieve_file_path(str(path)))
+
+
 @contextmanager
 def open_stage(path):
     """Open a stage and ensure it is closed after use."""
-    stage = Usd.Stage.Open(path)
+    stage = open_usd_stage(path)
     try:
         yield stage
     finally:
@@ -212,7 +218,7 @@ def compute_local_bounding_box_from_usd(
     Returns:
         AxisAlignedBoundingBox containing local min and max points.
     """
-    stage = Usd.Stage.Open(usd_path)
+    stage = open_usd_stage(usd_path)
     if not stage:
         raise ValueError(f"Failed to open USD file: {usd_path}")
     return compute_local_bounding_box_from_stage(stage, scale=scale, prim_path=prim_path)
@@ -370,7 +376,7 @@ def extract_trimesh_from_usd(
         path.startswith("/") for path in excluded_paths
     ), f"excluded_prim_paths must be absolute USD paths, got {excluded_paths}"
 
-    stage = Usd.Stage.Open(usd_path)
+    stage = open_usd_stage(usd_path)
     if stage is None:
         raise ValueError(f"Failed to open USD: {usd_path}")
 
@@ -526,7 +532,7 @@ def extract_trimesh_from_usd_path(
     Scoping extraction to the default prim excludes sibling scene props (ground planes, stray
     objects) baked into some flattened articulation USDs.
     """
-    stage = Usd.Stage.Open(usd_path)
+    stage = open_usd_stage(usd_path)
     assert stage is not None, f"could not open USD: {usd_path}"
     default_prim = stage.GetDefaultPrim() or stage.GetPseudoRoot()
     return extract_trimesh_from_prim(stage, default_prim.GetPath().pathString, scale)
@@ -561,7 +567,7 @@ def _extract_trimesh_from_usd_at_joint_pos(
         component > 0 for component in scale
     ), f"All scale components must be positive (negative scale flips winding/SDF sign), got {scale}"
     joint_pos = dict(joint_pos_items)
-    stage = Usd.Stage.Open(usd_path)
+    stage = open_usd_stage(usd_path)
     assert stage is not None, f"could not open USD: {usd_path}"
     default_prim = stage.GetDefaultPrim() or stage.GetPseudoRoot()
     root_path = default_prim.GetPath().pathString
@@ -695,7 +701,7 @@ def _compute_local_bounding_box_from_usd_at_joint_pos(
 ) -> AxisAlignedBoundingBox:
     """Cacheable body of ``compute_local_bounding_box_from_usd_at_joint_pos``, keyed by hashable args."""
     joint_pos = dict(joint_pos_items)
-    stage = Usd.Stage.Open(usd_path)
+    stage = open_usd_stage(usd_path)
     assert stage is not None, f"could not open USD: {usd_path}"
     default_prim = stage.GetDefaultPrim() or stage.GetPseudoRoot()
     root_path = default_prim.GetPath().pathString

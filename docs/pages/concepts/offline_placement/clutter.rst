@@ -37,9 +37,9 @@ Record One Table Layout
 ------------------------
 
 Use an installed :ref:`Arena runtime <placement-recording-runtime>` and run the
-commands from the repository root. These examples use PhysX on CPU. A viewer
+commands from the repository root. These examples use OVPhysX on CPU. A viewer
 requires a graphical display; for headless recording, replace
-``render=true --viz kit`` with ``render=false --viz none``. Use a new output
+``render=true --viz newton`` with ``render=false --viz none``. Use a new output
 path for each run; recordings are not overwritten.
 
 The maintained scene releases three hammers and a clamp above an office table.
@@ -53,7 +53,7 @@ Record one accepted layout:
        num_envs=1 min_layouts=1 layouts_per_env=1 max_batches=15 seed=42 \
        settle.num_steps=480 \
        +settle.validators.support_containment.minimum_resting_heights_m.office_table_background=0.5306 \
-       presets=physx render=true --device cpu --viz kit
+       presets=ovphysx render=true --device cpu --viz newton
 
 The table has sloped edges around its flat top. ``0.5306`` is its measured
 surface height in the scaled table-local frame, in metres. ``office_table_background`` is the runtime
@@ -134,7 +134,7 @@ Load the same scene and the file just recorded:
 
    python isaaclab_arena/evaluation/experiment_runner.py \
        --experiment_config isaaclab_arena_environments/experiment_configs/placement_record_replay/clutter_replay_tools_experiment.yaml \
-       --device cpu --viz kit \
+       --device cpu --viz newton \
        --output_base_dir outputs/clutter/tools_replay
 
 The viewer starts with the recorded arrangement and runs until stopped.
@@ -161,7 +161,7 @@ This headless command writes a separate file:
        num_envs=4 min_layouts=10 layouts_per_env=4 max_batches=15 seed=42 \
        settle.num_steps=480 \
        +settle.validators.support_containment.minimum_resting_heights_m.office_table_background=0.5306 \
-       presets=physx render=false --device cpu --viz none
+       presets=ovphysx render=false --device cpu --viz none
 
 Success means ten rows, with all accepted layouts passing their applicable
 checks. A run may need more than ten attempts. Acceptance counts and poses can
@@ -193,7 +193,7 @@ Request four accepted layouts:
        num_envs=2 min_layouts=4 layouts_per_env=2 max_batches=16 seed=42 \
        settle.num_steps=480 \
        +settle.validators.support_containment.minimum_resting_heights_m.bowl=-0.025 \
-       presets=physx render=false --device cpu --viz none
+       presets=ovphysx render=false --device cpu --viz none
 
 Here ``bowl`` is the support's runtime scene key. ``-0.025`` is a minimum
 resting height in the scaled bowl-local frame, before adding its world position.
@@ -256,7 +256,7 @@ Then replay the first layout using the bowl Experiment Definition:
 
    python isaaclab_arena/evaluation/experiment_runner.py \
        --experiment_config isaaclab_arena_environments/experiment_configs/placement_record_replay/clutter_replay_bowls_experiment.yaml \
-       --device cpu --viz kit \
+       --device cpu --viz newton \
        --output_base_dir outputs/clutter/bowls_replay
 
 The viewer runs until stopped.
@@ -267,8 +267,8 @@ Adapt Your Own Environment
 ---------------------------
 
 Use the registration and factory path maintained by your environment package.
-Register its assets, tasks, and embodiments before resolving them, and start
-``SimulationApp`` before simulator-dependent imports. Build the complete
+Register its assets, tasks, and embodiments before resolving them, and enter
+Arena's ``SimulationAppContext`` before simulator-dependent imports. Build the complete
 ``IsaacLabArenaEnvironment`` description through that factory so its task,
 physics callbacks, and runtime configuration are retained. Loading raw YAML is
 not a substitute for a factory that also applies these settings.
@@ -306,11 +306,11 @@ the output JSONL path must be unused:
 
    import argparse
 
-   from isaaclab.app import AppLauncher
+   from isaaclab.app import add_launcher_args
    from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
 
    parser = argparse.ArgumentParser()
-   AppLauncher.add_app_launcher_args(parser)
+   add_launcher_args(parser)
    args = parser.parse_args()
 
    with SimulationAppContext(args):
@@ -324,19 +324,21 @@ the output JSONL path must be unused:
        cfg = PlacementRecordingCfg(
            output="outputs/clutter/tools_python.jsonl",
            num_envs=1, min_layouts=1, layouts_per_env=1, max_batches=15,
-           presets="physx",
+           presets="ovphysx",
        )
        cfg.settle.num_steps = 480
        cfg.settle.validators["support_containment"] = {
            "minimum_resting_heights_m": {"office_table_background": 0.5306},
        }
-       summary = record_settled_placement_layouts(cfg, device=args.device, arena_env=arena_env)
+       summary = record_settled_placement_layouts(
+           cfg, device=args.device, arena_env=arena_env, visualizer=args.visualizer
+       )
        print(summary.output, summary.accepted, summary.attempted, summary.rejections)
        assert summary.accepted == cfg.min_layouts, "Recording target not reached"
 
 .. code-block:: bash
 
-   python outputs/clutter/record_python.py --device cpu --viz none
+   isaaclab -p outputs/clutter/record_python.py --device cpu --viz none
 
 The high-level API builds and closes the simulation environment. Supplying
 ``arena_env`` retains that description's callbacks and settings; ``cfg.presets``

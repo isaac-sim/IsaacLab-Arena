@@ -106,8 +106,10 @@ def _find_single_rigid_body_prim_in_subtree(root_prim: Usd.Prim, rigid_object_na
     return rigid_body_prims_in_subtree[0]
 
 
-def get_representative_rigid_body_prims(scene: InteractiveScene, scene_key: str) -> list[Usd.Prim]:
-    """Return the single rigid body of each spawned variant of a rigid object.
+def get_representative_rigid_body_prim_groups(
+    scene: InteractiveScene, scene_key: str
+) -> list[tuple[Usd.Prim, tuple[int, ...]]]:
+    """Return the rigid body of each spawned variant and the environments that use it.
 
     Args:
         scene: Scene containing the cloned rigid objects.
@@ -115,9 +117,14 @@ def get_representative_rigid_body_prims(scene: InteractiveScene, scene_key: str)
     """
     assert scene_key in scene.rigid_objects, f"Scene key {scene_key!r} is not a rigid object"
     return [
-        _find_single_rigid_body_prim_in_subtree(prim, scene_key)
-        for prim, _ in get_representative_geometry_prim_groups(scene, scene_key)
+        (_find_single_rigid_body_prim_in_subtree(prim, scene_key), env_ids)
+        for prim, env_ids in get_representative_geometry_prim_groups(scene, scene_key)
     ]
+
+
+def get_representative_rigid_body_prims(scene: InteractiveScene, scene_key: str) -> list[Usd.Prim]:
+    """Return the rigid body of each spawned variant."""
+    return [prim for prim, _ in get_representative_rigid_body_prim_groups(scene, scene_key)]
 
 
 def _compute_geometry_bounds_in_prim_frame(prim: Usd.Prim) -> AxisAlignedBoundingBox:
@@ -320,11 +327,13 @@ class SceneExtraPoseReader:
             self._frame_view.count == scene.num_envs
         ), f"Scene extra '{scene_extra_key}' resolved to {self._frame_view.count} frames; expected {scene.num_envs}."
 
-        # Newton exposes no USD prim handles, so this check only verifies USD-backed
-        # views. Newton row ordering is supplied by FrameView.
-        for environment_id, prim in enumerate(self._frame_view.prims):
-            prim_path = str(prim.GetPath())
-            environment_prim_path = scene.env_prim_paths[environment_id]
+        # Native clones can share an authored prim. Their logical paths identify the pose rows.
+        prim_paths = getattr(self._frame_view, "prim_paths", None)
+        if prim_paths is None:  # Newton site views expose only the ordered poses.
+            return
+        for environment_id, (prim_path, environment_prim_path) in enumerate(
+            zip(prim_paths, scene.env_prim_paths, strict=True)
+        ):
             assert prim_path.startswith(f"{environment_prim_path}/"), (
                 f"Scene extra '{scene_extra_key}' pose row {environment_id} belongs to '{prim_path}', "
                 f"not environment '{environment_prim_path}'."

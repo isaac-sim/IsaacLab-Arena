@@ -5,6 +5,13 @@ description: Gets images of an Isaac Lab-Arena simulation without desktop screen
 
 # Inspect the Simulation Visually
 
+For the standard OVPhysX or OVRTX run, use `--viz newton` for OpenGL or `--viz newton_rtx` for
+the OVRTX viewport. For a headless policy run, use [run-experiment](../../user/run-experiment/SKILL.md)
+to capture camera or viewport video and extract the relevant frames. Preserve the run's physics
+and camera renderer when reproducing backend-specific behavior.
+
+## On-demand inspection with Kit
+
 Ask the running simulation for PNGs and read the files. Never take a desktop or X11 screenshot without asking the
 user: it captures their whole screen, and it needs a visible window.
 
@@ -21,14 +28,18 @@ code, and `sim_helpers.py` adds one-line helpers. One launch serves any number o
 
    Start the Experiment you want to inspect with `experiment_runner.py`, as `run-experiment` describes (including any
    policy server it needs), and add the Python server, a windowless viewer and an output folder under `/tmp`. Take the
-   runtime prefix from `arena-runtime`; the Docker form is:
+   runtime prefix from `arena-runtime`. The Python server requires a Kit-compatible Run with Newton physics
+   and Newton Warp for any observation cameras. Use this procedure when that combination is in scope. If a
+   Run sets its own backend or camera renderer, change that Run's settings in the inspection copy as well.
+   The Docker form is:
 
    ```bash
    mkdir -p /tmp/<run>
    docker exec -e OPENBLAS_NUM_THREADS=1 -w /workspaces/isaaclab_arena --user "$(id --user --name)" <container> bash -c \
-     "env -u DISPLAY setsid nohup isaaclab.sh -p isaaclab_arena/evaluation/experiment_runner.py \
+     "env -u DISPLAY setsid nohup isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
         --experiment_config <experiment.yaml> --output_base_dir /tmp/<run>/outputs \
         --kit_args '--enable isaacsim.code_editor.python_server --/exts/isaacsim.code_editor.python_server/port=<port>' \
+        shared.environment_builder.presets=NEWTON shared.environment_builder.camera_renderer=NEWTON_WARP \
         --viz kit > /tmp/<run>/run.log 2>&1 < /dev/null & echo \$!"
    ```
 
@@ -143,7 +154,7 @@ code, and `sim_helpers.py` adds one-line helpers. One launch serves any number o
    `grep -E "\[placement\]|best-loss" /tmp/<run>/run.log`. A check that passes 0 of the candidate layouts, or
    `Falling back to best-loss layouts`, means the scene runs with a layout that breaks its relations.
 
-   Pausing needs a playing Kit timeline: PhysX runs, or Newton runs with `--viz kit`. A pause takes effect a step or
+   Pausing needs a playing Kit timeline. Use Newton with `--viz kit`. A pause takes effect a step or
    two after the trigger. For a moment inside an event, combine conditions, such as an object below a height and
    moving down. Episodes reset when they time out or succeed, which undoes a staged event; check
    `find_arena_env().max_episode_length - find_arena_env().episode_length_buf[0]` first.
@@ -181,18 +192,18 @@ code, and `sim_helpers.py` adds one-line helpers. One launch serves any number o
 | `No reply ... within` during the rollout | Launched with `HEADLESS=1`, or without `--viz kit` and cameras: nothing updates Kit while stepping | Relaunch as in step 1. During app start or env build the pause is normal |
 | Capture shows the previous view | Camera move and capture in one request, or captured right after the move | Send them as separate requests and wait about a second |
 | Capture is completely black | The camera eye is inside geometry, such as a cabinet | Move the eye |
-| Capture shows only the ground plane | Launched without `--viz kit`; scene partitioning hides the envs | Add `--/rtx/scenePartitioning/showAllPartitionsByDefault=true` to `--kit_args` |
+| Lab reports an invalid backend combination | The Run uses OVPhysX or OVRTX and also requests Kit | Keep the native backends and use a Newton viewport or capture video |
 | `NameError: name 'capture_viewer' is not defined` | New simulation process, or another run shares the port | Send `sim_helpers.py` again; if it keeps returning, check the port with `ss` and stop the other run |
 | `TypeError: SimulationCfg.physics must be a concrete PhysicsCfg` while the env builds | A request imported an Isaac Lab or Arena module while the app was starting | Relaunch; send only the helpers and `find_arena_env()` until the env exists |
 | Red, green and blue arrows in the image | Isaac Lab debug markers for frames such as the goal and the end effector | Hide with `find_arena_env().command_manager.set_debug_vis(False)` and `set_debug_vis(False)` on frame sensors, e.g. `find_arena_env().scene["ee_frame"]` |
 | `AssertionError: The Kit timeline is stopped` | Newton run launched without `--viz kit` | Capture while it steps, or relaunch with `--viz kit` |
 | Run ends with `step_index must advance by exactly one per environment between resets` | Seen once in about a dozen pauses in Arena's progress tracker; not reproduced | Relaunch |
-| `--record_viewport_video` fails with `--viz none disables all visualizers` | The video is recorded from a visualizer | Omit `--viz` to record from a headless Kit visualizer, or pass `--viz kit` |
+| `--record_viewport_video` fails with `--viz none disables all visualizers` | The video is recorded from a visualizer | Omit `--viz` to record from a headless Newton visualizer, or pass `--viz newton` |
 | `/isaac-sim/skills/isaac-sim-remote` scripts fail (`isaacsim.core.experimental`) or freeze the sim | Written for the Isaac Sim app, not Isaac Lab | Use `sim_helpers.py` |
 | `outputs/` appears in the repository | `experiment_runner.py` default output directory | Pass `--output_base_dir /tmp/<run>/outputs` |
 | Faint copy of an object at its old place | Renderer temporal accumulation after a jump | Capture again |
 
-Verified from 2026-11-20 to 2026-11-26 in the Docker route (Isaac Sim 6.2.0-rc.14, Isaac Lab `e3f7d9ff1`), launching
+The original Kit workflow was verified from 2026-11-20 to 2026-11-26 in the Docker route (Isaac Sim 6.2.0-rc.14, Isaac Lab `e3f7d9ff1`), launching
 through `experiment_runner.py` with `lift_object` (PhysX), KitchenBench tasks given as environment YAML paths (DROID, with
 cameras) and `yam_cable_routing` (Newton, 2 envs). The helpers were also checked with 4 envs and on all 17 KitchenBench
 tasks. The native uv route is not verified; check that the `isaacsim.code_editor.python_server` extension loads there.

@@ -430,7 +430,7 @@ def test_lab_recording_preserves_simulation_time(tmp_path, physics_dt, decimatio
     configure_video(cfg, tmp_path)
     frame = np.full((96, 128, 3), 120, dtype=np.uint8)
     visualizer = SimpleNamespace(
-        cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="kit")), render_rgb_array=lambda: frame
+        cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="newton")), render_rgb_array=lambda: frame
     )
     env = SimpleNamespace(step_dt=physics_dt * decimation, sim=SimpleNamespace(visualizers=[visualizer]))
     recorder = VideoRecorder(cfg.video_recorders[0], env)
@@ -471,7 +471,8 @@ def test_failed_recipe_flushes_lab_video_and_diagnostics(tmp_path):
             render=lambda: None,
             visualizers=[
                 SimpleNamespace(
-                    cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="kit")), render_rgb_array=lambda: frame
+                    cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="newton")),
+                    render_rgb_array=lambda: frame,
                 )
             ],
         ),

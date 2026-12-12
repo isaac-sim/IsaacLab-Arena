@@ -43,7 +43,7 @@ Task Overview
    * - **Post-training**
      - Imitation Learning — post-trained with **Isaac-GR00T**
    * - **Physics**
-     - PhysX (200Hz @ 4 decimation)
+     - OVPhysX (200Hz @ 4 decimation)
    * - **Closed-loop**
      - Yes (50Hz control)
 

@@ -254,19 +254,18 @@ def _test_joint_pos_patterns_expand_to_joint_names(simulation_app) -> bool:
 
 def _test_droid_geometry_tracks_configured_joint_positions(simulation_app) -> bool:
     """Droid's configured and zero joint positions produce different conservative link-box proxies."""
-    from pxr import Usd
-
     from isaaclab_arena.embodiments.droid.droid import DroidAbsoluteJointPositionEmbodiment
     from isaaclab_arena.utils.usd.articulation import articulation_joint_prims
     from isaaclab_arena.utils.usd.helpers import (
         compute_local_bounding_box_from_usd_at_joint_pos,
         extract_trimesh_from_usd_at_joint_pos,
+        open_usd_stage,
     )
 
     robot = DroidAbsoluteJointPositionEmbodiment().scene_config.robot
     usd_path = robot.spawn.usd_path
 
-    stage = Usd.Stage.Open(usd_path)
+    stage = open_usd_stage(usd_path)
     joint_names = set(articulation_joint_prims(stage.GetDefaultPrim()))
     assert "panda_joint1" in joint_names, f"expected Franka arm joints, found {sorted(joint_names)}"
 
@@ -331,6 +330,7 @@ def _test_offline_posing_matches_physx_link_poses(simulation_app) -> bool:
         compute_posed_prim_world_deltas,
         resolve_joint_pos_patterns,
     )
+    from isaaclab_arena.utils.usd.helpers import open_usd_stage
 
     embodiment = DroidAbsoluteJointPositionEmbodiment()
     usd_path = embodiment.scene_config.robot.spawn.usd_path
@@ -348,7 +348,7 @@ def _test_offline_posing_matches_physx_link_poses(simulation_app) -> bool:
     finally:
         env.close()
 
-    stage = Usd.Stage.Open(usd_path)
+    stage = open_usd_stage(usd_path)
     default_prim = stage.GetDefaultPrim()
     resolved = resolve_joint_pos_patterns(articulation_joint_prims(default_prim), actual_joint_pos)
     deltas = compute_posed_prim_world_deltas(stage, default_prim.GetPath().pathString, resolved)

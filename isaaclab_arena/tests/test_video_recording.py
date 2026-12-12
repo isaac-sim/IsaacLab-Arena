@@ -26,7 +26,7 @@ class _StubEnv(gym.Env):
         self.step_dt = 1 / 30
 
 
-def test_add_viewport_visualizer_adds_a_headless_kit_visualizer_without_viz():
+def test_add_viewport_visualizer_adds_a_headless_newton_visualizer_without_viz():
     from isaaclab.visualizers import VisualizerCfg
 
     eye = (1.0, -2.0, 3.0)
@@ -34,7 +34,7 @@ def test_add_viewport_visualizer_adds_a_headless_kit_visualizer_without_viz():
     add_viewport_visualizer(env_cfg)
 
     (view,) = env_cfg.sim.visualizer_cfgs
-    assert view.backend.visualizer_type == "kit" and view.headless
+    assert view.backend.visualizer_type == "newton" and view.headless
     assert view.eye == eye
 
 

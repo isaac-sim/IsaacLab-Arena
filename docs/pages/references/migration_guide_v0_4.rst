@@ -494,9 +494,12 @@ Runner behavior
 
 - ``policy_runner.py --record_viewport_video`` no longer enables the environment's cameras. Pass
   ``--enable_cameras`` when the environment needs them.
-- ``--presets`` accepts only ``physx`` or ``newton``.
-- ``environment_runner.py`` requires PhysX and fails early under ``--presets newton``. It now keeps
-  Fabric enabled, which keeps CPU PhysX scenes stable (#1385, #1554).
+- With the Lab 3.1 backend migration, ``--presets physx`` and ``--presets ovphysx`` select OVPhysX.
+  ``--presets newton`` selects Newton.
+- Camera-enabled environments default to OVRTX. Use ``--camera_renderer ovrtx`` to select it explicitly.
+  Existing ``--camera_renderer isaac_rtx`` commands select OVRTX.
+- The Environment Runner uses the Newton visualizer with either physics backend. Use
+  ``--viz newton`` for OpenGL or ``--viz newton_rtx`` for an OVRTX viewport.
 - The policy runner and the Experiment Runner run exactly the requested number of episodes. Previously,
   parallel environments could finish more episodes than requested (#1371).
 - Isaac Lab's recording and replay tools now apply Arena's variation overrides and success checks
@@ -609,7 +612,7 @@ Recordings and videos
   The Experiment Runner turns on the cameras of every Run, also one that sets
   ``environment.enable_cameras: false``.
 - **Viewport videos:** ``--record_viewport_video`` records from a visualizer with Isaac Lab's
-  ``VideoRecorder``. Without ``--viz``, it records from a headless Kit visualizer; ``--viz none``
+  ``VideoRecorder``. Without ``--viz``, it records from a headless Newton visualizer; ``--viz none``
   fails because it disables every visualizer. The Experiment Runner writes
   ``viewport-rebuild<i>_0000.mp4`` for each rebuild, instead of
   ``viewport-rebuild<i>-env0-viewport-episode-0.mp4``, and the policy runner writes ``viewport_0000.mp4``.

@@ -21,7 +21,7 @@ def configure_video(env_cfg, output: Path) -> None:
     clip_steps = max(1, round(5.0 / frame_dt)) * frame_stride
     env_cfg.video_recorders = [
         VideoRecorderCfg(
-            source="visualizer:kit",
+            source="viz:newton",
             output_dir=str(output / "raw_video"),
             output_filename_prefix="viewport",
             fps=1.0 / frame_dt,
@@ -74,7 +74,7 @@ class ObjectControlVideo:
         self.frames = 0
         self.closed = False
         self.frame_dt = env.step_dt * env.video_recorders[0].cfg.frame_stride
-        self.visualizer = next(v for v in env.sim.visualizers if v.cfg.backend.visualizer_type == "kit")
+        self.visualizer = next(v for v in env.sim.visualizers if v.cfg.backend.visualizer_type == "newton")
 
     def record_progress(self, simulation_time_s: float, progress: dict) -> None:
         """Save changes to the title or completion state without advancing predicates."""
@@ -87,7 +87,7 @@ class ObjectControlVideo:
 
         self.env.sim.render()
         frame = self.visualizer.render_rgb_array()
-        assert frame is not None, "The Kit visualizer did not return a snapshot"
+        assert frame is not None, "The Newton visualizer did not return a snapshot"
         iio.imwrite(self.output / filename, overlay_progress_banner(frame, progress))
 
     def close(self) -> None:

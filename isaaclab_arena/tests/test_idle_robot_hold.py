@@ -49,7 +49,10 @@ def _test_idle_env_holds_while_the_active_env_follows_the_action(simulation_app,
             env.step(action)
 
         joint_pos_after = robot.data.joint_pos.torch
-        idle_drift = (joint_pos_after[1] - joint_pos_before[1]).abs().max().item()
+        torch.testing.assert_close(robot.data.joint_pos_target.torch[1], joint_pos_before[1])
+        # The passive gripper linkage settles under constraint forces even when the driven joints hold still.
+        driven_ids = [*range(7), robot.data.joint_names.index("finger_joint")]
+        idle_drift = (joint_pos_after[1, driven_ids] - joint_pos_before[1, driven_ids]).abs().max().item()
         active_motion = (joint_pos_after[0, ARM_JOINTS] - joint_pos_before[0, ARM_JOINTS]).abs().max().item()
         assert idle_drift < 2e-2, f"the idle env's joints drifted by {idle_drift:.4f} rad"
         assert active_motion > 0.1, f"the active env's arm only moved by {active_motion:.4f} rad"

@@ -19,7 +19,7 @@ and examples differ; Arena's APIs are evolving.
 
 Use any relevant Arena feature. The references below are starting points, not an exhaustive feature inventory.
 Inspect the [registries](../../../isaaclab_arena/assets/registries.py) for registered components.
-Load registries only in the supported runtime after SimulationApp startup; imports can require USD.
+Load registries inside the supported runtime after Arena's `SimulationAppContext` initializes USD schemas.
 
 Identify reusable components for each requirement before implementing. Check constructors and their
 inheritance chains before adding capabilities. If reuse cannot express a requirement, name the
@@ -107,7 +107,7 @@ use the Object Control Runner.
 For variation inspection, use the `--list_variations` path through
 [run-experiment](../../user/run-experiment/SKILL.md). Check the
 [Environment Runner](../../../isaaclab_arena/scripts/environment_runner.py) requirements before
-using it for interactive inspection; do not assume it supports headless validation.
+using it for interactive inspection. Use the Newton visualizer with OVPhysX or Newton physics.
 
 Finish with the reference example, reused features, any extension rationale, definition/configuration
 paths, checks actually run, and remaining simulation validation. Keep this in the handoff; no extra

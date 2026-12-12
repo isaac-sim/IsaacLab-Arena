@@ -8,8 +8,10 @@ from typing import Any, Union
 
 from isaaclab.assets import AssetBaseCfg, RigidObjectCfg
 from isaaclab.assets.articulation.articulation_cfg import ArticulationCfg
+from isaaclab.cloner import expand_env_regex_ns
 from isaaclab.sensors.contact_sensor.contact_sensor_cfg import ContactSensorCfg
 from isaaclab.sim import GroundPlaneCfg, SimulationCfg
+from isaaclab.utils.assets import retrieve_file_path
 from pxr import Gf, Usd, UsdGeom
 
 from isaaclab_arena.assets.asset import Asset
@@ -175,6 +177,17 @@ class Scene:
         """
         export_scene_to_usd(self, output_path, root_prim_path)
 
+    def get_ovphysx_joint_friction(self, env_template: str) -> dict[str, tuple[float, float, float] | None]:
+        """Scope each selected asset's OVPhysX friction profile to its spawned prim path."""
+        replacements = {}
+        for asset in self.assets.values():
+            selected = asset.get_spawned_asset()
+            if isinstance(selected, Object):
+                for pattern, values in selected.ovphysx_joint_friction.items():
+                    root = expand_env_regex_ns(asset.prim_path, env_template)
+                    replacements[f"{root}/(?:{pattern})"] = values
+        return replacements
+
     def validate_simulation_cfg(self, sim_cfg: SimulationCfg) -> None:
         """Validate the resolved simulation configuration against every asset the scene spawns."""
         for asset in self.assets.values():
@@ -262,7 +275,7 @@ def _create_prim_from_asset(stage: Usd.Stage, asset: Asset) -> None:
     spawned_asset = asset.get_spawned_asset()
     # Create the prim and reference the asset USD file.
     prim = stage.DefinePrim(asset_path, "Xform")
-    prim.GetReferences().AddReference(spawned_asset.usd_path)
+    prim.GetReferences().AddReference(retrieve_file_path(spawned_asset.usd_path))
     # Apply a contact reporter API this is a rigid object
     if asset.object_type == ObjectType.RIGID:
         add_contact_report(prim)

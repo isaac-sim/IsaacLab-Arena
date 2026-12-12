@@ -8,12 +8,12 @@
 The kitchen is loaded as one passive background. In MESH collision mode, the builder uses one
 world-frame aggregate background mesh and the relation solver keeps placed objects out of it.
 
-Run standalone from the repo root inside the container (pass --viz kit to open the Kit viewer;
+Run standalone from the repo root inside the container (pass --viz newton to open the Newton viewer;
 omitting it runs headless, so nothing shows):
 
     python \\
         isaaclab_arena_examples/relations/isaac_sim_kitchen_background_collision_notebook.py \\
-        --viz kit --view_steps 0
+        --viz newton --view_steps 0
 """
 
 from __future__ import annotations

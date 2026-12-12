@@ -119,8 +119,8 @@ Replay the downloaded dataset to verify the environment setup:
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/tools/replay_demos.py \
-     --viz kit \
+   isaaclab teleop replay \
+     --viz newton \
      --device cpu \
      --enable_cameras \
      --dataset_file "${DATASET_DIR}/ranch_bottle_into_fridge_annotated.hdf5" \

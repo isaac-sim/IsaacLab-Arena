@@ -2,7 +2,7 @@ Deformable Pick and Place
 =========================
 
 Pick up a deformable cube with the DROID robot and place it on a plate. The same task can run
-with either the Newton or PhysX deformable-body backend. This walkthrough covers previewing and
+with either the Newton or OVPhysX deformable-body backend. This walkthrough covers previewing and
 teleoperating the environment, recording and replaying demonstrations, and evaluating an OpenPI policy.
 
 Task Overview
@@ -24,7 +24,7 @@ Task Overview
    * - **Task**
      - Pick up the cube, place it on the plate, and let it settle
    * - **Physics**
-     - Newton by default; select the backend-specific deformable asset for PhysX. See Newton's
+     - Newton by default; select the backend-specific deformable asset for OVPhysX. See Newton's
        `VBD solver tuning guide <https://newton-physics.github.io/newton/latest/concepts/simulation_tuning_vbd.html>`_
        for deformable simulation parameters.
 
@@ -51,11 +51,11 @@ Use a zero-action policy to inspect either backend:
            --policy_type zero_action \
            --num_steps 1000 \
            --num_envs 1 \
-           --viz kit \
+           --viz newton \
            droid_deformable_pick_and_place \
            --pick_object deformable_cube_newton
 
-   .. tab-item:: PhysX
+   .. tab-item:: OVPhysX
 
       .. code-block:: bash
 
@@ -63,7 +63,7 @@ Use a zero-action policy to inspect either backend:
            --policy_type zero_action \
            --num_steps 1000 \
            --num_envs 1 \
-           --viz kit \
+           --viz newton \
            droid_deformable_pick_and_place \
            --pick_object deformable_cube_physx
 
@@ -100,23 +100,25 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
+         isaaclab teleop run \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device keyboard \
-           --viz kit \
+           --cloudxr_env standalone \
+           --viz newton \
            --pick_object deformable_cube_newton \
            --embodiment droid_differential_ik
 
-      **PhysX**
+      **OVPhysX**
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
+         isaaclab teleop run \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device keyboard \
-           --viz kit \
+           --cloudxr_env standalone \
+           --viz newton \
            --pick_object deformable_cube_physx \
            --embodiment droid_differential_ik
 
@@ -128,23 +130,25 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
+         isaaclab teleop run \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device spacemouse \
-           --viz kit \
+           --cloudxr_env standalone \
+           --viz newton \
            --pick_object deformable_cube_newton \
            --embodiment droid_differential_ik
 
-      **PhysX**
+      **OVPhysX**
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
+         isaaclab teleop run \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device spacemouse \
-           --viz kit \
+           --cloudxr_env standalone \
+           --viz newton \
            --pick_object deformable_cube_physx \
            --embodiment droid_differential_ik
 
@@ -165,42 +169,42 @@ requires the same topology.
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/tools/record_demos.py \
+         isaaclab teleop record \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --pick_object deformable_cube_tetmesh_newton \
            --embodiment droid_differential_ik \
-           --teleop_device keyboard --cloudxr_env none --viz kit \
+           --teleop_device keyboard --cloudxr_env standalone --viz newton \
            --num_demos 1 --num_success_steps 1 --no-reset_sim_buffer_each_episode \
            --dataset_file datasets/deformable_pick_and_place_newton.hdf5
 
-         python submodules/IsaacLab/scripts/tools/replay_demos.py \
+         isaaclab teleop replay \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --pick_object deformable_cube_tetmesh_newton \
            --embodiment droid_differential_ik \
-           --viz kit --num_envs 1 \
+           --viz newton --num_envs 1 \
            --dataset_file datasets/deformable_pick_and_place_newton.hdf5
 
-   .. tab-item:: PhysX
+   .. tab-item:: OVPhysX
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/tools/record_demos.py \
+         isaaclab teleop record \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --pick_object deformable_cube_tetmesh_physx \
            --embodiment droid_differential_ik \
-           --teleop_device keyboard --cloudxr_env none --viz kit \
+           --teleop_device keyboard --cloudxr_env standalone --viz newton \
            --num_demos 1 --num_success_steps 1 --no-reset_sim_buffer_each_episode \
            --dataset_file datasets/deformable_pick_and_place_physx.hdf5
 
-         python submodules/IsaacLab/scripts/tools/replay_demos.py \
+         isaaclab teleop replay \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --pick_object deformable_cube_tetmesh_physx \
            --embodiment droid_differential_ik \
-           --viz kit --num_envs 1 \
+           --viz newton --num_envs 1 \
            --dataset_file datasets/deformable_pick_and_place_physx.hdf5
 
 Place the cube on the plate and let it settle. The recorder saves the successful attempt and exits.
@@ -208,14 +212,6 @@ Place the cube on the plate and let it settle. The recorder saves the successful
 Replay restores the recorded initial state, applies the recorded actions, and reports how many
 episodes it replayed. The baked USD fixes the mesh topology. The simulated trajectory can still
 vary across runs.
-
-.. note::
-
-   Known bug: on the **PhysX** deformable backend, the first Isaac RTX camera frame after
-   ``reset()`` still shows the previous visual mesh even though the physics state has already
-   been updated, resulting in an incorrect first frame in recording for every episode.
-   See `Isaac Lab issue #9339 <https://github.com/isaac-sim/IsaacLab/issues/9339>`_.
-   This does not affect Newton.
 
 Evaluate with OpenPI
 --------------------
@@ -239,7 +235,7 @@ Then evaluate four parallel environments for 16 completed episodes:
            --policy_type isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy \
            --num_episodes 16 \
            --num_envs 4 \
-           --viz kit \
+           --viz newton \
            --enable_cameras \
            droid_deformable_pick_and_place \
            --pick_object deformable_cube_newton
@@ -247,7 +243,7 @@ Then evaluate four parallel environments for 16 completed episodes:
       A local 16-episode OpenPI ``pi05`` validation run succeeded in 9 episodes (56.25%).
       This small stochastic run validates the workflow.
 
-   .. tab-item:: PhysX
+   .. tab-item:: OVPhysX
 
       .. code-block:: bash
 
@@ -255,7 +251,7 @@ Then evaluate four parallel environments for 16 completed episodes:
            --policy_type isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy \
            --num_episodes 16 \
            --num_envs 4 \
-           --viz kit \
+           --viz newton \
            --enable_cameras \
            droid_deformable_pick_and_place \
            --pick_object deformable_cube_physx

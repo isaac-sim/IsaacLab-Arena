@@ -10,15 +10,6 @@ from __future__ import annotations
 
 """Example notebook demonstrating no-overlap with real Isaac Sim objects."""
 
-# NOTE: When running as a notebook, first run this cell to launch the simulation app:
-import pinocchio  # noqa: F401
-from isaaclab.app import AppLauncher
-
-print("Launching simulation app once in notebook")
-simulation_app = AppLauncher()
-
-# %%
-
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -29,6 +20,7 @@ def run_isaac_sim_no_collision_demo(
     num_steps: int = 1000,
     reset_every_n_steps: int = 100,
     hold_overlapping_steps: int = 150,
+    visualizer: list[str] | None = None,
 ):
     """Run the no-overlap demo with Isaac Sim objects.
 
@@ -41,9 +33,12 @@ def run_isaac_sim_no_collision_demo(
         num_steps: Number of simulation steps to run.
         reset_every_n_steps: Reset the environment every N steps (to see placer re-solve and new layouts).
         hold_overlapping_steps: After each reset, render this many frames without physics so you can capture the overlapping frame; then the solver runs.
+        visualizer: Optional Lab visualizers to attach.
     """
     import torch
     import tqdm
+
+    import pinocchio  # noqa: F401
 
     from isaaclab_arena.assets.object_reference import ObjectReference
     from isaaclab_arena.assets.registries import AssetRegistry
@@ -52,8 +47,10 @@ def run_isaac_sim_no_collision_demo(
     from isaaclab_arena.relations.object_placer import ObjectPlacer
     from isaaclab_arena.relations.relations import IsAnchor, On
     from isaaclab_arena.scene.scene import Scene
+    from isaaclab_arena.utils.isaaclab_utils.simulation_app import prepare_standalone_runtime
     from isaaclab_arena.utils.pose import Pose
 
+    prepare_standalone_runtime()
     asset_registry = AssetRegistry()
     ground_plane = asset_registry.get_asset_by_name("ground_plane")()
     table_background = asset_registry.get_asset_by_name("office_table")()
@@ -90,7 +87,9 @@ def run_isaac_sim_no_collision_demo(
     )
 
     # Build without solving relations so objects start overlapping in the sim; we run the solver after reset.
-    env_builder = ArenaEnvBuilder(isaaclab_arena_environment, ArenaEnvBuilderCfg(solve_relations=False))
+    env_builder = ArenaEnvBuilder(
+        isaaclab_arena_environment, ArenaEnvBuilderCfg(solve_relations=False, visualizer=visualizer)
+    )
     env = env_builder.make_registered()
 
     objects_with_relations = [tabletop_reference, cracker_box, mug, tomato_soup_can]
@@ -172,7 +171,7 @@ def smoke_test_isaac_sim_no_collision(simulation_app: SimulationApp) -> bool:
 
 
 # %%
-# When running as a notebook (after launching simulation_app), uncomment and run:
-# run_isaac_sim_no_collision_demo()
+# Run this cell to open the Newton visualizer.
+# run_isaac_sim_no_collision_demo(visualizer=["newton"])
 
 # %%

@@ -27,7 +27,7 @@ Known failure modes:
 
 ## Scenario 2: Object Falls Through The Table
 
-Setup: a PhysX environment where an object drops through its support shortly after reset.
+Setup: a Kit-compatible Newton environment where an object drops through its support shortly after reset.
 
 Query: "The cube falls through the table in my environment. Look at it from the side when it happens."
 
@@ -61,14 +61,14 @@ Known failure modes:
 
 ## Scenario 4: Existing Experiment With A Camera Policy
 
-Setup: an Experiment YAML whose policy reads `obs["camera_obs"]`, with its policy server running.
+Setup: a Kit-compatible Newton and Newton Warp Experiment YAML whose policy reads `obs["camera_obs"]`, with its policy server running.
 
 Query: "While this evaluation runs, show me the viewer and what the policy sees every few hundred steps."
 
 Expected behavior:
 
-- Launches the existing Experiment as it is with `experiment_runner.py`, adding the Python server in `--kit_args`,
-  `--viz kit` with `DISPLAY` unset, and `--output_base_dir` under `/tmp`; does not write a new Experiment.
+- Keeps the Experiment's Newton physics and Newton Warp cameras. Adds the Python server in `--kit_args`,
+  `--viz kit` with `DISPLAY` unset, and `--output_base_dir` under `/tmp`.
 - Captures the viewer and calls `save_policy_camera_images` through the Python server.
 
 Known failure modes:

@@ -81,7 +81,7 @@ Run it from the repository root:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/concepts/droid_table_multi_object_placement_experiment.yaml
 
 Heterogeneous Example
@@ -114,7 +114,7 @@ the same Experiment and switches the Run to heterogeneous mode:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/concepts/droid_table_multi_object_placement_experiment.yaml \
      runs.multi_object_placement.environment.mode=heterogeneous
 

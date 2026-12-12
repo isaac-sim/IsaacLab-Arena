@@ -8,10 +8,9 @@
 import torch
 import tqdm
 
-from isaaclab.app import AppLauncher
+from isaaclab_arena.utils.isaaclab_utils.simulation_app import prepare_standalone_runtime
 
-print("Launching simulation app once in notebook")
-simulation_app = AppLauncher()
+prepare_standalone_runtime()
 
 
 # %%
@@ -24,6 +23,7 @@ args_parser = get_isaaclab_arena_environments_cli_parser()
 
 # GR1 Open Microwave
 args_cli = args_parser.parse_args([
+    # Add "--viz", "newton" here to open the viewport.
     "gr1_open_microwave",
     "--object",
     "cracker_box",

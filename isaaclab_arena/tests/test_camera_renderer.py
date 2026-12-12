@@ -11,17 +11,28 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
 
 
+def _test_robot_camera_tracks_pose_with_ovrtx(simulation_app):
+    from isaaclab_arena.embodiments.gr1t2.gr1t2 import GR1T2CameraCfg
+
+    rig = GR1T2CameraCfg()
+    assert rig.get_cfg().robot_pov_cam.update_latest_camera_pose
+    return True
+
+
+def test_robot_camera_tracks_pose_with_ovrtx():
+    """Refresh the GR1 head camera pose when its parent link moves."""
+    assert run_function_with_persistent_simulation_app(_test_robot_camera_tracks_pose_with_ovrtx)
+
+
 def _test_camera_rig_selects_newton_warp_for_every_camera(simulation_app):
-    # The renderer configs import Kit modules, so they are imported after the SimulationApp starts.
     from isaaclab_newton.renderers import NewtonWarpRendererCfg
-    from isaaclab_physx.renderers import IsaacRtxRendererCfg
+    from isaaclab_ov.renderers import OVRTXRendererCfg
 
     from isaaclab_arena.embodiments.droid.droid import DroidCameraCfg
 
     source_rig = DroidCameraCfg()
     # Use nondefault output settings to verify they carry over to Newton Warp.
-    source_rig.wrist_camera.renderer_cfg.depth_clipping_behavior = "max"
-    source_rig.wrist_camera.renderer_cfg.semantic_filter = "class:*"
+    source_rig.wrist_camera.renderer_cfg = OVRTXRendererCfg(colorize_semantic_segmentation=False)
     source_rig.set_renderer(CameraRenderer.NEWTON_WARP)
     rig = source_rig.get_cfg()
 
@@ -29,9 +40,8 @@ def _test_camera_rig_selects_newton_warp_for_every_camera(simulation_app):
         camera_cfg = getattr(rig, camera_name)
         assert isinstance(camera_cfg.renderer_cfg, NewtonWarpRendererCfg)
         assert camera_cfg.update_latest_camera_pose
-        assert isinstance(getattr(source_rig, camera_name).renderer_cfg, IsaacRtxRendererCfg)
-    assert rig.wrist_camera.renderer_cfg.depth_clipping_behavior == "max"
-    assert rig.wrist_camera.renderer_cfg.semantic_filter == "class:*"
+    assert not rig.wrist_camera.renderer_cfg.colorize_semantic_segmentation
+    assert isinstance(source_rig.wrist_camera.renderer_cfg, OVRTXRendererCfg)
     return True
 
 
@@ -53,27 +63,8 @@ def _test_camera_rig_rejects_newton_warp_for_untiled_cameras(simulation_app):
 
 
 def test_camera_rig_rejects_newton_warp_for_untiled_cameras():
-    """Reject Newton Warp for untiled cameras, which only the Isaac RTX renderer provides."""
+    """Reject Newton Warp for untiled cameras, which only the OVRTX renderer provides."""
     assert run_function_with_persistent_simulation_app(_test_camera_rig_rejects_newton_warp_for_untiled_cameras)
-
-
-def _test_camera_rig_rejects_newton_warp_for_other_renderers(simulation_app):
-    from isaaclab_newton.renderers import NewtonWarpRendererCfg
-
-    from isaaclab_arena.embodiments.droid.droid import DroidCameraCfg
-
-    rig = DroidCameraCfg()
-    rig.wrist_camera.renderer_cfg = NewtonWarpRendererCfg()
-    rig.set_renderer(CameraRenderer.NEWTON_WARP)
-
-    with pytest.raises(AssertionError, match="Newton Warp replaces the Isaac RTX renderer"):
-        rig.get_cfg()
-    return True
-
-
-def test_camera_rig_rejects_newton_warp_for_other_renderers():
-    """Reject Newton Warp for a camera that does not start from the Isaac RTX renderer."""
-    assert run_function_with_persistent_simulation_app(_test_camera_rig_rejects_newton_warp_for_other_renderers)
 
 
 def _test_camera_rig_rejects_renderer_strings(simulation_app):
@@ -85,20 +76,20 @@ def _test_camera_rig_rejects_renderer_strings(simulation_app):
 
 
 def test_camera_rig_rejects_renderer_strings():
-    """Reject a plain string, which would otherwise select Isaac RTX without an error."""
+    """Reject a plain string, which would otherwise select OVRTX without an error."""
     assert run_function_with_persistent_simulation_app(_test_camera_rig_rejects_renderer_strings)
 
 
-def _test_physx_mounted_newton_warp_camera_follows_body(simulation_app):
+def _test_ovphysx_mounted_camera_follows_body(simulation_app, renderer):
     import torch
 
     import isaaclab.sim as sim_utils
     from isaaclab.assets import RigidObjectCfg
     from isaaclab.scene import InteractiveScene, InteractiveSceneCfg
-    from isaaclab.sensors import CameraCfg
     from isaaclab.sim import SimulationCfg, build_simulation_context
-    from isaaclab_newton.renderers import NewtonWarpRendererCfg
-    from isaaclab_physx.physics import PhysxCfg
+    from isaaclab_ov.physics import OvPhysxCfg
+
+    from isaaclab_arena.embodiments.gr1t2.gr1t2 import GR1T2CameraCfg
 
     scene_cfg = InteractiveSceneCfg(num_envs=1, env_spacing=2.0)
     scene_cfg.cube = RigidObjectCfg(
@@ -111,18 +102,10 @@ def _test_physx_mounted_newton_warp_camera_follows_body(simulation_app):
         ),
         init_state=RigidObjectCfg.InitialStateCfg(pos=(0.0, 0.0, 1.0)),
     )
-    # A camera on a moving body, rendered by Newton Warp the way the Arena camera rig configures it.
-    scene_cfg.camera = CameraCfg(
-        prim_path="{ENV_REGEX_NS}/Cube/Camera",
-        height=32,
-        width=32,
-        data_types=["rgb"],
-        renderer_cfg=NewtonWarpRendererCfg(),
-        update_latest_camera_pose=True,
-        offset=CameraCfg.OffsetCfg(pos=(0.5, 0.0, 0.2), convention="opengl"),
-        spawn=sim_utils.PinholeCameraCfg(),
-    )
-    sim_cfg = SimulationCfg(physics=PhysxCfg(), gravity=(0.0, 0.0, 0.0))
+    rig = GR1T2CameraCfg()
+    rig.set_renderer(renderer)
+    scene_cfg.camera = rig.get_cfg().robot_pov_cam.replace(prim_path="{ENV_REGEX_NS}/Cube/Camera", height=32, width=32)
+    sim_cfg = SimulationCfg(physics=OvPhysxCfg(), gravity=(0.0, 0.0, 0.0))
     with build_simulation_context(sim_cfg=sim_cfg) as sim:
         scene = InteractiveScene(scene_cfg)
         sim.reset()
@@ -146,10 +129,11 @@ def _test_physx_mounted_newton_warp_camera_follows_body(simulation_app):
 
 
 @pytest.mark.with_cameras
-def test_physx_mounted_newton_warp_camera_follows_body():
-    """A Newton Warp camera mounted on a moving PhysX body follows the body."""
+@pytest.mark.parametrize("renderer", [CameraRenderer.OVRTX, CameraRenderer.NEWTON_WARP])
+def test_ovphysx_mounted_camera_follows_body(renderer):
+    """The robot camera follows its OVPhysX parent with either renderer."""
     assert run_function_with_persistent_simulation_app(
-        _test_physx_mounted_newton_warp_camera_follows_body, enable_cameras=True
+        _test_ovphysx_mounted_camera_follows_body, enable_cameras=True, renderer=renderer
     )
 
 
@@ -168,21 +152,21 @@ def _test_newton_warp_cameras_render_with_arena_lighting(simulation_app):
     source_rig.set_renderer(CameraRenderer.NEWTON_WARP)
     rig = source_rig.get_cfg()
     rig.wrist_camera.renderer_cfg.depth_clipping_behavior = "max"
-    isaac_rtx_camera = DroidCameraCfg().get_cfg().external_camera
+    ovrtx_camera = DroidCameraCfg().get_cfg().external_camera
     scene_cfg = InteractiveSceneCfg(num_envs=1, env_spacing=1.0)
     # An environment callback adds cameras as attributes, which the scene renders too.
     scene_cfg.wrist_camera = rig.wrist_camera
-    scene_cfg.isaac_rtx_camera = isaac_rtx_camera
+    scene_cfg.ovrtx_camera = ovrtx_camera
     render_newton_warp_cameras_with_arena_lighting(scene_cfg)
 
     assert scene_cfg.wrist_camera.renderer_cfg.class_type is ArenaNewtonWarpRenderer
     assert scene_cfg.wrist_camera.renderer_cfg.depth_clipping_behavior == "max"
     # The camera config the scene held before is unchanged.
     assert rig.wrist_camera.renderer_cfg.class_type is not ArenaNewtonWarpRenderer
-    assert scene_cfg.isaac_rtx_camera is isaac_rtx_camera
+    assert scene_cfg.ovrtx_camera is ovrtx_camera
 
     scene_cfg.wrist_camera.data_types = ["rgb", "motion_vectors"]
-    with pytest.raises(AssertionError, match="motion_vectors.*wrist_camera.*Isaac RTX"):
+    with pytest.raises(AssertionError, match="motion_vectors.*wrist_camera.*OVRTX"):
         render_newton_warp_cameras_with_arena_lighting(scene_cfg)
     # An output that a tensor processor produces needs only the processor's inputs from Newton Warp.
     scene_cfg.wrist_camera.tensor_processors = [
@@ -194,7 +178,7 @@ def _test_newton_warp_cameras_render_with_arena_lighting(simulation_app):
 
 def test_newton_warp_cameras_render_with_arena_lighting():
     """Render every Newton Warp camera of a scene, including one an environment callback adds, with Arena's lighting,
-    and leave Isaac RTX cameras alone."""
+    and leave OVRTX cameras alone."""
     assert run_function_with_persistent_simulation_app(_test_newton_warp_cameras_render_with_arena_lighting)
 
 

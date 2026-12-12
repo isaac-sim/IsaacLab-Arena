@@ -13,8 +13,6 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from isaaclab_arena.tests.utils.constants import TestConstants
-from isaaclab_arena.tests.utils.subprocess import run_subprocess
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
 if TYPE_CHECKING:
@@ -23,7 +21,7 @@ if TYPE_CHECKING:
 
 def _interactive_runner_args(**overrides) -> argparse.Namespace:
     argument_values = {
-        "visualizer": ["kit"],
+        "visualizer": ["newton"],
         "num_envs": 1,
         "distributed": False,
         "presets": None,
@@ -66,41 +64,21 @@ class _FakeEnvironment:
         self.close_count += 1
 
 
-@pytest.mark.parametrize("presets", [None, PhysicsBackend.PHYSX])
-def test_assert_interactive_runner_args_accepts_one_physx_kit_environment(presets):
+@pytest.mark.parametrize("presets", [None, PhysicsBackend.PHYSX, PhysicsBackend.NEWTON])
+def test_assert_interactive_runner_args_accepts_one_environment_with_newton_visualizer(presets):
     from isaaclab_arena.scripts import environment_runner
 
     environment_runner._assert_interactive_runner_args(_interactive_runner_args(presets=presets))
 
 
-@pytest.mark.parametrize("device_args", [[], ["--device", "cuda:0"]])
-def test_main_rejects_newton_before_launching_kit(device_args, monkeypatch):
-    from isaaclab_arena.scripts import environment_runner
-
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["environment_runner.py", "pick_and_place_maple_table", "--presets", "newton", *device_args],
-    )
-
-    def reject_kit_launch(args):
-        pytest.fail("Kit must not launch when the requested physics backend is unsupported")
-
-    monkeypatch.setattr(environment_runner, "SimulationAppContext", reject_kit_launch)
-
-    with pytest.raises(AssertionError, match="requires PhysX.*--presets physx"):
-        environment_runner.main()
-
-
 @pytest.mark.parametrize(
     ("argument_overrides", "expected_message"),
     [
-        ({"visualizer": None}, "requires the Kit GUI"),
-        ({"visualizer": ["viser"]}, "requires the Kit GUI"),
+        ({"visualizer": None}, "requires the Newton visualizer"),
+        ({"visualizer": ["viser"]}, "requires the Newton visualizer"),
         ({"num_envs": 2}, "exactly one environment"),
         ({"distributed": True}, "does not support distributed execution"),
         ({"list_variations": True}, "does not support --list_variations"),
-        ({"device": "cuda:0"}, "requires CPU PhysX"),
     ],
 )
 def test_assert_interactive_runner_args_rejects_unsupported_configuration(argument_overrides, expected_message):
@@ -108,38 +86,6 @@ def test_assert_interactive_runner_args_rejects_unsupported_configuration(argume
 
     with pytest.raises(AssertionError, match=expected_message):
         environment_runner._assert_interactive_runner_args(_interactive_runner_args(**argument_overrides))
-
-
-@pytest.mark.parametrize(
-    ("presets", "env_default"),
-    [
-        (None, PhysicsBackend.NEWTON),
-        (PhysicsBackend.NEWTON, PhysicsBackend.PHYSX),
-    ],
-)
-def test_create_interactive_environment_rejects_newton_backend(presets, env_default, monkeypatch):
-    from isaaclab_arena.scripts import environment_runner
-
-    class FakeArenaBuilder:
-        def __init__(self) -> None:
-            self.cfg = SimpleNamespace(presets=presets, device="cpu")
-            self.arena_env = SimpleNamespace(default_physics_backend=env_default)
-
-        @property
-        def resolved_physics_backend(self) -> PhysicsBackend:
-            return self.cfg.presets if self.cfg.presets is not None else self.arena_env.default_physics_backend
-
-        def build_env_cfg(self):
-            raise AssertionError("build_env_cfg should not run when Newton is rejected")
-
-    monkeypatch.setattr(
-        environment_runner,
-        "get_arena_builder_from_cli",
-        lambda args_cli, hydra_overrides: FakeArenaBuilder(),
-    )
-
-    with pytest.raises(AssertionError, match="requires PhysX"):
-        environment_runner._create_interactive_environment(_interactive_runner_args(presets=presets), [])
 
 
 def test_run_environment_resets_and_steps_once_before_the_application_stops(monkeypatch):
@@ -185,40 +131,6 @@ def test_run_environment_resets_and_steps_once_before_the_application_stops(monk
     assert rate_limiter.sleep_count == 1
 
 
-def _test_mouse_interaction_uses_d6_grab_for_current_stage(simulation_app) -> bool:
-    import carb
-    import omni.kit.app
-    import omni.physx.bindings._physx as physx_bindings
-    import omni.usd
-
-    extension_manager = omni.kit.app.get_app().get_extension_manager()
-    assert extension_manager.is_extension_enabled("omni.physx.ui")
-
-    settings = carb.settings.get_settings()
-    expected_settings = {
-        physx_bindings.SETTING_MOUSE_INTERACTION_ENABLED: True,
-        physx_bindings.SETTING_MOUSE_GRAB: True,
-        physx_bindings.SETTING_MOUSE_GRAB_WITH_FORCE: False,
-        physx_bindings.SETTING_MOUSE_GRAB_IGNORE_INVISBLE: False,
-    }
-    physics_settings = omni.usd.get_context().get_stage().GetRootLayer().customLayerData["physicsSettings"]
-    for setting_path, expected_value in expected_settings.items():
-        assert settings.get_as_bool(setting_path) is expected_value
-        assert physics_settings[setting_path] is expected_value
-    return True
-
-
-@pytest.mark.with_subprocess
-def test_mouse_interaction_uses_d6_grab_for_current_stage():
-    """Check mouse interaction through the runner's actual startup path."""
-    result = run_subprocess(
-        [TestConstants.python_path, __file__, "pick_and_place_maple_table"],
-        capture_output=True,
-    )
-    # Kit may exit successfully before reaching the checks.
-    assert "Mouse interaction checks passed" in result.stdout, result.stdout + result.stderr
-
-
 def test_main_preserves_arguments_when_launcher_changes_sys_argv(monkeypatch):
     from isaaclab_arena.scripts import environment_runner
 
@@ -226,7 +138,7 @@ def test_main_preserves_arguments_when_launcher_changes_sys_argv(monkeypatch):
 
     @contextmanager
     def launch_app(args):
-        sys.argv.extend(["--enable", "omni.physx.pvd"])
+        sys.argv.extend(["--extra-runtime-argument"])
         yield
 
     def add_environment_arguments(parser):
@@ -272,7 +184,7 @@ def test_main_closes_the_environment_when_the_run_loop_fails(monkeypatch):
     class FakeSimulationAppContext:
         def __init__(self, received_app_args) -> None:
             self.received_app_args = received_app_args
-            assert received_app_args.device == "cpu"
+            assert received_app_args.device == "cuda:0"
 
         def __enter__(self):
             return self
@@ -282,7 +194,6 @@ def test_main_closes_the_environment_when_the_run_loop_fails(monkeypatch):
 
     lifecycle_events = []
     env_cfg = SimpleNamespace(
-        sim=SimpleNamespace(enable_scene_query_support=False),
         recorders=object(),
         episode_recorders=object(),
     )
@@ -302,9 +213,8 @@ def test_main_closes_the_environment_when_the_run_loop_fails(monkeypatch):
 
         def make_registered(self, received_env_cfg, received_env_kwargs):
             lifecycle_events.append("make_environment")
-            assert self.cfg.device == "cpu"
+            assert self.cfg.device == "cuda:0"
             assert received_env_cfg is env_cfg
-            assert received_env_cfg.sim.enable_scene_query_support
             assert received_env_cfg.recorders == {}
             assert received_env_cfg.episode_recorders == {}
             assert received_env_kwargs == {"example_kwarg": "value"}
@@ -324,11 +234,6 @@ def test_main_closes_the_environment_when_the_run_loop_fails(monkeypatch):
         "get_arena_builder_from_cli",
         lambda args_cli, hydra_overrides: FakeArenaBuilder(args_cli),
     )
-    monkeypatch.setattr(
-        environment_runner,
-        "_enable_mouse_interaction",
-        lambda: lifecycle_events.append("enable_mouse_interaction"),
-    )
 
     def fail_during_environment_run(simulation_app, received_env):
         lifecycle_events.append("run_environment")
@@ -340,26 +245,9 @@ def test_main_closes_the_environment_when_the_run_loop_fails(monkeypatch):
         environment_runner.main()
 
     assert parser.allow_abbrev is False
-    assert args_cli.visualizer == ["kit"]
-    assert args_cli.device == "cpu"
+    assert args_cli.visualizer == ["newton"]
+    assert args_cli.device == "cuda:0"
     assert not args_cli.disable_fabric
     assert args_cli.example_environment == "gr1_open_microwave"
-    assert lifecycle_events == ["make_environment", "enable_mouse_interaction", "run_environment"]
+    assert lifecycle_events == ["make_environment", "run_environment"]
     assert env.close_count == 1
-
-
-if __name__ == "__main__":
-    from unittest.mock import patch
-
-    from isaaclab_arena.scripts import environment_runner
-
-    def check_mouse_interaction(simulation_app, env):
-        assert _test_mouse_interaction_uses_d6_grab_for_current_stage(simulation_app)
-        print("Mouse interaction checks passed", flush=True)
-
-    # Keep real startup and CLI parsing; stub scene creation and the run loop.
-    with (
-        patch.object(environment_runner, "_create_interactive_environment", return_value=_FakeEnvironment()),
-        patch.object(environment_runner, "run_environment", check_mouse_interaction),
-    ):
-        environment_runner.main()

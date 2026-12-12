@@ -25,7 +25,7 @@ Start the Jupyter server:
 
       .. code-block:: bash
 
-         ISAAC_JUPYTER_KERNEL=1 jupyter notebook --no-browser
+         jupyter notebook --no-browser
 
    .. tab-item:: Docker Container
 
@@ -34,17 +34,15 @@ Start the Jupyter server:
       .. code-block:: bash
 
          cd /workspaces/isaaclab_arena
-         ISAAC_JUPYTER_KERNEL=1 isaaclab.sh -p -m jupyter notebook --ip=0.0.0.0 --no-browser
+         isaaclab -p -m jupyter notebook --ip=0.0.0.0 --no-browser
 
       This shell runs as your user, and running ``./docker/run_docker.sh`` again opens another one in
       the same container. Shells opened by attaching an editor to the container run as root, and
       Jupyter refuses to start as root unless you pass ``--allow-root``.
 
-The server and its Python 3 kernel run in Arena's environment, so notebook cells can import Isaac Sim,
-Isaac Lab, and Arena. ``ISAAC_JUPYTER_KERNEL=1`` turns on Isaac Sim's Jupyter support. Without it,
-launching the simulation app in a notebook logs asyncio errors such as
-``Cannot enter into task ... while another task ... is being executed``, and creating an environment
-can hang.
+The server and its Python 3 kernel run in Arena's environment. The example initializes the
+standalone USD runtime for OVPhysX and OVRTX. A notebook that explicitly starts Kit requires
+Isaac Sim's Jupyter integration (``ISAAC_JUPYTER_KERNEL=1``).
 
 After startup, the terminal prints the server access information, for example:
 
@@ -72,7 +70,8 @@ or Cursor.
    Select **File > New > Notebook** there and choose the **Python 3 (ipykernel)** kernel.
 3. Copy each ``# %%`` block of ``isaaclab_arena/examples/example_env_notebook.py`` into its own cell,
    in order.
-4. Run the cells one at a time. The first cell launches the simulation app; run it only once per kernel.
+4. Run the cells one at a time. The first cell initializes the USD schemas. Add ``--viz newton`` to the example's argument list
+   to open a viewport on the host running the kernel.
 
 .. warning::
 

@@ -661,7 +661,7 @@ def test_build_environment_tolerates_an_environment_without_recorders(monkeypatc
     [
         (VideoRecordingCfg(), []),
         (VideoRecordingCfg(record_camera_video=True), []),
-        (VideoRecordingCfg(record_viewport_video=True), [("kit", True)]),
+        (VideoRecordingCfg(record_viewport_video=True), [("newton", True)]),
     ],
     ids=["no_recording", "camera_recording", "viewport_recording"],
 )

@@ -102,7 +102,7 @@ Test the policy in a single environment with visualization via the GUI run:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/g1_locomanip_gr00t_experiment.yaml
 
 At the end of the evaluation, the console shows the Run table with the number of recorded episodes
@@ -132,7 +132,7 @@ Test the policy in 5 parallel environments with visualization via the GUI run:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/g1_locomanip_gr00t_experiment.yaml \
      runs.g1_pick_and_place_brown_box.environment_builder.num_envs=5
 

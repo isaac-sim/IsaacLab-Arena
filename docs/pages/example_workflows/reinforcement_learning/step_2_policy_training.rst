@@ -22,7 +22,7 @@ and registers it with gym before training starts.
 
 .. tip::
 
-   Add ``--viz kit`` to open the GUI and watch training live.
+   Add ``--viz newton`` to open the GUI and watch training live.
 
 Checkpoints are written to ``logs/rsl_rl/generic_experiment/<timestamp>/``.
 The agent configuration is saved alongside as ``params/agent.yaml``,

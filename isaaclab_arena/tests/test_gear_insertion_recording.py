@@ -89,7 +89,7 @@ def test_gear_insertion_recording_exports_two_successful_episodes(tmp_path):
             TestConstants.python_path,
             str(script),
             "--visualizer",
-            "kit",
+            "none",
             "--task",
             "gear_insertion",
             "--external_callback",
