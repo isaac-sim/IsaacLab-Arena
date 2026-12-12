@@ -151,7 +151,7 @@ def get_prim_depth(prim: Usd.Prim) -> int:
 
 def open_usd_stage(path: str) -> Usd.Stage:
     """Open a USD asset after localizing remote layers for standalone OpenUSD."""
-    return Usd.Stage.Open(retrieve_file_path(path) if "://" in str(path) else path)
+    return Usd.Stage.Open(retrieve_file_path(str(path)))
 
 
 @contextmanager
