@@ -327,11 +327,13 @@ class SceneExtraPoseReader:
             self._frame_view.count == scene.num_envs
         ), f"Scene extra '{scene_extra_key}' resolved to {self._frame_view.count} frames; expected {scene.num_envs}."
 
-        # Newton exposes no USD prim handles, so this check only verifies USD-backed
-        # views. Newton row ordering is supplied by FrameView.
-        for environment_id, prim in enumerate(self._frame_view.prims):
-            prim_path = str(prim.GetPath())
-            environment_prim_path = scene.env_prim_paths[environment_id]
+        # Native clones can share an authored prim. Their logical paths identify the pose rows.
+        prim_paths = getattr(self._frame_view, "prim_paths", None)
+        if prim_paths is None:  # Newton site views expose only the ordered poses.
+            return
+        for environment_id, (prim_path, environment_prim_path) in enumerate(
+            zip(prim_paths, scene.env_prim_paths, strict=True)
+        ):
             assert prim_path.startswith(f"{environment_prim_path}/"), (
                 f"Scene extra '{scene_extra_key}' pose row {environment_id} belongs to '{prim_path}', "
                 f"not environment '{environment_prim_path}'."
