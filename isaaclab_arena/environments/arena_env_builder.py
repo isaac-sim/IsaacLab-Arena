@@ -149,7 +149,8 @@ class ArenaEnvBuilder:
             " 'embodiment_default' instead"
         )
         scale = self.cfg.camera_resolution_scale
-        embodiment.camera_config.fit_resolution(*(round(side * scale) for side in policy_image_size))
+        scaled_image_size = tuple(round(side * scale) for side in policy_image_size)
+        embodiment.camera_config.fit_resolution(*scaled_image_size)
 
     def _apply_camera_renderer(self) -> None:
         """Select the renderer of the embodiment camera rig as ``cfg.camera_renderer`` asks."""

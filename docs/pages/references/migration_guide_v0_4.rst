@@ -526,8 +526,7 @@ and shared rollout limits described below when migrating.
 - **Recorded variation replay:** ``recorded_variation_samples_paths`` on a Run replays one recorded
   episode-results file per rebuild (#1394, #1429).
 - **Builder options:** ``environment_builder`` accepts ``camera_resolution_mode``,
-  ``camera_resolution_scale``, ``record_trajectories`` and ``recorded_variation_samples_path`` (#1254, #1394,
-  #1511).
+  ``record_trajectories`` and ``recorded_variation_samples_path`` (#1254, #1394, #1511).
 - **Asset selection:** a rigid object's asset can vary per rebuild through the ``asset_selection``
   variation (#1458).
 - **Seeding:** variations are now seeded from the Run's ``environment_builder.seed`` (default ``42``)

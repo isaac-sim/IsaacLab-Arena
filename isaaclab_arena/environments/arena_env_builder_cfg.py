@@ -82,4 +82,7 @@ class ArenaEnvBuilderCfg:
         if self.presets is not None:
             self.presets = PhysicsBackend(self.presets)
         self.camera_resolution_mode = CameraResolutionMode(self.camera_resolution_mode)
+        assert (
+            self.camera_resolution_scale == 1.0 or self.camera_resolution_mode == CameraResolutionMode.POLICY_DEFAULT
+        ), "camera_resolution_scale only applies when camera_resolution_mode is POLICY_DEFAULT"
         self.camera_renderer = CameraRenderer(self.camera_renderer)

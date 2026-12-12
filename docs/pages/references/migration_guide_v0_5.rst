@@ -24,6 +24,18 @@ A Lightwheel asset found in the SDK cache (``~/.cache/lightwheel_sdk``) is used 
 Lightwheel servers.
 
 
+Experiment configuration
+------------------------
+
+New options
+^^^^^^^^^^^
+
+``environment_builder`` accepts ``camera_resolution_scale`` (default ``1.0``). With
+``camera_resolution_mode: POLICY_DEFAULT`` it multiplies the policy's image size, so the cameras render
+more pixels than the policy reads and the policy downsamples them. A scale other than ``1.0`` is rejected
+with ``EMBODIMENT_DEFAULT``.
+
+
 OSMO
 ----
 

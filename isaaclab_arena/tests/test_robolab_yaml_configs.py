@@ -62,7 +62,7 @@ def test_robolab_tasks_have_solver_clamp():
 
 def test_robolab_experiment_configs_leave_lighting_to_the_scene():
     config_paths = sorted((ROBOLAB_DIR / "experiment_configs").glob("robolab_*_tasks_pi0*.yaml"))
-    assert len(config_paths) == 5
+    assert len(config_paths) == 6
     for config_path in config_paths:
         variations = _load(config_path)["shared"].get("variations", {})
         for node_id in ["light", "sphere_light"]:

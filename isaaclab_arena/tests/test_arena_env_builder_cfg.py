@@ -122,6 +122,14 @@ def test_builder_configuration_rejects_a_non_positive_camera_resolution_scale(ca
         ArenaEnvBuilderCfg(camera_resolution_scale=camera_resolution_scale)
 
 
+def test_builder_configuration_rejects_a_camera_resolution_scale_that_would_be_ignored():
+    """Reject a scale other than 1 unless the cameras follow the policy's image size."""
+    with pytest.raises(AssertionError, match="camera_resolution_scale only applies"):
+        ArenaEnvBuilderCfg(camera_resolution_scale=3)
+    cfg = ArenaEnvBuilderCfg(camera_resolution_mode="policy_default", camera_resolution_scale=3)
+    assert cfg.camera_resolution_scale == 3
+
+
 @pytest.mark.parametrize("camera_resolution_mode", ["", "hd", "auto", "126x224", "POLICY_DEFAULT"])
 def test_builder_configuration_rejects_unknown_camera_resolution_modes(camera_resolution_mode):
     """Reject anything other than the two CameraResolutionMode values."""
