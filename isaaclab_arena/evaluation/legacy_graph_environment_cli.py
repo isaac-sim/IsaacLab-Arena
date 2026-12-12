@@ -62,7 +62,7 @@ def build_arena_builder_from_legacy_graph(
         environment_builder: Builder options for the environment.
         hydra_overrides: Variation overrides applied when the environment config is composed.
         policy_cfg: Config of the policy that will drive the environment, used by
-            ``camera_resolution_mode: policy_default`` to fit the embodiment cameras to the policy.
+            ``cameras.resolution_mode: policy_default`` to fit the embodiment cameras to the policy.
     """
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
 

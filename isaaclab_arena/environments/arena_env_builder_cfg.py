@@ -26,6 +26,37 @@ class CameraResolutionMode(str, Enum):
         return self.value
 
 
+@dataclass
+class EmbodimentCamerasCfg:
+    """Configure the image size and the renderer of the embodiment cameras."""
+
+    resolution_mode: CameraResolutionMode = CameraResolutionMode.EMBODIMENT_DEFAULT
+    """Which component decides the image size the embodiment cameras render.
+
+    ``EMBODIMENT_DEFAULT`` keeps the dimensions the camera rig declares; ``POLICY_DEFAULT`` shrinks each
+    camera, keeping its aspect ratio, to fit inside the image size the policy declares through
+    ``PolicyBase.default_image_size``.
+    """
+
+    resolution_scale: float = 1.0
+    """Multiplier on the policy's image size when ``resolution_mode`` is ``POLICY_DEFAULT``."""
+
+    renderer: CameraRenderer = CameraRenderer.ISAAC_RTX
+    """Which renderer draws the embodiment cameras.
+
+    ``ISAAC_RTX`` renders through Kit. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
+    cameras and the Newton physics backend: with PhysX, cameras on robot links stay at their start pose.
+    """
+
+    def __post_init__(self) -> None:
+        self.resolution_mode = CameraResolutionMode(self.resolution_mode)
+        self.renderer = CameraRenderer(self.renderer)
+        assert self.resolution_scale > 0, "cameras.resolution_scale must be greater than zero"
+        assert (
+            self.resolution_scale == 1.0 or self.resolution_mode == CameraResolutionMode.POLICY_DEFAULT
+        ), "cameras.resolution_scale only applies when cameras.resolution_mode is POLICY_DEFAULT"
+
+
 # TODO(cvolk, 2026-07-06): [typed-config-migration] Replace this flat legacy-CLI-shaped configuration with
 # nested scene, placement, and physics configs once the typed run configuration
 # owns configuration composition.
@@ -54,20 +85,8 @@ class ArenaEnvBuilderCfg:
     recorded_variation_samples_path: str | None = None
     """Episode-result JSONL containing variation samples to replay; relative to the working directory."""
 
-    camera_resolution_mode: CameraResolutionMode = CameraResolutionMode.EMBODIMENT_DEFAULT
-    """Which component decides the image size the embodiment cameras render.
-
-    ``EMBODIMENT_DEFAULT`` keeps the dimensions the camera rig declares; ``POLICY_DEFAULT`` shrinks each
-    camera, keeping its aspect ratio, to fit inside the image size the policy declares through
-    ``PolicyBase.default_image_size``.
-    """
-
-    camera_renderer: CameraRenderer = CameraRenderer.ISAAC_RTX
-    """Which renderer draws the embodiment cameras.
-
-    ``ISAAC_RTX`` renders through Kit. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
-    cameras and the Newton physics backend: with PhysX, cameras on robot links stay at their start pose.
-    """
+    cameras: EmbodimentCamerasCfg = field(default_factory=EmbodimentCamerasCfg)
+    """Image size and renderer of the embodiment cameras."""
 
     env_cfg_override: dict[str, Any] = field(default_factory=dict)
     """Validated Isaac Lab config overrides applied after the environment's existing callback.
@@ -77,5 +96,3 @@ class ArenaEnvBuilderCfg:
         assert self.num_envs > 0, "num_envs must be greater than zero"
         if self.presets is not None:
             self.presets = PhysicsBackend(self.presets)
-        self.camera_resolution_mode = CameraResolutionMode(self.camera_resolution_mode)
-        self.camera_renderer = CameraRenderer(self.camera_renderer)

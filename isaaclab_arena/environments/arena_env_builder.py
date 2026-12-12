@@ -113,7 +113,7 @@ class ArenaEnvBuilder:
             hydra_overrides: Variation overrides applied when the environment config is composed.
             rebuild_index: Index of this build among the rebuilds of an Experiment Run; 0 for a single build.
             policy_cfg: Config of the registered policy that will drive the environment. Required by
-                ``cfg.camera_resolution_mode`` ``policy_default`` to fit the embodiment cameras to the policy.
+                ``cfg.cameras.resolution_mode`` ``policy_default`` to fit the embodiment cameras to the policy.
         """
         self.arena_env = arena_env
         self.cfg = cfg
@@ -128,45 +128,47 @@ class ArenaEnvBuilder:
         self.placement_diagnostics: PlacementDiagnostics | None = None
 
     def _apply_camera_resolution_mode(self) -> None:
-        """Resize the embodiment camera rig as selected by ``cfg.camera_resolution_mode``."""
-        if self.cfg.camera_resolution_mode == CameraResolutionMode.EMBODIMENT_DEFAULT:
+        """Resize the embodiment camera rig as selected by ``cfg.cameras.resolution_mode``."""
+        if self.cfg.cameras.resolution_mode == CameraResolutionMode.EMBODIMENT_DEFAULT:
             return
-        assert self.cfg.camera_resolution_mode == CameraResolutionMode.POLICY_DEFAULT
+        assert self.cfg.cameras.resolution_mode == CameraResolutionMode.POLICY_DEFAULT
         embodiment = self.arena_env.embodiment
-        assert embodiment is not None, "camera_resolution_mode 'policy_default' requires an environment embodiment"
+        assert embodiment is not None, "cameras.resolution_mode 'policy_default' requires an environment embodiment"
         assert (
             embodiment.enable_cameras
-        ), "camera_resolution_mode 'policy_default' requires embodiment cameras to be enabled"
+        ), "cameras.resolution_mode 'policy_default' requires embodiment cameras to be enabled"
         assert (
             embodiment.camera_config is not None
-        ), "camera_resolution_mode 'policy_default' requires an embodiment camera rig"
-        assert self.policy_cfg is not None, "camera_resolution_mode 'policy_default' requires the policy config"
+        ), "cameras.resolution_mode 'policy_default' requires an embodiment camera rig"
+        assert self.policy_cfg is not None, "cameras.resolution_mode 'policy_default' requires the policy config"
         policy_type = PolicyRegistry().get_policy_type_for_cfg(self.policy_cfg)
         policy_image_size = policy_type.default_image_size(self.policy_cfg)
         assert policy_image_size is not None, (
-            "camera_resolution_mode 'policy_default' requires a policy that declares a default image size"
+            "cameras.resolution_mode 'policy_default' requires a policy that declares a default image size"
             f" (PolicyBase.default_image_size), but {policy_type.__name__} declares none; select"
             " 'embodiment_default' instead"
         )
-        embodiment.camera_config.fit_resolution(*policy_image_size)
+        scale = self.cfg.cameras.resolution_scale
+        scaled_image_size = tuple(round(side * scale) for side in policy_image_size)
+        embodiment.camera_config.fit_resolution(*scaled_image_size)
 
     def _apply_camera_renderer(self) -> None:
-        """Select the renderer of the embodiment camera rig as ``cfg.camera_renderer`` asks."""
-        if self.cfg.camera_renderer is CameraRenderer.NEWTON_WARP:
+        """Select the renderer of the embodiment camera rig as ``cfg.cameras.renderer`` asks."""
+        if self.cfg.cameras.renderer is CameraRenderer.NEWTON_WARP:
             # Isaac Lab also pairs Newton Warp with PhysX, but in Arena that leaves cameras on robot links at their
             # start pose. Fixed cameras, such as the DROID external cameras, render correctly.
             # TODO(xyao, 2026-11-25): Allow PhysX once Arena pins an Isaac Lab release with #8780, which refreshes
             # the pose of link-mounted cameras under PhysX (release/3.1.0 has it; the current pin e3f7d9ff1f does not).
             # Then delete test_physx_mounted_newton_warp_camera_still_misses_motion in test_camera_renderer.py.
             assert self.resolved_physics_backend is PhysicsBackend.NEWTON, (
-                "camera_renderer 'newton_warp' requires the Newton physics backend, but this build uses"
+                "cameras.renderer 'newton_warp' requires the Newton physics backend, but this build uses"
                 f" '{self.resolved_physics_backend}'. With PhysX, Newton Warp leaves cameras on robot links at their"
                 " start pose."
             )
         embodiment = self.arena_env.embodiment
         if embodiment is not None and embodiment.camera_config is not None:
             # Set the default too: the rig belongs to the environment, which a later build may reuse.
-            embodiment.camera_config.set_renderer(self.cfg.camera_renderer)
+            embodiment.camera_config.set_renderer(self.cfg.cameras.renderer)
 
     @property
     def resolved_physics_backend(self) -> PhysicsBackend:

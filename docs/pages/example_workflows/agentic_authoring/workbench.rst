@@ -305,7 +305,8 @@ and Experiment to the generated environment's names, geometry, and robot pose.
             num_envs: 8
             seed: 42
             placement_seed: 42
-            camera_resolution_mode: EMBODIMENT_DEFAULT
+            cameras:
+              resolution_mode: EMBODIMENT_DEFAULT
             language_instruction: Pick up the screwdriver, place it fully inside the open
               blue drawer, then close the drawer. Grasp the thick brown handle, NOT the
               thin metal shaft.
