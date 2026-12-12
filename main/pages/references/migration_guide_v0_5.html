@@ -598,6 +598,48 @@ Lightwheel servers.</p>
 </section>
 </section>
 </section>
+<section id="experiment-configuration">
+<h2>Experiment configuration<a class="headerlink" href="#experiment-configuration" title="Link to this heading">#</a></h2>
+<section id="id1">
+<h3>Breaking changes<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
+<section id="camera-options-of-the-environment-builder">
+<h4>Camera options of the environment builder<a class="headerlink" href="#camera-options-of-the-environment-builder" title="Link to this heading">#</a></h4>
+<p>The camera options of <code class="docutils literal notranslate"><span class="pre">ArenaEnvBuilderCfg</span></code> moved into a nested <code class="docutils literal notranslate"><span class="pre">cameras</span></code> section
+(<code class="docutils literal notranslate"><span class="pre">EmbodimentCamerasCfg</span></code>):</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>v0.4</p></th>
+<th class="head"><p>v0.5</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">camera_resolution_mode</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cameras.resolution_mode</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">camera_renderer</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cameras.renderer</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In an Experiment Run:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">environment_builder</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">cameras</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">resolution_mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">POLICY_DEFAULT</span>
+<span class="w">    </span><span class="nt">renderer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NEWTON_WARP</span>
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">--camera_renderer</span></code> flag of the argparse scripts is unchanged.</p>
+</section>
+</section>
+<section id="new-options">
+<h3>New options<a class="headerlink" href="#new-options" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">environment_builder.cameras</span></code> accepts <code class="docutils literal notranslate"><span class="pre">resolution_scale</span></code> (default <code class="docutils literal notranslate"><span class="pre">1.0</span></code>). With
+<code class="docutils literal notranslate"><span class="pre">resolution_mode:</span> <span class="pre">POLICY_DEFAULT</span></code> it multiplies the policy’s image size, so the cameras render more
+pixels than the policy reads and the policy downsamples them. A scale other than <code class="docutils literal notranslate"><span class="pre">1.0</span></code> is rejected with
+<code class="docutils literal notranslate"><span class="pre">EMBODIMENT_DEFAULT</span></code>.</p>
+</section>
+</section>
 <section id="osmo">
 <h2>OSMO<a class="headerlink" href="#osmo" title="Link to this heading">#</a></h2>
 <p>An OSMO workflow in which every Run failed now ends <code class="docutils literal notranslate"><span class="pre">FAILED</span></code>. The <code class="docutils literal notranslate"><span class="pre">collect-experiment-outputs</span></code> task
@@ -661,6 +703,14 @@ which only some Runs failed still ends <code class="docutils literal notranslate
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#lightwheel-usd-sources">Lightwheel USD sources</a></li>
 </ul>
 </li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#experiment-configuration">Experiment configuration</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">Breaking changes</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#camera-options-of-the-environment-builder">Camera options of the environment builder</a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#new-options">New options</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#osmo">OSMO</a></li>

@@ -658,13 +658,14 @@ Isaac Lab and could lead to errors when running with <code class="docutils liter
 <section id="camera-renderer">
 <h2>Camera renderer<a class="headerlink" href="#camera-renderer" title="Link to this heading">#</a></h2>
 <p>The embodiment cameras render with Isaac RTX by default, with either backend.
-<code class="docutils literal notranslate"><span class="pre">ArenaEnvBuilderCfg.camera_renderer</span></code> selects Newton’s Warp ray tracer instead,
+<code class="docutils literal notranslate"><span class="pre">ArenaEnvBuilderCfg.cameras.renderer</span></code> selects Newton’s Warp ray tracer instead,
 which renders Newton’s model of the scene on the GPU. Isaac Lab pairs Newton Warp with PhysX as well, but Arena
 requires the Newton backend for it: with PhysX, cameras mounted on robot links stay at their start pose.</p>
 <p>In an Experiment Run, set it under <code class="docutils literal notranslate"><span class="pre">environment_builder</span></code> by enum name, as with <code class="docutils literal notranslate"><span class="pre">presets</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">environment_builder</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">presets</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NEWTON</span>
-<span class="w">  </span><span class="nt">camera_renderer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NEWTON_WARP</span>
+<span class="w">  </span><span class="nt">cameras</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">renderer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NEWTON_WARP</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">build_env_cfg</span></code> passes the choice to the embodiment’s camera rig before it reads the camera configuration.
