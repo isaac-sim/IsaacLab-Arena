@@ -36,12 +36,13 @@ def test_workbench_asset_configuration(monkeypatch):
 
 
 def _test_workbench_uploaded_articulations(simulation_app):
-    from pxr import Usd, UsdPhysics
+    from pxr import UsdPhysics
 
     from isaaclab_arena.assets.background_library import SimReadyCentralWorkbench
     from isaaclab_arena.assets.object_library import SimReadyCentralOscilloscope, SimReadyCentralSocketSet
+    from isaaclab_arena.utils.usd.helpers import open_usd_stage
 
-    stage = Usd.Stage.Open(SimReadyCentralWorkbench.usd_path)
+    stage = open_usd_stage(SimReadyCentralWorkbench.usd_path)
     cabinet = stage.GetPrimAtPath("/Asset/Workbench")
     articulation_roots = [prim for prim in stage.Traverse() if prim.HasAPI(UsdPhysics.ArticulationRootAPI)]
     assert articulation_roots == [cabinet]
@@ -67,7 +68,7 @@ def _test_workbench_uploaded_articulations(simulation_app):
         (SimReadyCentralSocketSet, "Physics/Joints/case_lid"),
         (SimReadyCentralOscilloscope, "Joints/joint_button_01_joint_00"),
     ):
-        stage = Usd.Stage.Open(asset_type.usd_path)
+        stage = open_usd_stage(asset_type.usd_path)
         root = stage.GetDefaultPrim()
         articulation_roots = [prim for prim in stage.Traverse() if prim.HasAPI(UsdPhysics.ArticulationRootAPI)]
         assert articulation_roots == [root]

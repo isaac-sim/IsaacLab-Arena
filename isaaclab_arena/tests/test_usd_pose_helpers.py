@@ -14,16 +14,15 @@ EPS = 1e-6
 def _test_get_prim_pose_in_default_prim_frame(simulation_app):
     # Import the necessary classes.
 
-    from pxr import Usd
-
     from isaaclab_arena.assets.registries import AssetRegistry
+    from isaaclab_arena.utils.usd.helpers import open_usd_stage
     from isaaclab_arena.utils.usd.pose import get_prim_pose_in_default_prim_frame
 
     asset_registry = AssetRegistry()
     kitchen = asset_registry.get_asset_by_name("kitchen")()
 
     print(f"Opening USD at: {kitchen.usd_path}")
-    stage = Usd.Stage.Open(kitchen.usd_path)
+    stage = open_usd_stage(kitchen.usd_path)
     prim = stage.GetPrimAtPath("/kitchen/food_packages")
 
     pose = get_prim_pose_in_default_prim_frame(prim, stage)

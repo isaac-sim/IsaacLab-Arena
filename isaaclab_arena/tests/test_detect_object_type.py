@@ -131,6 +131,7 @@ def _test_auto_object_type(simulation_app):
     background = asset_registry.get_asset_by_name("kitchen")()
     embodiment = asset_registry.get_asset_by_name("franka_ik")()
 
+    env = None
     try:
         # Try out an auto object.
         cracker_box = Object(
@@ -178,7 +179,8 @@ def _test_auto_object_type(simulation_app):
         return False
 
     finally:
-        env.close()
+        if env is not None:
+            env.close()
 
     return True
 
