@@ -109,7 +109,7 @@ def _test_matching_body_paths_return_copies_without_writing(simulation_app, tmp_
 
     import isaaclab.sim as sim_utils
 
-    from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
     from isaaclab_arena.utils.usd.rigid_body_path_alignment import align_rigid_body_paths
 
     source_path = tmp_path / "root_body.usda"
@@ -158,7 +158,7 @@ def _test_moved_body_copy_keeps_bounds_and_materials(simulation_app, tmp_path):
 
     from pxr import Sdf, Usd, UsdGeom, UsdPhysics, UsdShade
 
-    from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
     from isaaclab_arena.utils.usd.rigid_body_path_alignment import align_rigid_body_paths
 
     source_paths = [
@@ -261,7 +261,7 @@ def _test_moved_body_copy_redirects_paths_from_outside_into_the_body(simulation_
 def _test_moved_body_copy_keeps_authored_root_scale_when_spawn_scale_is_none(simulation_app, tmp_path):
     import torch
 
-    from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
     from isaaclab_arena.utils.usd.rigid_body_path_alignment import align_rigid_body_paths
 
     root_path = tmp_path / "root.usda"
@@ -354,7 +354,7 @@ def _test_moved_body_copy_keeps_instanced_geometry_below_the_body(simulation_app
 
     from pxr import Usd, UsdGeom
 
-    from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
     from isaaclab_arena.utils.usd.rigid_bodies import get_all_rigid_body_prim_paths_from_stage
     from isaaclab_arena.utils.usd.rigid_body_path_alignment import align_rigid_body_paths
 
@@ -449,7 +449,7 @@ def _test_moved_body_copy_bakes_usd_variant_selections(simulation_app, tmp_path)
 
     from pxr import Usd
 
-    from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
     from isaaclab_arena.utils.usd.rigid_body_path_alignment import align_rigid_body_paths
 
     variant_path = tmp_path / "variants.usda"

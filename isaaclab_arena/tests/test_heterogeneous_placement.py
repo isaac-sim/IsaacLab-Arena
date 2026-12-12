@@ -945,8 +945,8 @@ def test_real_rigid_object_set_through_pooled_placer():
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_set import RigidObjectSet
     from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
     from isaaclab_arena.relations.geometry.bounding_box_helpers import has_heterogeneous_objects
+    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     desk = _make_desk()
 

@@ -7,18 +7,44 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.assets.registries import Registry
+from isaaclab_arena.utils.singleton import SingletonMeta
 
 if TYPE_CHECKING:
     from isaaclab_arena.relations.validation.pre_physics import PrePhysicsPlacementValidator
 
 
-class PlacementValidatorRegistry(Registry):
+class PlacementValidatorRegistry(metaclass=SingletonMeta):
     """Registry for PrePhysicsPlacementValidator subclasses, keyed by the check name they report.
 
-    Unlike the asset registries, this takes no part in the asset cascade: it self-populates when
-    pre_physics is imported, always before any build_validators() lookup.
+    It self-populates when pre_physics is imported, always before any build_validators() lookup.
     """
+
+    def __init__(self):
+        self._components: dict[str, type[PrePhysicsPlacementValidator]] = {}
+
+    def register(self, component: type[PrePhysicsPlacementValidator], key: str) -> None:
+        """Register a validator class under the check name it reports."""
+        assert key not in self._components, f"component {key} already registered"
+        self._components[key] = component
+
+    def is_registered(self, key: str, ensure_loaded: bool = False) -> bool:
+        """Return whether a validator is registered under ``key``.
+
+        Args:
+            key: The check name to look up.
+            ensure_loaded: Unused: validators register when pre_physics is imported. Kept for the asset registries'
+                signature.
+        """
+        return key in self._components
+
+    def get_component_by_name(self, key: str) -> type[PrePhysicsPlacementValidator]:
+        """Return the validator class registered under ``key``."""
+        assert key in self._components, f"component {key} not found, please check if requested component is registered"
+        return self._components[key]
+
+    def get_all_keys(self) -> list[str]:
+        """Return the check names of every registered validator."""
+        return list(self._components.keys())
 
     def get_validator_by_name(self, check: str) -> type[PrePhysicsPlacementValidator]:
         """Gets a placement validator class by the check name it reports.

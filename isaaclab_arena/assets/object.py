@@ -21,7 +21,7 @@ from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.object_utils import detect_object_type
 from isaaclab_arena.assets.physics_spawner import deactivate_physics_scenes, make_usd_spawn_cfg_with_addons
 from isaaclab_arena.assets.sources.base import UsdSource
-from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry, get_geometry_key
+from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry, get_geometry_key
 from isaaclab_arena.relations.relations import RelationBase
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.pose import Pose
@@ -119,6 +119,17 @@ class Object(RootedObjectBase):
         it shows the geometry and physics schemas Isaac Lab spawns. The source file is never edited.
         """
         return self._get_spawn_cfg_geometry(self.object_cfg.spawn).open_usd_stage()
+
+    def get_spawn_cfg(self) -> SpawnerCfg | None:
+        """Return the spawner config of the object's scene entity."""
+        return self.object_cfg.spawn
+
+    def can_be_obstacle(self) -> bool:
+        """Return whether the object has bounds: a USD file, or a rigid primitive's spawn config.
+
+        Lights and ground planes have neither.
+        """
+        return self.usd_path is not None or self.object_type == ObjectType.RIGID
 
     def get_bounding_box(self) -> AxisAlignedBoundingBox:
         """Get local bounding box (relative to object origin).

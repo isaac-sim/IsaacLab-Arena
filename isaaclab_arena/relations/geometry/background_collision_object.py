@@ -81,19 +81,17 @@ def make_fixed_collision_objects(
         excluded_prim_paths_by_object: USD prim subtrees omitted from individual objects'
             extracted meshes, keyed by source object.
     """
-    from isaaclab_arena.assets.background import Background
-
     mesh, skipped_objects = _combine_fixed_meshes(objects, excluded_prim_paths_by_object)
     collision_objects: list[CollisionObject] = []
     if mesh is not None:
         collision_objects.append(FixedCollisionObject(mesh))
     if skipped_objects:
-        aabb_fallback_objects = [obj for obj in skipped_objects if not isinstance(obj, Background)]
+        aabb_fallback_objects = [obj for obj in skipped_objects if not _is_background(obj)]
         bbox_backgrounds = [
-            obj for obj in skipped_objects if isinstance(obj, Background) and obj.collision_mode == CollisionMode.BBOX
+            obj for obj in skipped_objects if _is_background(obj) and obj.collision_mode == CollisionMode.BBOX
         ]
         skipped_backgrounds = [
-            obj for obj in skipped_objects if isinstance(obj, Background) and obj.collision_mode != CollisionMode.BBOX
+            obj for obj in skipped_objects if _is_background(obj) and obj.collision_mode != CollisionMode.BBOX
         ]
         assert not bbox_backgrounds, (
             "Whole-scene Background assets cannot use explicit BBOX collision because their AABBs span the full scene: "
@@ -116,7 +114,6 @@ def _combine_fixed_meshes(
     objects: Sequence[CollisionObject],
     excluded_prim_paths_by_object: Mapping[CollisionObject, Collection[str]] | None = None,
 ) -> tuple[trimesh.Trimesh | None, list[CollisionObject]]:
-    from isaaclab_arena.assets.background import Background
     from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
 
     manager = WarpMeshAndSphereCache(device="cpu")
@@ -128,7 +125,7 @@ def _combine_fixed_meshes(
             skipped_objects.append(obj)
             continue
         excluded_prim_paths = excluded_prim_paths_by_object.get(obj, ())
-        if isinstance(obj, Background):
+        if _is_background(obj):
             try:
                 mesh = manager.get_collision_mesh_or_raise(obj, excluded_prim_paths=excluded_prim_paths)
             except (OSError, ValueError):
@@ -142,10 +139,17 @@ def _combine_fixed_meshes(
             skipped_objects.append(obj)
             continue
         pose = obj.get_initial_pose()
-        if pose is None and isinstance(obj, Background):
+        if pose is None and _is_background(obj):
             pose = Pose(position_xyz=(0.0, 0.0, 0.0), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))
         assert isinstance(pose, Pose), f"Fixed collision object '{obj.name}' must have a fixed Pose."
         meshes.append(mesh_in_world_frame(mesh, pose))
     if not meshes:
         return None, skipped_objects
     return trimesh.util.concatenate(meshes), skipped_objects
+
+
+def _is_background(obj: CollisionObject) -> bool:
+    """Return whether a collision object is a whole-scene background asset."""
+    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+
+    return isinstance(obj, PlaceableAsset) and obj.is_background

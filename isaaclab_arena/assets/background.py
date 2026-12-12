@@ -33,6 +33,8 @@ class Background(Object):
     Encapsulates the background scene for a environment.
     """
 
+    is_background = True
+
     def __init__(
         self,
         name: str,

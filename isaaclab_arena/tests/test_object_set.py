@@ -42,7 +42,7 @@ def _make_object_set_variants():
 
 def _patch_contact_body_path(contact_body_path="/rigid"):
     """Patch contact-body discovery, so members with placeholder USD paths need no file."""
-    from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     return patch.object(SpawnCfgGeometry, "get_contact_body_path", autospec=True, return_value=contact_body_path)
 
@@ -76,7 +76,7 @@ def _test_object_set_samples_and_stores_variant_indices(simulation_app):
     import torch
 
     from isaaclab_arena.assets.object_set import RigidObjectSet
-    from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     can_a, can_b, bbox_a, bbox_b = _make_object_set_variants()
     assigned_variant_indices = [1, 0, 1, 1]

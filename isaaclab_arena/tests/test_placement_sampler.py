@@ -107,5 +107,7 @@ def test_recorded_placement_does_not_support_rigid_object_sets() -> None:
 
     object_set = RigidObjectSet.__new__(RigidObjectSet)
 
-    assert supports_recorded_placement([Mock()])
-    assert not supports_recorded_placement([Mock(), object_set])
+    asset = Mock(has_per_env_variants=False)
+
+    assert supports_recorded_placement([asset])
+    assert not supports_recorded_placement([asset, object_set])

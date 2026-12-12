@@ -14,6 +14,7 @@ from isaaclab.assets import ArticulationCfg, RigidObjectCfg
 from isaaclab.envs import ManagerBasedRLMimicEnv
 from isaaclab.managers import EventTermCfg, TerminationTermCfg
 
+from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.gripper import Gripper
 from isaaclab_arena.relations.collision_mode import CollisionMode
@@ -44,7 +45,7 @@ class ArticulationGeometrySpec:
     """Joint positions to pose the geometry at, revolute in radians, keyed by name or Isaac Lab regex."""
 
 
-class EmbodimentBase(PlaceableAsset):
+class EmbodimentBase(Asset, PlaceableAsset):
 
     registry_name: str | None = None
     """Key of this embodiment class in the asset registry, and the name of each embodiment built from it.
@@ -92,6 +93,10 @@ class EmbodimentBase(PlaceableAsset):
         self.mimic_env: Any | None = None
         self.xr: Any | None = None
         self._configured_physics_backend: PhysicsBackend | None = None
+
+    def has_placement_relations(self) -> bool:
+        """Return whether the embodiment has relations: any relation places it."""
+        return bool(self.get_relations())
 
     def get_placement_geometry_source(self) -> ArticulationGeometrySpec:
         """Return the USD articulation state used to compute embodiment geometry."""

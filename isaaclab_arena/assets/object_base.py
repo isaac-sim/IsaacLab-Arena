@@ -15,6 +15,7 @@ from isaaclab.sensors.contact_sensor.contact_sensor_cfg import ContactSensorCfg
 from isaaclab_experimental import mdp2
 from isaaclab_tasks.contrib.stack.mdp.franka_stack_events import randomize_object_pose
 
+from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.relations.placement_asset import PlaceableAsset
 from isaaclab_arena.terms.events import reset_articulation_joints, set_object_pose, set_object_pose_per_env
@@ -24,7 +25,7 @@ from isaaclab_arena.variations.object_disappear_variation import ObjectDisappear
 from isaaclab_arena.variations.object_mass_variation import ObjectMassVariation
 
 
-class ObjectBase(PlaceableAsset, mdp2.SceneObject):
+class ObjectBase(Asset, PlaceableAsset, mdp2.SceneObject):
     """Parent class for Arena scene objects.
 
     Each is an Isaac Lab ``mdp2.SceneObject``: a part of an MDP2 task that brings its scene entity and the uses that come

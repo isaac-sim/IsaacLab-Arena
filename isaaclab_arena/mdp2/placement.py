@@ -28,8 +28,6 @@ from isaaclab_arena.relations.runtime.placement_sampler import (
 )
 
 if TYPE_CHECKING:
-    from isaaclab_arena.assets.asset import Asset
-    from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample, PlacementSampler
 
@@ -185,9 +183,9 @@ class RelationPlacement:
     @classmethod
     def solve(
         cls,
-        objects: Iterable[Asset],
+        objects: Iterable[object],
         num_envs: int,
-        embodiment: EmbodimentBase | None = None,
+        embodiment: PlaceableAsset | None = None,
         placer_params: ObjectPlacerParams | None = None,
         seed: int = 0,
     ) -> RelationPlacement:
@@ -209,17 +207,17 @@ class RelationPlacement:
         Returns:
             The placement, which is empty if no object moves.
         """
-        from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
         from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
         from isaaclab_arena.relations.placement_asset import PlaceableAsset
         from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+        from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
 
         objects = list(objects)
         placed = []
         for obj in objects:
             if isinstance(obj, PlaceableAsset) and (obj.get_spatial_relations() or obj.is_anchor):
                 placed.append(obj)
-        if embodiment is not None and embodiment.get_relations():
+        if embodiment is not None and embodiment.has_placement_relations():
             placed.append(embodiment)
         if placer_params is None:
             placer_params = ObjectPlacerParams(

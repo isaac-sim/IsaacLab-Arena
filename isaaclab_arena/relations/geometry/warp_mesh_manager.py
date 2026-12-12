@@ -32,17 +32,17 @@ def _mesh_content_hash(mesh: trimesh.Trimesh) -> int:
 
 
 def _get_single_usd_spawn(obj: CollisionObject) -> tuple[str, tuple[float, float, float]] | None:
-    """Return the USD path and spawn scale of an Object spawned from one USD file, else None.
+    """Return the USD path and spawn scale of an asset spawned from one USD file, else None.
 
     A None spawn scale keeps the authored root scale, which mesh extraction keeps for an identity scale.
     """
     from isaaclab.sim import MultiUsdFileCfg, UsdFileCfg
 
-    from isaaclab_arena.assets.object import Object
+    from isaaclab_arena.relations.placement_asset import PlaceableAsset
 
-    if not isinstance(obj, Object):
+    if not isinstance(obj, PlaceableAsset):
         return None
-    spawn_cfg = obj.object_cfg.spawn
+    spawn_cfg = obj.get_spawn_cfg()
     if not isinstance(spawn_cfg, UsdFileCfg) or isinstance(spawn_cfg, MultiUsdFileCfg):
         return None
     # TODO(cvolk, 2026.10.12): For a tuple scale, Isaac Lab replaces the USD's authored root scale,

@@ -643,9 +643,9 @@ def test_resolve_on_reset_false_applies_pose_per_env():
 
 def test_env_indexed_static_poses_apply_per_env_positions():
     """Static initial poses should apply per-env positions from env-indexed layouts."""
-    from isaaclab_arena.environments.relation_solver_interface import _seed_spawn_config_from_layouts
     from isaaclab_arena.relations.placement_result import PlacementResult
     from isaaclab_arena.relations.relations import IsAnchor, On
+    from isaaclab_arena.relations.runtime.relation_solver_interface import _seed_spawn_config_from_layouts
     from isaaclab_arena.tests.dummy_object import DummyObject
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
     from isaaclab_arena.utils.pose import Pose, PosePerEnv
@@ -928,12 +928,12 @@ def test_prepare_live_relation_placement_drops_embodiment_from_event_params():
     """
     from types import SimpleNamespace
 
-    from isaaclab_arena.environments.relation_solver_interface import (
+    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena.relations.runtime.relation_solver_interface import (
         make_placement_event,
         prepare_live_relation_placement,
     )
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
 
     desk, box1, box2 = _create_test_objects()
     for box in (box1, box2):

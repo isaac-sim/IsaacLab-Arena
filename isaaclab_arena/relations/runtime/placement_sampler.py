@@ -273,16 +273,13 @@ def write_placement_samples(
 
 def supports_recorded_placement(assets: list[PlaceableAsset]) -> bool:
     """Whether placement recording and replay can preserve the selected assets."""
-    from isaaclab_arena.assets.object_set import RigidObjectSet
-
-    return not any(isinstance(asset, RigidObjectSet) for asset in assets)
+    return not any(asset.has_per_env_variants for asset in assets)
 
 
 def validate_placement_sample_assets(
     samples: list[PlacementSample], assets: list[PlaceableAsset]
 ) -> list[PlaceableAsset]:
     """Validate asset coverage and return the assets selected by the samples."""
-    from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.relations.placement_asset import get_scene_root_owners
 
     _validate_native_samples(samples)
@@ -295,9 +292,7 @@ def validate_placement_sample_assets(
     for asset in assets:
         keys = set(asset.get_scene_root_keys())
         selected = keys.intersection(pose_keys)
-        required = not asset.is_anchor and (
-            asset.get_spatial_relations() or (isinstance(asset, EmbodimentBase) and asset.get_relations())
-        )
+        required = not asset.is_anchor and asset.has_placement_relations()
         if selected or required:
             missing = keys - pose_keys
             assert not missing, f"Recording is missing placed scene roots: {missing}"

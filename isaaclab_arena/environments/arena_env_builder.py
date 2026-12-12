@@ -34,11 +34,6 @@ from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
     IsaacLabArenaManagerBasedRLEnvCfg,
     apply_arena_global_settings,
 )
-from isaaclab_arena.environments.relation_solver_interface import (
-    make_placement_event,
-    prepare_live_relation_placement,
-    prepare_recorded_relation_placement,
-)
 from isaaclab_arena.progress_tracking.task_progress_cfg import TaskProgressCfg
 from isaaclab_arena.recording.common_terms import PlacementEpisodeRecorderTermCfg, VariationEpisodeRecorderTermCfg
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
@@ -52,6 +47,11 @@ from isaaclab_arena.relations.runtime.placement_sampler import (
     RecordedPlacementSampler,
     serialize_placement_samples,
     supports_recorded_placement,
+)
+from isaaclab_arena.relations.runtime.relation_solver_interface import (
+    make_placement_event,
+    prepare_live_relation_placement,
+    prepare_recorded_relation_placement,
 )
 from isaaclab_arena.tasks.no_task import NoTask
 from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg

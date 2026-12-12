@@ -64,7 +64,7 @@ def _fallback_layout(positions):
 
 
 def test_prepare_live_relation_placement_with_no_objects_returns_empty_result():
-    from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
+    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
 
     sampler = prepare_live_relation_placement([], num_envs=1, scene_assets=[])
 
@@ -72,14 +72,14 @@ def test_prepare_live_relation_placement_with_no_objects_returns_empty_result():
 
 
 def test_prepare_live_relation_placement_requires_unique_asset_names():
-    from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
+    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
 
     with pytest.raises(AssertionError, match="names must be unique"):
         prepare_live_relation_placement([_make_box(), _make_box()], num_envs=1)
 
 
 def test_prepare_live_relation_placement_rejects_scene_name_collision():
-    from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
+    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.tests.dummy_embodiment import DummyEmbodiment
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
@@ -94,8 +94,8 @@ def test_prepare_live_relation_placement_rejects_scene_name_collision():
 
 
 def test_prepare_live_relation_placement_with_only_anchors_returns_no_sampler():
-    from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
 
     params = ObjectPlacerParams(placement_seed=11, resolve_on_reset=False)
     sampler = prepare_live_relation_placement(
@@ -108,9 +108,9 @@ def test_prepare_live_relation_placement_with_only_anchors_returns_no_sampler():
 
 
 def test_static_prepare_live_relation_placement_reuses_object_only_placement():
-    from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena.relations.relations import On
+    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.utils.pose import PosePerEnv
 
     desk = _make_desk()
@@ -133,7 +133,7 @@ def test_static_prepare_live_relation_placement_reuses_object_only_placement():
 
 
 def test_construction_pose_rejects_layout_missing_non_anchor():
-    from isaaclab_arena.environments.relation_solver_interface import _seed_spawn_config_from_layouts
+    from isaaclab_arena.relations.runtime.relation_solver_interface import _seed_spawn_config_from_layouts
 
     desk = _make_desk()
     box = _make_box()
@@ -147,9 +147,9 @@ def test_construction_pose_rejects_layout_missing_non_anchor():
 
 
 def test_placement_sampler_uses_runtime_assets(monkeypatch):
-    import isaaclab_arena.environments.relation_solver_interface as interface_module
-    from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
+    import isaaclab_arena.relations.runtime.relation_solver_interface as interface_module
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.utils.pose import Pose, PosePerEnv
 
     desk = _make_desk()
@@ -186,13 +186,13 @@ def test_dynamic_spawn_pose_event_cfg_deepcopy_after_mesh_solve():
 
     from isaaclab.managers import EventTermCfg
 
-    from isaaclab_arena.environments.relation_solver_interface import (
-        make_placement_event,
-        prepare_live_relation_placement,
-    )
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams
     from isaaclab_arena.relations.relations import On
+    from isaaclab_arena.relations.runtime.relation_solver_interface import (
+        make_placement_event,
+        prepare_live_relation_placement,
+    )
 
     desk = _make_desk()
     box = _make_box()
@@ -218,9 +218,9 @@ def test_dynamic_spawn_pose_event_cfg_deepcopy_after_mesh_solve():
 
 
 def test_static_embodiment_placement_stores_per_env_poses(monkeypatch):
-    import isaaclab_arena.environments.relation_solver_interface as interface_module
-    from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
+    import isaaclab_arena.relations.runtime.relation_solver_interface as interface_module
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.tests.dummy_embodiment import DummyEmbodiment
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
     from isaaclab_arena.utils.pose import PosePerEnv
@@ -254,7 +254,7 @@ def test_static_embodiment_placement_stores_per_env_poses(monkeypatch):
 
 
 def test_static_initial_poses_reject_layout_missing_non_anchor():
-    from isaaclab_arena.environments.relation_solver_interface import _seed_spawn_config_from_layouts
+    from isaaclab_arena.relations.runtime.relation_solver_interface import _seed_spawn_config_from_layouts
 
     desk = _make_desk()
     missing_box = _make_box("missing_box")

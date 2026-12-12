@@ -107,6 +107,14 @@ class ObjectReference(RootedObjectBase):
             return self.parent_asset.root_asset
         return self.parent_asset
 
+    def get_root_asset(self) -> Object:
+        """Return the spawned asset at the top of the reference chain, whose USD contains the reference."""
+        return self.root_asset
+
+    def can_be_obstacle(self) -> bool:
+        """Return whether the root asset has a USD file to read the reference's geometry from."""
+        return self.root_asset.usd_path is not None
+
     @property
     def usd_path(self) -> str:
         """Return the source USD path inherited from the root asset."""

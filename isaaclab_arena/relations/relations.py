@@ -10,8 +10,6 @@ from collections.abc import Sequence
 from enum import Enum
 from typing import TYPE_CHECKING, TypeVar
 
-from isaaclab_arena.assets.register import register_object_relation
-from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry
 from isaaclab_arena.relations.axis import Axis
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, quaternion_to_90_deg_z_quarters
 
@@ -80,7 +78,6 @@ class Relation(RelationBase):
         self.relation_loss_weight = relation_loss_weight
 
 
-@register_object_relation
 class FaceTo(RelationBase):
     """Relates an object's local +X heading to a target object's world-XY direction.
 
@@ -122,7 +119,6 @@ class FaceTo(RelationBase):
         ), f"Object '{subject.name}' cannot combine FaceTo with RotateAroundSolution."
 
 
-@register_object_relation
 class AlignWith(Relation):
     """Align bounding-box centres along one world axis, within a band, leaving other axes unconstrained.
 
@@ -168,7 +164,6 @@ class AlignWith(Relation):
         assert self.parent in objects, f"AlignWith reference '{self.parent.name}' must participate in placement"
 
 
-@register_object_relation
 class NextTo(Relation):
     """Indicates that an object should be placed next to a parent object, on a specified side.
 
@@ -221,7 +216,6 @@ class NextTo(Relation):
         self.tolerance_m = tolerance_m
 
 
-@register_object_relation
 class On(Relation):
     """Indicates that an object should be placed on top of a parent object.
 
@@ -273,7 +267,6 @@ class On(Relation):
         return support_top - tolerance_m < bottom <= support_top + self.clearance_m + tolerance_m
 
 
-@register_object_relation
 class ClutterOn(On):
     """Indicates that an object should be dropped on top of a parent object.
 
@@ -364,7 +357,6 @@ class ClutterOn(On):
                     raise ValueError(f"ClutterOn support '{support.name}': {error}") from error
 
 
-@register_object_relation
 class NotNextTo(Relation):
     """Forbids placing the child next to the parent on the given side.
 
@@ -402,7 +394,6 @@ class NotNextTo(Relation):
         self.tolerance_m = tolerance_m
 
 
-@register_object_relation
 class IsAnchor(RelationBase):
     """Indicates that this object is an anchor (unmovable) for relation solving.
 
@@ -428,7 +419,6 @@ class IsAnchor(RelationBase):
         return True
 
 
-@register_object_relation
 class RequiresReachability(RelationBase):
     """Indicates that the robot must be able to reach this object.
 
@@ -447,7 +437,6 @@ class RequiresReachability(RelationBase):
         return True
 
 
-@register_object_relation
 class RotateAroundSolution(RelationBase):
     """Specifies an explicit rotation to apply on top of the solver solution.
 
@@ -501,7 +490,6 @@ class RotateAroundSolution(RelationBase):
         return tuple(quat.tolist())
 
 
-@register_object_relation
 class AtPosition(UnaryRelation):
     """Constrains object to specific world coordinates.
 
@@ -541,7 +529,6 @@ class AtPosition(UnaryRelation):
         self.relation_loss_weight = relation_loss_weight
 
 
-@register_object_relation
 class PositionLimitsBox(UnaryRelation):
     """Constrains an object's position to an axis-aligned box in world coordinates.
 
@@ -583,12 +570,8 @@ class PositionLimitsBox(UnaryRelation):
 
 # Keep the original Python and YAML names as aliases for box limits.
 PositionLimits = PositionLimitsBox
-_relation_registry = ObjectRelationLibraryRegistry()
-if not _relation_registry.is_registered("position_limits", ensure_loaded=False):
-    _relation_registry.register(PositionLimitsBox, "position_limits")
 
 
-@register_object_relation
 class PositionLimitsCylindrical(UnaryRelation):
     """Constrains an object's world-XY radius around a fixed center.
 

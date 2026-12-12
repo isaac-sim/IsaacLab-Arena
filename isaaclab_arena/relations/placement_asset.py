@@ -11,11 +11,10 @@ import torch
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.relations.collision_mode import CollisionMode
 from isaaclab_arena.relations.relations import IsAnchor, Relation, RelationBase, RequiresReachability, UnaryRelation
 from isaaclab_arena.relations.runtime.placement_poses import write_scene_poses_to_sim
-from isaaclab_arena.utils.bounding_box import quaternion_to_90_deg_z_quarters
+from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, quaternion_to_90_deg_z_quarters
 from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 
 if TYPE_CHECKING:
@@ -23,22 +22,48 @@ if TYPE_CHECKING:
 
     from isaaclab.envs import ManagerBasedEnv
     from isaaclab.managers import EventTermCfg
+    from isaaclab.sim.spawners.spawner_cfg import SpawnerCfg
 
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
+class PlaceableAsset(ABC):
+    """Asset whose root pose can be constrained by spatial relations.
 
-class PlaceableAsset(Asset, ABC):
-    """Asset whose root pose can be constrained by spatial relations."""
+    A mixin of the relation solver's input. Placement reads assets through the methods here, so the solver does not
+    depend on any particular asset classes.
+    """
+
+    name: str
+    """Name of the asset, which is also its scene key unless :meth:`get_scene_key` says otherwise."""
+
+    is_background: bool = False
+    """Whether the asset is a whole-scene background, whose mesh spans the scene."""
+
+    has_per_env_variants: bool = False
+    """Whether each environment can spawn a different variant of the asset, with its own bounds."""
 
     def __init__(
         self,
-        name: str,
+        name: str | None = None,
         tags: list[str] | None = None,
         collision_mode: CollisionMode | str | None = None,
         repair_collision_mesh_non_watertight: bool = True,
         **kwargs,
     ) -> None:
-        super().__init__(name=name, tags=tags, **kwargs)
+        """Initialize the placement state of the asset.
+
+        Args:
+            name: The asset's name, or None when a class earlier in the method resolution order sets it, as
+                Arena's ``Asset`` does.
+            tags: The asset's tags, or None to keep those that an earlier class set.
+            collision_mode: How placement checks the asset's collisions, or None for the solver's default.
+            repair_collision_mesh_non_watertight: Whether to replace a non-watertight collision mesh with its convex
+                hull.
+        """
+        if name is not None:
+            self.name = name
+        if tags is not None:
+            self.tags = tags
+        super().__init__(**kwargs)
         self.initial_pose: Pose | PoseRange | PosePerEnv | None = None
         self._pose_event_cfg: EventTermCfg | None = None
         """Reset event restoring this asset's root pose; ``None`` until a pose with a reset event is set."""
@@ -49,6 +74,10 @@ class PlaceableAsset(Asset, ABC):
         self.collision_mode = collision_mode
         # Whether to replace a non-watertight collision mesh with its convex hull.
         self.repair_collision_mesh_non_watertight = repair_collision_mesh_non_watertight
+
+    def get_scene_key(self) -> str:
+        """Return the scene key of the asset's root."""
+        return self.name
 
     def add_relation(self, relation: RelationBase) -> None:
         """Attach a relation to the asset."""
@@ -61,6 +90,10 @@ class PlaceableAsset(Asset, ABC):
     def get_spatial_relations(self) -> list[RelationBase]:
         """Return spatial constraints, excluding placement markers."""
         return [relation for relation in self.relations if isinstance(relation, (Relation, UnaryRelation))]
+
+    def has_placement_relations(self) -> bool:
+        """Return whether the asset has relations that the solver places it by: its spatial relations."""
+        return bool(self.get_spatial_relations())
 
     def has_relation(self, relation_type: type[RelationBase]) -> bool:
         """Return whether the asset carries a relation of the given type."""
@@ -198,6 +231,27 @@ class PlaceableAsset(Asset, ABC):
 
         Concrete (not abstract) so assets without a mesh simply keep the ``None`` default.
         """
+
+    def get_bounding_box_per_env(self, num_envs: int) -> AxisAlignedBoundingBox:
+        """Return root-relative bounds per environment, with shape ``(num_envs, 3)``.
+
+        Assets with :attr:`has_per_env_variants` return the bounds of each environment's variant.
+        """
+        bounding_box = self.get_bounding_box()
+        return AxisAlignedBoundingBox(
+            min_point=bounding_box.min_point.expand(num_envs, 3),
+            max_point=bounding_box.max_point.expand(num_envs, 3),
+        )
+
+    def get_spawn_cfg(self) -> SpawnerCfg | None:
+        """Return the spawner config the asset is spawned from, whose USD file placement reads meshes from, or None."""
+
+    def get_root_asset(self) -> PlaceableAsset | None:
+        """Return the asset whose USD contains this asset, for a reference to part of another asset, or None."""
+
+    def can_be_obstacle(self) -> bool:
+        """Return whether the asset has geometry that placement avoids when the asset does not move."""
+        return False
 
 
 def get_scene_root_owners(assets: list[PlaceableAsset]) -> dict[str, PlaceableAsset]:

@@ -14,6 +14,23 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 HEADLESS = True
 
 
+def _with_placement_hooks(asset, asset_type):
+    """Make a mock of an asset type answer the placement hooks as the type does, from the mock's attributes.
+
+    Args:
+        asset: A ``MagicMock`` with ``spec=asset_type``.
+        asset_type: The mocked asset class.
+
+    Returns:
+        The mock.
+    """
+    asset.is_background = asset_type.is_background
+    asset.has_per_env_variants = asset_type.has_per_env_variants
+    asset.can_be_obstacle.side_effect = lambda: asset_type.can_be_obstacle(asset)
+    asset.get_root_asset.side_effect = lambda: asset_type.get_root_asset(asset)
+    return asset
+
+
 def _make_desk():
     """Anchor desk, 2m x 1m wide so a box has room to relocate along X away from the obstacle."""
     from isaaclab_arena.relations.relations import IsAnchor
@@ -571,7 +588,7 @@ def _test_discover_passive_assets_filters(simulation_app) -> bool:
     from isaaclab_arena.utils.pose import Pose, PoseRange
 
     def fake_object(name, relations, usd_path, pose, spec=Object):
-        obj = MagicMock(spec=spec)
+        obj = _with_placement_hooks(MagicMock(spec=spec), spec)
         obj.name = name
         obj.get_relations.return_value = relations
         obj.usd_path = usd_path
@@ -694,7 +711,7 @@ def test_background_with_pose_range_rejected_for_aggregate_collision():
     from isaaclab_arena.relations.geometry.passive_collision_objects import discover_passive_assets
     from isaaclab_arena.utils.pose import PoseRange
 
-    background = MagicMock(spec=Background)
+    background = _with_placement_hooks(MagicMock(spec=Background), Background)
     background.name = "varying_background"
     background.usd_path = "background.usd"
     background.get_relations.return_value = []
@@ -944,20 +961,20 @@ def test_relation_placement_forwards_anchor_background_mesh_exclusions(monkeypat
     """Anchored object references are excluded from their background mesh."""
     from unittest.mock import MagicMock
 
-    import isaaclab_arena.environments.relation_solver_interface as interface_module
+    import isaaclab_arena.relations.runtime.relation_solver_interface as interface_module
     from isaaclab_arena.assets.background import Background
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams
     from isaaclab_arena.relations.relations import IsAnchor
+    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
 
-    reference = MagicMock(spec=ObjectReference)
+    reference = _with_placement_hooks(MagicMock(spec=ObjectReference), ObjectReference)
     reference.name = "counter"
     reference.collision_mode = CollisionMode.MESH
     reference.get_scene_key.return_value = "counter"
     reference.get_relations.return_value = [IsAnchor()]
-    background = MagicMock(spec=Background)
+    background = _with_placement_hooks(MagicMock(spec=Background), Background)
     reference.parent_asset = background
     reference.root_asset = background
     reference.prim_path_in_parent_usd = "/Kitchen/counter"
@@ -1003,12 +1020,12 @@ def test_relation_placement_forwards_anchor_background_mesh_exclusions(monkeypat
 
 def test_relation_placement_includes_background_mesh_for_background_override(monkeypatch):
     """A passive Background can opt into mesh collision when the solver default is BBOX."""
-    import isaaclab_arena.environments.relation_solver_interface as interface_module
+    import isaaclab_arena.relations.runtime.relation_solver_interface as interface_module
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams
     from isaaclab_arena.relations.relations import IsAnchor
+    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.tests.dummy_object import DummyObject
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
@@ -1050,12 +1067,12 @@ def test_relation_placement_includes_background_mesh_for_background_override(mon
 
 def test_relation_placement_skips_background_mesh_for_default_bbox(monkeypatch):
     """Default BBOX mode uses individual passive objects, not aggregate whole-scene meshes."""
-    import isaaclab_arena.environments.relation_solver_interface as interface_module
+    import isaaclab_arena.relations.runtime.relation_solver_interface as interface_module
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams
     from isaaclab_arena.relations.relations import IsAnchor
+    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.tests.dummy_object import DummyObject
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
