@@ -85,11 +85,10 @@ class ArenaCameraCfg:
                     "Select OVRTX when using camera intrinsics variations."
                 )
                 camera_cfg.renderer_cfg = _to_newton_warp_renderer_cfg(camera_cfg)
-                # Newton Warp renders from the camera poses in the camera data, which keep their initial values
-                # unless updated, so a camera on a moving link would not follow it.
-                camera_cfg.update_latest_camera_pose = True
             else:
                 camera_cfg.renderer_cfg = _to_ovrtx_renderer_cfg(camera_cfg.renderer_cfg)
+            # Both renderers read the world pose from camera data, including for cameras on moving links.
+            camera_cfg.update_latest_camera_pose = True
         return rig
 
 

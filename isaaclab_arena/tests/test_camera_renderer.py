@@ -11,18 +11,17 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
 
 
-def _test_droid_wrist_camera_tracks_pose_with_ovrtx(simulation_app):
-    from isaaclab_arena.embodiments.droid.droid import DroidCameraCfg
+def _test_robot_camera_tracks_pose_with_ovrtx(simulation_app):
+    from isaaclab_arena.embodiments.gr1t2.gr1t2 import GR1T2CameraCfg
 
-    rig = DroidCameraCfg()
-    rig.set_renderer(CameraRenderer.OVRTX)
-    assert rig.get_cfg().wrist_camera.update_latest_camera_pose
+    rig = GR1T2CameraCfg()
+    assert rig.get_cfg().robot_pov_cam.update_latest_camera_pose
     return True
 
 
-def test_droid_wrist_camera_tracks_pose_with_ovrtx():
-    """Refresh the camera pose when the gripper moves."""
-    assert run_function_with_persistent_simulation_app(_test_droid_wrist_camera_tracks_pose_with_ovrtx)
+def test_robot_camera_tracks_pose_with_ovrtx():
+    """Refresh the GR1 head camera pose when its parent link moves."""
+    assert run_function_with_persistent_simulation_app(_test_robot_camera_tracks_pose_with_ovrtx)
 
 
 def _test_camera_rig_selects_newton_warp_for_every_camera(simulation_app):
@@ -81,16 +80,16 @@ def test_camera_rig_rejects_renderer_strings():
     assert run_function_with_persistent_simulation_app(_test_camera_rig_rejects_renderer_strings)
 
 
-def _test_ovphysx_mounted_newton_warp_camera_follows_body(simulation_app):
+def _test_ovphysx_mounted_camera_follows_body(simulation_app, renderer):
     import torch
 
     import isaaclab.sim as sim_utils
     from isaaclab.assets import RigidObjectCfg
     from isaaclab.scene import InteractiveScene, InteractiveSceneCfg
-    from isaaclab.sensors import CameraCfg
     from isaaclab.sim import SimulationCfg, build_simulation_context
-    from isaaclab_newton.renderers import NewtonWarpRendererCfg
     from isaaclab_ov.physics import OvPhysxCfg
+
+    from isaaclab_arena.embodiments.gr1t2.gr1t2 import GR1T2CameraCfg
 
     scene_cfg = InteractiveSceneCfg(num_envs=1, env_spacing=2.0)
     scene_cfg.cube = RigidObjectCfg(
@@ -103,17 +102,9 @@ def _test_ovphysx_mounted_newton_warp_camera_follows_body(simulation_app):
         ),
         init_state=RigidObjectCfg.InitialStateCfg(pos=(0.0, 0.0, 1.0)),
     )
-    # A camera on a moving body, rendered by Newton Warp the way the Arena camera rig configures it.
-    scene_cfg.camera = CameraCfg(
-        prim_path="{ENV_REGEX_NS}/Cube/Camera",
-        height=32,
-        width=32,
-        data_types=["rgb"],
-        renderer_cfg=NewtonWarpRendererCfg(),
-        update_latest_camera_pose=True,
-        offset=CameraCfg.OffsetCfg(pos=(0.5, 0.0, 0.2), convention="opengl"),
-        spawn=sim_utils.PinholeCameraCfg(),
-    )
+    rig = GR1T2CameraCfg()
+    rig.set_renderer(renderer)
+    scene_cfg.camera = rig.get_cfg().robot_pov_cam.replace(prim_path="{ENV_REGEX_NS}/Cube/Camera", height=32, width=32)
     sim_cfg = SimulationCfg(physics=OvPhysxCfg(), gravity=(0.0, 0.0, 0.0))
     with build_simulation_context(sim_cfg=sim_cfg) as sim:
         scene = InteractiveScene(scene_cfg)
@@ -138,10 +129,11 @@ def _test_ovphysx_mounted_newton_warp_camera_follows_body(simulation_app):
 
 
 @pytest.mark.with_cameras
-def test_ovphysx_mounted_newton_warp_camera_follows_body():
-    """A Newton Warp camera mounted on a moving OVPhysX body follows the body."""
+@pytest.mark.parametrize("renderer", [CameraRenderer.OVRTX, CameraRenderer.NEWTON_WARP])
+def test_ovphysx_mounted_camera_follows_body(renderer):
+    """The robot camera follows its OVPhysX parent with either renderer."""
     assert run_function_with_persistent_simulation_app(
-        _test_ovphysx_mounted_newton_warp_camera_follows_body, enable_cameras=True
+        _test_ovphysx_mounted_camera_follows_body, enable_cameras=True, renderer=renderer
     )
 
 
