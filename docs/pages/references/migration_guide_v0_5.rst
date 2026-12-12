@@ -27,13 +27,43 @@ Lightwheel servers.
 Experiment configuration
 ------------------------
 
+Breaking changes
+^^^^^^^^^^^^^^^^
+
+Camera options of the environment builder
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The camera options of ``ArenaEnvBuilderCfg`` moved into a nested ``cameras`` section
+(``EmbodimentCamerasCfg``):
+
+.. list-table::
+   :header-rows: 1
+
+   * - v0.4
+     - v0.5
+   * - ``camera_resolution_mode``
+     - ``cameras.resolution_mode``
+   * - ``camera_renderer``
+     - ``cameras.renderer``
+
+In an Experiment Run:
+
+.. code-block:: yaml
+
+   environment_builder:
+     cameras:
+       resolution_mode: POLICY_DEFAULT
+       renderer: NEWTON_WARP
+
+The ``--camera_renderer`` flag of the argparse scripts is unchanged.
+
 New options
 ^^^^^^^^^^^
 
-``environment_builder`` accepts ``camera_resolution_scale`` (default ``1.0``). With
-``camera_resolution_mode: POLICY_DEFAULT`` it multiplies the policy's image size, so the cameras render
-more pixels than the policy reads and the policy downsamples them. A scale other than ``1.0`` is rejected
-with ``EMBODIMENT_DEFAULT``.
+``environment_builder.cameras`` accepts ``resolution_scale`` (default ``1.0``). With
+``resolution_mode: POLICY_DEFAULT`` it multiplies the policy's image size, so the cameras render more
+pixels than the policy reads and the policy downsamples them. A scale other than ``1.0`` is rejected with
+``EMBODIMENT_DEFAULT``.
 
 
 OSMO

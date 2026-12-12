@@ -8,7 +8,7 @@ import argparse
 from isaaclab.app import AppLauncher
 
 from isaaclab_arena.cli.dataclass_cli import dataclass_from_cli
-from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
+from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, EmbodimentCamerasCfg
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
@@ -24,7 +24,11 @@ def arena_env_builder_cfg_from_argparse(args_cli: argparse.Namespace) -> ArenaEn
     Returns:
         The configuration consumed by ``ArenaEnvBuilder``.
     """
-    return dataclass_from_cli(ArenaEnvBuilderCfg, args_cli)
+    cfg = dataclass_from_cli(ArenaEnvBuilderCfg, args_cli)
+    # The flat --camera_renderer flag is the only camera option of the argparse path.
+    if hasattr(args_cli, "camera_renderer"):
+        cfg.cameras = EmbodimentCamerasCfg(renderer=args_cli.camera_renderer)
+    return cfg
 
 
 # TODO(cvolk, 2026-07-03): [typed-config-migration] Delete this parser pipeline and its add_* helpers after

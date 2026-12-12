@@ -11,7 +11,11 @@ from unittest import mock
 import pytest
 
 from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
-from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode
+from isaaclab_arena.environments.arena_env_builder_cfg import (
+    ArenaEnvBuilderCfg,
+    CameraResolutionMode,
+    EmbodimentCamerasCfg,
+)
 from isaaclab_arena.evaluation.policy_runner_cli import add_policy_runner_arguments
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
@@ -70,12 +74,12 @@ def test_argparse_adapter_maps_builder_configuration():
         disable_fabric=True,
         mimic=True,
         presets=PhysicsBackend.NEWTON,
-        camera_renderer=CameraRenderer.NEWTON_WARP,
+        cameras=EmbodimentCamerasCfg(renderer=CameraRenderer.NEWTON_WARP),
         device="cpu",
         language_instruction="pick up the cube",
     )
     assert cfg.presets is PhysicsBackend.NEWTON
-    assert cfg.camera_renderer is CameraRenderer.NEWTON_WARP
+    assert cfg.cameras.renderer is CameraRenderer.NEWTON_WARP
 
 
 def test_builder_configuration_requires_positive_num_envs():
@@ -100,59 +104,59 @@ def test_builder_configuration_normalizes_physics_backend_strings():
 @pytest.mark.parametrize("camera_resolution_mode", ["embodiment_default", "policy_default"])
 def test_builder_configuration_accepts_camera_resolution_mode_strings(camera_resolution_mode):
     """Convert plain value strings into the CameraResolutionMode enum, as done for the physics backend."""
-    cfg = ArenaEnvBuilderCfg(camera_resolution_mode=camera_resolution_mode)
+    cfg = EmbodimentCamerasCfg(resolution_mode=camera_resolution_mode)
 
-    assert cfg.camera_resolution_mode is CameraResolutionMode(camera_resolution_mode)
+    assert cfg.resolution_mode is CameraResolutionMode(camera_resolution_mode)
 
 
 def test_builder_configuration_defaults_to_the_embodiment_camera_resolution():
     """Keep the embodiment's declared camera dimensions unless a Run opts into the policy's size."""
-    assert ArenaEnvBuilderCfg().camera_resolution_mode is CameraResolutionMode.EMBODIMENT_DEFAULT
+    assert ArenaEnvBuilderCfg().cameras.resolution_mode is CameraResolutionMode.EMBODIMENT_DEFAULT
 
 
 def test_builder_configuration_defaults_to_an_unscaled_policy_camera_resolution():
     """Render at the policy's own image size unless a Run asks for a multiple of it."""
-    assert ArenaEnvBuilderCfg().camera_resolution_scale == 1.0
+    assert ArenaEnvBuilderCfg().cameras.resolution_scale == 1.0
 
 
 @pytest.mark.parametrize("camera_resolution_scale", [0, -1.0])
 def test_builder_configuration_rejects_a_non_positive_camera_resolution_scale(camera_resolution_scale):
     """Reject scales that would give the cameras no pixels."""
-    with pytest.raises(AssertionError, match="camera_resolution_scale must be greater than zero"):
-        ArenaEnvBuilderCfg(camera_resolution_scale=camera_resolution_scale)
+    with pytest.raises(AssertionError, match="cameras.resolution_scale must be greater than zero"):
+        EmbodimentCamerasCfg(resolution_mode="policy_default", resolution_scale=camera_resolution_scale)
 
 
 def test_builder_configuration_rejects_a_camera_resolution_scale_that_would_be_ignored():
     """Reject a scale other than 1 unless the cameras follow the policy's image size."""
-    with pytest.raises(AssertionError, match="camera_resolution_scale only applies"):
-        ArenaEnvBuilderCfg(camera_resolution_scale=3)
-    cfg = ArenaEnvBuilderCfg(camera_resolution_mode="policy_default", camera_resolution_scale=3)
-    assert cfg.camera_resolution_scale == 3
+    with pytest.raises(AssertionError, match="cameras.resolution_scale only applies"):
+        EmbodimentCamerasCfg(resolution_scale=3)
+    cfg = EmbodimentCamerasCfg(resolution_mode="policy_default", resolution_scale=3)
+    assert cfg.resolution_scale == 3
 
 
 @pytest.mark.parametrize("camera_resolution_mode", ["", "hd", "auto", "126x224", "POLICY_DEFAULT"])
 def test_builder_configuration_rejects_unknown_camera_resolution_modes(camera_resolution_mode):
     """Reject anything other than the two CameraResolutionMode values."""
     with pytest.raises(ValueError):
-        ArenaEnvBuilderCfg(camera_resolution_mode=camera_resolution_mode)
+        EmbodimentCamerasCfg(resolution_mode=camera_resolution_mode)
 
 
 @pytest.mark.parametrize("camera_renderer", ["isaac_rtx", "newton_warp"])
 def test_builder_configuration_accepts_camera_renderer_strings(camera_renderer):
     """Convert plain value strings into the CameraRenderer enum, as done for the physics backend."""
-    assert ArenaEnvBuilderCfg(camera_renderer=camera_renderer).camera_renderer is CameraRenderer(camera_renderer)
+    assert EmbodimentCamerasCfg(renderer=camera_renderer).renderer is CameraRenderer(camera_renderer)
 
 
 def test_builder_configuration_defaults_to_isaac_rtx_cameras():
     """Keep rendering the cameras with Isaac RTX unless a Run opts into Newton Warp."""
-    assert ArenaEnvBuilderCfg().camera_renderer is CameraRenderer.ISAAC_RTX
+    assert ArenaEnvBuilderCfg().cameras.renderer is CameraRenderer.ISAAC_RTX
 
 
 @pytest.mark.parametrize("camera_renderer", ["", "rtx", "warp", "NEWTON_WARP"])
 def test_builder_configuration_rejects_unknown_camera_renderers(camera_renderer):
     """Reject anything other than the two CameraRenderer values."""
     with pytest.raises(ValueError):
-        ArenaEnvBuilderCfg(camera_renderer=camera_renderer)
+        EmbodimentCamerasCfg(renderer=camera_renderer)
 
 
 def _test_builder_applies_camera_resolution_mode(simulation_app):
@@ -187,11 +191,12 @@ def _test_builder_applies_camera_resolution_mode(simulation_app):
         def get_policy_type_for_cfg(self, policy_cfg):
             return ImagePolicy
 
-    policy_default_cfg = ArenaEnvBuilderCfg(camera_resolution_mode="policy_default")
+    policy_default_cfg = ArenaEnvBuilderCfg(cameras=EmbodimentCamerasCfg(resolution_mode="policy_default"))
 
     embodiment_default_environment = arena_environment(enable_cameras=False)
     ArenaEnvBuilder(
-        embodiment_default_environment, ArenaEnvBuilderCfg(camera_resolution_mode="embodiment_default")
+        embodiment_default_environment,
+        ArenaEnvBuilderCfg(cameras=EmbodimentCamerasCfg(resolution_mode="embodiment_default")),
     )._apply_camera_resolution_mode()
     assert embodiment_default_environment.embodiment.camera_config.calls == []
 
@@ -208,7 +213,7 @@ def _test_builder_applies_camera_resolution_mode(simulation_app):
         scaled_environment = arena_environment()
         ArenaEnvBuilder(
             scaled_environment,
-            ArenaEnvBuilderCfg(camera_resolution_mode="policy_default", camera_resolution_scale=3),
+            ArenaEnvBuilderCfg(cameras=EmbodimentCamerasCfg(resolution_mode="policy_default", resolution_scale=3)),
             policy_cfg=ImagePolicyCfg(),
         )._apply_camera_resolution_mode()
         assert scaled_environment.embodiment.camera_config.calls == [("fit", 672, 672)]
@@ -257,7 +262,7 @@ def _test_builder_applies_camera_renderer(simulation_app):
         ArenaEnvBuilder(environment, ArenaEnvBuilderCfg())._apply_camera_renderer()
         assert environment.embodiment.camera_config.renderers == [CameraRenderer.ISAAC_RTX]
 
-    newton_warp_cfg = ArenaEnvBuilderCfg(camera_renderer="newton_warp")
+    newton_warp_cfg = ArenaEnvBuilderCfg(cameras=EmbodimentCamerasCfg(renderer="newton_warp"))
     newton_environment = arena_environment(PhysicsBackend.NEWTON)
     ArenaEnvBuilder(newton_environment, newton_warp_cfg)._apply_camera_renderer()
     assert newton_environment.embodiment.camera_config.renderers == [CameraRenderer.NEWTON_WARP]

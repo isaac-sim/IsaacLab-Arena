@@ -25,7 +25,7 @@ def _gear_environment(*, position_randomization_m=None, enable_cameras=False, ca
 
     from isaaclab_arena.assets.registries import EnvironmentRegistry
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
-    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
+    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, EmbodimentCamerasCfg
     from isaaclab_arena_environments.cli import (
         add_environment_cli_args,
         build_environment_from_cli,
@@ -42,7 +42,10 @@ def _gear_environment(*, position_randomization_m=None, enable_cameras=False, ca
     args.hdr = None
     arena = build_environment_from_cli(factory_type, args)
     builder = ArenaEnvBuilder(
-        arena, ArenaEnvBuilderCfg(num_envs=2, seed=42, placement_seed=42, camera_renderer=camera_renderer)
+        arena,
+        ArenaEnvBuilderCfg(
+            num_envs=2, seed=42, placement_seed=42, cameras=EmbodimentCamerasCfg(renderer=camera_renderer)
+        ),
     )
     name, cfg, _ = builder.build_registered()
     # No dataset export; the environment still installs its progress-tracking recorder.

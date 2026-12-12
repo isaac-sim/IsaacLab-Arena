@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# Renders the DROID camera rig at its declared 1280x720 (camera_resolution_mode: embodiment_default).
+# Renders the DROID camera rig at its declared 1280x720 (cameras.resolution_mode: embodiment_default).
 # TODO(alexmillane, 2026-11-03): Render at Pi0.5's policy-default resolution once zero_action can
 # declare an image size, so this baseline measures the cameras the Pi0.5 evaluation renders.
 shared:

@@ -16,8 +16,9 @@ shared:
   environment:
     enable_cameras: true
   environment_builder:
-    camera_resolution_mode: POLICY_DEFAULT
-    camera_resolution_scale: 3
+    cameras:
+      resolution_mode: POLICY_DEFAULT
+      resolution_scale: 3
     num_envs: 100
   rollout_limit:
     num_episodes: 100

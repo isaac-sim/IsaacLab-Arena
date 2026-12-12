@@ -93,7 +93,7 @@ Camera renderer
 ---------------
 
 The embodiment cameras render with Isaac RTX by default, with either backend.
-``ArenaEnvBuilderCfg.camera_renderer`` selects Newton's Warp ray tracer instead,
+``ArenaEnvBuilderCfg.cameras.renderer`` selects Newton's Warp ray tracer instead,
 which renders Newton's model of the scene on the GPU. Isaac Lab pairs Newton Warp with PhysX as well, but Arena
 requires the Newton backend for it: with PhysX, cameras mounted on robot links stay at their start pose and the
 DROID gripper is not drawn.
@@ -104,7 +104,8 @@ In an Experiment Run, set it under ``environment_builder`` by enum name, as with
 
    environment_builder:
      presets: NEWTON
-     camera_renderer: NEWTON_WARP
+     cameras:
+       renderer: NEWTON_WARP
 
 ``build_env_cfg`` passes the choice to the embodiment's camera rig before it reads the camera configuration.
 Newton Warp keeps each camera's segmentation and depth-clipping settings; the Isaac RTX quality settings have no
