@@ -17,8 +17,9 @@ sync_isaaclab() {
     cd "${ISAACLAB_PATH}"
     # Match Lab's image setup and defer imageio-ffmpeg to Arena's sync, where it
     # is an explicit dependency for HDF5-to-LeRobot video conversion.
+    # TODO (peterd, 2026-12-11): Remove orjson flag once we update to Lab 3.1
     uv sync --frozen --inexact "${IMAGE_EXTRAS[@]}" \
-        --no-install-package imageio-ffmpeg "$@"
+        --no-install-package imageio-ffmpeg --no-install-package orjson "$@"
     bash /tmp/repair_venv_permissions.sh
 }
 
