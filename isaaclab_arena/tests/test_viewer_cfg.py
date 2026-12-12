@@ -47,7 +47,7 @@ def _test_arena_preserves_scene_authored_visualizer_background(simulation_app):
     (view,) = cfg.sim.visualizer_cfgs
     assert view.background_color is None
     assert view.eye == cfg.viewer.eye and view.lookat == cfg.viewer.lookat
-    assert view.backend.origin_type == "env" and view.backend.origin_env_index == 2
+    assert view.backend.visualizer_type == "newton"
     assert view.window.size == (640, 480)
 
     view = VisualizerCfg(backend=KitBackendCfg(), eye=(3.0, -3.0, 2.0), background_color=(0.1, 0.2, 0.3))
