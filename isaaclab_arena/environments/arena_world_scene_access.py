@@ -292,8 +292,10 @@ class SceneExtraPoseReader:
         self._physx_row_by_environment = None
         physx_backend_manager = _get_physx_backend_manager()
         if physx_backend_manager is not None and _all_prims_are_rigid_bodies(prims):
-            # TODO(xyao, 2026-12-10): Remove once Isaac Lab's Fabric FrameView reads PhysX bodies nested under a
-            # transformed parent correctly. It currently applies the parent transform on top of the body's world pose.
+            # Isaac Lab 3.1's Fabric FrameView applies a transformed parent's pose on top of a nested PhysX body's world
+            # pose, so PhysX bodies are read from a PhysX rigid-body view instead.
+            # TODO(xyao, 2026-12-12): Remove once Arena runs on Isaac Lab's OvPhysX backend, which replaces Kit PhysX
+            # and removes the Fabric FrameView (https://github.com/isaac-sim/IsaacLab/pull/9651).
             self._physx_body_view = _create_physx_rigid_body_view(physx_backend_manager, scene_extra_prim_path)
             self._physx_row_by_environment = _get_row_index_by_environment(
                 row_prim_paths=list(self._physx_body_view.prim_paths),
