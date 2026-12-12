@@ -43,6 +43,9 @@ class AssetSelectionSamplerCfg(SamplerBaseCfg):
 class RigidAssetSelectionVariationCfg(VariationBaseCfg):
     """Configuration for RigidAssetSelectionVariation."""
 
+    mode: str = "build"
+    """Select once per build (default), or per episode reset with Newton mesh variants."""
+
     sampler_cfg: AssetSelectionSamplerCfg = field(default_factory=AssetSelectionSamplerCfg)
     """Sampler that selects the registry name in each build."""
 
