@@ -42,12 +42,13 @@ def _load_encoded_udim_textures(model) -> None:
     # Deferred so a Newton update that moves this private class only affects scenes that need it.
     from newton._src.usd._mesh_loading import _UdimTexture
 
-    for pattern, meshes in meshes_by_pattern.items():
+    for pattern, meshes_by_id in meshes_by_pattern.items():
         # Each shared mesh must receive its UV transform only once. As in Newton's
         # importer, meshes without sampled tiles use their untextured material.
-        for mesh in meshes.values():
+        meshes = list(meshes_by_id.values())
+        for mesh in meshes:
             mesh.texture = None
-        _UdimTexture(pattern, ColorSpace.SRGB).apply_to(list(meshes.values()))
+        _UdimTexture(pattern, ColorSpace.SRGB).apply_to(meshes)
 
 
 class ArenaNewtonWarpRenderer(NewtonWarpRenderer):
@@ -77,21 +78,25 @@ class ArenaNewtonWarpRenderer(NewtonWarpRenderer):
             )
 
 
-def render_newton_warp_cameras_with_arena_lighting(scene_cfg: InteractiveSceneCfg) -> None:
-    """Render every Newton Warp camera of ``scene_cfg`` with ``ArenaNewtonWarpRenderer``, in place.
+def configure_arena_newton_warp_renderer(scene_cfg: InteractiveSceneCfg) -> None:
+    """Check the outputs of every Newton Warp camera of ``scene_cfg`` and render it with ``ArenaNewtonWarpRenderer``.
+
+    Changes ``scene_cfg`` in place; calling it again leaves the config unchanged.
 
     Args:
         scene_cfg: Scene config of an environment. Its cameras include any that an environment callback added as
             attributes.
     """
-    for name, camera_cfg in list(vars(scene_cfg).items()):
-        if isinstance(camera_cfg, CameraCfg) and isinstance(camera_cfg.renderer_cfg, NewtonWarpRendererCfg):
-            unsupported = set(render_data_types(camera_cfg)).difference(
-                camera_cfg.renderer_cfg.supported_output_types()
-            )
-            assert not unsupported, (
-                f"Newton Warp cannot render {sorted(unsupported)} for camera '{name}'. "
-                "Select the Isaac RTX camera renderer for these outputs."
-            )
-            renderer_cfg = camera_cfg.renderer_cfg.replace(class_type=ArenaNewtonWarpRenderer)
-            setattr(scene_cfg, name, camera_cfg.replace(renderer_cfg=renderer_cfg))
+    for name, camera_cfg in vars(scene_cfg).items():
+        if not isinstance(camera_cfg, CameraCfg) or not isinstance(camera_cfg.renderer_cfg, NewtonWarpRendererCfg):
+            continue
+        unsupported = set(render_data_types(camera_cfg)).difference(camera_cfg.renderer_cfg.supported_output_types())
+        assert not unsupported, (
+            f"Newton Warp cannot render {sorted(unsupported)} for camera '{name}'. "
+            "Select the Isaac RTX camera renderer for these outputs."
+        )
+        if camera_cfg.renderer_cfg.class_type is ArenaNewtonWarpRenderer:
+            continue
+        renderer_cfg = camera_cfg.renderer_cfg.replace(class_type=ArenaNewtonWarpRenderer)
+        # Replacing the value of an existing attribute leaves the iterated attribute names unchanged.
+        setattr(scene_cfg, name, camera_cfg.replace(renderer_cfg=renderer_cfg))

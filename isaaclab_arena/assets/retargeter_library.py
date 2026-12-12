@@ -25,6 +25,8 @@ from typing import TYPE_CHECKING
 from isaaclab_arena.assets.register import register_retargeter
 
 if TYPE_CHECKING:
+    import torch
+
     from isaaclab.devices import DeviceCfg
     from isaaclab_teleop import IsaacTeleopCfg
 
@@ -131,6 +133,13 @@ class FrankaSpaceMouseRetargeter(RetargetterBase):
         return None
 
 
+def _droid_gripper_action(env, action: torch.Tensor, state: dict) -> torch.Tensor:
+    """Map Isaac Capture's signed gripper command to DROID's zero-open, one-closed command."""
+    result = action.clone()
+    result[..., -1] = action[..., -1] < 0
+    return result
+
+
 class _DroidDifferentialIKRetargeter(RetargetterBase):
     embodiment = "droid_differential_ik"
 
@@ -138,10 +147,8 @@ class _DroidDifferentialIKRetargeter(RetargetterBase):
         return None
 
     def get_device_cfg(self, device: TeleopDeviceBase, embodiment: object) -> IsaacTeleopCfg:
-        from isaaclab_arena.embodiments.droid.teleop import droid_gripper_action
-
         cfg = super().get_device_cfg(device, embodiment)
-        cfg.action_conditioner = droid_gripper_action
+        cfg.action_conditioner = _droid_gripper_action
         return cfg
 
 

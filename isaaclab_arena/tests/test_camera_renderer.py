@@ -161,7 +161,7 @@ def _test_newton_warp_cameras_render_with_arena_lighting(simulation_app):
     from isaaclab_arena.embodiments.droid.droid import DroidCameraCfg
     from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import (
         ArenaNewtonWarpRenderer,
-        render_newton_warp_cameras_with_arena_lighting,
+        configure_arena_newton_warp_renderer,
     )
 
     source_rig = DroidCameraCfg()
@@ -173,22 +173,26 @@ def _test_newton_warp_cameras_render_with_arena_lighting(simulation_app):
     # An environment callback adds cameras as attributes, which the scene renders too.
     scene_cfg.wrist_camera = rig.wrist_camera
     scene_cfg.isaac_rtx_camera = isaac_rtx_camera
-    render_newton_warp_cameras_with_arena_lighting(scene_cfg)
+    configure_arena_newton_warp_renderer(scene_cfg)
 
     assert scene_cfg.wrist_camera.renderer_cfg.class_type is ArenaNewtonWarpRenderer
     assert scene_cfg.wrist_camera.renderer_cfg.depth_clipping_behavior == "max"
     # The camera config the scene held before is unchanged.
     assert rig.wrist_camera.renderer_cfg.class_type is not ArenaNewtonWarpRenderer
     assert scene_cfg.isaac_rtx_camera is isaac_rtx_camera
+    # Configuring the scene again leaves it unchanged.
+    arena_wrist_camera = scene_cfg.wrist_camera
+    configure_arena_newton_warp_renderer(scene_cfg)
+    assert scene_cfg.wrist_camera is arena_wrist_camera
 
     scene_cfg.wrist_camera.data_types = ["rgb", "motion_vectors"]
     with pytest.raises(AssertionError, match="motion_vectors.*wrist_camera.*Isaac RTX"):
-        render_newton_warp_cameras_with_arena_lighting(scene_cfg)
+        configure_arena_newton_warp_renderer(scene_cfg)
     # An output that a tensor processor produces needs only the processor's inputs from Newton Warp.
     scene_cfg.wrist_camera.tensor_processors = [
         TensorProcessorCfg(func=tensor_processors.scale, inputs=["rgb"], outputs=["motion_vectors"])
     ]
-    render_newton_warp_cameras_with_arena_lighting(scene_cfg)
+    configure_arena_newton_warp_renderer(scene_cfg)
     return True
 
 

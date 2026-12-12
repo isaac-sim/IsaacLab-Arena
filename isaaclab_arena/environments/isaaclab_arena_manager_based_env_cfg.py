@@ -29,8 +29,9 @@ if TYPE_CHECKING:
     from newton.solvers import SolverMuJoCo
 
 
-# TODO: Remove the buffer overflow checks once https://github.com/newton-physics/newton/pull/4086 is
-# available in the Newton version used by Isaac Lab.
+# TODO(xyao, 2026-12-12): Replace NewtonArenaMJWarpSolver and NewtonBufferMonitor with
+# MJWarpOverflowMonitorCfg(action="raise", interval=1) once https://github.com/isaac-sim/IsaacLab/pull/9532 reaches
+# Arena's pinned Isaac Lab release.
 class NewtonArenaMJWarpSolver(MJWarpSolver):
     """Customize Isaac Lab's MuJoCo-Warp solver adapter for Arena.
 
