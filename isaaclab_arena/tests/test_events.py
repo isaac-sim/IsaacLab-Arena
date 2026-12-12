@@ -198,7 +198,7 @@ def _test_object_moves_with_initial_velocity(simulation_app):
 def _test_pose_writes_skip_kinematic_velocities(simulation_app, backend, path_expression):
     """Partial pose resets retain articulation/dynamic velocity writes and skip kinematic instances."""
     from types import SimpleNamespace
-    from unittest.mock import MagicMock
+    from unittest.mock import MagicMock, patch
 
     from isaaclab.assets import BaseArticulation, BaseRigidObject, RigidObjectCfg
     from isaaclab.managers import SceneEntityCfg
@@ -227,7 +227,7 @@ def _test_pose_writes_skip_kinematic_velocities(simulation_app, backend, path_ex
         asset.cfg = RigidObjectCfg(prim_path=f"{path_expression}/{name}")
         asset.__backend_name__ = backend
         prim_paths = [f"{path}/{name}/Body" for path in env_prim_paths]
-        if backend == "physx":
+        if backend == "ovphysx":
             asset.root_view = SimpleNamespace(prim_paths=prim_paths)
         else:
             # Model indices need not match the view's environment order.
@@ -282,10 +282,22 @@ def _test_pose_writes_skip_kinematic_velocities(simulation_app, backend, path_ex
     velocity_call = assets["prop"].write_root_velocity_to_sim.call_args
     torch.testing.assert_close(velocity_call.kwargs["env_ids"], torch.tensor([1]))
     torch.testing.assert_close(velocity_call.args[0], initial_velocity.to_tensor(device="cpu").unsqueeze(0))
+    if backend == "ovphysx":
+        # A native-only clone has a logical view path but no prim of its own on the stage.
+        asset = assets["prop"]
+        source_groups = [(stage.GetPrimAtPath(path), (i,)) for i, path in enumerate(asset.root_view.prim_paths)]
+        asset.root_view.prim_paths[1] = "/NativeClone/prop/Body"
+        asset.reset_mock()
+        with patch("isaaclab_arena.terms.events.get_representative_rigid_body_prim_groups", return_value=source_groups):
+            set_object_pose(env, env_ids, SceneEntityCfg("prop"), pose, initial_velocity)
+        asset.write_root_velocity_to_sim.assert_called_once()
+        velocity_call = asset.write_root_velocity_to_sim.call_args
+        torch.testing.assert_close(velocity_call.kwargs["env_ids"], torch.tensor([1]))
+        torch.testing.assert_close(velocity_call.args[0], initial_velocity.to_tensor(device="cpu").unsqueeze(0))
     return True
 
 
-@pytest.mark.parametrize("backend", ["physx", "newton"])
+@pytest.mark.parametrize("backend", ["ovphysx", "newton"])
 @pytest.mark.parametrize("path_expression", ["/World/envs/env_[^/]+", "/World/envs/env_.*"])
 def test_pose_writes_skip_kinematic_velocities(backend, path_expression):
     assert run_function_with_persistent_simulation_app(

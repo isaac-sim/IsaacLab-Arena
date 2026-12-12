@@ -605,9 +605,21 @@ def _test_articulation_object_set(simulation_app):
     return False
 
 
-def _test_single_object_in_one_object_set(simulation_app):
-    from isaaclab.sim.utils.stage import get_current_stage
+def _spawned_object_paths(scene, object_name: str) -> list[str]:
+    """Read each environment's USD reference from its authored clone source."""
+    from isaaclab_arena.environments.arena_world_scene_access import get_representative_geometry_prim_groups
+    from isaaclab_arena.utils.usd.helpers import get_asset_usd_path_from_prim_path
 
+    paths_by_env = {}
+    for prim, env_ids in get_representative_geometry_prim_groups(scene, object_name):
+        path = get_asset_usd_path_from_prim_path(str(prim.GetPath()), scene.stage)
+        assert path is not None, f"No USD reference on {prim.GetPath()}"
+        for env_id in env_ids:
+            paths_by_env[env_id] = path
+    return [paths_by_env[i] for i in range(scene.num_envs)]
+
+
+def _test_single_object_in_one_object_set(simulation_app):
     from isaaclab_arena.assets.object_reference import ObjectReference
     from isaaclab_arena.assets.object_set import RigidObjectSet
     from isaaclab_arena.assets.registries import AssetRegistry
@@ -617,7 +629,6 @@ def _test_single_object_in_one_object_set(simulation_app):
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
     from isaaclab_arena.utils.pose import Pose
-    from isaaclab_arena.utils.usd.helpers import get_asset_usd_path_from_prim_path
 
     asset_registry = AssetRegistry()
     background = asset_registry.get_asset_by_name("kitchen")()
@@ -648,14 +659,9 @@ def _test_single_object_in_one_object_set(simulation_app):
     env.reset()
 
     try:
-        for i in range(NUM_ENVS):
-            # Construct the actual prim path for this environment
-            path = get_asset_usd_path_from_prim_path(
-                prim_path=OBJECT_SET_1_PRIM_PATH.replace(".*", str(i)), stage=get_current_stage()
-            )
-            assert path is not None, "Path is None"
+        for path in _spawned_object_paths(env.unwrapped.scene, obj_set.name):
             assert "cracker_box.usd" in path, "Path does not contain cracker_box.usd"
-            assert obj_set.get_initial_pose() is not None, "Initial pose is None"
+        assert obj_set.get_initial_pose() is not None, "Initial pose is None"
 
         assert env.unwrapped.scene[obj_set.name].data.root_pose_w is not None, "Root pose is None"
         assert (
@@ -671,8 +677,6 @@ def _test_single_object_in_one_object_set(simulation_app):
 
 
 def _test_multi_objects_in_one_object_set(simulation_app):
-    from isaaclab.sim.utils.stage import get_current_stage
-
     from isaaclab_arena.assets.object_reference import ObjectReference
     from isaaclab_arena.assets.object_set import RigidObjectSet
     from isaaclab_arena.assets.registries import AssetRegistry
@@ -681,7 +685,6 @@ def _test_multi_objects_in_one_object_set(simulation_app):
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
-    from isaaclab_arena.utils.usd.helpers import get_asset_usd_path_from_prim_path
 
     asset_registry = AssetRegistry()
     background = asset_registry.get_asset_by_name("kitchen")()
@@ -718,17 +721,8 @@ def _test_multi_objects_in_one_object_set(simulation_app):
         env.unwrapped.scene.sensors[task.contact_sensor_name].data.force_matrix_w is not None
     ), "Contact sensor data is None"
 
-    # replace * in OBJECT_SET_PRIM_PATH with env_index
-    object_paths = []
     try:
-        for i in range(NUM_ENVS):
-
-            path = get_asset_usd_path_from_prim_path(
-                prim_path=OBJECT_SET_2_PRIM_PATH.replace(".*", str(i)), stage=get_current_stage()
-            )
-            assert path is not None, "Path is None"
-            object_paths.append(path)
-        assert len(object_paths) == NUM_ENVS, "Object_paths length is not equal to NUM_ENVS"
+        object_paths = _spawned_object_paths(env.unwrapped.scene, obj_set.name)
         # We check the file names instead of the paths because objects may be cached
         object_file_names = [os.path.basename(path) for path in object_paths]
         assert (
@@ -745,15 +739,12 @@ def _test_multi_objects_in_one_object_set(simulation_app):
 
 
 def _test_multi_object_sets(simulation_app):
-    from isaaclab.sim.utils.stage import get_current_stage
-
     from isaaclab_arena.assets.object_set import RigidObjectSet
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.usd.helpers import get_asset_usd_path_from_prim_path
 
     asset_registry = AssetRegistry()
     background = asset_registry.get_asset_by_name("packing_table")()
@@ -781,26 +772,8 @@ def _test_multi_object_sets(simulation_app):
     env.reset()
 
     try:
-        object_1_paths = []
-        object_2_paths = []
-        for i in range(NUM_ENVS):
-
-            path_1 = get_asset_usd_path_from_prim_path(
-                prim_path=OBJECT_SET_1_PRIM_PATH.replace(".*", str(i)), stage=get_current_stage()
-            )
-            path_2 = get_asset_usd_path_from_prim_path(
-                prim_path=OBJECT_SET_2_PRIM_PATH.replace(".*", str(i)), stage=get_current_stage()
-            )
-            object_1_paths.append(path_1)
-            object_2_paths.append(path_2)
-            assert path_1 is not None, (
-                "Path_1 from Prim Path " + OBJECT_SET_1_PRIM_PATH.replace(".*", str(i)) + " is None"
-            )
-            assert path_2 is not None, (
-                "Path_2 from Prim Path " + OBJECT_SET_2_PRIM_PATH.replace(".*", str(i)) + " is None"
-            )
-        assert len(object_1_paths) == NUM_ENVS, "Object_1_paths length is not equal to NUM_ENVS"
-        assert len(object_2_paths) == NUM_ENVS, "Object_2_paths length is not equal to NUM_ENVS"
+        object_1_paths = _spawned_object_paths(env.unwrapped.scene, obj_set_1.name)
+        object_2_paths = _spawned_object_paths(env.unwrapped.scene, obj_set_2.name)
         # Check that each object in the set turns up in one of the environments
         # NOTE(alexmillane): If we get really unlucky, this can fail because every environment
         # gets the same object. The chance of this is 0.5^NUM_ENVS. So with 20 envs this is very small.
