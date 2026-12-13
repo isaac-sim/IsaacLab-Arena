@@ -13,7 +13,6 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.registries import (
     PLUGIN_REGISTRATION_HINT,
     AssetRegistry,
@@ -22,6 +21,7 @@ from isaaclab_arena.assets.registries import (
 )
 from isaaclab_arena.assets.simready_constants import SIMREADY_USD_OBJECT_REGISTRY_NAME
 from isaaclab_arena.assets.sources.base import UsdSource
+from isaaclab_arena_relations.object_type import ObjectType
 
 
 def _extract_asset_usd_path(asset_cls: type, **params: Any) -> str | None:

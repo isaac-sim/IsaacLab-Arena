@@ -33,10 +33,10 @@ def _with_placement_hooks(asset, asset_type):
 
 def _make_desk():
     """Anchor desk, 2m x 1m wide so a box has room to relocate along X away from the obstacle."""
-    from isaaclab_arena.relations.relations import IsAnchor
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.relations import IsAnchor
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     desk = DummyObject(
         name="desk",
@@ -50,7 +50,7 @@ def _make_desk():
 def _make_box(name: str = "box"):
     """A 0.3m cube to place On the desk (smaller than each desk half so a valid spot exists)."""
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     return DummyObject(
         name=name,
@@ -61,8 +61,8 @@ def _make_box(name: str = "box"):
 def _make_background():
     """Return an obstacle narrower than the desk to preserve a non-zero escape gradient."""
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     background = DummyObject(
         name="cabinet",
@@ -77,8 +77,8 @@ def _mesh_box(name: str, extents: tuple[float, float, float], position: tuple[fl
     import trimesh
 
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     half = tuple(e / 2.0 for e in extents)
     obj = DummyObject(
@@ -100,8 +100,8 @@ def _make_usd_background():
     import isaaclab.sim as sim_utils
 
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.utils.pose import Pose
 
     background = Background.__new__(Background)
     background.name = "kitchen"
@@ -119,8 +119,8 @@ def _make_usd_background():
 
 def test_background_collision_object_combines_meshes():
     """Multiple fixed background meshes are represented as one collision-only object."""
-    from isaaclab_arena.relations.collision_mode import CollisionMode
-    from isaaclab_arena.relations.geometry.background_collision_object import (
+    from isaaclab_arena_relations.collision_mode import CollisionMode
+    from isaaclab_arena_relations.geometry.background_collision_object import (
         FixedCollisionObject,
         make_fixed_collision_objects,
     )
@@ -157,10 +157,10 @@ def test_background_collision_objects_reject_failed_whole_background(monkeypatch
     import pytest
 
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.relations.geometry.background_collision_object import make_fixed_collision_objects
-    from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
-    from isaaclab_arena.utils.pose import Pose
-    from isaaclab_arena.utils.usd.helpers import NoCollisionMeshError
+    from isaaclab_arena_relations.geometry.background_collision_object import make_fixed_collision_objects
+    from isaaclab_arena_relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
+    from isaaclab_arena_relations.utils.pose import Pose
+    from isaaclab_arena_relations.utils.usd.helpers import NoCollisionMeshError
 
     left = _mesh_box("left_cabinet", (0.2, 0.2, 0.2), (-1.0, 0.0, 0.0))
     kitchen = Background.__new__(Background)
@@ -186,9 +186,9 @@ def test_warp_mesh_cache_caches_unsupported_usd_geometry(monkeypatch):
     import pytest
 
     from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
-    from isaaclab_arena.utils.usd.helpers import UnsupportedCollisionGeometryError
+    from isaaclab_arena_relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.utils.usd.helpers import UnsupportedCollisionGeometryError
 
     obj = Object.__new__(Object)
     obj.name = "kitchen"
@@ -203,7 +203,7 @@ def test_warp_mesh_cache_caches_unsupported_usd_geometry(monkeypatch):
         calls["count"] += 1
         raise UnsupportedCollisionGeometryError("Unsupported non-mesh geometry in /tmp/kitchen.usd: /World/cube")
 
-    monkeypatch.setattr("isaaclab_arena.utils.usd.helpers.extract_trimesh_from_usd", fail_extract)
+    monkeypatch.setattr("isaaclab_arena_relations.utils.usd.helpers.extract_trimesh_from_usd", fail_extract)
     manager = WarpMeshAndSphereCache(device="cpu")
 
     assert manager.get_collision_mesh(obj) is None
@@ -220,8 +220,8 @@ def test_warp_mesh_cache_keys_exclusions(monkeypatch):
     import isaaclab.sim as sim_utils
 
     from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
+    from isaaclab_arena_relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
+    from isaaclab_arena_relations.object_type import ObjectType
 
     obj = Object.__new__(Object)
     obj.name = "kitchen"
@@ -236,7 +236,7 @@ def test_warp_mesh_cache_keys_exclusions(monkeypatch):
         calls.append(tuple(excluded_prim_paths))
         return _mesh_box("mesh", (0.2, 0.2, 0.2), (0.0, 0.0, 0.0)).get_collision_mesh()
 
-    monkeypatch.setattr("isaaclab_arena.utils.usd.helpers.extract_trimesh_from_usd", fake_extract)
+    monkeypatch.setattr("isaaclab_arena_relations.utils.usd.helpers.extract_trimesh_from_usd", fake_extract)
     manager = WarpMeshAndSphereCache(device="cpu")
 
     manager.get_collision_mesh(obj, excluded_prim_paths=["/Kitchen/counter"])
@@ -254,8 +254,8 @@ def test_warp_mesh_cache_follows_spawn_cfg(monkeypatch):
     import pytest
 
     from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
+    from isaaclab_arena_relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
+    from isaaclab_arena_relations.object_type import ObjectType
 
     extents_by_path = {"/tmp/small.usda": 1.0, "/tmp/big.usda": 2.0}
 
@@ -263,7 +263,7 @@ def test_warp_mesh_cache_follows_spawn_cfg(monkeypatch):
         extent = extents_by_path[usd_path]
         return _mesh_box("mesh", (extent, extent, extent), (0.0, 0.0, 0.0)).get_collision_mesh()
 
-    monkeypatch.setattr("isaaclab_arena.utils.usd.helpers.extract_trimesh_from_usd", fake_extract)
+    monkeypatch.setattr("isaaclab_arena_relations.utils.usd.helpers.extract_trimesh_from_usd", fake_extract)
     obj = Object.__new__(Object)
     obj.name = "box"
     obj.usd_path = "/tmp/declared.usda"
@@ -295,14 +295,14 @@ def test_warp_mesh_cache_follows_spawn_cfg(monkeypatch):
 
 def test_background_anchor_exclusions_can_remove_all_meshes(monkeypatch):
     """A background fully represented by anchors contributes no additional collision object."""
-    from isaaclab_arena.relations.geometry.background_collision_object import make_fixed_collision_objects
+    from isaaclab_arena_relations.geometry.background_collision_object import make_fixed_collision_objects
 
     kitchen = _make_usd_background()
 
     def fake_extract(usd_path, scale, excluded_prim_paths=()):
         assert excluded_prim_paths == ("/Kitchen",)
 
-    monkeypatch.setattr("isaaclab_arena.utils.usd.helpers.extract_trimesh_from_usd", fake_extract)
+    monkeypatch.setattr("isaaclab_arena_relations.utils.usd.helpers.extract_trimesh_from_usd", fake_extract)
 
     assert (
         make_fixed_collision_objects(
@@ -317,15 +317,15 @@ def test_background_exclusions_preserve_unsupported_geometry_error(monkeypatch):
     """Unsupported geometry outside exclusions remains a fatal background extraction failure."""
     import pytest
 
-    from isaaclab_arena.relations.geometry.background_collision_object import make_fixed_collision_objects
-    from isaaclab_arena.utils.usd.helpers import UnsupportedCollisionGeometryError
+    from isaaclab_arena_relations.geometry.background_collision_object import make_fixed_collision_objects
+    from isaaclab_arena_relations.utils.usd.helpers import UnsupportedCollisionGeometryError
 
     kitchen = _make_usd_background()
 
     def fail_extract(usd_path, scale, excluded_prim_paths=()):
         raise UnsupportedCollisionGeometryError("unsupported geometry remains")
 
-    monkeypatch.setattr("isaaclab_arena.utils.usd.helpers.extract_trimesh_from_usd", fail_extract)
+    monkeypatch.setattr("isaaclab_arena_relations.utils.usd.helpers.extract_trimesh_from_usd", fail_extract)
 
     with pytest.raises(AssertionError, match="whole-scene Background"):
         make_fixed_collision_objects(
@@ -336,13 +336,13 @@ def test_background_exclusions_preserve_unsupported_geometry_error(monkeypatch):
 
 def test_passive_background_excludes_nested_relation_anchor_subtrees(monkeypatch):
     """Background aggregation omits nested geometry represented separately by relation anchors."""
-    import isaaclab_arena.relations.geometry.passive_collision_objects as passive_module
+    import isaaclab_arena_relations.geometry.passive_collision_objects as passive_module
     from isaaclab_arena.assets.background import Background
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.relations.collision_mode import CollisionMode
-    from isaaclab_arena.relations.geometry.passive_collision_objects import get_placement_collision_objects
-    from isaaclab_arena.relations.relations import IsAnchor
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.collision_mode import CollisionMode
+    from isaaclab_arena_relations.geometry.passive_collision_objects import get_placement_collision_objects
+    from isaaclab_arena_relations.relations import IsAnchor
+    from isaaclab_arena_relations.utils.pose import Pose
 
     kitchen = Background.__new__(Background)
     kitchen.name = "kitchen"
@@ -378,8 +378,8 @@ def test_background_collision_objects_treat_background_none_pose_as_identity(mon
     import torch
 
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.relations.geometry.background_collision_object import make_fixed_collision_objects
-    from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
+    from isaaclab_arena_relations.geometry.background_collision_object import make_fixed_collision_objects
+    from isaaclab_arena_relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
 
     kitchen = Background.__new__(Background)
     kitchen.name = "kitchen"
@@ -404,9 +404,9 @@ def test_background_collision_objects_reject_bbox_whole_background():
     import pytest
 
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.relations.collision_mode import CollisionMode
-    from isaaclab_arena.relations.geometry.background_collision_object import make_fixed_collision_objects
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.collision_mode import CollisionMode
+    from isaaclab_arena_relations.geometry.background_collision_object import make_fixed_collision_objects
+    from isaaclab_arena_relations.utils.pose import Pose
 
     kitchen = Background.__new__(Background)
     kitchen.name = "kitchen"
@@ -422,8 +422,8 @@ def test_mesh_in_world_frame_applies_pose_rotation():
     import torch
     import trimesh
 
-    from isaaclab_arena.utils.pose import Pose
-    from isaaclab_arena.utils.trimesh import mesh_in_world_frame
+    from isaaclab_arena_relations.utils.pose import Pose
+    from isaaclab_arena_relations.utils.trimesh import mesh_in_world_frame
 
     mesh = trimesh.creation.box(extents=(2.0, 1.0, 1.0))
     yaw_90 = (0.0, 0.0, 2**-0.5, 2**-0.5)
@@ -443,10 +443,10 @@ def test_mesh_in_world_frame_applies_pose_rotation():
 
 def test_collision_objects_add_no_overlap_loss():
     """Box overlapping the obstacle incurs positive loss; zero loss when the obstacle is absent."""
-    from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-    from isaaclab_arena.relations.optimization.relation_solver_state import RelationSolverState
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import On
+    from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+    from isaaclab_arena_relations.optimization.relation_solver_state import RelationSolverState
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import On
 
     desk = _make_desk()
     box = _make_box()
@@ -470,14 +470,14 @@ def test_collision_objects_add_no_overlap_loss():
 
 def test_fixed_collision_object_from_factory_adds_mesh_loss():
     """Factory-built fixed meshes participate in MESH no-overlap loss."""
-    from isaaclab_arena.relations.geometry.background_collision_object import (
+    from isaaclab_arena_relations.geometry.background_collision_object import (
         FixedCollisionObject,
         make_fixed_collision_objects,
     )
-    from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-    from isaaclab_arena.relations.optimization.relation_solver_state import RelationSolverState
-    from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams
-    from isaaclab_arena.relations.relations import On
+    from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+    from isaaclab_arena_relations.optimization.relation_solver_state import RelationSolverState
+    from isaaclab_arena_relations.relation_solver_params import CollisionMode, RelationSolverParams
+    from isaaclab_arena_relations.relations import On
 
     desk = _make_desk()
     box = _make_box()
@@ -495,9 +495,9 @@ def test_fixed_collision_object_from_factory_adds_mesh_loss():
 
 def test_solver_pushes_object_off_background_obstacle():
     """Full solve moves the box onto the clear (right) half of the desk."""
-    from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import On
+    from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import On
 
     desk = _make_desk()
     box = _make_box()
@@ -516,9 +516,9 @@ def test_solver_pushes_object_off_background_obstacle():
 
 def test_solve_without_collision_objects_is_a_noop():
     """Omitting collision objects must not raise and still solves the On placement."""
-    from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import On
+    from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import On
 
     desk = _make_desk()
     box = _make_box()
@@ -536,7 +536,7 @@ def test_relation_solver_state_rejects_object_as_collision_object():
     """An object cannot be both optimized and a fixed collision obstacle."""
     import pytest
 
-    from isaaclab_arena.relations.optimization.relation_solver_state import RelationSolverState
+    from isaaclab_arena_relations.optimization.relation_solver_state import RelationSolverState
 
     desk = _make_desk()
     box = _make_box()
@@ -548,13 +548,13 @@ def test_relation_solver_state_rejects_object_as_collision_object():
 
 def test_validate_no_overlap_rejects_background_overlap():
     """ObjectPlacer validation flags a placed object overlapping a fixed background obstacle."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.optimization.placement_candidate_batch import (
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.optimization.placement_candidate_batch import (
         PlacementCandidate,
         PlacementCandidateBatch,
     )
-    from isaaclab_arena.relations.relations import On
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.relations import On
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     desk = _make_desk()
     box = _make_box()
@@ -578,14 +578,14 @@ def _test_discover_passive_assets_filters(simulation_app) -> bool:
     """Discovery retains source identities; collision construction aggregates covered geometry."""
     from unittest.mock import MagicMock, patch
 
-    import isaaclab_arena.relations.geometry.passive_collision_objects as passive_collision_module
+    import isaaclab_arena_relations.geometry.passive_collision_objects as passive_collision_module
     from isaaclab_arena.assets.background import Background
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.relations.relations import IsAnchor
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose, PoseRange
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.relations import IsAnchor
+    from isaaclab_arena_relations.utils.pose import Pose, PoseRange
 
     def fake_object(name, relations, usd_path, pose, spec=Object):
         obj = _with_placement_hooks(MagicMock(spec=spec), spec)
@@ -625,7 +625,7 @@ def _test_discover_passive_assets_filters(simulation_app) -> bool:
         for o in [furniture, counter_ref, kitchen, kitchen_no_pose, anchored, no_usd, no_pose, ranged, rigid_no_usd]
     }
 
-    from isaaclab_arena.relations.collision_mode import CollisionMode
+    from isaaclab_arena_relations.collision_mode import CollisionMode
 
     sources = passive_collision_module.discover_passive_assets(scene.assets.values())
     all_sources = passive_collision_module.discover_passive_assets(scene.assets.values(), include_background=True)
@@ -653,14 +653,14 @@ def _test_passive_references_follow_placed_parent(simulation_app, usd_path):
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.relations.collision_mode import CollisionMode
-    from isaaclab_arena.relations.geometry.passive_collision_objects import (
+    from isaaclab_arena_relations.collision_mode import CollisionMode
+    from isaaclab_arena_relations.geometry.passive_collision_objects import (
         discover_passive_assets,
         get_placement_collision_objects,
     )
-    from isaaclab_arena.relations.relations import AtPosition
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.relations import AtPosition
+    from isaaclab_arena_relations.utils.pose import Pose
 
     stage = Usd.Stage.CreateNew(usd_path)
     root = UsdGeom.Xform.Define(stage, "/Base")
@@ -708,8 +708,8 @@ def test_background_with_pose_range_rejected_for_aggregate_collision():
     import pytest
 
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.relations.geometry.passive_collision_objects import discover_passive_assets
-    from isaaclab_arena.utils.pose import PoseRange
+    from isaaclab_arena_relations.geometry.passive_collision_objects import discover_passive_assets
+    from isaaclab_arena_relations.utils.pose import PoseRange
 
     background = _with_placement_hooks(MagicMock(spec=Background), Background)
     background.name = "varying_background"
@@ -728,10 +728,10 @@ def test_background_with_pose_range_rejected_for_aggregate_collision():
 
 def test_object_placer_place_forwards_collision_objects():
     """ObjectPlacer.place threads collision_objects into the solve and validation, yielding a clear layout."""
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import On
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import On
 
     desk = _make_desk()
     box = _make_box()
@@ -752,10 +752,10 @@ def test_object_placer_place_forwards_collision_objects():
 
 def test_pooled_object_placer_forwards_collision_objects():
     """PooledObjectPlacer (the production reset path) avoids background obstacles in pooled layouts."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import On
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import On
 
     desk = _make_desk()
     box = _make_box()
@@ -783,10 +783,10 @@ def test_pooled_object_placer_forwards_collision_objects():
 
 def test_pooled_object_placer_multi_env_avoids_obstacle():
     """With num_envs > 1, every per-env pooled layout still avoids the background obstacle."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import On
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import On
 
     desk = _make_desk()
     box = _make_box()
@@ -823,8 +823,8 @@ def test_arena_env_builder_forwards_background_collisions_by_default(monkeypatch
     import isaaclab_arena.environments.arena_env_builder as builder_module
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import CollisionMode, RelationSolverParams
 
     objects_with_relations = [SimpleNamespace(name="object")]
     background_collision = object()
@@ -961,13 +961,13 @@ def test_relation_placement_forwards_anchor_background_mesh_exclusions(monkeypat
     """Anchored object references are excluded from their background mesh."""
     from unittest.mock import MagicMock
 
-    import isaaclab_arena.relations.runtime.relation_solver_interface as interface_module
+    import isaaclab_arena_relations.runtime.relation_solver_interface as interface_module
     from isaaclab_arena.assets.background import Background
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams
-    from isaaclab_arena.relations.relations import IsAnchor
-    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import CollisionMode, RelationSolverParams
+    from isaaclab_arena_relations.relations import IsAnchor
+    from isaaclab_arena_relations.runtime.relation_solver_interface import prepare_live_relation_placement
 
     reference = _with_placement_hooks(MagicMock(spec=ObjectReference), ObjectReference)
     reference.name = "counter"
@@ -999,11 +999,11 @@ def test_relation_placement_forwards_anchor_background_mesh_exclusions(monkeypat
             calls["collision_objects"] = collision_objects
 
     monkeypatch.setattr(
-        "isaaclab_arena.relations.geometry.passive_collision_objects.discover_passive_assets",
+        "isaaclab_arena_relations.geometry.passive_collision_objects.discover_passive_assets",
         fake_discover_passive_assets,
     )
     monkeypatch.setattr(
-        "isaaclab_arena.relations.geometry.passive_collision_objects.make_fixed_collision_objects", aggregate
+        "isaaclab_arena_relations.geometry.passive_collision_objects.make_fixed_collision_objects", aggregate
     )
     monkeypatch.setattr(interface_module, "PooledObjectPlacer", FakePooledObjectPlacer)
     placer_params = ObjectPlacerParams(solver_params=RelationSolverParams(collision_mode=CollisionMode.BBOX))
@@ -1020,14 +1020,14 @@ def test_relation_placement_forwards_anchor_background_mesh_exclusions(monkeypat
 
 def test_relation_placement_includes_background_mesh_for_background_override(monkeypatch):
     """A passive Background can opt into mesh collision when the solver default is BBOX."""
-    import isaaclab_arena.relations.runtime.relation_solver_interface as interface_module
+    import isaaclab_arena_relations.runtime.relation_solver_interface as interface_module
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams
-    from isaaclab_arena.relations.relations import IsAnchor
-    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import CollisionMode, RelationSolverParams
+    from isaaclab_arena_relations.relations import IsAnchor
+    from isaaclab_arena_relations.runtime.relation_solver_interface import prepare_live_relation_placement
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     background = Background.__new__(Background)
     background.collision_mode = CollisionMode.MESH
@@ -1051,7 +1051,7 @@ def test_relation_placement_includes_background_mesh_for_background_override(mon
             calls["collision_objects"] = collision_objects
 
     monkeypatch.setattr(
-        "isaaclab_arena.relations.geometry.passive_collision_objects.discover_passive_assets",
+        "isaaclab_arena_relations.geometry.passive_collision_objects.discover_passive_assets",
         fake_discover_passive_assets,
     )
     monkeypatch.setattr(interface_module, "PooledObjectPlacer", FakePooledObjectPlacer)
@@ -1067,14 +1067,14 @@ def test_relation_placement_includes_background_mesh_for_background_override(mon
 
 def test_relation_placement_skips_background_mesh_for_default_bbox(monkeypatch):
     """Default BBOX mode uses individual passive objects, not aggregate whole-scene meshes."""
-    import isaaclab_arena.relations.runtime.relation_solver_interface as interface_module
+    import isaaclab_arena_relations.runtime.relation_solver_interface as interface_module
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams
-    from isaaclab_arena.relations.relations import IsAnchor
-    from isaaclab_arena.relations.runtime.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import CollisionMode, RelationSolverParams
+    from isaaclab_arena_relations.relations import IsAnchor
+    from isaaclab_arena_relations.runtime.relation_solver_interface import prepare_live_relation_placement
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     background = Background.__new__(Background)
     background.collision_mode = None
@@ -1098,7 +1098,7 @@ def test_relation_placement_skips_background_mesh_for_default_bbox(monkeypatch):
             calls["collision_objects"] = collision_objects
 
     monkeypatch.setattr(
-        "isaaclab_arena.relations.geometry.passive_collision_objects.discover_passive_assets",
+        "isaaclab_arena_relations.geometry.passive_collision_objects.discover_passive_assets",
         fake_discover_passive_assets,
     )
     monkeypatch.setattr(interface_module, "PooledObjectPlacer", FakePooledObjectPlacer)
@@ -1118,12 +1118,12 @@ def _test_clutter_release_uses_usd_mesh_geometry(simulation_app, tmp_path):
     from pxr import Usd, UsdGeom
 
     from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.relations.collision_mode import CollisionMode
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relations import ClutterOn
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.collision_mode import CollisionMode
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.relations import ClutterOn
+    from isaaclab_arena_relations.utils.pose import Pose
 
     slabs = []
     for height in (-0.05, 1.05):
@@ -1164,8 +1164,8 @@ def test_placed_background_with_mesh_collision_is_rejected(monkeypatch):
     import pytest
 
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.relations.geometry import passive_collision_objects
-    from isaaclab_arena.relations.relation_solver_params import CollisionMode
+    from isaaclab_arena_relations.geometry import passive_collision_objects
+    from isaaclab_arena_relations.relation_solver_params import CollisionMode
 
     background = Background.__new__(Background)
     background.name = "kitchen"

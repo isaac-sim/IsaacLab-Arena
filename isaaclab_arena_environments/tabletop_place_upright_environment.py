@@ -45,7 +45,7 @@ class TableTopPlaceUprightEnvironment(ArenaEnvironmentFactory[TableTopPlaceUprig
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.place_upright_task import PlaceUprightTask
-        from isaaclab_arena.utils.pose import Pose
+        from isaaclab_arena_relations.utils.pose import Pose
 
         @configclass
         class EventCfgPlaceUprightMug:

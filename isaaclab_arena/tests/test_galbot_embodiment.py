@@ -19,7 +19,6 @@ INITIAL_POSITION_EPS = 1e-6
 def get_galbot_test_environment(num_envs: int = 1):
     """Returns a kitchen scene with Galbot embodiment for testing."""
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
     from isaaclab_arena.embodiments.common.arm_mode import ArmMode
@@ -28,7 +27,8 @@ def get_galbot_test_environment(num_envs: int = 1):
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.utils.pose import Pose
 
     args_parser = get_isaaclab_arena_cli_parser()
     args_cli = args_parser.parse_args(["--num_envs", str(num_envs)])

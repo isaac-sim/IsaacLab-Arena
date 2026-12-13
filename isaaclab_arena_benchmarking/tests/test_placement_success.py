@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 
 from isaaclab_arena.environment_spec.arena_env_graph_yaml_loader import load_env_graph_spec_dict
-from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
 from isaaclab_arena.tests.utils.constants import TestConstants
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
+from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
 
 REPO_ROOT = Path(TestConstants.repo_root)
 EXPERIMENT_CONFIGS_DIR = REPO_ROOT / "isaaclab_arena_benchmarking" / "experiment_configs"

@@ -34,7 +34,7 @@ class PressButtonEnvironment(ArenaEnvironmentFactory[PressButtonEnvironmentCfg])
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.press_button_task import PressButtonTask
-        from isaaclab_arena.utils.pose import Pose
+        from isaaclab_arena_relations.utils.pose import Pose
 
         embodiment = self.asset_registry.get_asset_by_name(cfg.embodiment)(enable_cameras=cfg.enable_cameras)
 

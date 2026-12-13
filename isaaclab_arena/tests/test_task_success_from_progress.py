@@ -568,7 +568,6 @@ def _test_pick_and_place_uses_typed_success_failure_and_timeout(simulation_app):
     from isaaclab.envs.mdp import root_height_below_minimum, time_out
     from isaaclab.sensors import ContactSensorCfg
 
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
@@ -578,6 +577,7 @@ def _test_pick_and_place_uses_typed_success_failure_and_timeout(simulation_app):
     from isaaclab_arena.tasks.predicates.temporal import TrueForConsecutiveStepsCfg
     from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
     from isaaclab_arena.tasks.terminations import task_success_from_progress
+    from isaaclab_arena_relations.object_type import ObjectType
 
     pick_up_object = SimpleNamespace(
         name="object",

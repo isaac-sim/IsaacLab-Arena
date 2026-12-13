@@ -32,7 +32,7 @@ from isaaclab_arena.inference.backend import (
 )
 from isaaclab_arena.policy.idle_envs import idle_env_ids
 from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
-from isaaclab_arena.utils.timer import Timer
+from isaaclab_arena_relations.utils.timer import Timer
 from isaaclab_arena_vlm_agent.action_adapter import AgentActionAdapter, ChunkActionAdapter, GoalActionAdapter
 from isaaclab_arena_vlm_agent.image_utils import image_to_jpeg_data_url, resize_camera_geometry
 from isaaclab_arena_vlm_agent.object_pose_adapter import ObjectPoseObservationAdapter

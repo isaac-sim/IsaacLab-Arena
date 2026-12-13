@@ -10,8 +10,8 @@ from dataclasses import dataclass
 
 import pytest
 
-import isaaclab_arena.utils.sample_statistics as sample_statistics_module
-from isaaclab_arena.utils.sample_statistics import SampleStatistics, merge_statistics_json
+import isaaclab_arena_relations.utils.sample_statistics as sample_statistics_module
+from isaaclab_arena_relations.utils.sample_statistics import SampleStatistics, merge_statistics_json
 
 
 @dataclass

@@ -28,8 +28,8 @@ OBJECT_SET_BOTTLES_PRIM_PATH = "/World/envs/env_.*/ObjectSet_Bottles"
 
 def _make_object_set_variants():
     from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     can_a = Object(name="can_a", object_type=ObjectType.RIGID, usd_path="/tmp/can_a.usd")
     can_b = Object(name="can_b", object_type=ObjectType.RIGID, usd_path="/tmp/can_b.usd")
@@ -42,7 +42,7 @@ def _make_object_set_variants():
 
 def _patch_contact_body_path(contact_body_path="/rigid"):
     """Patch contact-body discovery, so members with placeholder USD paths need no file."""
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     return patch.object(SpawnCfgGeometry, "get_contact_body_path", autospec=True, return_value=contact_body_path)
 
@@ -76,7 +76,7 @@ def _test_object_set_samples_and_stores_variant_indices(simulation_app):
     import torch
 
     from isaaclab_arena.assets.object_set import RigidObjectSet
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     can_a, can_b, bbox_a, bbox_b = _make_object_set_variants()
     assigned_variant_indices = [1, 0, 1, 1]
@@ -126,8 +126,8 @@ def _test_two_object_sets_resolve_normalized_usd_contact_paths(simulation_app, t
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_set import RigidObjectSet
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
+    from isaaclab_arena_relations.object_type import ObjectType
 
     def make_member(name, default_path, body_path):
         usd_path = _write_rigid_cube_usd(tmp_path / f"{name}.usda", body_path, default_path=default_path)
@@ -248,7 +248,7 @@ def _test_object_set_spawns_members_from_their_own_spawn_cfgs(simulation_app, tm
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_set import RigidObjectSet
-    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena_relations.object_type import ObjectType
 
     usd_member = Object(
         name="usd_member",
@@ -302,7 +302,7 @@ def _test_single_member_object_set_spawns_the_member_spawn_cfg(simulation_app, t
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_set import RigidObjectSet
-    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena_relations.object_type import ObjectType
 
     member = Object(
         name="only_member",
@@ -326,7 +326,7 @@ def _test_single_member_object_set_spawns_the_member_spawn_cfg(simulation_app, t
 def _test_object_set_rejects_object_set_members(simulation_app, tmp_path):
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_set import RigidObjectSet
-    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena_relations.object_type import ObjectType
 
     first_member = Object(
         name="first_member", object_type=ObjectType.RIGID, usd_path=_write_rigid_cube_usd(tmp_path / "first.usda")
@@ -400,9 +400,9 @@ def _test_relation_free_object_set_is_a_passive_obstacle(simulation_app, tmp_pat
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_set import RigidObjectSet
-    from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.relations.geometry.passive_collision_objects import discover_passive_assets
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.geometry.passive_collision_objects import discover_passive_assets
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.utils.pose import Pose
 
     fixed_pose = Pose(position_xyz=(0.0, 0.0, 0.1), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))
     member_usd_path = _write_rigid_cube_usd(tmp_path / "member.usda")
@@ -437,12 +437,12 @@ def _test_live_object_set_keeps_member_mass_and_scale(simulation_app, tmp_path):
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_set import RigidObjectSet
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.utils.pose import Pose
 
     light_member = Object(
         name="light_member",
@@ -534,7 +534,7 @@ def _run_pick_and_place_object_set_test(
     from isaaclab_arena.assets.object_reference import ObjectReference
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
-    from isaaclab_arena.utils.usd.helpers import get_asset_usd_path_from_prim_path
+    from isaaclab_arena_relations.utils.usd.helpers import get_asset_usd_path_from_prim_path
 
     asset_registry = AssetRegistry()
     background = asset_registry.get_asset_by_name("kitchen")()
@@ -594,7 +594,7 @@ def _test_empty_object_set(simulation_app):
 def _test_articulation_object_set(simulation_app):
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_set import RigidObjectSet
-    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena_relations.object_type import ObjectType
 
     can_a, _can_b, _bbox_a, _bbox_b = _make_object_set_variants()
     door = Object(name="door", object_type=ObjectType.ARTICULATION, usd_path="/tmp/door.usd")
@@ -616,8 +616,8 @@ def _test_single_object_in_one_object_set(simulation_app):
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
-    from isaaclab_arena.utils.pose import Pose
-    from isaaclab_arena.utils.usd.helpers import get_asset_usd_path_from_prim_path
+    from isaaclab_arena_relations.utils.pose import Pose
+    from isaaclab_arena_relations.utils.usd.helpers import get_asset_usd_path_from_prim_path
 
     asset_registry = AssetRegistry()
     background = asset_registry.get_asset_by_name("kitchen")()
@@ -681,7 +681,7 @@ def _test_multi_objects_in_one_object_set(simulation_app):
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
-    from isaaclab_arena.utils.usd.helpers import get_asset_usd_path_from_prim_path
+    from isaaclab_arena_relations.utils.usd.helpers import get_asset_usd_path_from_prim_path
 
     asset_registry = AssetRegistry()
     background = asset_registry.get_asset_by_name("kitchen")()
@@ -753,7 +753,7 @@ def _test_multi_object_sets(simulation_app):
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.usd.helpers import get_asset_usd_path_from_prim_path
+    from isaaclab_arena_relations.utils.usd.helpers import get_asset_usd_path_from_prim_path
 
     asset_registry = AssetRegistry()
     background = asset_registry.get_asset_by_name("packing_table")()
@@ -844,7 +844,7 @@ def _test_object_set_with_robot_mounted_cameras(simulation_app) -> bool:
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     args_parser = get_isaaclab_arena_cli_parser()
     args_cli = args_parser.parse_args(["--enable_cameras"])

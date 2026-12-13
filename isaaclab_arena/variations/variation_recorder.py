@@ -14,8 +14,8 @@ from typing import TYPE_CHECKING, Any
 from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
 
 if TYPE_CHECKING:
-    from isaaclab_arena.variations.sampler_base import SamplerBase
     from isaaclab_arena.variations.variation_base import VariationBase, VariationBaseCfg
+    from isaaclab_arena_relations.runtime.sampler_base import SamplerBase
 
 
 @dataclass(frozen=True)

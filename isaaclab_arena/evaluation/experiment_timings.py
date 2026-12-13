@@ -15,7 +15,7 @@ from isaaclab_arena.evaluation.arena_experiment_result import (
     ARENA_AGGREGATED_TIMINGS_FILENAME,
     ARENA_SINGLE_RUN_TIMINGS_FILENAME,
 )
-from isaaclab_arena.utils.timer import merge_timer_stats_json, write_timer_stats_json
+from isaaclab_arena_relations.utils.timer import merge_timer_stats_json, write_timer_stats_json
 
 EXPERIMENT_RUNNER_APP_NAME = "experiment_runner"
 """Identifier recorded in every timing entry the Experiment Runner writes."""

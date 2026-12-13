@@ -7,7 +7,7 @@ import numpy as np
 
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 from isaaclab_arena.utils.cameras import get_viewer_cfg_look_at_object
-from isaaclab_arena.utils.pose import Pose, PosePerEnv
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv
 
 
 class _StubLookatObject:

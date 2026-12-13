@@ -30,13 +30,13 @@ NUM_SPHERES = 5
 
 def _make_desk_box_pool(num_envs: int = 1, min_layouts_per_env: int = 2):
     """Build a small valid desk (anchor) + box (On desk) pool and return it."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import IsAnchor, On, RequiresReachability
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import IsAnchor, On, RequiresReachability
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     desk = DummyObject(
         name="desk",
@@ -128,7 +128,7 @@ def _patch_curobo(monkeypatch, feasible_fn):
 
 def _fake_embodiment():
     """Embodiment stub reporting the env-local default base pose (origin, upright identity)."""
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     embodiment = MagicMock()
     embodiment.get_initial_pose.return_value = Pose.identity()
@@ -141,13 +141,13 @@ def _make_two_box_pool(num_envs: int = 1, min_layouts_per_env: int = 2, stamped:
     ``stamped`` names the boxes that carry the RequiresReachability marker, so a test can ask for one
     target among movables or for sibling targets.
     """
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import IsAnchor, On, RequiresReachability
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import IsAnchor, On, RequiresReachability
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     desk = DummyObject(
         name="desk",
@@ -183,13 +183,13 @@ def _make_two_box_pool(num_envs: int = 1, min_layouts_per_env: int = 2, stamped:
 
 def _make_unstamped_desk_box_pool(num_envs: int = 1, min_layouts_per_env: int = 2):
     """Build a desk (anchor) + box (On desk) pool where the box carries NO RequiresReachability marker."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import IsAnchor, On
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import IsAnchor, On
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     desk = DummyObject(
         name="desk",
@@ -224,8 +224,8 @@ def _make_reachability_validator(
 
     ``require_collision_free`` and ``include_background_obstacles`` override those config defaults when given.
     """
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena_curobo.ik_reachability_validator import ReachabilityValidator
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
 
     params = ObjectPlacerParams()
     params.reachability_config.embodiment = embodiment
@@ -293,8 +293,8 @@ def test_reachability_layer_records_to_rrd(tmp_path):
 
     import rerun as rr
 
-    from isaaclab_arena.relations.validation.placement_visualizer import PlacementRerunVisualizer
     from isaaclab_arena_curobo.reachability_visualizer import LOADED_BACKGROUND_ENTITY, ReachabilityRerunLayer
+    from isaaclab_arena_relations.validation.placement_visualizer import PlacementRerunVisualizer
 
     rrd_path = tmp_path / "placement.rrd"
     visualizer = PlacementRerunVisualizer(app_id="arena_test", spawn=False, output_path=str(rrd_path))
@@ -404,10 +404,10 @@ def test_validator_accepts_when_all_grasps_feasible(monkeypatch):
 @pytest.mark.curobo_deps
 def test_validator_uses_relation_placed_robot_pose(monkeypatch):
     """IK uses the robot's solved layout pose instead of its configured pre-placement pose."""
-    from isaaclab_arena.relations.relations import IsAnchor, NextTo, On, RequiresReachability, Side
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.relations import IsAnchor, NextTo, On, RequiresReachability, Side
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     captured = _patch_curobo(monkeypatch, feasible_fn=lambda n: [True] * n)
     desk = DummyObject(
@@ -492,7 +492,7 @@ def _make_two_wall_background():
     """Return a fixed background of two wall slabs around a base at the origin, 0.6 m and 3 m away."""
     import trimesh
 
-    from isaaclab_arena.relations.geometry.background_collision_object import FixedCollisionObject
+    from isaaclab_arena_relations.geometry.background_collision_object import FixedCollisionObject
 
     near_wall = trimesh.creation.box(extents=(0.1, 0.5, 0.5))
     near_wall.apply_translation((0.6, 0.0, 0.25))

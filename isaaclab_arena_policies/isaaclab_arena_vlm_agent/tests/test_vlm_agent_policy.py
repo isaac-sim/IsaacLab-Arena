@@ -29,7 +29,7 @@ from isaaclab_arena.inference.backend import (
     InferenceUsage,
     build_strict_schema,
 )
-from isaaclab_arena.utils.timer import get_timer_stats, reset_timer_stats
+from isaaclab_arena_relations.utils.timer import get_timer_stats, reset_timer_stats
 from isaaclab_arena_vlm_agent.action_adapter import AgentActionAdapter, ChunkActionAdapter, GoalActionAdapter
 from isaaclab_arena_vlm_agent.image_utils import extract_rgb_images_from_camera_observations
 from isaaclab_arena_vlm_agent.motion_generator import MotionGenerator

@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-import isaaclab_arena.utils.timer as timer_module
+import isaaclab_arena_relations.utils.timer as timer_module
 from isaaclab_arena.evaluation.arena_experiment_result import (
     ARENA_AGGREGATED_TIMINGS_FILENAME,
     ARENA_SINGLE_RUN_TIMINGS_FILENAME,
 )
 from isaaclab_arena.evaluation.experiment_timings import aggregate_experiment_timings, write_run_timings
-from isaaclab_arena.utils.timer import Timer, reset_timer_stats
+from isaaclab_arena_relations.utils.timer import Timer, reset_timer_stats
 
 
 def _write_run_timings_file(run_output_directory: Path, timer_names: list[str]) -> Path:

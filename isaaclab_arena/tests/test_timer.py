@@ -11,8 +11,8 @@ from unittest.mock import patch
 
 import pytest
 
-import isaaclab_arena.utils.timer as timer_module
-from isaaclab_arena.utils.timer import (
+import isaaclab_arena_relations.utils.timer as timer_module
+from isaaclab_arena_relations.utils.timer import (
     Timer,
     TimerStats,
     get_timer_stats,
@@ -259,7 +259,7 @@ class TestMergeTimerStatsJson:
         timer_stats = TimerStats()
         for elapsed_ms in (1.0, 2.0, 100.0):
             timer_stats.update(elapsed_ms)
-        with patch("isaaclab_arena.utils.timer.get_timer_stats", return_value={"step": timer_stats}):
+        with patch("isaaclab_arena_relations.utils.timer.get_timer_stats", return_value={"step": timer_stats}):
             records = get_timer_stats_json(app_name="test_app")
 
         merged = merge_timer_stats_json(records)
@@ -316,7 +316,7 @@ class TestWriteTimerStatsJson:
         for elapsed_ms in (1.23456789, 2.0, 3.5):
             timer_stats.update(elapsed_ms)
 
-        with patch("isaaclab_arena.utils.timer.get_timer_stats", return_value={"op_a": timer_stats}):
+        with patch("isaaclab_arena_relations.utils.timer.get_timer_stats", return_value={"op_a": timer_stats}):
             output_path = write_timer_stats_json(tmp_path / "timings.json", app_name="test_app")
 
         text = output_path.read_text(encoding="utf-8")

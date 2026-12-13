@@ -8,7 +8,7 @@
 import gymnasium as gym
 
 from isaaclab_arena.utils.env_step_timer import EnvStepTimerWrapper
-from isaaclab_arena.utils.timer import Timer, get_timer_stats, reset_timer_stats
+from isaaclab_arena_relations.utils.timer import Timer, get_timer_stats, reset_timer_stats
 
 
 class _StubEnv(gym.Env):

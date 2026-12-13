@@ -61,13 +61,13 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
         from isaaclab_arena.embodiments.common.arm_mode import ArmMode
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
         from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import set_control_rate_50hz
-        from isaaclab_arena.relations.relations import IsAnchor, On, PositionLimitsBox, RotateAroundSolution
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.close_door_task import CloseDoorTask
         from isaaclab_arena.tasks.composite_task_base import CompositeTaskBase
         from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
         from isaaclab_arena.tasks.task_base import TaskBase
-        from isaaclab_arena.utils.pose import Pose
+        from isaaclab_arena_relations.relations import IsAnchor, On, PositionLimitsBox, RotateAroundSolution
+        from isaaclab_arena_relations.utils.pose import Pose
 
         # Custom task class for this environment
         class PutAndCloseDoorTask(CompositeTaskBase):

@@ -17,13 +17,13 @@ MOVEMENT_EPS = 0.001
 def _test_object_of_type_base(simulation_app):
 
     from isaaclab_arena.assets.object_library import LibraryObject
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.utils.pose import Pose
 
     asset_registry = AssetRegistry()
 

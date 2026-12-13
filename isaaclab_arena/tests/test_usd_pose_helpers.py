@@ -17,7 +17,7 @@ def _test_get_prim_pose_in_default_prim_frame(simulation_app):
     from pxr import Usd
 
     from isaaclab_arena.assets.registries import AssetRegistry
-    from isaaclab_arena.utils.usd.pose import get_prim_pose_in_default_prim_frame
+    from isaaclab_arena_relations.utils.usd.pose import get_prim_pose_in_default_prim_frame
 
     asset_registry = AssetRegistry()
     kitchen = asset_registry.get_asset_by_name("kitchen")()
@@ -58,7 +58,7 @@ def test_get_prim_pose_in_default_prim_frame():
 def _test_get_prim_scale_in_spawned_asset(simulation_app):
     from pxr import Gf, Usd, UsdGeom
 
-    from isaaclab_arena.utils.usd.pose import get_prim_scale_in_spawned_asset
+    from isaaclab_arena_relations.utils.usd.pose import get_prim_scale_in_spawned_asset
 
     stage = Usd.Stage.CreateInMemory()
     root = UsdGeom.Xform.Define(stage, "/Asset")

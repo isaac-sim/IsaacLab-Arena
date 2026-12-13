@@ -80,8 +80,8 @@ def _build_two_sphere_env(poses, velocities, num_envs=1):
 def _test_objects_settled_when_at_rest(simulation_app):
     """Two well-separated, motionless spheres should report settled after stepping physics."""
     from isaaclab_arena.utils import physics_settle
-    from isaaclab_arena.utils.pose import Pose
-    from isaaclab_arena.utils.velocity import Velocity
+    from isaaclab_arena_relations.utils.pose import Pose
+    from isaaclab_arena_relations.utils.velocity import Velocity
 
     poses = [
         Pose(position_xyz=(-0.5, 0.0, 0.5), rotation_xyzw=(0.0, 0.0, 0.0, 1.0)),
@@ -108,8 +108,8 @@ def _test_objects_settled_when_at_rest(simulation_app):
 def _test_objects_not_settled_when_colliding(simulation_app):
     """Two spheres launched at each other keep moving, so the settle check should report unsettled."""
     from isaaclab_arena.utils import physics_settle
-    from isaaclab_arena.utils.pose import Pose
-    from isaaclab_arena.utils.velocity import Velocity
+    from isaaclab_arena_relations.utils.pose import Pose
+    from isaaclab_arena_relations.utils.velocity import Velocity
 
     poses = [
         Pose(position_xyz=(-0.3, 0.0, 0.5), rotation_xyzw=(0.0, 0.0, 0.0, 1.0)),
@@ -151,7 +151,7 @@ def _build_parallel_layout_env(num_envs, expected_settled):
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose, PosePerEnv
+    from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv
 
     floor_top_z = 0.02  # ProceduralTable is 0.04 thick, centered at z=0.
     rest_z = floor_top_z + 0.1  # Sphere radius is 0.1, so this rests it on the floor.
@@ -232,14 +232,14 @@ def _test_validate_pool_layouts_grades_each_layout(simulation_app):
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.offline_placement.pool_validation import do_all_layouts_pass_and_settle, validate_pool_layouts
-    from isaaclab_arena.relations.physics_settle_params import PhysicsSettleParams
-    from isaaclab_arena.relations.placement_result import PlacementResult
-    from isaaclab_arena.relations.pooled_object_placer import EnvLayoutPool
-    from isaaclab_arena.relations.relations import IsAnchor, On, get_anchor_objects
-    from isaaclab_arena.relations.runtime.placement_events import get_placement_pool
-    from isaaclab_arena.relations.validation.types import PlacementCheck, PlacementValidationResults
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.physics_settle_params import PhysicsSettleParams
+    from isaaclab_arena_relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.pooled_object_placer import EnvLayoutPool
+    from isaaclab_arena_relations.relations import IsAnchor, On, get_anchor_objects
+    from isaaclab_arena_relations.runtime.placement_events import get_placement_pool
+    from isaaclab_arena_relations.utils.pose import Pose
+    from isaaclab_arena_relations.validation.types import PlacementCheck, PlacementValidationResults
 
     num_envs = 2
     drop_height = 2.0

@@ -12,6 +12,8 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = { text = "Apache-2.0" }
 dependencies = [
+    # Arena's relation solver, its own distribution.
+    "isaaclab-arena-relations[visualizer]",
     "typing_extensions",
     "onnxruntime",
     "vuer",
@@ -230,6 +232,7 @@ nvidia-curobo = { git = "https://github.com/NVlabs/curobo.git", rev = "78fd485fa
 torch = { index = "pytorch-cu130" }
 torchvision = { index = "pytorch-cu130" }
 gr00t = { path = "submodules/Isaac-GR00T", editable = true, group = "gr00t-client" }
+isaaclab-arena-relations = { path = "isaaclab_arena_relations", editable = true }
 # The upstream development project and its Isaac Lab packages come editable
 # from the submodule checkout whenever the source group is active.
 isaaclab-dev = [{ path = "submodules/IsaacLab", editable = true, group = "isaaclab-from-source" }]
@@ -351,9 +354,9 @@ known_third_party = [
 ]
 # Imports from this repository
 known_first_party = "isaaclab_arena"
-# Package roots searched for first-party modules; some packages live under isaaclab_arena_embodiments/
-# and isaaclab_arena_policies/.
-src_paths = [".", "isaaclab_arena_embodiments", "isaaclab_arena_policies"]
+# Package roots searched for first-party modules; some packages live under isaaclab_arena_embodiments/,
+# isaaclab_arena_policies/, and isaaclab_arena_relations/.
+src_paths = [".", "isaaclab_arena_embodiments", "isaaclab_arena_policies", "isaaclab_arena_relations"]
 
 [tool.pyright]
 

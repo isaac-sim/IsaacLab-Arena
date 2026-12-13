@@ -116,8 +116,8 @@ def kitchen_resolve_response() -> dict[str, Any]:
 
 def kitchen_prim_tree() -> list[UsdPrimRecord]:
     """Return the mocked kitchen USD prim tree for pass-2 resolver tests."""
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.utils.usd.prim_tree import UsdArticulationInfo, UsdPrimRecord
+    from isaaclab_arena_relations.object_type import ObjectType
 
     return [
         UsdPrimRecord("counter_right_main_group/top_geometry", ObjectType.BASE),

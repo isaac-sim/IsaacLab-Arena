@@ -12,7 +12,7 @@ advanced users can replace entries in ``RelationSolverParams.strategies``.
 
 .. code-block:: python
 
-   from isaaclab_arena.relations.relations import IsAnchor, NextTo, On
+   from isaaclab_arena_relations.relations import IsAnchor, NextTo, On
 
    table.add_relation(IsAnchor())
    mug.add_relation(On(table))
@@ -47,7 +47,7 @@ When the support surface is part of a larger background, use an
 .. code-block:: python
 
    from isaaclab_arena.assets.object_reference import ObjectReference
-   from isaaclab_arena.assets.object_type import ObjectType
+   from isaaclab_arena_relations.object_type import ObjectType
 
    table_reference = ObjectReference(
        name="table",

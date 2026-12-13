@@ -20,8 +20,8 @@ class _FakeSampler:
         self.calls: list[list[int]] = []
 
     def sample(self, num_samples: int, env_ids: torch.Tensor) -> list:
-        from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample
-        from isaaclab_arena.utils.pose import Pose
+        from isaaclab_arena_relations.runtime.placement_sampler import PlacementSample
+        from isaaclab_arena_relations.utils.pose import Pose
 
         env_id_list = env_ids.tolist()
         assert num_samples == len(env_id_list)
@@ -44,7 +44,7 @@ def _fields() -> dict[str, torch.Tensor]:
 def test_layout_placement_writes_the_samples_of_the_reset_worlds():
     """Reset worlds get their sample's root pose, moved to their origin, and zero velocity, and keep the row of their
     sample in the hook's layouts; other worlds keep theirs."""
-    from isaaclab_arena.mdp2.placement import LayoutPlacement
+    from isaaclab_arena_relations.mdp2.placement import LayoutPlacement
 
     sampler = _FakeSampler()
     placement = LayoutPlacement(sampler, ["box"])
@@ -63,7 +63,7 @@ def test_layout_placement_writes_the_samples_of_the_reset_worlds():
 
 def test_layout_placement_writes_each_scene_root_to_its_own_output():
     """Each scene root's pose goes to the output of its index, from one batched sample tensor."""
-    from isaaclab_arena.mdp2.placement import LayoutPlacement
+    from isaaclab_arena_relations.mdp2.placement import LayoutPlacement
 
     sampler = _FakeSampler(("box", "mug"))
     fields = _fields() | {"pose_1": torch.full((3, 7), -1.0), "vel_1": torch.full((3, 6), 5.0)}
@@ -77,7 +77,7 @@ def test_layout_placement_writes_each_scene_root_to_its_own_output():
 
 def test_layout_placement_draws_nothing_without_reset_worlds():
     """A step in which no world resets takes no layout from the sampler and writes nothing."""
-    from isaaclab_arena.mdp2.placement import LayoutPlacement
+    from isaaclab_arena_relations.mdp2.placement import LayoutPlacement
 
     sampler = _FakeSampler()
     fields = _fields()
@@ -90,10 +90,10 @@ def test_layout_placement_draws_nothing_without_reset_worlds():
 def test_layout_placement_replays_recorded_episodes_as_manager_based_envs_assign_them():
     """Replaying, the episodes that start take the next recorded episodes in world order, and a finishing episode
     releases its recorded episode first, as the manager-based env's resets drive the replay scheduler."""
-    from isaaclab_arena.mdp2.placement import LayoutPlacement
-    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample, RecordedPlacementSampler
-    from isaaclab_arena.utils.pose import Pose
     from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
+    from isaaclab_arena_relations.mdp2.placement import LayoutPlacement
+    from isaaclab_arena_relations.runtime.placement_sampler import PlacementSample, RecordedPlacementSampler
+    from isaaclab_arena_relations.utils.pose import Pose
 
     recorded = [
         PlacementSample(
@@ -126,8 +126,8 @@ def test_get_placement_sampler_finds_the_sampler_of_an_mdp2_env():
     """The placement accessors reach an MDP2 env's sampler through its placement event, which an env may not have."""
     from isaaclab_experimental.mdp2 import Term
 
-    from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, LayoutPlacement
-    from isaaclab_arena.relations.runtime.placement_events import get_placement_sampler
+    from isaaclab_arena_relations.mdp2.placement import LAYOUT_EVENT_NAME, LayoutPlacement
+    from isaaclab_arena_relations.runtime.placement_events import get_placement_sampler
 
     sampler = _FakeSampler()
     event = SimpleNamespace(term=Term(torch=LayoutPlacement(sampler, ["box"]), capturable=False))

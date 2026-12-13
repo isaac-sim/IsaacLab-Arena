@@ -16,16 +16,16 @@ from isaaclab_arena.evaluation.arena_experiment_result import (
     ARENA_EXPERIMENT_RESULT_FILENAME,
     ARENA_SINGLE_RUN_PLACEMENT_DIAGNOSTICS_FILENAME,
 )
-from isaaclab_arena.relations.placement_diagnostics import (
-    AggregatedPlacementDiagnostics,
-    BatchValidationDiagnostics,
-    PlacementDiagnostics,
-)
 from isaaclab_arena_benchmarking.benchmarks.placement_success.placement_success_exporter import (
     PlacementSuccessKpiExporter,
     RunPlacementCounts,
 )
 from isaaclab_arena_benchmarking.benchmarks.registry import export_kpis
+from isaaclab_arena_relations.placement_diagnostics import (
+    AggregatedPlacementDiagnostics,
+    BatchValidationDiagnostics,
+    PlacementDiagnostics,
+)
 
 END_TIMESTAMP_NS = 1792800000000000000
 """2026-10-23 UTC, in Unix epoch nanoseconds."""

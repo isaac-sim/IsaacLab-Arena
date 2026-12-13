@@ -13,7 +13,6 @@ from pathlib import Path
 
 import pytest
 
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.environment_spec.arena_env_graph_types import AssetSpec
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 from isaaclab_arena.utils.usd.prim_tree import (
@@ -27,6 +26,7 @@ from isaaclab_arena.utils.usd.prim_tree import (
     load_usd_prim_tree,
     usd_prim_records_to_dicts,
 )
+from isaaclab_arena_relations.object_type import ObjectType
 
 
 def test_prim_tree_compact_text_preserves_hierarchy():

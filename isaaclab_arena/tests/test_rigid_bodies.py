@@ -11,8 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from isaaclab_arena.utils.usd.rigid_bodies import find_shallowest_rigid_body_from_stage, read_asset_rigid_body_paths
-from isaaclab_arena.utils.usd.variants import apply_usd_variant_selections
+from isaaclab_arena_relations.utils.usd.rigid_bodies import (
+    find_shallowest_rigid_body_from_stage,
+    read_asset_rigid_body_paths,
+)
+from isaaclab_arena_relations.utils.usd.variants import apply_usd_variant_selections
 
 
 def _write_physics_variant_usd(path: Path) -> None:
@@ -90,7 +93,7 @@ def _write_nested_rigid_bodies_usd(
 def test_is_enabled_dynamic_rigid_body_classifies_reset_targets(tmp_path: Path):
     from pxr import Usd
 
-    from isaaclab_arena.utils.usd.helpers import is_enabled_dynamic_rigid_body
+    from isaaclab_arena_relations.utils.usd.helpers import is_enabled_dynamic_rigid_body
 
     kinematic_path = tmp_path / "kinematic.usda"
     _write_nested_rigid_bodies_usd(

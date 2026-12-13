@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import gymnasium as gym
 
-from isaaclab_arena.utils.timer import Timer
+from isaaclab_arena_relations.utils.timer import Timer
 
 
 class EnvStepTimerWrapper(gym.Wrapper):

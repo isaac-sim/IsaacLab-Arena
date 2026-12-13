@@ -11,7 +11,7 @@ HEADLESS = True
 def _test_object_initial_pose_update(simulation_app):
 
     from isaaclab_arena.assets.registries import AssetRegistry
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     asset_registry = AssetRegistry()
     # Get a rigid object

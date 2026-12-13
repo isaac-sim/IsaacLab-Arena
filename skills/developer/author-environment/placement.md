@@ -4,7 +4,7 @@ Read this when laying out an environment's objects and robot with spatial relati
 rejected layouts, see
 [placement diagnostics](../../../docs/pages/concepts/object_placement/placement_diagnostics.rst).
 
-Look up each relation in [relations.py](../../../isaaclab_arena/relations/relations.py). A relation
+Look up each relation in [relations.py](../../../isaaclab_arena_relations/isaaclab_arena_relations/relations.py). A relation
 class's `name` is its YAML `kind`, and its `__init__` arguments go under `params`, except `parent`,
 which is the YAML `reference`. Its `Validation:` section names the check that rejects bad
 placements, and its `Restrictions:` section, where present, lists the combinations it rejects.

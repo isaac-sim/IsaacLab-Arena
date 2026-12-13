@@ -67,7 +67,7 @@ Each Run of an :doc:`Arena Experiment <../concept_arena_experiments>` writes
   failed, that fill.
 
 ``AggregatedPlacementDiagnostics.load()`` in
-``isaaclab_arena.relations.placement_diagnostics`` reads the file. The
+``isaaclab_arena_relations.placement_diagnostics`` reads the file. The
 :doc:`./placement_success_benchmark` computes its metrics from these files.
 
 Acting on Rejections
@@ -101,7 +101,7 @@ From Python
 - From a running environment, ``get_placement_diagnostics(env)`` returns the
   record of the pool's most recent fill, including one made during a reset, or
   ``None`` when the environment has no live pool. It is in
-  ``isaaclab_arena.relations.runtime.placement_events``.
+  ``isaaclab_arena_relations.runtime.placement_events``.
 - A record's ``format_summary()`` returns the summary printed on fallback, and
   ``get_num_rejected_by_cause_per_check()`` returns each check's rejections
   counted by cause, most frequent first.

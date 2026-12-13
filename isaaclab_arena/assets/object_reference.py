@@ -19,23 +19,23 @@ from isaaclab_arena.affordances.pressable import Pressable
 from isaaclab_arena.affordances.turnable import Turnable
 from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_base import ObjectBase, RootedObjectBase
-from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.relations.relations import IsAnchor, RelationBase
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
-from isaaclab_arena.utils.usd.articulation import (
+from isaaclab_arena_relations.object_type import ObjectType
+from isaaclab_arena_relations.relations import IsAnchor, RelationBase
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
+from isaaclab_arena_relations.utils.usd.articulation import (
     adjust_prismatic_joint_positions_for_spawn_scale,
     articulation_joint_prims,
     compute_posed_prim_world_deltas,
     find_owning_rigid_body_prim,
     resolve_joint_pos_patterns,
 )
-from isaaclab_arena.utils.usd.helpers import (
+from isaaclab_arena_relations.utils.usd.helpers import (
     NoCollisionMeshError,
     compute_world_aligned_bounding_box_relative_to_prim_origin,
     extract_trimesh_from_prim,
 )
-from isaaclab_arena.utils.usd.pose import get_prim_pose_in_default_prim_frame
+from isaaclab_arena_relations.utils.usd.pose import get_prim_pose_in_default_prim_frame
 
 
 @configclass

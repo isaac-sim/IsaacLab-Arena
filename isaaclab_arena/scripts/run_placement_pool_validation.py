@@ -73,11 +73,11 @@ def main() -> None:
             print_validation_results,
             validate_pool_layouts,
         )
-        from isaaclab_arena.relations.physics_settle_params import PhysicsSettleParams
         from isaaclab_arena_environments.cli import (
             get_arena_builder_from_cli,
             get_isaaclab_arena_environments_cli_parser,
         )
+        from isaaclab_arena_relations.physics_settle_params import PhysicsSettleParams
 
         args_parser = get_isaaclab_arena_environments_cli_parser(args_parser)
         args_cli = args_parser.parse_args()

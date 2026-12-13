@@ -51,8 +51,8 @@ def _test_asset_physics_spawn_lifecycle(_simulation_app, asset_path: Path) -> bo
     from pxr import Usd, UsdGeom, UsdPhysics, UsdShade
 
     from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.tests.utils.prim_physics_configs import FrictionCfg, MassCfg
+    from isaaclab_arena_relations.object_type import ObjectType
 
     _write_asset(asset_path)
     obj = Object(
@@ -174,12 +174,12 @@ def _test_spawn_addon_argument_types(_simulation_app, _asset_path: Path) -> bool
     from isaaclab.sim import CuboidCfg, UsdFileCfg
 
     from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.assets.physics_spawner import (
         make_usd_spawn_cfg_with_addons,
         make_usd_spawn_cfg_with_prim_physics,
     )
     from isaaclab_arena.tests.utils.prim_physics_configs import MassCfg
+    from isaaclab_arena_relations.object_type import ObjectType
 
     original = UsdFileCfg(usd_path="unused.usd")
     for invalid_cfg in (None, object(), CuboidCfg(size=(1.0, 1.0, 1.0))):

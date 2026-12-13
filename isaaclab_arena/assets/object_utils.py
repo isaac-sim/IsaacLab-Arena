@@ -9,9 +9,9 @@ from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets import ArticulationCfg
 from pxr import Usd
 
-from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.utils.usd.helpers import get_prim_depth, is_articulation_root, is_rigid_body
-from isaaclab_arena.utils.usd.variants import apply_usd_variant_selections
+from isaaclab_arena_relations.object_type import ObjectType
+from isaaclab_arena_relations.utils.usd.helpers import get_prim_depth, is_articulation_root, is_rigid_body
+from isaaclab_arena_relations.utils.usd.variants import apply_usd_variant_selections
 
 
 def detect_object_type(

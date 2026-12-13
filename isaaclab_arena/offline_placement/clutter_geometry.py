@@ -54,7 +54,7 @@ def assert_flat_support_surface(scene: InteractiveScene, scene_key: str) -> None
     from pxr import Usd, UsdGeom, UsdPhysics
 
     from isaaclab_arena.environments.arena_world_scene_access import get_representative_geometry_prim_groups
-    from isaaclab_arena.utils.usd.helpers import extract_trimesh_from_prim
+    from isaaclab_arena_relations.utils.usd.helpers import extract_trimesh_from_prim
 
     bounds_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
     for root, _ in get_representative_geometry_prim_groups(scene, scene_key):
@@ -117,7 +117,7 @@ def prim_geometry_is_fixed(prim: Usd.Prim) -> bool:
     """
     from pxr import Usd
 
-    from isaaclab_arena.utils.usd.helpers import is_enabled_dynamic_rigid_body
+    from isaaclab_arena_relations.utils.usd.helpers import is_enabled_dynamic_rigid_body
 
     assert prim.IsValid(), "Cannot inspect an invalid support prim"
     candidates = list(Usd.PrimRange(prim, Usd.TraverseInstanceProxies()))
@@ -138,7 +138,7 @@ def spawned_geometry_is_fixed(scene: InteractiveScene, scene_key: str) -> bool:
 def spawned_rigid_body_is_dynamic(scene: InteractiveScene, scene_key: str) -> bool:
     """Whether every spawned variant has an enabled, non-kinematic rigid body."""
     from isaaclab_arena.environments.arena_world_scene_access import get_representative_rigid_body_prims
-    from isaaclab_arena.utils.usd.helpers import is_enabled_dynamic_rigid_body
+    from isaaclab_arena_relations.utils.usd.helpers import is_enabled_dynamic_rigid_body
 
     return all(is_enabled_dynamic_rigid_body(prim) for prim in get_representative_rigid_body_prims(scene, scene_key))
 

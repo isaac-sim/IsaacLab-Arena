@@ -15,9 +15,9 @@ from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.assets.object import Object
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
-from isaaclab_arena.relations.relations import RequiresReachability
 from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 from isaaclab_arena.tasks.task_transition import TaskTransition
+from isaaclab_arena_relations.relations import RequiresReachability
 
 if TYPE_CHECKING:
     from isaaclab_experimental import mdp2

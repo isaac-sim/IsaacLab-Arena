@@ -67,10 +67,10 @@ def _test_object_mass_variation_registration(simulation_app):
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_reference import ObjectReference
     from isaaclab_arena.assets.object_set import RigidObjectSet
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.assets.registries import AssetRegistry
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     registry = AssetRegistry()
     sphere = registry.get_asset_by_name("sphere")()

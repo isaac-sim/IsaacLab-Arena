@@ -222,8 +222,8 @@ Details below:
 - Use ``TrueForConsecutiveStepsCfg`` around an instantaneous predicate to require a
   continuous streak; the progress runner owns and resets the counters (#1305).
 - Update USD helper imports to concrete submodules such as
-  ``isaaclab_arena.utils.usd.helpers`` and ``isaaclab_arena.utils.usd.rigid_bodies``.
-  Import ``ObjectType`` from ``isaaclab_arena.assets.object_type`` (#1218, #1292).
+  ``isaaclab_arena_relations.utils.usd.helpers`` and ``isaaclab_arena_relations.utils.usd.rigid_bodies``.
+  Import ``ObjectType`` from ``isaaclab_arena_relations.object_type`` (#1218, #1292).
 
 **What's Next**
 

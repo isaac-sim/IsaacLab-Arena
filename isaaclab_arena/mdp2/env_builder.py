@@ -13,11 +13,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
-from isaaclab_arena.relations.runtime.placement_sampler import RecordedPlacementSampler, supports_recorded_placement
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations.recorded_variation_replay import configure_recorded_variation_replay
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBase, get_enabled_variations_by_key
 from isaaclab_arena.variations.variation_recorder import VariationRecorder
+from isaaclab_arena_relations.runtime.placement_sampler import RecordedPlacementSampler, supports_recorded_placement
 
 if TYPE_CHECKING:
     from isaaclab.scene import InteractiveSceneCfg
@@ -29,11 +29,11 @@ if TYPE_CHECKING:
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.mdp2.episode_results import MDP2EpisodeResults
     from isaaclab_arena.mdp2.progress import ProgressCriteria
-    from isaaclab_arena.mdp2.variations import MDP2Variation
-    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample, PlacementSampler
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.task_base import TaskBase
     from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
+    from isaaclab_arena_relations.mdp2.variations import MDP2Variation
+    from isaaclab_arena_relations.runtime.placement_sampler import PlacementSample, PlacementSampler
 
 
 @dataclass(frozen=True)
@@ -152,7 +152,7 @@ def build_mdp2_task_cfg(
     """
     from isaaclab_experimental import mdp2
 
-    from isaaclab_arena.mdp2.placement import LAYOUT_ROW, RelationPlacement
+    from isaaclab_arena_relations.mdp2.placement import LAYOUT_ROW, RelationPlacement
 
     task_part = task.get_mdp2_task_cfg()
     # Without the task's terminations and time limit, episodes would never end.
@@ -319,7 +319,7 @@ def _get_mdp2_variations(
         scheduler: The replay of recorded variation samples, or None. A variation replays its recorded samples when
             every source record holds them, and otherwise draws its values.
     """
-    from isaaclab_arena.mdp2.variations import variation_seed
+    from isaaclab_arena_relations.mdp2.variations import variation_seed
 
     source_records = [] if scheduler is None else scheduler.variation_record.episode_records
     mdp2_variations = {}

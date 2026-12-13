@@ -19,7 +19,7 @@ def _test_droid_absolute_pose_adapters(simulation_app):
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
     from isaaclab_arena_vlm_agent.absolute_action_adapter import AbsoluteChunkActionAdapter
     from isaaclab_arena_vlm_agent.commands import Command, CommandChunk
     from isaaclab_arena_vlm_agent.observation_adapter import StateObservationAdapter

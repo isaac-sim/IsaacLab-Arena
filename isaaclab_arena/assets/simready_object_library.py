@@ -13,7 +13,6 @@ from collections.abc import Sequence
 from typing import Any
 
 from isaaclab_arena.assets.object import Object
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.assets.registries import AssetRegistry
 from isaaclab_arena.assets.simready_constants import (
@@ -23,8 +22,9 @@ from isaaclab_arena.assets.simready_constants import (
     SIMREADY_USD_OBJECT_REGISTRY_NAME,
 )
 from isaaclab_arena.assets.sources.simready_central import SimReadyCentralUsdSource, is_central_asset_url
-from isaaclab_arena.utils.pose import Pose
-from isaaclab_arena.utils.usd.variants import usd_variant_selections_to_dict
+from isaaclab_arena_relations.object_type import ObjectType
+from isaaclab_arena_relations.utils.pose import Pose
+from isaaclab_arena_relations.utils.usd.variants import usd_variant_selections_to_dict
 
 _NON_IDENTIFIER_CHARACTERS = re.compile(r"[^a-z0-9]+")
 

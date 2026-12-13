@@ -46,7 +46,7 @@ def _test_backend_specific_deformable_config(simulation_app) -> bool:
     from isaaclab_physx.sim.spawners.materials import PhysxDeformableBodyMaterialCfg
 
     from isaaclab_arena.assets.deformable_object import DeformableObject
-    from isaaclab_arena.utils.pose import Pose, PoseRange
+    from isaaclab_arena_relations.utils.pose import Pose, PoseRange
 
     pose = Pose(position_xyz=(0.1, -0.2, 0.3), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))
     soft_cube = _make_soft_cube(PhysicsBackend.PHYSX, initial_pose=pose)
@@ -113,8 +113,8 @@ def _test_deformable_nodal_reset_terms(simulation_app) -> bool:
     from isaaclab.utils import math as math_utils
 
     from isaaclab_arena.terms.events import set_deformable_object_pose, set_deformable_object_pose_per_env
-    from isaaclab_arena.utils.pose import Pose
-    from isaaclab_arena.utils.velocity import Velocity
+    from isaaclab_arena_relations.utils.pose import Pose
+    from isaaclab_arena_relations.utils.velocity import Velocity
 
     class FakeAsset:
         def __init__(self, usd_backed: bool = False):
@@ -194,12 +194,12 @@ def _test_deformable_reset_and_initial_pose(simulation_app) -> bool:
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.offline_placement.pool_validation import validate_pool_layouts
-    from isaaclab_arena.relations.physics_settle_params import PhysicsSettleParams
-    from isaaclab_arena.relations.placement_result import PlacementResult
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.validation.types import PlacementCheck, PlacementValidationResults
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose, PosePerEnv
+    from isaaclab_arena_relations.physics_settle_params import PhysicsSettleParams
+    from isaaclab_arena_relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv
+    from isaaclab_arena_relations.validation.types import PlacementCheck, PlacementValidationResults
 
     poses = PosePerEnv(
         poses=[
@@ -269,7 +269,7 @@ def _test_deformable_placement_is_not_immediate_task_success(simulation_app) -> 
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     soft_cube = AssetRegistry().get_asset_by_name("deformable_cube_physx")(name="soft_cube")
     soft_cube.set_initial_pose(Pose(position_xyz=(0.0, 0.0, 0.05)))

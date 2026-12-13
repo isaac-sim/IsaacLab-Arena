@@ -122,9 +122,9 @@ def _test_central_usd_validation():
 
     from pxr import Usd, UsdGeom, UsdPhysics
 
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.assets.simready_constants import SIMREADY_CENTRAL_PHYSICS_VARIANTS
     from isaaclab_arena.utils.usd.object_type import validate_usd_object_type
+    from isaaclab_arena_relations.object_type import ObjectType
 
     with tempfile.TemporaryDirectory() as directory:
         folder = Path(directory)

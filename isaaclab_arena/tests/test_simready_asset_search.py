@@ -27,8 +27,8 @@ from isaaclab_arena.agentic_environment_generation.simready_search_interface imp
     SimReadySourceKind,
     simready_search_config_from_cli,
 )
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.simready_constants import SIMREADY_PHYSICS_VARIANTS, SIMREADY_USD_OBJECT_REGISTRY_NAME
+from isaaclab_arena_relations.object_type import ObjectType
 
 SEARCH_LOGGER = "isaaclab_arena.agentic_environment_generation.simready_asset_library_search"
 """Where the search reports its progress, now that the agent's traces carry only errors."""

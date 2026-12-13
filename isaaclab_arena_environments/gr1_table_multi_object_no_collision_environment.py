@@ -122,10 +122,10 @@ class GR1TableMultiObjectNoCollisionEnvironment(ArenaEnvironmentFactory[GR1Table
 
         from isaaclab_arena.assets.object_reference import ObjectReference
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-        from isaaclab_arena.relations.relations import IsAnchor
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.no_task import NoTask
-        from isaaclab_arena.utils.pose import Pose
+        from isaaclab_arena_relations.relations import IsAnchor
+        from isaaclab_arena_relations.utils.pose import Pose
 
         camera_offset = Pose(
             position_xyz=(0.12515, 0.0, 0.06776),
@@ -208,7 +208,7 @@ class GR1TableMultiObjectNoCollisionEnvironment(ArenaEnvironmentFactory[GR1Table
 
         Each object is a regular Object instance — identical across environments.
         """
-        from isaaclab_arena.relations.relations import On
+        from isaaclab_arena_relations.relations import On
 
         names = object_names or DEFAULT_TABLE_OBJECTS
         placeable_assets = []
@@ -226,7 +226,7 @@ class GR1TableMultiObjectNoCollisionEnvironment(ArenaEnvironmentFactory[GR1Table
         (multi-variant sets).
         """
         from isaaclab_arena.assets.object_set import RigidObjectSet
-        from isaaclab_arena.relations.relations import AtPosition, On
+        from isaaclab_arena_relations.relations import AtPosition, On
 
         # TODO(@zhx06): Address residual object bouncing with xy-only no-collision
         # constraints and anchor constraint handling in a follow-up change.

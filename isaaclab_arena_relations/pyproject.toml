@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=66.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "isaaclab-arena-relations"
+version = "0.4.0"
+description = "Relation-based object placement for Isaac Lab scenes, with a relation placement part for MDP2 tasks."
+requires-python = ">=3.12,<3.13"
+license = { text = "Apache-2.0" }
+# pxr comes with Isaac Lab, from Isaac Sim or OpenUSD, so it is not declared here.
+dependencies = [
+    "isaaclab",
+    "isaaclab-experimental",
+    "gymnasium",
+    "numpy",
+    "torch",
+    "trimesh",
+    "warp-lang",
+]
+
+[project.optional-dependencies]
+# Rerun visualization of placement validation.
+visualizer = ["rerun-sdk>=0.29.0"]
+
+[tool.setuptools.packages.find]
+include = ["isaaclab_arena_relations*"]
+namespaces = false

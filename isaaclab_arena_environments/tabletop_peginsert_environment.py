@@ -39,8 +39,8 @@ class PegInsertEnvironment(ArenaEnvironmentFactory[PegInsertEnvironmentCfg]):
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.assembly_task import AssemblyTask
-        from isaaclab_arena.utils.pose import Pose
         from isaaclab_arena_environments import mdp
+        from isaaclab_arena_relations.utils.pose import Pose
 
         background = self.asset_registry.get_asset_by_name(cfg.background)()
         pick_up_object = self.asset_registry.get_asset_by_name(cfg.object)()

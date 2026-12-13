@@ -12,7 +12,7 @@ from typing import Any, TypeVar
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.variations.categorical_sampler import CategoricalSampler
-from isaaclab_arena.variations.sampler_base import SamplerBaseCfg
+from isaaclab_arena_relations.runtime.sampler_base import SamplerBaseCfg
 
 T = TypeVar("T")
 

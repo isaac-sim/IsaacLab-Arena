@@ -27,11 +27,11 @@ from typing import TYPE_CHECKING, Any
 from isaaclab.managers import EventTermCfg
 from isaaclab.utils.configclass import configclass
 
-from isaaclab_arena.utils.random import derive_seed
-from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
+from isaaclab_arena_relations.runtime.sampler_base import SamplerBase, SamplerBaseCfg
+from isaaclab_arena_relations.utils.random import derive_seed
 
 if TYPE_CHECKING:
-    from isaaclab_arena.mdp2.variations import MDP2Variation
+    from isaaclab_arena_relations.mdp2.variations import MDP2Variation
 
 
 @configclass

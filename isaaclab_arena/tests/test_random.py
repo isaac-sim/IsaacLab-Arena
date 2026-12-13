@@ -8,7 +8,7 @@ import torch
 
 import pytest
 
-from isaaclab_arena.utils.random import get_random_rotation, get_rngs
+from isaaclab_arena_relations.utils.random import get_random_rotation, get_rngs
 
 
 def test_get_random_rotation_in_range():

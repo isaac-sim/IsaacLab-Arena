@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
-from isaaclab_arena.relations.placement_asset import PlaceableAsset
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.placement_asset import PlaceableAsset
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
 
 class ExampleObject(PlaceableAsset):

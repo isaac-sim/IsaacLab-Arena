@@ -45,7 +45,7 @@ class FrankaPutAndCloseDoorEnvironment(ArenaEnvironmentFactory[FrankaPutAndClose
         from isaaclab_arena.tasks.sequential_composite_tasks.franka_put_and_close_door_task import (
             FrankaPutAndCloseDoorTask,
         )
-        from isaaclab_arena.utils.pose import Pose, PoseRange
+        from isaaclab_arena_relations.utils.pose import Pose, PoseRange
 
         # Get assets
         background = self.asset_registry.get_asset_by_name("kitchen")()

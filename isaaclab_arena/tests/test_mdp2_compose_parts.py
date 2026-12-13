@@ -19,13 +19,13 @@ def _test_mdp2_compose_objects_placement_embodiment_and_task(simulation_app) -> 
     from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
 
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import ARENA_DECIMATION
     from isaaclab_arena.mdp2.env_builder import build_mdp2_sim_cfg
-    from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, RelationPlacement
-    from isaaclab_arena.relations.relations import IsAnchor, On
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
+    from isaaclab_arena_relations.mdp2.placement import LAYOUT_EVENT_NAME, RelationPlacement
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.relations import IsAnchor, On
 
     # Objects, their relations, and lights, as an Arena environment declares them.
     assets = AssetRegistry()

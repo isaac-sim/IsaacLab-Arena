@@ -16,13 +16,13 @@ from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.sim.utils import clone
 
 from isaaclab_arena.assets.object import Object
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.physics_spawner import deactivate_physics_scenes
 from isaaclab_arena.assets.sources.base import UsdSource
 from isaaclab_arena.terms.events import deactivate_lights_outside_first_env
-from isaaclab_arena.utils.pose import Pose
-from isaaclab_arena.utils.usd.helpers import get_stage_wide_light_paths_relative_to_default_prim
 from isaaclab_arena.utils.usd.prim_tree import load_usd_physics_roots
+from isaaclab_arena_relations.object_type import ObjectType
+from isaaclab_arena_relations.utils.pose import Pose
+from isaaclab_arena_relations.utils.usd.helpers import get_stage_wide_light_paths_relative_to_default_prim
 
 if TYPE_CHECKING:
     from pxr import Usd

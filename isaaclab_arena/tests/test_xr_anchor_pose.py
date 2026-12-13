@@ -21,7 +21,7 @@ def _assert_pelvis_relative_xr_cfg(embodiment_name: str, simulation_app) -> bool
     from isaaclab_teleop.xr_cfg import XrAnchorRotationMode
 
     from isaaclab_arena.assets.registries import AssetRegistry
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     asset_registry = AssetRegistry()
     embodiment = asset_registry.get_asset_by_name(embodiment_name)()

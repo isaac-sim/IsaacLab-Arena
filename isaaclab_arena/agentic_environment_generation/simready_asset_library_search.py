@@ -21,13 +21,13 @@ from isaaclab_arena.agentic_environment_generation.simready_search_interface imp
     SimReadyObjectCandidate,
     SimReadySourceKind,
 )
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.simready_constants import (
     DEFAULT_SIMREADY_SERVICE_URL,
     ISAAC_SIMREADY_GA_S3_URL,
     SIMREADY_PHYSICS_VARIANTS,
 )
 from isaaclab_arena.utils.usd.object_type import validate_usd_object_type
+from isaaclab_arena_relations.object_type import ObjectType
 
 if TYPE_CHECKING:
     from simready.search import AssetLibrary

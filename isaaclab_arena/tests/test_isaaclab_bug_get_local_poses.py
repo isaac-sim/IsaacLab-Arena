@@ -15,7 +15,7 @@ import torch
 import pytest
 
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils.pose import Pose
 
 HEADLESS = True
 ENABLE_CAMERAS = True

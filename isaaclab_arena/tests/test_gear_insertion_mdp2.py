@@ -356,8 +356,8 @@ def _test_mdp2_gear_insertion_records_and_replays_episodes(simulation_app) -> bo
     import tempfile
     from pathlib import Path
 
-    from isaaclab_arena.mdp2.placement import LAYOUT_ROW
     from isaaclab_arena.recording.episode_results import read_episode_records
+    from isaaclab_arena_relations.mdp2.placement import LAYOUT_ROW
 
     budget = 4
 

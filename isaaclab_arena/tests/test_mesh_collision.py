@@ -14,14 +14,14 @@ import trimesh
 
 import pytest
 
-from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache, greedy_sphere_decomposition
-from isaaclab_arena.relations.optimization.losses.relation_loss_strategies import NoCollisionLossStrategy
-from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams
-from isaaclab_arena.relations.relations import IsAnchor, On
 from isaaclab_arena.tests.dummy_object import DummyObject, make_candidate_batch
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache, greedy_sphere_decomposition
+from isaaclab_arena_relations.optimization.losses.relation_loss_strategies import NoCollisionLossStrategy
+from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+from isaaclab_arena_relations.relation_solver_params import CollisionMode, RelationSolverParams
+from isaaclab_arena_relations.relations import IsAnchor, On
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
 
 try:
     import warp as wp
@@ -89,9 +89,9 @@ def _compute_no_overlap_loss_mesh_serial_for_test(
     slope: float,
 ) -> torch.Tensor:
     """Reference the pre-batching per-candidate mesh loss for equivalence testing."""
-    from isaaclab_arena.relations.geometry.warp_sdf_kernels import clamp_sdf_sentinel, multi_mesh_sdf
-    from isaaclab_arena.relations.optimization.losses.no_overlap_mesh import _rotate_bbox_extents
-    from isaaclab_arena.utils.yaw import rotate_points_by_yaw_batch
+    from isaaclab_arena_relations.geometry.warp_sdf_kernels import clamp_sdf_sentinel, multi_mesh_sdf
+    from isaaclab_arena_relations.optimization.losses.no_overlap_mesh import _rotate_bbox_extents
+    from isaaclab_arena_relations.utils.yaw import rotate_points_by_yaw_batch
 
     total_loss = torch.zeros(state.batch_size, device=state.device, dtype=torch.float32)
     num_pairs = mesh_cache.num_pairs
@@ -228,7 +228,7 @@ def test_sphere_decomposition_without_embree_preserves_input(monkeypatch, watert
 
 def test_object_placer_aabb_proxy_uses_candidate_bbox():
     """Mesh validation builds AABB proxies from the candidate bbox."""
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     bbox = AxisAlignedBoundingBox(min_point=(-0.2, -0.1, -0.05), max_point=(0.2, 0.1, 0.05))
     proxy = NoOverlapValidator._collision_mesh_or_aabb_proxy(None, bbox)
@@ -238,7 +238,7 @@ def test_object_placer_aabb_proxy_uses_candidate_bbox():
 
 def test_effective_yaw_ignores_placed_initial_pose_unless_allowed():
     """Placed non-anchors do not inherit initial_pose yaw unless the caller explicitly allows pose yaw."""
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     obj = _make_box_obj("placed", sx=0.1, sy=0.02, sz=0.05)
     obj.set_initial_pose(Pose(position_xyz=(0.0, 0.0, 0.0), rotation_xyzw=(0.0, 0.0, 0.7071068, 0.7071068)))
@@ -249,7 +249,7 @@ def test_effective_yaw_ignores_placed_initial_pose_unless_allowed():
 
 def test_mesh_broadphase_rotates_bbox_about_object_origin():
     """Mesh broadphase bbox rotation matches AxisAlignedBoundingBox origin-frame semantics."""
-    from isaaclab_arena.relations.optimization.losses.no_overlap_mesh import _rotate_bbox_extents
+    from isaaclab_arena_relations.optimization.losses.no_overlap_mesh import _rotate_bbox_extents
 
     bbox = AxisAlignedBoundingBox(min_point=(0.1, -0.01, -0.02), max_point=(0.3, 0.01, 0.02))
     expected = bbox.rotated_around_z(torch.tensor([math.pi / 2]))
@@ -439,8 +439,8 @@ def test_on_pairs_skipped_in_mesh_mode():
 @requires_warp
 def test_random_yaw_mesh_mode_places_successfully():
     """random_yaw_init=True + CollisionMode.MESH should place objects without error."""
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
 
     params = ObjectPlacerParams(
         solver_params=RelationSolverParams(
@@ -464,9 +464,9 @@ def test_random_yaw_mesh_mode_places_successfully():
 @requires_warp
 def test_anchor_with_rotate_around_solution_rejected():
     """Anchor + RotateAroundSolution must fail loudly (not silently mismatch)."""
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relations import RotateAroundSolution
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relations import RotateAroundSolution
 
     params = ObjectPlacerParams(
         solver_params=RelationSolverParams(collision_mode=CollisionMode.MESH, max_iters=5),
@@ -486,7 +486,7 @@ def test_anchor_with_rotate_around_solution_rejected():
 def test_centers_in_target_frame_applies_both_yaws():
     """Net yaw = source - target; equal yaws cancel out."""
 
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     src = DummyObject(
         "src",
@@ -536,8 +536,8 @@ def test_centers_in_target_frame_applies_both_yaws():
 
 @requires_warp
 def test_object_placer_mesh_mode_end_to_end():
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
 
     table = _make_table()
     a = _make_cylinder("cyl_a")
@@ -557,8 +557,8 @@ def test_object_placer_mesh_mode_end_to_end():
 
 @requires_warp
 def test_validate_no_overlap_mesh_catches_overlap():
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     table = _make_table()
     a = _make_cylinder("cyl_a")
@@ -583,9 +583,9 @@ def test_validate_no_overlap_mesh_catches_overlap():
 
 @requires_warp
 def test_validate_placement_mesh_mode_rejects_aabb_foreground_background_overlap():
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.validation.types import PlacementCheck
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.validation.types import PlacementCheck
 
     table = _make_table()
     box = DummyObject(
@@ -619,9 +619,9 @@ def test_validate_placement_mesh_mode_rejects_aabb_foreground_background_overlap
 @requires_warp
 def test_validate_no_overlap_mesh_sentinel_fails(monkeypatch):
     """A sentinel SDF (no resolvable face) must fail validation, not certify collision-free."""
-    from isaaclab_arena.relations.geometry import warp_sdf_kernels
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.geometry import warp_sdf_kernels
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     table = _make_table()
     a = _make_cylinder("cyl_a")
@@ -639,7 +639,7 @@ def test_validate_no_overlap_mesh_sentinel_fails(monkeypatch):
     assert validator._validate_no_overlap_mesh(positions, env_bboxes, rejections=[])
 
     # Force every query to hit the sentinel; the same separated layout must now fail.
-    from isaaclab_arena.relations.validation import pre_physics as _pv_mod
+    from isaaclab_arena_relations.validation import pre_physics as _pv_mod
 
     real_mesh_sdf = warp_sdf_kernels.mesh_sdf
 
@@ -654,8 +654,8 @@ def test_validate_no_overlap_mesh_sentinel_fails(monkeypatch):
 @requires_warp
 def test_validate_no_overlap_mesh_respects_anchor_yaw():
     """Validator must use anchor's initial_pose yaw (not identity) when checking overlap."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     table = _make_table()
     # Long thin anchor rotated 90° about Z
@@ -690,7 +690,7 @@ def test_validate_no_overlap_mesh_respects_anchor_yaw():
 @requires_warp
 def test_mesh_sdf_backward_gradient():
     """mesh_sdf backward gradient points toward the nearest face for an interior point."""
-    from isaaclab_arena.relations.geometry.warp_sdf_kernels import mesh_sdf
+    from isaaclab_arena_relations.geometry.warp_sdf_kernels import mesh_sdf
 
     mesh = trimesh.creation.box(extents=(0.2, 0.2, 0.2))
     manager = WarpMeshAndSphereCache(num_spheres=10, device="cpu")
@@ -882,8 +882,8 @@ def test_mixed_mesh_aabb_varying_proxy_uses_aabb_fallback():
 @requires_warp
 def test_yawed_aabb_proxy_validation_is_not_double_rotated():
     """AABB proxy spheres built from yaw-expanded bboxes must not rotate by source yaw again."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     source = DummyObject(
         "source",
@@ -960,8 +960,8 @@ def test_yawed_aabb_proxy_solver_loss_rotates_unexpanded_bbox():
 @requires_warp
 def test_validate_no_overlap_mesh_respects_yawed_collision_object():
     """Passive mesh obstacles use their fixed initial_pose yaw during validation."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     source = DummyObject(
         "source",
@@ -1112,7 +1112,7 @@ def test_mesh_broadphase_follows_an_orientations_yaw_for_a_fixed_obstacle(rotati
 @requires_warp
 def test_multi_mesh_sdf_distinct_meshes():
     """Regression: mesh_indices routing could silently query only mesh 0."""
-    from isaaclab_arena.relations.geometry.warp_sdf_kernels import multi_mesh_sdf
+    from isaaclab_arena_relations.geometry.warp_sdf_kernels import multi_mesh_sdf
 
     # Tall cylinder vs flat box — maximally different SDF at the query point.
     cylinder = trimesh.creation.cylinder(radius=0.05, height=0.3, sections=32)
@@ -1141,7 +1141,7 @@ def test_multi_mesh_sdf_distinct_meshes():
 
 @requires_warp
 def test_multi_mesh_sdf_backward():
-    from isaaclab_arena.relations.geometry.warp_sdf_kernels import multi_mesh_sdf
+    from isaaclab_arena_relations.geometry.warp_sdf_kernels import multi_mesh_sdf
 
     mesh = trimesh.creation.cylinder(radius=0.05, height=0.1, sections=32)
     mgr = WarpMeshAndSphereCache(num_spheres=10, device="cpu")
@@ -1248,12 +1248,12 @@ def test_anchor_initial_pose_yaw_affects_collision():
 @requires_warp
 def test_aabb_gate_does_not_reject_diagonal_cylinders():
     """Regression: MESH-mode validator accepts cylinders whose AABBs overlap but meshes don't."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.optimization.placement_candidate_batch import (
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.optimization.placement_candidate_batch import (
         PlacementCandidate,
         PlacementCandidateBatch,
     )
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     table = _make_table()
     # r=0.05, b at (0.09, 0.09): AABB overlap (0.09 < 2*0.05=0.10) but geometric
@@ -1352,9 +1352,9 @@ def test_mesh_mode_queries_aabb_subject_against_mesh_background():
 @requires_warp
 def test_mesh_mode_scores_background_collision_object():
     """Aggregated background meshes participate in MESH-mode solve and validation."""
-    from isaaclab_arena.relations.geometry.background_collision_object import FixedCollisionObject
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.geometry.background_collision_object import FixedCollisionObject
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
 
     table = _make_table()
     box = DummyObject(
@@ -1410,9 +1410,9 @@ def test_mesh_mode_scores_mixed_mesh_aabb_placed_pair():
 @requires_warp
 def test_batched_mesh_loss_matches_test_only_serial_oracle():
     """Batched mesh loss matches the former serial calculation for losses and position gradients."""
-    from isaaclab_arena.relations.geometry.background_collision_object import FixedCollisionObject
-    from isaaclab_arena.relations.optimization.losses.no_overlap_mesh import compute_no_overlap_loss_mesh
-    from isaaclab_arena.relations.optimization.relation_solver_state import RelationSolverState
+    from isaaclab_arena_relations.geometry.background_collision_object import FixedCollisionObject
+    from isaaclab_arena_relations.optimization.losses.no_overlap_mesh import compute_no_overlap_loss_mesh
+    from isaaclab_arena_relations.optimization.relation_solver_state import RelationSolverState
 
     table = _make_table()
     a = _make_box_obj("box_a", sx=0.16, sy=0.06, sz=0.08)
@@ -1481,10 +1481,10 @@ def test_batched_mesh_loss_matches_test_only_serial_oracle():
 
 
 def test_tilted_clutter_requires_bbox_collision():
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relations import ClutterOn, RotateAroundSolution
-    from isaaclab_arena.relations.validation.types import PlacementCheck
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relations import ClutterOn, RotateAroundSolution
+    from isaaclab_arena_relations.validation.types import PlacementCheck
 
     support = _make_table()
     rods = [_make_box_obj(f"rod_{i}", 0.8, 0.04, 0.04) for i in range(2)]

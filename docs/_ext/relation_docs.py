@@ -86,7 +86,7 @@ def check_all_relations_documented(app: Sphinx, env: BuildEnvironment) -> None:
     Skipped when no page documents any relation, as in older versions built by sphinx-multiversion.
     """
     documented_names = env.get_domain("py").objects
-    if not any(name.startswith("isaaclab_arena.relations.relations.") for name in documented_names):
+    if not any(name.startswith("isaaclab_arena_relations.relations.") for name in documented_names):
         return
     for relation_cls in _get_relation_names_by_class():
         if f"{relation_cls.__module__}.{relation_cls.__qualname__}" not in documented_names:

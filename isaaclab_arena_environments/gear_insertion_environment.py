@@ -82,18 +82,18 @@ class GearInsertionEnvironment(ArenaEnvironmentFactory[GearInsertionEnvironmentC
         from isaaclab.sim import PreviewSurfaceCfg
 
         from isaaclab_arena.assets.object_reference import ObjectReference
-        from isaaclab_arena.assets.object_type import ObjectType
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-        from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-        from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-        from isaaclab_arena.relations.relations import AtPosition, IsAnchor, On, PositionLimitsBox
-        from isaaclab_arena.relations.validation.types import PlacementCheck
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.gear_insertion_task import GearInsertionTask
         from isaaclab_arena.utils.physics_backend import PhysicsBackend
-        from isaaclab_arena.utils.pose import Pose
         from isaaclab_arena.variations.light_direction_variation import quat_xyzw_from_azimuth_elevation
         from isaaclab_arena_environments.mdp.gear_insertion import gear_insertion_newton_env_cfg_callback
+        from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+        from isaaclab_arena_relations.object_type import ObjectType
+        from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+        from isaaclab_arena_relations.relations import AtPosition, IsAnchor, On, PositionLimitsBox
+        from isaaclab_arena_relations.utils.pose import Pose
+        from isaaclab_arena_relations.validation.types import PlacementCheck
 
         background = self.asset_registry.get_asset_by_name("maple_table_robolab")()
         background.set_initial_pose(Pose(position_xyz=(0.0, 0.0, MAPLE_TABLE_ALIGNMENT_Z)))

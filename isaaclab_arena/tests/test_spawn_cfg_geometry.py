@@ -95,8 +95,8 @@ def _write_layout_variant_usd(path: Path) -> None:
 def _test_nested_usd_bounds_and_contact_body(simulation_app, asset_dir: Path) -> bool:
     from isaaclab.sim import UsdFileCfg
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
-    from isaaclab_arena.utils.usd.helpers import compute_local_bounding_box_from_usd
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena_relations.utils.usd.helpers import compute_local_bounding_box_from_usd
 
     usd_path = asset_dir / "nested.usda"
     _write_nested_body_usd(usd_path)
@@ -121,7 +121,7 @@ def test_nested_usd_bounds_and_contact_body(tmp_path: Path):
 def _test_usd_scale_none_keeps_authored_root_scale(simulation_app, asset_dir: Path) -> bool:
     from isaaclab.sim import UsdFileCfg
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     usd_path = asset_dir / "root_scaled.usda"
     _write_root_scaled_body_usd(usd_path)
@@ -146,7 +146,7 @@ def _test_variants_select_bounds_and_contact_body(simulation_app, asset_dir: Pat
     from isaaclab.sim import UsdFileCfg
     from pxr import Usd
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     size_path = asset_dir / "size.usda"
     layout_path = asset_dir / "layout.usda"
@@ -181,7 +181,7 @@ def _test_contact_body_keeps_shallowest_rigid_body(simulation_app, asset_dir: Pa
     from isaaclab.sim import UsdFileCfg
     from pxr import Usd, UsdGeom, UsdPhysics
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     two_bodies = asset_dir / "two_bodies.usda"
     stage = Usd.Stage.CreateNew(str(two_bodies))
@@ -213,7 +213,7 @@ def _test_usd_without_default_prim_fails_clearly(simulation_app, asset_dir: Path
     from isaaclab.sim import UsdFileCfg
     from pxr import Usd, UsdGeom
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     usd_path = asset_dir / "no_default_prim.usda"
     stage = Usd.Stage.CreateNew(str(usd_path))
@@ -234,7 +234,7 @@ def test_usd_without_default_prim_fails_clearly(tmp_path: Path):
 def _test_primitive_bounds_and_contact_path(simulation_app, shape_name, shape_kwargs, expected_max) -> bool:
     import isaaclab.sim as sim_utils
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     shape_cls = getattr(sim_utils, shape_name)
     geometry = SpawnCfgGeometry(shape_cls(rigid_props=sim_utils.RigidBodyPropertiesCfg(), **shape_kwargs))
@@ -269,7 +269,7 @@ def test_primitive_bounds_and_contact_path(shape_name, shape_kwargs, expected_ma
 def _test_unsupported_geometry_requests_fail(simulation_app) -> bool:
     import isaaclab.sim as sim_utils
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry, get_geometry_key
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry, get_geometry_key
 
     with pytest.raises(AssertionError, match="rigid_props"):
         SpawnCfgGeometry(sim_utils.CuboidCfg(size=(1.0, 1.0, 1.0))).get_contact_body_path()
@@ -290,7 +290,7 @@ def test_unsupported_geometry_requests_fail():
 def _test_geometry_key_tracks_only_geometric_settings(simulation_app) -> bool:
     import isaaclab.sim as sim_utils
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import get_geometry_key
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import get_geometry_key
 
     base = sim_utils.UsdFileCfg(usd_path="/tmp/a.usd", scale=(1.0, 2.0, 3.0))
     same_scale_as_list = sim_utils.UsdFileCfg(usd_path="/tmp/a.usd", scale=[1.0, 2.0, 3.0])
@@ -330,10 +330,10 @@ def _test_object_geometry_follows_spawn_cfg(simulation_app, asset_dir: Path) -> 
     import isaaclab.sim as sim_utils
 
     from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.usd.helpers import compute_local_bounding_box_from_usd
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.usd.helpers import compute_local_bounding_box_from_usd
 
     root_path = asset_dir / "root_scaled.usda"
     nested_path = asset_dir / "nested.usda"

@@ -17,7 +17,7 @@ from isaaclab_arena.offline_placement.post_physics_validation import (
     PostPhysicsPlacementValidator,
     default_post_physics_validators,
 )
-from isaaclab_arena.relations.validation.types import PlacementCheck
+from isaaclab_arena_relations.validation.types import PlacementCheck
 
 if TYPE_CHECKING:
     import torch
@@ -25,9 +25,9 @@ if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
 
     from isaaclab_arena.offline_placement.settled_batch import SettledBatch
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
-    from isaaclab_arena.relations.validation.types import PlacementValidatorReport
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.placement_asset import PlaceableAsset
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.validation.types import PlacementValidatorReport
 
 
 @dataclass
@@ -60,7 +60,7 @@ class SupportContainmentValidator(PostPhysicsPlacementValidator):
     def validate_scene(self, env: ManagerBasedEnv, assets: Sequence[PlaceableAsset]) -> None:
         """Verify support keys and heights, retaining flat-top checks for unspecified supports."""
         from isaaclab_arena.offline_placement.clutter_geometry import assert_flat_support_surface
-        from isaaclab_arena.relations.relations import ClutterOn, get_relation
+        from isaaclab_arena_relations.relations import ClutterOn, get_relation
 
         support_keys = set()
         for asset in assets:
@@ -80,7 +80,7 @@ class SupportContainmentValidator(PostPhysicsPlacementValidator):
             ), f"Support {key!r}: minimum resting height must be finite and within its local Z bounds"
 
     def get_geometry_keys(self, assets: Sequence[PlaceableAsset]) -> set[str]:
-        from isaaclab_arena.relations.relations import ClutterOn, get_relation
+        from isaaclab_arena_relations.relations import ClutterOn, get_relation
 
         keys = set()
         for asset in assets:
@@ -93,9 +93,9 @@ class SupportContainmentValidator(PostPhysicsPlacementValidator):
         import torch
 
         from isaaclab_arena.offline_placement.clutter_geometry import fixed_poses_match
-        from isaaclab_arena.relations.relations import ClutterOn, get_relation
-        from isaaclab_arena.relations.runtime.placement_poses import get_pose_from_layout
-        from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, quaternion_to_90_deg_z_quarters
+        from isaaclab_arena_relations.relations import ClutterOn, get_relation
+        from isaaclab_arena_relations.runtime.placement_poses import get_pose_from_layout
+        from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox, quaternion_to_90_deg_z_quarters
 
         reports = []
         for env_id in data.env_ids:

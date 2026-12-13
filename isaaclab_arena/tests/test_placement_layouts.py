@@ -9,15 +9,15 @@ import json
 
 import pytest
 
-from isaaclab_arena.relations.runtime.placement_sampler import (
+from isaaclab_arena.variations.recorded_variation_samples import load_rebuild_variation_record
+from isaaclab_arena_relations.runtime.placement_sampler import (
     PlacementSample,
     deserialize_placement_samples,
     placement_samples_from_pose_columns,
     placement_samples_to_pose_columns,
     write_placement_samples,
 )
-from isaaclab_arena.utils.pose import Pose
-from isaaclab_arena.variations.recorded_variation_samples import load_rebuild_variation_record
+from isaaclab_arena_relations.utils.pose import Pose
 
 
 def _load_placement_samples(path):

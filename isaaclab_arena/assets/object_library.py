@@ -21,7 +21,6 @@ from isaaclab_arena.affordances.placeable import Placeable
 from isaaclab_arena.affordances.pressable import Pressable
 from isaaclab_arena.affordances.turnable import Turnable
 from isaaclab_arena.assets.object import Object
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.object_utils import (
     EMPTY_ARTICULATION_INIT_STATE_CFG,
     RIGID_BODY_PROPS_HIGH_PRECISION,
@@ -35,7 +34,8 @@ from isaaclab_arena.assets.simready_constants import SIMREADY_CENTRAL_PHYSICS_VA
 from isaaclab_arena.assets.sources.base import UsdSource
 from isaaclab_arena.assets.sources.lightwheel import LightwheelObjectUsdSource
 from isaaclab_arena.assets.sources.simready_central import SimReadyCentralUsdSource
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.object_type import ObjectType
+from isaaclab_arena_relations.utils.pose import Pose
 
 
 class LibraryObject(Object):

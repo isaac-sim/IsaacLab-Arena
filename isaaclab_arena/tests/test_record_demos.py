@@ -180,7 +180,7 @@ def variation_environment_registration_callback() -> list[str]:
     import warp as wp
     from isaaclab.managers import TerminationTermCfg
 
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     def recording_complete(env):
         return env.episode_length_buf >= VARIATION_STEPS

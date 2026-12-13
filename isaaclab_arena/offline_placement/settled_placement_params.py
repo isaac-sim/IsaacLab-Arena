@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from isaaclab_arena.offline_placement.post_physics_validation import default_post_physics_validators
-from isaaclab_arena.relations.physics_settle_params import DEFAULT_SETTLE_NUM_STEPS
+from isaaclab_arena_relations.physics_settle_params import DEFAULT_SETTLE_NUM_STEPS
 
 
 @dataclass

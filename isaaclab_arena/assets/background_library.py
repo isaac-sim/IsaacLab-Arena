@@ -16,7 +16,7 @@ from isaaclab_arena.assets.physics_config import ZeroVelocityCfg
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.assets.sources.base import UsdSource
 from isaaclab_arena.assets.sources.lightwheel import LightwheelFloorplanUsdSource
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils.pose import Pose
 
 
 class LibraryBackground(Background):

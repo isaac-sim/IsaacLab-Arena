@@ -87,13 +87,13 @@ def _test_background_physics_discovery_and_reset(
 
     from isaaclab_arena.assets.background import Background
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.terms.events import ResetBackgroundPhysics, reset_articulation_joints, set_object_pose
     from isaaclab_arena.utils.usd.prim_tree import load_usd_physics_roots
+    from isaaclab_arena_relations.object_type import ObjectType
 
     assert ResetBackgroundPhysics._is_unavailable_backend_error(
         RuntimeError("Failed to create rigid body at: /World/body. Please check PhysX logs.")
@@ -353,8 +353,8 @@ def _test_reset_background_physics_handles_mixed_rigids(_) -> bool:
 
     from pxr import Usd, UsdGeom, UsdPhysics
 
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.terms.events import ResetBackgroundPhysics
+    from isaaclab_arena_relations.object_type import ObjectType
 
     stage = Usd.Stage.CreateInMemory()
     UsdGeom.Xform.Define(stage, "/World/envs/env_0/background")

@@ -49,11 +49,11 @@ from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
 from isaaclab_arena.embodiments.franka.franka import franka_stack_events
 from isaaclab_arena.embodiments.gripper import RobotiqGripper
 from isaaclab_arena.embodiments.robot_on_stand_utils import RobotPrimSpec, StandPrimSpec, compose_on_stand_usd
-from isaaclab_arena.relations.collision_mode import CollisionMode
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.cameras import ArenaCameraCfg
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.collision_mode import CollisionMode
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
 
 if TYPE_CHECKING:
     import trimesh
@@ -224,7 +224,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
 
     def get_collision_mesh(self) -> trimesh.Trimesh:
         """Return one posed box mesh for the robot and stand."""
-        from isaaclab_arena.utils.usd.helpers import extract_trimesh_from_usd_at_joint_pos
+        from isaaclab_arena_relations.utils.usd.helpers import extract_trimesh_from_usd_at_joint_pos
 
         source = self.get_placement_geometry_source()
         return extract_trimesh_from_usd_at_joint_pos(source.usd_path, source.joint_pos, source.scale)

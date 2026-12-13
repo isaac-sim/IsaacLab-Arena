@@ -48,7 +48,7 @@ class LightColorTemperatureVariation(BuildTimeVariationBase):
         self._light = light
 
     def assert_supported_in_mdp2(self) -> None:
-        from isaaclab_arena.mdp2.variations import assert_newton_cameras_render
+        from isaaclab_arena_relations.mdp2.variations import assert_newton_cameras_render
 
         assert_newton_cameras_render(self._light, f"{type(self).__name__} '{self.name}'")
 

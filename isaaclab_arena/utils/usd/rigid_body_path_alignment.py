@@ -21,8 +21,8 @@ from pxr import Sdf, Usd, UsdGeom, UsdShade
 
 from isaaclab_arena.assets.asset_cache import get_arena_asset_cache_dir
 from isaaclab_arena.assets.physics_config import UsdFileCfgPrimPhysicsWrapper
-from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
-from isaaclab_arena.utils.usd.rigid_bodies import get_all_rigid_body_prim_paths_from_stage
+from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+from isaaclab_arena_relations.utils.usd.rigid_bodies import get_all_rigid_body_prim_paths_from_stage
 
 _COPY_ROOT = Sdf.Path("/AlignedAsset")
 """Default prim of a written copy."""

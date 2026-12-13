@@ -25,8 +25,8 @@ def get_peg_insert_test_environment(num_envs: int, remove_events: bool = False):
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.assembly_task import AssemblyTask
-    from isaaclab_arena.utils.pose import Pose
     from isaaclab_arena_environments import mdp
+    from isaaclab_arena_relations.utils.pose import Pose
 
     args_parser = get_isaaclab_arena_cli_parser()
     args_cli = args_parser.parse_args(["--num_envs", str(num_envs)])
@@ -95,8 +95,8 @@ def get_gear_mesh_test_environment(num_envs: int, remove_events: bool = False):
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.assembly_task import AssemblyTask
-    from isaaclab_arena.utils.pose import Pose
     from isaaclab_arena_environments import mdp
+    from isaaclab_arena_relations.utils.pose import Pose
 
     args_parser = get_isaaclab_arena_cli_parser()
     args_cli = args_parser.parse_args(["--num_envs", str(num_envs)])

@@ -8,8 +8,8 @@ import torch
 
 import pytest
 
-from isaaclab_arena.utils.pose import Pose, PosePerEnv
-from isaaclab_arena.utils.yaw import (
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv
+from isaaclab_arena_relations.utils.yaw import (
     rotate_points_by_yaw,
     rotate_points_by_yaw_batch,
     rotate_quat_by_yaw,
@@ -111,8 +111,8 @@ def test_pose_per_env_stores_poses():
 
 def test_world_yaw_preserves_base_tilt():
     angles, yaw = (0.4, 0.3, 0.7), 0.8
-    from isaaclab_arena.relations.relations import RotateAroundSolution
-    from isaaclab_arena.utils.yaw import yaw_from_quat_xyzw
+    from isaaclab_arena_relations.relations import RotateAroundSolution
+    from isaaclab_arena_relations.utils.yaw import yaw_from_quat_xyzw
 
     base = RotateAroundSolution(roll_rad=angles[0], pitch_rad=angles[1], yaw_rad=angles[2]).get_rotation_xyzw()
     base_matrix = Pose(rotation_xyzw=base).to_transform_matrix("cpu")[:3, :3]

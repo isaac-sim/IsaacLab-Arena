@@ -29,13 +29,13 @@ from isaaclab_arena.evaluation.rollout import rollout_policy
 from isaaclab_arena.evaluation.run_outputs import write_run_outputs
 from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.recording.episode_results import read_episode_records
-from isaaclab_arena.relations.placement_diagnostics import AggregatedPlacementDiagnostics
-from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError
-from isaaclab_arena.relations.runtime.placement_events import get_placement_diagnostics
 from isaaclab_arena.utils.compute_resource.resource_usage_tracker import ResourceUsageTrackerDaemon
-from isaaclab_arena.utils.timer import print_timer_stats, reset_timer_stats
 from isaaclab_arena.variations.variations_hydra import overrides_from_dict
 from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport_visualizer, wrap_env_for_video
+from isaaclab_arena_relations.placement_diagnostics import AggregatedPlacementDiagnostics
+from isaaclab_arena_relations.pooled_object_placer import PlacementPoolFillError
+from isaaclab_arena_relations.runtime.placement_events import get_placement_diagnostics
+from isaaclab_arena_relations.utils.timer import print_timer_stats, reset_timer_stats
 
 if TYPE_CHECKING:
     import gymnasium as gym
@@ -43,7 +43,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
-    from isaaclab_arena.relations.placement_diagnostics import PlacementDiagnostics
+    from isaaclab_arena_relations.placement_diagnostics import PlacementDiagnostics
 
 
 def execute_experiment(

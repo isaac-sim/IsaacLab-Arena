@@ -17,10 +17,10 @@ from isaaclab_arena.agentic_environment_generation.simready_search_interface imp
     MIN_INSPECTED_MATCHES_PER_PHRASE,
     SimReadyObjectCandidate,
 )
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.simready_constants import SIMREADY_CENTRAL_PHYSICS_VARIANTS
 from isaaclab_arena.assets.sources.simready_central import SimReadyCentralUsdSource
 from isaaclab_arena.utils.usd.object_type import validate_usd_object_type
+from isaaclab_arena_relations.object_type import ObjectType
 
 CENTRAL_SEARCH_URL = "https://nvidia-simready-central.hf.space/search_hybrid"
 CENTRAL_STORAGE_BACKEND = "usdsearch-dev"

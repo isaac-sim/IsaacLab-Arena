@@ -10,7 +10,7 @@ from __future__ import annotations
 import tqdm
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.utils.timer import Timer
+from isaaclab_arena_relations.utils.timer import Timer
 
 if TYPE_CHECKING:
     from isaaclab_arena.policy.policy_base import PolicyBase

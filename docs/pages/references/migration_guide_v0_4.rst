@@ -366,7 +366,7 @@ same seed gives the same values (#1467).
 Custom placement validators subclass ``PrePhysicsPlacementValidator`` and implement
 ``_validate_batch(batch, collision_objects, rejections)``. In v0.3 they subclassed
 ``PlacementValidator`` and implemented ``validate_batch()``. ``PlacementValidator`` is now in
-``isaaclab_arena.relations.validation.base`` (#1534).
+``isaaclab_arena_relations.validation.base`` (#1534).
 
 Module moves
 ^^^^^^^^^^^^
@@ -380,24 +380,24 @@ No compatibility aliases were left at the old paths.
    * - v0.3
      - v0.4
    * - ``isaaclab_arena.utils.usd_helpers``
-     - ``isaaclab_arena.utils.usd.helpers``
+     - ``isaaclab_arena_relations.utils.usd.helpers``
    * - ``isaaclab_arena.utils.usd_pose_helpers``
-     - ``isaaclab_arena.utils.usd.pose``
+     - ``isaaclab_arena_relations.utils.usd.pose``
    * - ``isaaclab_arena.utils.usd_prim_tree``
      - ``isaaclab_arena.utils.usd.prim_tree``
    * - ``isaaclab_arena.utils.usd_articulation``
-     - ``isaaclab_arena.utils.usd.articulation``
-   * - ``isaaclab_arena.relations.relation_solver``
-     - ``isaaclab_arena.relations.optimization.relation_solver``
-   * - ``isaaclab_arena.relations.placement_events``
-     - ``isaaclab_arena.relations.runtime.placement_events``
-   * - ``isaaclab_arena.relations.placement_validators``
-     - ``isaaclab_arena.relations.validation.pre_physics``
-   * - ``isaaclab_arena.relations.placement_validator_registry``
-     - ``isaaclab_arena.relations.validation.registry``
-   * - ``isaaclab_arena.relations.placement_validation``
-     - ``isaaclab_arena.relations.validation.types``
-   * - ``isaaclab_arena.relations.placement_pool_validation``
+     - ``isaaclab_arena_relations.utils.usd.articulation``
+   * - ``isaaclab_arena_relations.relation_solver``
+     - ``isaaclab_arena_relations.optimization.relation_solver``
+   * - ``isaaclab_arena_relations.placement_events``
+     - ``isaaclab_arena_relations.runtime.placement_events``
+   * - ``isaaclab_arena_relations.placement_validators``
+     - ``isaaclab_arena_relations.validation.pre_physics``
+   * - ``isaaclab_arena_relations.placement_validator_registry``
+     - ``isaaclab_arena_relations.validation.registry``
+   * - ``isaaclab_arena_relations.placement_validation``
+     - ``isaaclab_arena_relations.validation.types``
+   * - ``isaaclab_arena_relations.placement_pool_validation``
      - ``isaaclab_arena.offline_placement.pool_validation``
    * - ``isaaclab_arena.visualization.episode_results_files``
      - ``isaaclab_arena.evaluation.episode_results_files``

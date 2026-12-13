@@ -8,10 +8,10 @@ import torch
 import trimesh
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.relations.placement_asset import PlaceableAsset
-from isaaclab_arena.relations.relations import RelationBase
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose, PosePerEnv
+from isaaclab_arena_relations.placement_asset import PlaceableAsset
+from isaaclab_arena_relations.relations import RelationBase
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv
 
 if TYPE_CHECKING:
     from isaaclab.managers import EventTermCfg
@@ -76,7 +76,7 @@ class DummyObject(PlaceableAsset):
 
 def make_candidate_batch(positions, orientations, bboxes):
     """Build test candidates with one layout per environment."""
-    from isaaclab_arena.relations.optimization.placement_candidate_batch import (
+    from isaaclab_arena_relations.optimization.placement_candidate_batch import (
         PlacementCandidate,
         PlacementCandidateBatch,
     )

@@ -15,8 +15,8 @@ def _test_replicator_online_visual_physics_with_rtx(_) -> bool:
 
     import warp as wp
 
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena_environments.cli import get_arena_builder_from_cli, get_isaaclab_arena_environments_cli_parser
+    from isaaclab_arena_relations.object_type import ObjectType
 
     env_spec = "isaaclab_arena_environments/kitchen_bench/kitchen_bench_replicator_peninsula_mustard_bowl.yaml"
     args = get_isaaclab_arena_environments_cli_parser().parse_args(

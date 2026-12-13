@@ -9,7 +9,7 @@ import torch
 
 from isaaclab.utils.configclass import configclass
 
-from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
+from isaaclab_arena_relations.runtime.sampler_base import SamplerBase, SamplerBaseCfg
 
 
 @configclass

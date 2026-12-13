@@ -14,12 +14,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from isaaclab_arena.mdp2.placement import LAYOUT_ROW
+from isaaclab_arena_relations.mdp2.placement import LAYOUT_ROW
 
 if TYPE_CHECKING:
     from isaaclab_arena.mdp2.progress import MDP2Progress
-    from isaaclab_arena.mdp2.variations import MDP2Variation
-    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample
+    from isaaclab_arena_relations.mdp2.variations import MDP2Variation
+    from isaaclab_arena_relations.runtime.placement_sampler import PlacementSample
 
 
 @dataclass

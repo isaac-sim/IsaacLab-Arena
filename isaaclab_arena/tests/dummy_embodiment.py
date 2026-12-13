@@ -10,9 +10,9 @@ from __future__ import annotations
 import trimesh
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.relations.placement_asset import PlaceableAsset
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose, PosePerEnv
+from isaaclab_arena_relations.placement_asset import PlaceableAsset
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv
 
 if TYPE_CHECKING:
     from isaaclab.managers import EventTermCfg

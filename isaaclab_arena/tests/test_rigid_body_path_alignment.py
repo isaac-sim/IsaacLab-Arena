@@ -109,8 +109,8 @@ def _test_matching_body_paths_return_copies_without_writing(simulation_app, tmp_
 
     import isaaclab.sim as sim_utils
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
     from isaaclab_arena.utils.usd.rigid_body_path_alignment import align_rigid_body_paths
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     source_path = tmp_path / "root_body.usda"
     _write_asset(source_path, "/Asset")
@@ -158,8 +158,8 @@ def _test_moved_body_copy_keeps_bounds_and_materials(simulation_app, tmp_path):
 
     from pxr import Sdf, Usd, UsdGeom, UsdPhysics, UsdShade
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
     from isaaclab_arena.utils.usd.rigid_body_path_alignment import align_rigid_body_paths
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     source_paths = [
         tmp_path / "root.usda",
@@ -261,8 +261,8 @@ def _test_moved_body_copy_redirects_paths_from_outside_into_the_body(simulation_
 def _test_moved_body_copy_keeps_authored_root_scale_when_spawn_scale_is_none(simulation_app, tmp_path):
     import torch
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
     from isaaclab_arena.utils.usd.rigid_body_path_alignment import align_rigid_body_paths
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     root_path = tmp_path / "root.usda"
     nested_path = tmp_path / "nested.usda"
@@ -354,9 +354,9 @@ def _test_moved_body_copy_keeps_instanced_geometry_below_the_body(simulation_app
 
     from pxr import Usd, UsdGeom
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
-    from isaaclab_arena.utils.usd.rigid_bodies import get_all_rigid_body_prim_paths_from_stage
     from isaaclab_arena.utils.usd.rigid_body_path_alignment import align_rigid_body_paths
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena_relations.utils.usd.rigid_bodies import get_all_rigid_body_prim_paths_from_stage
 
     geometry_path = tmp_path / "geometry.usda"
     referenced_cube_path = "Visuals/ReferencedCube"
@@ -449,8 +449,8 @@ def _test_moved_body_copy_bakes_usd_variant_selections(simulation_app, tmp_path)
 
     from pxr import Usd
 
-    from isaaclab_arena.relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
     from isaaclab_arena.utils.usd.rigid_body_path_alignment import align_rigid_body_paths
+    from isaaclab_arena_relations.geometry.spawn_cfg_geometry import SpawnCfgGeometry
 
     variant_path = tmp_path / "variants.usda"
     nested_path = tmp_path / "nested.usda"

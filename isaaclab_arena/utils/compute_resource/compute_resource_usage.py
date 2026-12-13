@@ -11,7 +11,7 @@ from collections.abc import Iterable, MutableMapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from isaaclab_arena.utils.sample_statistics import SampleStatistics, merge_statistics_json
+from isaaclab_arena_relations.utils.sample_statistics import SampleStatistics, merge_statistics_json
 
 
 @dataclass

@@ -11,13 +11,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from isaaclab_arena.relations.validation.pre_physics import PrePhysicsPlacementValidator
-from isaaclab_arena.relations.validation.registry import register_validator
+from isaaclab_arena_relations.validation.pre_physics import PrePhysicsPlacementValidator
+from isaaclab_arena_relations.validation.registry import register_validator
 
 
 def _checklist(passed: bool):
     """Single-item checklist standing in for a solved layout's validation verdict."""
-    from isaaclab_arena.relations.validation.types import PlacementValidationResults
+    from isaaclab_arena_relations.validation.types import PlacementValidationResults
 
     return PlacementValidationResults(validation_results={"valid": passed}, required_checks={"valid"})
 
@@ -25,10 +25,10 @@ def _checklist(passed: bool):
 def _create_test_objects():
     """Create a desk (anchor) with two boxes (On + NextTo)."""
 
-    from isaaclab_arena.relations.relations import IsAnchor, NextTo, On, Side
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.relations import IsAnchor, NextTo, On, Side
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     desk = DummyObject(
         name="desk",
@@ -54,9 +54,9 @@ def _create_test_objects():
 
 
 def test_successive_placements_without_seed_produce_different_layouts():
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     solver_params = RelationSolverParams(max_iters=200, convergence_threshold=1e-3)
     params = ObjectPlacerParams(
@@ -82,9 +82,9 @@ def test_successive_placements_without_seed_produce_different_layouts():
 
 
 def test_placement_without_seed_multi_env_gives_different_layouts():
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     num_envs = 4
     solver_params = RelationSolverParams(max_iters=200, convergence_threshold=1e-3)
@@ -105,9 +105,9 @@ def test_placement_without_seed_multi_env_gives_different_layouts():
 
 
 def test_successive_seeded_placements_produce_same_layout():
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     solver_params = RelationSolverParams(max_iters=200, convergence_threshold=1e-3)
     params = ObjectPlacerParams(
@@ -151,9 +151,9 @@ def _make_mock_env(num_envs: int, device: str = "cpu") -> MagicMock:
 
 def _placement_handle(pool):
     """Wrap a live pool in the same sampler-backed handle used by production."""
-    from isaaclab_arena.relations.relations import get_anchor_objects
-    from isaaclab_arena.relations.runtime.placement_events import PlacementSamplerHandle
-    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
+    from isaaclab_arena_relations.relations import get_anchor_objects
+    from isaaclab_arena_relations.runtime.placement_events import PlacementSamplerHandle
+    from isaaclab_arena_relations.runtime.placement_sampler import PlacementSampler
 
     assets = list(pool.objects)
     anchor_assets = set(get_anchor_objects(assets))
@@ -167,15 +167,15 @@ def _placement_handle(pool):
 
 def _solve_and_place_with_pool(env, env_ids, pool):
     """Call the reset event with the same runtime params EventTermCfg stores."""
-    from isaaclab_arena.relations.runtime.placement_events import solve_and_place_objects
+    from isaaclab_arena_relations.runtime.placement_events import solve_and_place_objects
 
     return solve_and_place_objects(env, env_ids, placement_sampler=_placement_handle(pool))
 
 
 def test_solve_and_place_objects_writes_poses_to_sim():
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     desk, box1, box2 = _create_test_objects()
     objects = [desk, box1, box2]
@@ -202,10 +202,10 @@ def test_solve_and_place_objects_writes_poses_to_sim():
 
 
 def test_solve_and_place_objects_uses_runtime_pool():
-    from isaaclab_arena.relations.placement_result import PlacementResult
-    from isaaclab_arena.relations.runtime.placement_events import solve_and_place_objects
     from isaaclab_arena.tests.dummy_embodiment import DummyEmbodiment
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.runtime.placement_events import solve_and_place_objects
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     desk, _, _ = _create_test_objects()
     robot = DummyEmbodiment(
@@ -242,7 +242,7 @@ def test_solve_and_place_objects_uses_runtime_pool():
 
 
 def _identity_pose(position_xyz):
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     return Pose(position_xyz=position_xyz, rotation_xyzw=(0.0, 0.0, 0.0, 1.0))
 
@@ -307,7 +307,7 @@ def test_reset_placement_asset_pose_per_env_requires_full_env_coverage():
 
 
 def test_get_placement_pool_returns_runtime_pool():
-    from isaaclab_arena.relations.runtime.placement_events import get_placement_pool
+    from isaaclab_arena_relations.runtime.placement_events import get_placement_pool
 
     class Pool:
         objects = []
@@ -320,9 +320,9 @@ def test_get_placement_pool_returns_runtime_pool():
 
 def test_get_placement_diagnostics_returns_them_only_for_a_live_pool():
     """An env without a placement event, or one that replays recorded layouts, has no placement diagnostics."""
-    from isaaclab_arena.relations.placement_diagnostics import PlacementDiagnostics
-    from isaaclab_arena.relations.runtime.placement_events import PlacementSamplerHandle, get_placement_diagnostics
-    from isaaclab_arena.relations.runtime.placement_sampler import RecordedPlacementSampler
+    from isaaclab_arena_relations.placement_diagnostics import PlacementDiagnostics
+    from isaaclab_arena_relations.runtime.placement_events import PlacementSamplerHandle, get_placement_diagnostics
+    from isaaclab_arena_relations.runtime.placement_sampler import RecordedPlacementSampler
 
     class Pool:
         objects = []
@@ -345,9 +345,9 @@ def test_get_placement_diagnostics_returns_them_only_for_a_live_pool():
 def test_solve_and_place_objects_applies_random_yaw():
     """With random_yaw_init enabled the runtime path should write yawed (non-identity) poses."""
 
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     desk, box1, box2 = _create_test_objects()
     objects = [desk, box1, box2]
@@ -380,9 +380,9 @@ def test_solve_and_place_objects_applies_random_yaw():
 
 
 def test_solve_and_place_objects_skips_empty_env_ids():
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     desk, box1, box2 = _create_test_objects()
     env = _make_mock_env(num_envs=1)
@@ -397,9 +397,9 @@ def test_solve_and_place_objects_skips_empty_env_ids():
 
 
 def test_solve_and_place_objects_skips_none_env_ids():
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     desk, box1, box2 = _create_test_objects()
     env = _make_mock_env(num_envs=1)
@@ -414,9 +414,9 @@ def test_solve_and_place_objects_skips_none_env_ids():
 
 
 def test_solve_and_place_objects_handles_multiple_env_ids():
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     desk, box1, box2 = _create_test_objects()
     objects = [desk, box1, box2]
@@ -442,9 +442,9 @@ def test_solve_and_place_objects_handles_multiple_env_ids():
 def test_solve_and_place_objects_partial_reset_homogeneous_pool_consumes_only_reset_envs():
     """A partial reset should consume only the resetting env pools, not a full env round."""
 
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     desk, box1, box2 = _create_test_objects()
     objects = [desk, box1, box2]
@@ -466,7 +466,7 @@ def test_solve_and_place_objects_partial_reset_homogeneous_pool_consumes_only_re
 def test_solve_and_place_objects_writes_invalid_fallback_layout(capsys):
     """Invalid fallback layouts should still be written, matching pool fallback behavior."""
 
-    from isaaclab_arena.relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.placement_result import PlacementResult
 
     desk, box1, box2 = _create_test_objects()
     env = _make_mock_env(num_envs=1)
@@ -496,7 +496,7 @@ def test_solve_and_place_objects_writes_invalid_fallback_layout(capsys):
 
 
 def test_solve_and_place_objects_partial_reset_applies_absolute_env_origin():
-    from isaaclab_arena.relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.placement_result import PlacementResult
 
     desk, box1, box2 = _create_test_objects()
     env = _make_mock_env(num_envs=4)
@@ -554,9 +554,9 @@ def test_solve_and_place_objects_asserts_env_indexed_pool_size_matches_scene():
 
 
 def test_pooled_placer_sample_without_replacement_returns_different_layouts():
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     desk, box1, box2 = _create_test_objects()
     solver_params = RelationSolverParams(max_iters=200, convergence_threshold=1e-3)
@@ -575,9 +575,9 @@ def test_pooled_placer_sample_without_replacement_returns_different_layouts():
 
 
 def test_pooled_object_placer_sample_with_replacement_does_not_consume():
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     desk, box1, box2 = _create_test_objects()
     solver_params = RelationSolverParams(max_iters=200, convergence_threshold=1e-3)
@@ -592,9 +592,9 @@ def test_pooled_object_placer_sample_with_replacement_does_not_consume():
 
 
 def test_pooled_object_placer_sample_without_replacement_triggers_refill():
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     desk, box1, box2 = _create_test_objects()
     solver_params = RelationSolverParams(max_iters=200, convergence_threshold=1e-3)
@@ -612,12 +612,12 @@ def test_pooled_object_placer_sample_without_replacement_triggers_refill():
 def test_resolve_on_reset_false_applies_pose_per_env():
     """Simulates the resolve_on_reset=False path: sample layouts and build PosePerEnv per object."""
 
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import get_anchor_objects
-    from isaaclab_arena.relations.runtime.placement_poses import get_pose_from_layout
-    from isaaclab_arena.utils.pose import PosePerEnv
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import get_anchor_objects
+    from isaaclab_arena_relations.runtime.placement_poses import get_pose_from_layout
+    from isaaclab_arena_relations.utils.pose import PosePerEnv
 
     desk, box1, box2 = _create_test_objects()
     objects = [desk, box1, box2]
@@ -643,12 +643,12 @@ def test_resolve_on_reset_false_applies_pose_per_env():
 
 def test_env_indexed_static_poses_apply_per_env_positions():
     """Static initial poses should apply per-env positions from env-indexed layouts."""
-    from isaaclab_arena.relations.placement_result import PlacementResult
-    from isaaclab_arena.relations.relations import IsAnchor, On
-    from isaaclab_arena.relations.runtime.relation_solver_interface import _seed_spawn_config_from_layouts
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose, PosePerEnv
+    from isaaclab_arena_relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.relations import IsAnchor, On
+    from isaaclab_arena_relations.runtime.relation_solver_interface import _seed_spawn_config_from_layouts
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv
 
     desk = DummyObject(
         name="desk",
@@ -691,13 +691,13 @@ def test_env_indexed_static_poses_apply_per_env_positions():
 def test_pooled_placer_falls_back_when_no_valid_layouts(capsys):
     """PooledObjectPlacer should keep best-loss fallback layouts when validation rejects all candidates."""
 
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import IsAnchor, On
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import IsAnchor, On
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     desk = DummyObject(
         name="desk",
@@ -733,13 +733,13 @@ def test_pooled_placer_falls_back_when_no_valid_layouts(capsys):
 def test_pooled_placer_only_falls_back_on_final_batch(capsys):
     """Fallbacks should only be accepted on the last configured solve batch."""
 
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import IsAnchor, On
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import IsAnchor, On
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     desk = DummyObject(
         name="desk",
@@ -769,13 +769,13 @@ def test_pooled_placer_only_falls_back_on_final_batch(capsys):
 def test_pooled_placer_can_reject_best_loss_fallbacks():
     """PooledObjectPlacer should fail loudly when fallback layouts are disabled."""
 
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import IsAnchor, On
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import IsAnchor, On
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     desk = DummyObject(
         name="desk",
@@ -829,8 +829,8 @@ class _StubReachabilityValidator(PrePhysicsPlacementValidator):
         return cls.predicate is not None
 
     def _validate_batch(self, batch, collision_objects, rejections):
-        from isaaclab_arena.relations.placement_result import PlacementResult
-        from isaaclab_arena.relations.validation.types import PlacementValidationResults
+        from isaaclab_arena_relations.placement_result import PlacementResult
+        from isaaclab_arena_relations.validation.types import PlacementValidationResults
 
         candidates = [
             PlacementResult(
@@ -862,9 +862,9 @@ def _make_validated_pool(
     allow_best_loss_fallbacks: bool = True,
 ):
     """Build a small valid pool over the desk/box fixtures, optionally gating on a fake reachability predicate."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     objects = list(_create_test_objects())
     params = ObjectPlacerParams(
@@ -928,9 +928,9 @@ def test_prepare_live_relation_placement_drops_embodiment_from_event_params():
     """
     from types import SimpleNamespace
 
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.runtime.relation_solver_interface import (
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.runtime.relation_solver_interface import (
         make_placement_event,
         prepare_live_relation_placement,
     )
@@ -960,7 +960,7 @@ def test_prepare_live_relation_placement_drops_embodiment_from_event_params():
     # and on every built validator alike -- so configclass never deep-copies or recurses into it.
     from isaaclab.utils.configclass import _validate
 
-    from isaaclab_arena.relations.runtime.placement_events import PlacementSamplerHandle
+    from isaaclab_arena_relations.runtime.placement_events import PlacementSamplerHandle
 
     sampler_handle = event.params["placement_sampler"]
     assert isinstance(sampler_handle, PlacementSamplerHandle)

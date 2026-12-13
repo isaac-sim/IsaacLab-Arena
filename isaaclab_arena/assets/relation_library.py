@@ -7,7 +7,7 @@
 
 from isaaclab_arena.assets.register import register_object_relation
 from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry
-from isaaclab_arena.relations import relations
+from isaaclab_arena_relations import relations
 
 REGISTERED_RELATIONS = (
     relations.FaceTo,

@@ -58,7 +58,7 @@ Read only the references relevant to the requested behavior:
   requirements. Choose `object_reference.prim_path` values with the scene inspector; see
   "Authoring and validation tools" below.
 - **Layout:** read [placing objects and the robot](placement.md), and look up each relation in
-  [relations.py](../../../isaaclab_arena/relations/relations.py). For the full design, read
+  [relations.py](../../../isaaclab_arena_relations/isaaclab_arena_relations/relations.py). For the full design, read
   [placement pools](../../../docs/pages/concepts/object_placement/pooled_placement.rst) and the
   [validation workflow](../../../docs/pages/concepts/object_placement/validation.rst).
   Follow the example's scene composition, and check physical support. When placement rejects many

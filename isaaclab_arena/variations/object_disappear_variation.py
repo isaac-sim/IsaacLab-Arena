@@ -28,14 +28,14 @@ from isaaclab.managers import EventTermCfg, SceneEntityCfg
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.terms.events import set_object_pose
-from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
+from isaaclab_arena_relations.utils.pose import Pose
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
 
-    from isaaclab_arena.mdp2.variations import MDP2Variation
+    from isaaclab_arena_relations.mdp2.variations import MDP2Variation
 
 
 @configclass
@@ -113,7 +113,7 @@ class ObjectDisappearVariation(RunTimeVariationBase):
         )
 
     def get_mdp2_variation(self, seed: int, replay_samples: list[Any] | None = None) -> MDP2Variation:
-        from isaaclab_arena.mdp2.variations import make_object_disappear_variation
+        from isaaclab_arena_relations.mdp2.variations import make_object_disappear_variation
 
         assert isinstance(self.cfg.sampler_cfg, BernoulliSamplerCfg), (
             f"ObjectDisappearVariation on '{self.asset_name}' runs in MDP2 environments with a BernoulliSamplerCfg"

@@ -33,7 +33,7 @@ from isaaclab_arena.variations.variation_base import RunTimeVariationBase, Varia
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
 
-    from isaaclab_arena.mdp2.variations import MDP2Variation
+    from isaaclab_arena_relations.mdp2.variations import MDP2Variation
 
 
 @configclass
@@ -101,7 +101,7 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
         return event_name, event_cfg
 
     def get_mdp2_variation(self, seed: int, replay_samples: list[Any] | None = None) -> MDP2Variation:
-        from isaaclab_arena.mdp2.variations import make_camera_extrinsics_variation
+        from isaaclab_arena_relations.mdp2.variations import make_camera_extrinsics_variation
 
         sampler_cfg = self.cfg.sampler_cfg
         assert isinstance(sampler_cfg, UniformSamplerCfg) and len(sampler_cfg.low) == len(sampler_cfg.high) == 3, (

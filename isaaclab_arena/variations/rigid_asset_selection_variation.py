@@ -12,12 +12,12 @@ from typing import TYPE_CHECKING
 
 from isaaclab.utils.configclass import configclass
 
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.registries import AssetRegistry
 from isaaclab_arena.variations.choice_sampler import ChoiceSampler
-from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
 from isaaclab_arena.variations.sequential_sampler import SequentialSampler
 from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, VariationBaseCfg
+from isaaclab_arena_relations.object_type import ObjectType
+from isaaclab_arena_relations.runtime.sampler_base import SamplerBase, SamplerBaseCfg
 
 if TYPE_CHECKING:
     from isaaclab_arena.assets.object import Object

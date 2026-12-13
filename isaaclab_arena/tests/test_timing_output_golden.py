@@ -15,8 +15,8 @@ from isaaclab_arena.evaluation.arena_experiment_result import (
     ARENA_EXPERIMENT_RESULT_FILENAME,
 )
 from isaaclab_arena.evaluation.experiment_timings import aggregate_experiment_timings, write_run_timings
-from isaaclab_arena.utils.timer import _update_stats, reset_timer_stats, write_timer_stats_json
 from isaaclab_arena_benchmarking.benchmarks.timing.timing_exporter import TimingKpiExporter
+from isaaclab_arena_relations.utils.timer import _update_stats, reset_timer_stats, write_timer_stats_json
 
 END_TIMESTAMP_NS = 1792800000000000000
 GIT_STAMP = {"git_sha": "1a2b3c4", "git_branch": "main"}

@@ -9,21 +9,23 @@ import torch
 
 import pytest
 
-from isaaclab_arena.relations.optimization.initializers.on_tree_initializer import (
+from isaaclab_arena.tests.dummy_object import DummyObject
+from isaaclab_arena.tests.test_object_placer_init import _assert_footprint_within, _make_box, _make_desk, _seed
+from isaaclab_arena_relations.optimization.initializers.on_tree_initializer import (
     RELATION_TO_AABB_STRATEGIES,
     OnTreeInitializer,
     RelationToAABBStrategy,
     _bounding_box_from_partial_limits,
     _order_objects_for_sampling,
 )
-from isaaclab_arena.relations.optimization.losses.relation_loss_strategies import (
+from isaaclab_arena_relations.optimization.losses.relation_loss_strategies import (
     SIDE_CONFIGS,
     Direction,
     next_to_violations,
 )
-from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-from isaaclab_arena.relations.relations import (
+from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+from isaaclab_arena_relations.relations import (
     AlignWith,
     NextTo,
     NotNextTo,
@@ -33,10 +35,8 @@ from isaaclab_arena.relations.relations import (
     Side,
     get_relation,
 )
-from isaaclab_arena.tests.dummy_object import DummyObject
-from isaaclab_arena.tests.test_object_placer_init import _assert_footprint_within, _make_box, _make_desk, _seed
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
 
 
 def test_ontree_init_seeds_child_on_its_real_parent():

@@ -195,7 +195,7 @@ def _test_registered_environment_restarts_recording(_simulation_app, tmp_path, r
     from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     source = Path(__file__).parent / "test_data/placement_replay.yaml"
     rows = [json.loads(line) for line in source.with_suffix(".jsonl").read_text().splitlines()]

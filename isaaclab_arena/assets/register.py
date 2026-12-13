@@ -7,7 +7,6 @@ from collections.abc import Callable
 from types import get_original_bases
 from typing import TYPE_CHECKING, TypeVar, get_args, get_origin
 
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.registries import (
     AssetRegistry,
     DeviceRegistry,
@@ -19,6 +18,7 @@ from isaaclab_arena.assets.registries import (
     TaskRegistry,
 )
 from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg, ArenaEnvironmentFactory
+from isaaclab_arena_relations.object_type import ObjectType
 
 if TYPE_CHECKING:
     from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg

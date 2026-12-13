@@ -8,7 +8,7 @@
 import json
 from pathlib import Path
 
-from isaaclab_arena.utils.timer import Timer
+from isaaclab_arena_relations.utils.timer import Timer
 
 
 def configure_video(env_cfg, output: Path) -> None:

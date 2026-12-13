@@ -5,8 +5,8 @@
 
 """Validate USD object types without loading simulation dependencies at import time."""
 
-from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.utils.usd.variants import apply_usd_variant_selections
+from isaaclab_arena_relations.object_type import ObjectType
+from isaaclab_arena_relations.utils.usd.variants import apply_usd_variant_selections
 
 
 def validate_usd_object_type(

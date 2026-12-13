@@ -62,9 +62,9 @@ Set the solver-wide default when defining an environment in Python:
    from isaaclab_arena.environments.isaaclab_arena_environment import (
        IsaacLabArenaEnvironment,
    )
-   from isaaclab_arena.relations.collision_mode import CollisionMode
-   from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-   from isaaclab_arena.relations.relation_solver_params import (
+   from isaaclab_arena_relations.collision_mode import CollisionMode
+   from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+   from isaaclab_arena_relations.relation_solver_params import (
        RelationSolverParams,
    )
 
@@ -88,7 +88,7 @@ An individual asset can override that default in either Python or YAML:
 
       .. code-block:: python
 
-         from isaaclab_arena.relations.collision_mode import CollisionMode
+         from isaaclab_arena_relations.collision_mode import CollisionMode
 
          background = asset_registry.get_asset_by_name(
              "lightwheel_robocasa_kitchen"
@@ -111,9 +111,9 @@ bounding box as a proxy and logs the fallback. A full-environment
 environment setup fails if that mesh cannot be extracted.
 
 See
-`RelationSolverParams <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena/relations/relation_solver_params.py>`_
+`RelationSolverParams <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_relations/isaaclab_arena_relations/relation_solver_params.py>`_
 for clearance, mesh fidelity, and solver tuning fields, and
-`ObjectPlacerParams <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena/relations/object_placer_params.py>`_
+`ObjectPlacerParams <https://github.com/isaac-sim/IsaacLab-Arena/blob/main/isaaclab_arena_relations/isaaclab_arena_relations/object_placer_params.py>`_
 for placement-level controls.
 
 How Overlap Checking Works

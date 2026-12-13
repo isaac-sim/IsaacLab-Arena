@@ -14,11 +14,11 @@ def _test_task_contact_sensors_follow_object_spawn(simulation_app, tmp_path, tas
     import isaaclab.sim as sim_utils
 
     from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.tasks.object_in_task import ObjectInTask
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
     from isaaclab_arena.tasks.sorting_task import SortMultiObjectTask
     from isaaclab_arena.tests.test_object_set import _write_rigid_cube_usd
+    from isaaclab_arena_relations.object_type import ObjectType
 
     def make_rigid_cuboid(name):
         """Return a rigid cuboid object, whose rigid body is at its spawn root."""

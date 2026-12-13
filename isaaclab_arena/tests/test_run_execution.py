@@ -29,16 +29,16 @@ from isaaclab_arena.evaluation.arena_run import ArenaRunCfg, ArenaRunResult, Rol
 from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEnvironmentCfg
 from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.policy.policy_base import PolicyCfg
-from isaaclab_arena.relations.placement_diagnostics import (
+from isaaclab_arena.variations import variations_hydra
+from isaaclab_arena.video.video_recording import VideoRecordingCfg
+from isaaclab_arena_relations.placement_diagnostics import (
     AggregatedPlacementDiagnostics,
     BatchValidationDiagnostics,
     PlacementDiagnostics,
 )
-from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError
-from isaaclab_arena.relations.runtime.placement_events import PLACEMENT_RESET_EVENT_NAME
-from isaaclab_arena.utils.timer import Timer
-from isaaclab_arena.variations import variations_hydra
-from isaaclab_arena.video.video_recording import VideoRecordingCfg
+from isaaclab_arena_relations.pooled_object_placer import PlacementPoolFillError
+from isaaclab_arena_relations.runtime.placement_events import PLACEMENT_RESET_EVENT_NAME
+from isaaclab_arena_relations.utils.timer import Timer
 
 
 @dataclass

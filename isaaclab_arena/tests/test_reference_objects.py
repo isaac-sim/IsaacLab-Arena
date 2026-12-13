@@ -13,8 +13,8 @@ from types import SimpleNamespace
 import pytest
 
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
 
 NUM_STEPS = 100
 HEADLESS = True
@@ -76,8 +76,8 @@ def test_object_reference_world_bbox_applies_parent_yaw():
     ],
 )
 def test_reference_anchor_bounds_do_not_reapply_prim_rotation(parent_pose, expected_lower, expected_upper):
-    from isaaclab_arena.relations.geometry.bounding_box_helpers import build_per_env_bounding_boxes
-    from isaaclab_arena.relations.relations import IsAnchor
+    from isaaclab_arena_relations.geometry.bounding_box_helpers import build_per_env_bounding_boxes
+    from isaaclab_arena_relations.relations import IsAnchor
 
     reference = _object_reference_with_cached_bbox(
         parent_pose,
@@ -98,7 +98,7 @@ def test_reference_anchor_bounds_do_not_reapply_prim_rotation(parent_pose, expec
 def test_object_reference_caches_parent_usd_prim_path(monkeypatch):
     """Resolving the initial pose also caches the parent-USD path for later use."""
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena_relations.object_type import ObjectType
 
     calls = {"open_count": 0}
     obj_ref = ObjectReference.__new__(ObjectReference)
@@ -266,7 +266,7 @@ def _drawer_reference(
     """
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena_relations.object_type import ObjectType
 
     usd_path = tmp_path / f"{joint_type}.usda"
     _write_scaled_drawer_articulation(usd_path, joint_type, **stage_options)
@@ -292,8 +292,8 @@ def _test_articulation_descendant_reference(simulation_app, tmp_path, joint_type
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg, ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.environments.arena_world import ArenaWorld
+    from isaaclab_arena_relations.object_type import ObjectType
 
     usd_path = tmp_path / "support.usda"
     _write_scaled_drawer_articulation(usd_path, joint_type)
@@ -386,12 +386,12 @@ def _test_object_placed_on_floor_of_open_drawer(simulation_app, tmp_path, collid
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import IsAnchor, On
     from isaaclab_arena.tests.dummy_object import DummyObject
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import IsAnchor, On
 
     # The cabinet is scaled by 2, and its drawer joint targets a collider below the drawer body.
     usd_path = tmp_path / "cabinet.usda"
@@ -460,9 +460,9 @@ def _test_articulation_reference_graph_construction(
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_reference import ArticulationObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.environment_spec.arena_env_graph_conversion_utils import _instantiate_object_reference
     from isaaclab_arena.environment_spec.arena_env_graph_types import ObjectReferenceSpec
+    from isaaclab_arena_relations.object_type import ObjectType
 
     usd_path = tmp_path / "articulation_reference.usda"
     joint_type = "revolute" if "turnable_joint_name" in affordance_params else "prismatic"
@@ -539,7 +539,7 @@ def _test_nested_reference_uses_articulation_parent_pose(
         ArticulationObjectReference,
         ObjectReference,
     )
-    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena_relations.object_type import ObjectType
 
     usd_path = tmp_path / "nested_reference.usda"
     _write_scaled_drawer_articulation(
@@ -718,7 +718,7 @@ def _test_articulation_link_reference_selects_the_parent_spawn_variants(simulati
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg, ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena_relations.object_type import ObjectType
 
     # Without the Physics variant the drawer has no rigid body, so it would not be posed as a link.
     usd_path = tmp_path / "prismatic.usda"
@@ -811,7 +811,7 @@ def _test_prismatic_link_placement_and_posed_bounds_match_simulation_at_spawn_sc
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.usd.helpers import compute_local_bounding_box_from_usd_at_joint_pos
+    from isaaclab_arena_relations.utils.usd.helpers import compute_local_bounding_box_from_usd_at_joint_pos
 
     # The cabinet is authored at scale 2 and spawned at scale 2, so the drawer joint's body0 is scaled by 4.
     spawn_scale = 2.0
@@ -871,11 +871,11 @@ def _test_reference_inside_root_body_at_default_prim_reads_live_pose(simulation_
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
+    from isaaclab_arena_relations.object_type import ObjectType
 
     # The default prim is the articulation's root body, with a shelf collider below it and one drawer.
     usd_path = tmp_path / "root_body_cabinet.usda"
@@ -944,7 +944,7 @@ def _kitchen_with_counter(tmp_path: pathlib.Path, spawn_cfg_addon: dict | None =
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena_relations.object_type import ObjectType
 
     usd_path = tmp_path / "kitchen.usda"
     stage = Usd.Stage.CreateNew(str(usd_path))
@@ -1052,7 +1052,7 @@ def test_object_reference_get_collision_mesh_extracts_referenced_prim(monkeypatc
 def test_object_reference_get_collision_mesh_returns_none_on_extraction_failure(monkeypatch):
     """Meshless references fall back to AABB collision instead of aborting aggregation."""
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.utils.usd.helpers import NoCollisionMeshError
+    from isaaclab_arena_relations.utils.usd.helpers import NoCollisionMeshError
 
     calls = {"extract_count": 0}
 
@@ -1088,7 +1088,7 @@ def test_object_reference_get_collision_mesh_returns_none_on_extraction_failure(
 def test_object_reference_get_collision_mesh_returns_none_on_unsupported_geometry(monkeypatch):
     """Unsupported reference geometry falls back to AABB collision."""
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.utils.usd.helpers import UnsupportedCollisionGeometryError
+    from isaaclab_arena_relations.utils.usd.helpers import UnsupportedCollisionGeometryError
 
     class Stage:
         def GetPrimAtPath(self, prim_path):
@@ -1189,7 +1189,6 @@ def _test_reference_objects_with_background_pose(background_pose: Pose, tmp_path
     from isaaclab.managers import SceneEntityCfg
 
     from isaaclab_arena.assets.object_reference import ObjectReference, OpenableObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.cli.isaaclab_arena_cli import arena_env_builder_cfg_from_argparse, get_isaaclab_arena_cli_parser
     from isaaclab_arena.embodiments.franka.franka import FrankaIKEmbodiment
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
@@ -1197,6 +1196,7 @@ def _test_reference_objects_with_background_pose(background_pose: Pose, tmp_path
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
     from isaaclab_arena.tests.utils.pick_and_place import lift_settled_objects_once
+    from isaaclab_arena_relations.object_type import ObjectType
 
     args_parser = get_isaaclab_arena_cli_parser()
     args_cli = args_parser.parse_args([])

@@ -16,13 +16,13 @@ from isaaclab_experimental import mdp2
 from isaaclab_tasks.contrib.stack.mdp.franka_stack_events import randomize_object_pose
 
 from isaaclab_arena.assets.asset import Asset
-from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.relations.placement_asset import PlaceableAsset
 from isaaclab_arena.terms.events import reset_articulation_joints, set_object_pose, set_object_pose_per_env
-from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
-from isaaclab_arena.utils.velocity import Velocity
 from isaaclab_arena.variations.object_disappear_variation import ObjectDisappearVariation
 from isaaclab_arena.variations.object_mass_variation import ObjectMassVariation
+from isaaclab_arena_relations.object_type import ObjectType
+from isaaclab_arena_relations.placement_asset import PlaceableAsset
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv, PoseRange
+from isaaclab_arena_relations.utils.velocity import Velocity
 
 
 class ObjectBase(Asset, PlaceableAsset, mdp2.SceneObject):

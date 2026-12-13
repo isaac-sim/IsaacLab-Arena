@@ -22,7 +22,7 @@ def _test_object_pose_randomization(simulation_app):
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import PoseRange
+    from isaaclab_arena_relations.utils.pose import PoseRange
 
     asset_registry = AssetRegistry()
 

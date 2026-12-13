@@ -7,7 +7,7 @@
 
 from isaaclab_arena.assets.registries import PolicyRegistry
 from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
-from isaaclab_arena.utils.singleton import SingletonMeta
+from isaaclab_arena_relations.utils.singleton import SingletonMeta
 from osmo.tasks.policy_server_task import PolicyServerTask
 
 _SERVER_TASKS_LOADED = False

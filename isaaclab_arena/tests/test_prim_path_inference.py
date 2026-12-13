@@ -18,7 +18,6 @@ from isaaclab_arena.agentic_environment_generation.prim_path_inference import (
     _prim_tree_catalog,
     _validate_against_prim_tree,
 )
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
 from isaaclab_arena.environment_spec.arena_env_graph_types import ObjectReferenceSpec
 from isaaclab_arena.tests.utils.agentic_environment_generation import (
@@ -29,6 +28,7 @@ from isaaclab_arena.tests.utils.agentic_environment_generation import (
     kitchen_resolve_response,
 )
 from isaaclab_arena.utils.usd.prim_tree import UsdArticulationInfo, UsdJointInfo, UsdPrimRecord
+from isaaclab_arena_relations.object_type import ObjectType
 
 
 def test_prim_tree_catalog_nested_format():

@@ -122,7 +122,7 @@ def _yam_bimanual_env(env_name: str, backend_name: str):
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.utils.physics_backend import PhysicsBackend
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     embodiment = YamBimanualAbsoluteJointPositionEmbodiment()
     # set_initial_pose also adds the reset event that writes the rig pose back at every episode start.

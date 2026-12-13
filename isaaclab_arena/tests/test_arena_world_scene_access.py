@@ -50,7 +50,7 @@ def _check_geometry_bounds_in_prim_frame(scene_access_module) -> None:
     torch.testing.assert_close(shelf_bounds.max_point[0], torch.tensor([10.0, 1.5, 0.02]))
 
     # Build-time bounds select the same guide geometry. Rotation about z leaves the vertical extent unchanged.
-    from isaaclab_arena.utils.usd.helpers import compute_world_aligned_bounding_box_relative_to_prim_origin
+    from isaaclab_arena_relations.utils.usd.helpers import compute_world_aligned_bounding_box_relative_to_prim_origin
 
     shelf_build_time_bounds = compute_world_aligned_bounding_box_relative_to_prim_origin(stage, str(shelf.GetPath()))
     assert shelf_build_time_bounds.min_point[0, 2].item() == pytest.approx(-0.02)
@@ -474,7 +474,7 @@ def _check_scene_extra_pose_reader_reads_physx_bodies_in_environment_order(scene
 def _test_arena_world_scene_access(_simulation_app) -> bool:
     import isaaclab_arena.environments.arena_world as arena_world
     import isaaclab_arena.environments.arena_world_scene_access as scene_access
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     _check_geometry_bounds_in_prim_frame(scene_access)
     _check_rigid_object_reads_and_local_aabb_cache(

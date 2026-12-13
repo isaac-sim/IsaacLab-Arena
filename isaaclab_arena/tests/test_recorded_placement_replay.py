@@ -20,12 +20,12 @@ def _test_recorded_placement_replay_applies_complete_layouts(simulation_app):
     from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
-    from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-    from isaaclab_arena.relations.runtime.placement_sampler import (
+    from isaaclab_arena.variations.recorded_variation_samples import load_rebuild_variation_record
+    from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+    from isaaclab_arena_relations.runtime.placement_sampler import (
         deserialize_placement_samples,
         placement_samples_to_pose_columns,
     )
-    from isaaclab_arena.variations.recorded_variation_samples import load_rebuild_variation_record
 
     record = load_rebuild_variation_record(LAYOUTS, build_time_variation_keys=set())
     samples = deserialize_placement_samples(
@@ -141,9 +141,9 @@ def _test_recorded_placement_replays_all_compound_asset_roots(simulation_app, tm
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample, write_placement_samples
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.runtime.placement_sampler import PlacementSample, write_placement_samples
+    from isaaclab_arena_relations.utils.pose import Pose
 
     poses = {
         "left_robot": [Pose((0.0, 0.5, 0.0)), Pose((0.2, 0.7, 0.0)), Pose((-0.2, 0.6, 0.0))],
@@ -206,14 +206,14 @@ def _test_recorded_root_replay_preserves_articulation_joint_reset(simulation_app
 
     from isaaclab_arena.assets.background import Background
     from isaaclab_arena.assets.object_reference import ObjectReference
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample, write_placement_samples
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tests.test_background_physics_reset import _create_background_usds
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.object_type import ObjectType
+    from isaaclab_arena_relations.runtime.placement_sampler import PlacementSample, write_placement_samples
+    from isaaclab_arena_relations.utils.pose import Pose
 
     background_path = tmp_path / "background.usd"
     online_path = tmp_path / "online_asset.usd"

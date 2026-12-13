@@ -35,7 +35,7 @@ the intended arrangement:
 
 .. code-block:: python
 
-   from isaaclab_arena.relations.relations import IsAnchor, NextTo, On, Side
+   from isaaclab_arena_relations.relations import IsAnchor, NextTo, On, Side
 
    table.add_relation(IsAnchor())
    microwave.add_relation(On(table))

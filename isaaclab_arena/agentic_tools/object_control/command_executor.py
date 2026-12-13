@@ -33,7 +33,7 @@ from isaaclab_arena.agentic_tools.object_control.object_control_recipe import (
     WaitCommand,
     WaitFinalCommand,
 )
-from isaaclab_arena.utils.timer import Timer
+from isaaclab_arena_relations.utils.timer import Timer
 
 
 class ObjectCommandExecutor:

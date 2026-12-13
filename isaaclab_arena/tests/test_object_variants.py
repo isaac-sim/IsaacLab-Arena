@@ -42,7 +42,7 @@ def _test_object_accepts_configclass_variants(simulation_app, asset_dir: Path) -
     from pxr import Usd
 
     from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena_relations.object_type import ObjectType
 
     @configclass
     class PhysicsVariantsCfg:

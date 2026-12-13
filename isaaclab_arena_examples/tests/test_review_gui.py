@@ -15,7 +15,6 @@ import pytest
 
 from isaaclab_arena.agentic_environment_generation.simready_search_interface import SimReadySearchConfig
 from isaaclab_arena.agentic_environment_generation.spec_io import env_graph_spec_path, write_env_graph_spec
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
 from isaaclab_arena.inference.backend import (
     INFERENCE_ENDPOINT_ENV_VAR,
@@ -72,6 +71,7 @@ from isaaclab_arena_examples.agentic_environment_generation.review_gui.streamlit
 from isaaclab_arena_examples.agentic_environment_generation.review_gui.visualization_service import (
     resolve_background_prim_tree,
 )
+from isaaclab_arena_relations.object_type import ObjectType
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _VALID_SPEC_YAML_PATH = _REPO_ROOT / "isaaclab_arena/tests/test_data/pick_and_place_maple_table_env_graph.yaml"

@@ -19,7 +19,7 @@ from isaaclab_arena.tasks.predicates.object_settling import (
     get_object_initial_rest_state,
     record_object_initial_rest_pose,
 )
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
 if TYPE_CHECKING:
     from isaaclab_arena.embodiments.gripper import Gripper

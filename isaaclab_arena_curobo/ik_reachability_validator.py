@@ -19,16 +19,6 @@ import trimesh
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.relations.geometry.background_collision_object import FixedCollisionObject
-from isaaclab_arena.relations.optimization.placement_candidate_batch import PlacementCandidateBatch
-from isaaclab_arena.relations.placement_diagnostics import Rejection
-from isaaclab_arena.relations.relations import RequiresReachability, get_anchor_objects
-from isaaclab_arena.relations.runtime.placement_events import get_base_rotation_per_asset
-from isaaclab_arena.relations.validation.pre_physics import PrePhysicsPlacementValidator
-from isaaclab_arena.relations.validation.registry import register_validator
-from isaaclab_arena.relations.validation.types import PlacementCheck
-from isaaclab_arena.utils.pose import Pose
-from isaaclab_arena.utils.yaw import rotate_quat_by_yaw, yaw_from_quat_xyzw
 from isaaclab_arena_curobo.embodiment_curobo_registry import get_embodiment_curobo_cfg
 from isaaclab_arena_curobo.ik_solver import CuroboIKSolver
 from isaaclab_arena_curobo.utils.frame_utils import top_down_grasp_pose_from_world_poses
@@ -40,13 +30,23 @@ from isaaclab_arena_curobo.utils.ik_solver_utils import (
     robot_collision_spheres,
     solve_ik_feasibility,
 )
+from isaaclab_arena_relations.geometry.background_collision_object import FixedCollisionObject
+from isaaclab_arena_relations.optimization.placement_candidate_batch import PlacementCandidateBatch
+from isaaclab_arena_relations.placement_diagnostics import Rejection
+from isaaclab_arena_relations.relations import RequiresReachability, get_anchor_objects
+from isaaclab_arena_relations.runtime.placement_events import get_base_rotation_per_asset
+from isaaclab_arena_relations.utils.pose import Pose
+from isaaclab_arena_relations.utils.yaw import rotate_quat_by_yaw, yaw_from_quat_xyzw
+from isaaclab_arena_relations.validation.pre_physics import PrePhysicsPlacementValidator
+from isaaclab_arena_relations.validation.registry import register_validator
+from isaaclab_arena_relations.validation.types import PlacementCheck
 
 if TYPE_CHECKING:
     from isaaclab_arena.assets.object_base import ObjectBase
-    from isaaclab_arena.relations.geometry.collision_object import CollisionObject
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.validation.placement_visualizer import PlacementRerunVisualizer
     from isaaclab_arena_curobo.reachability_visualizer import ReachabilityRerunLayer
+    from isaaclab_arena_relations.geometry.collision_object import CollisionObject
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.validation.placement_visualizer import PlacementRerunVisualizer
 
 # Maximum number of grasps a cuRobo solve can hold.
 IK_MAX_BATCH_SIZE = 256

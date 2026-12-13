@@ -21,9 +21,9 @@ from unittest.mock import patch
 import pytest
 
 from isaaclab_arena.utils.env_step_timer import EnvStepTimerWrapper
-from isaaclab_arena.utils.timer import Timer, get_timer_stats, reset_timer_stats
 from isaaclab_arena.video.camera_observation_video_recorder import CAMERA_OBS_GROUP_KEY, CameraObsVideoRecorder
 from isaaclab_arena.video.video_recording import VideoRecordingCfg, wrap_env_for_video
+from isaaclab_arena_relations.utils.timer import Timer, get_timer_stats, reset_timer_stats
 
 # ---------------------------------------------------------------------------
 # Minimal gym.Env stub — satisfies gymnasium.Wrapper's isinstance check

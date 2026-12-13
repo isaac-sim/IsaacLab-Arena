@@ -13,13 +13,13 @@ from typing import TYPE_CHECKING, Any
 from isaaclab_arena.hydra.config_override import apply_config_override
 
 if TYPE_CHECKING:
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
 
 
 def build_placer_params_from_override(override: dict[str, Any] | None) -> ObjectPlacerParams:
     """Build object-placer parameters from defaults and an optional serialized override."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
     placer_params = ObjectPlacerParams(
         solver_params=RelationSolverParams(verbose=False, save_position_history=False),

@@ -16,7 +16,6 @@ from isaaclab.managers import SceneEntityCfg, TerminationTermCfg
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.assets.asset import Asset
-from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.register import register_task
 from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
@@ -31,6 +30,7 @@ from isaaclab_arena.tasks.task_transition import Relocate, TaskTransition
 from isaaclab_arena.terms.episode_recorders import ObjectMaximumDisplacement
 from isaaclab_arena.utils.cameras import get_viewer_cfg_look_at_object
 from isaaclab_arena.utils.configclass import make_configclass
+from isaaclab_arena_relations.object_type import ObjectType
 
 
 @register_task

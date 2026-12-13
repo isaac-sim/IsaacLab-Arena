@@ -17,13 +17,13 @@ from isaaclab.managers import EventTermCfg, TerminationTermCfg
 from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.gripper import Gripper
-from isaaclab_arena.relations.collision_mode import CollisionMode
-from isaaclab_arena.relations.placement_asset import PlaceableAsset
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.cameras import ArenaCameraCfg, make_camera_observation_cfg
 from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
-from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
+from isaaclab_arena_relations.collision_mode import CollisionMode
+from isaaclab_arena_relations.placement_asset import PlaceableAsset
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv, PoseRange
 
 if TYPE_CHECKING:
     import trimesh
@@ -120,7 +120,7 @@ class EmbodimentBase(Asset, PlaceableAsset):
                 full default prim.
         """
         # Import locally because USD/pxr is available only after simulation initialization.
-        from isaaclab_arena.utils.usd.helpers import compute_local_bounding_box_from_usd_at_joint_pos
+        from isaaclab_arena_relations.utils.usd.helpers import compute_local_bounding_box_from_usd_at_joint_pos
 
         source = self.get_placement_geometry_source()
         return compute_local_bounding_box_from_usd_at_joint_pos(
@@ -130,7 +130,7 @@ class EmbodimentBase(Asset, PlaceableAsset):
     def get_collision_mesh(self) -> trimesh.Trimesh | None:
         """Return the robot mesh from its USD default prim."""
         # Import locally because USD/pxr is available only after simulation initialization.
-        from isaaclab_arena.utils.usd.helpers import extract_trimesh_from_usd_path
+        from isaaclab_arena_relations.utils.usd.helpers import extract_trimesh_from_usd_path
 
         source = self.get_placement_geometry_source()
         return extract_trimesh_from_usd_path(source.usd_path, source.scale)

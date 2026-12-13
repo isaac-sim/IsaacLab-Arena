@@ -10,7 +10,7 @@ import torch
 
 import pytest
 
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, OrientedBoundingBox
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox, OrientedBoundingBox
 
 _CORNER_SIGNS = torch.tensor(
     [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]],

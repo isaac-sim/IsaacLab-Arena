@@ -11,7 +11,7 @@ import math
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
-from isaaclab_arena.assets.object_type import ObjectType
+from isaaclab_arena_relations.object_type import ObjectType
 
 if TYPE_CHECKING:
     from pxr import Usd
@@ -180,7 +180,7 @@ def find_nested_physics_roots(root_prim: Usd.Prim) -> dict[str, ObjectType]:
     """
     from pxr import Usd
 
-    from isaaclab_arena.utils.usd.helpers import is_articulation_root, is_rigid_body
+    from isaaclab_arena_relations.utils.usd.helpers import is_articulation_root, is_rigid_body
 
     root_path = root_prim.GetPath()
     articulation_paths = set()
@@ -274,7 +274,7 @@ def load_usd_physics_roots(
     """
     from isaaclab.utils.assets import retrieve_file_path
 
-    from isaaclab_arena.utils.usd.helpers import open_stage, relative_path_from_default_prim
+    from isaaclab_arena_relations.utils.usd.helpers import open_stage, relative_path_from_default_prim
 
     local_usd_path = retrieve_file_path(usd_path)
     roots: dict[str, ObjectType] = {}
@@ -362,7 +362,7 @@ def load_usd_prim_tree(usd_path: str, prim_path: str | None = None) -> list[UsdP
     """
     from isaaclab.utils.assets import retrieve_file_path
 
-    from isaaclab_arena.utils.usd.helpers import open_stage
+    from isaaclab_arena_relations.utils.usd.helpers import open_stage
 
     local_usd_path = retrieve_file_path(usd_path)
     with open_stage(local_usd_path) as stage:
@@ -391,7 +391,7 @@ def _physics_prim_and_ancestor_paths(prims, root_prim) -> set:
     """Return paths of physical prims and their ancestors through the inspection root."""
     from pxr import UsdPhysics
 
-    from isaaclab_arena.utils.usd.helpers import has_physics_or_collision
+    from isaaclab_arena_relations.utils.usd.helpers import has_physics_or_collision
 
     root_path = root_prim.GetPath()
     included_paths = set()
@@ -414,7 +414,7 @@ def _include_root_prim(root_prim, include_physical_root: bool) -> bool:
     """Return whether the inspection root itself should have a record."""
     from pxr import UsdPhysics
 
-    from isaaclab_arena.utils.usd.helpers import has_physics_or_collision
+    from isaaclab_arena_relations.utils.usd.helpers import has_physics_or_collision
 
     return include_physical_root and (has_physics_or_collision(root_prim) or root_prim.IsA(UsdPhysics.Joint))
 
@@ -430,7 +430,7 @@ def _build_prim_record(
     """Build authored physics and spatial metadata for one included prim."""
     from pxr import UsdPhysics
 
-    from isaaclab_arena.utils.usd.helpers import (
+    from isaaclab_arena_relations.utils.usd.helpers import (
         articulation_joint_names,
         has_physics_or_collision,
         object_type_for_prim,

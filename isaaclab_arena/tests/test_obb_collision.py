@@ -10,17 +10,17 @@ import trimesh
 
 import pytest
 
-from isaaclab_arena.relations.collision_mode import CollisionMode
-from isaaclab_arena.relations.geometry.bounding_box_helpers import update_candidate_bounds
-from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-from isaaclab_arena.relations.optimization.placement_candidate_batch import PlacementCandidate, PlacementCandidateBatch
-from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-from isaaclab_arena.relations.relations import ClutterOn, IsAnchor, NextTo, On, RotateAroundSolution, Side
-from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
 from isaaclab_arena.tests.dummy_object import DummyObject
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.collision_mode import CollisionMode
+from isaaclab_arena_relations.geometry.bounding_box_helpers import update_candidate_bounds
+from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+from isaaclab_arena_relations.optimization.placement_candidate_batch import PlacementCandidate, PlacementCandidateBatch
+from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+from isaaclab_arena_relations.relations import ClutterOn, IsAnchor, NextTo, On, RotateAroundSolution, Side
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
+from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
 
 def _validator() -> NoOverlapValidator:

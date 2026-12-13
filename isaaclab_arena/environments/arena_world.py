@@ -21,8 +21,8 @@ from isaaclab.utils.math import combine_frame_transforms, quat_apply, subtract_f
 
 import isaaclab_arena.environments.arena_world_scene_access as scene_access
 from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.joint_utils import get_joint_position_from_articulation
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
 
 class ArenaWorld:

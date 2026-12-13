@@ -10,20 +10,24 @@ import torch
 
 import pytest
 
-from isaaclab_arena.relations.geometry.bounding_box_helpers import build_per_env_bounding_boxes, update_candidate_bounds
-from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-from isaaclab_arena.relations.optimization.losses.loss_primitives import interval_overlap_axis_loss
-from isaaclab_arena.relations.optimization.losses.relation_loss_strategies import NoCollisionLossStrategy
-from isaaclab_arena.relations.optimization.placement_candidate_batch import PlacementCandidate, PlacementCandidateBatch
-from isaaclab_arena.relations.optimization.placement_candidate_generator import PlacementCandidateGenerator
-from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-from isaaclab_arena.relations.optimization.relation_solver_state import RelationSolverState
-from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-from isaaclab_arena.relations.relations import IsAnchor, On, RotateAroundSolution
-from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
 from isaaclab_arena.tests.dummy_object import DummyObject
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, CachedOverlapVolumeUpperBound, OrientedBoundingBox
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.geometry.bounding_box_helpers import build_per_env_bounding_boxes, update_candidate_bounds
+from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+from isaaclab_arena_relations.optimization.losses.loss_primitives import interval_overlap_axis_loss
+from isaaclab_arena_relations.optimization.losses.relation_loss_strategies import NoCollisionLossStrategy
+from isaaclab_arena_relations.optimization.placement_candidate_batch import PlacementCandidate, PlacementCandidateBatch
+from isaaclab_arena_relations.optimization.placement_candidate_generator import PlacementCandidateGenerator
+from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+from isaaclab_arena_relations.optimization.relation_solver_state import RelationSolverState
+from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+from isaaclab_arena_relations.relations import IsAnchor, On, RotateAroundSolution
+from isaaclab_arena_relations.utils.bounding_box import (
+    AxisAlignedBoundingBox,
+    CachedOverlapVolumeUpperBound,
+    OrientedBoundingBox,
+)
+from isaaclab_arena_relations.utils.pose import Pose
+from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
 
 def _create_box(name: str = "box", size: float = 0.2) -> DummyObject:
@@ -324,8 +328,8 @@ def test_negative_clearance_m_raises():
 
 def test_validation_accepts_on_parent_overlap():
     """Non-anchor sitting On(anchor) should pass validation (On pairs are skipped)."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     table = _create_table()
     table.set_initial_pose(Pose(position_xyz=(0.0, 0.0, 0.0), rotation_xyzw=(0.0, 0.0, 0.0, 1.0)))
@@ -346,8 +350,8 @@ def test_validation_accepts_on_parent_overlap():
 
 def test_validation_rejects_non_anchor_overlap():
     """Two overlapping non-anchor boxes should fail validation."""
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     table = _create_table()
     table.set_initial_pose(Pose(position_xyz=(0.0, 0.0, 0.0), rotation_xyzw=(0.0, 0.0, 0.0, 1.0)))

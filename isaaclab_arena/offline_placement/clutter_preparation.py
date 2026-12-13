@@ -15,14 +15,14 @@ from isaaclab_arena.offline_placement.clutter_geometry import (
     spawned_rigid_body_has_gravity,
     spawned_rigid_body_is_dynamic,
 )
-from isaaclab_arena.relations.relations import ClutterOn, On, get_relation
-from isaaclab_arena.utils.bounding_box import quaternion_to_90_deg_z_quarters
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.relations import ClutterOn, On, get_relation
+from isaaclab_arena_relations.utils.bounding_box import quaternion_to_90_deg_z_quarters
+from isaaclab_arena_relations.utils.pose import Pose
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
 
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena_relations.placement_asset import PlaceableAsset
 
 
 def prepare_clutter_settling(env: ManagerBasedEnv, assets: list[PlaceableAsset]) -> None:
@@ -32,8 +32,8 @@ def prepare_clutter_settling(env: ManagerBasedEnv, assets: list[PlaceableAsset])
         return
 
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.relations.geometry.bounding_box_helpers import has_heterogeneous_objects
-    from isaaclab_arena.relations.geometry.passive_collision_objects import discover_passive_assets
+    from isaaclab_arena_relations.geometry.bounding_box_helpers import has_heterogeneous_objects
+    from isaaclab_arena_relations.geometry.passive_collision_objects import discover_passive_assets
 
     # Reusable root poses do not identify which object-set variant was spawned.
     assert not has_heterogeneous_objects(assets), "Resolve object sets before collecting clutter layouts"

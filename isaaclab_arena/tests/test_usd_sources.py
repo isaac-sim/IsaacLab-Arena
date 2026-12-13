@@ -42,8 +42,8 @@ def _make_loader_modules(**loaders):
 
 def test_object_acquires_usd_source_path(tmp_path):
     from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.tests.utils.usd_stages import add_body, new_stage
+    from isaaclab_arena_relations.object_type import ObjectType
 
     stage = new_stage()
     add_body(stage, "body")

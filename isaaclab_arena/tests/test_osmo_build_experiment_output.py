@@ -103,7 +103,7 @@ def _write_run_timings(
 ) -> None:
     """Write the timings the Experiment Runner leaves: one file in the Run directory and the aggregate beside it."""
     run_output_directory = experiment_runner_output_directory / run_name
-    with patch("isaaclab_arena.utils.timer.get_timer_stats_json", return_value=timing_records):
+    with patch("isaaclab_arena_relations.utils.timer.get_timer_stats_json", return_value=timing_records):
         write_run_timings(run_output_directory)
     aggregate_experiment_timings(experiment_runner_output_directory, [run_name])
     usage = ResourceUsage()

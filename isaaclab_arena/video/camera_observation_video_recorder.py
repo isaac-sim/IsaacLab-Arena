@@ -32,7 +32,7 @@ from dataclasses import dataclass, fields
 
 from moviepy.video.io.ffmpeg_writer import FFMPEG_VideoWriter
 
-from isaaclab_arena.utils.timer import Timer
+from isaaclab_arena_relations.utils.timer import Timer
 
 CAMERA_OBS_GROUP_KEY = "camera_obs"
 

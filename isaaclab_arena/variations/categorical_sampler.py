@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Generic, TypeVar
 
-from isaaclab_arena.variations.sampler_base import SamplerBase
+from isaaclab_arena_relations.runtime.sampler_base import SamplerBase
 
 T = TypeVar("T")
 

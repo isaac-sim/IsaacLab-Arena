@@ -133,7 +133,7 @@ def _on_destination(
         object_bounds_center_over_destination,
         object_is_moving_slowly,
     )
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     # The center C of the object's bounds, and the destination D.
     t_W_C = object_pose_w[:, :3] + math_utils.quat_apply(object_pose_w[:, 3:7], object_center)
