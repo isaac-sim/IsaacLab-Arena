@@ -195,10 +195,10 @@ def _test_gear_insertion_grasp_and_hold(simulation_app):
             initial_position = gear.data.root_pos_w.torch.clone()
             action = torch.zeros(env.action_space.shape, device=base.device)
 
-            def step_toward(target, closed):
+            def step_toward(target, closed, max_step_m=0.015):
                 displacement = target - ee_frame.data.target_pos_w.torch[:, 0]
                 displacement = quat_apply_inverse(robot.data.root_quat_w.torch, displacement)
-                action[:, :3] = displacement.clamp(-0.015, 0.015) / arm.cfg.scale
+                action[:, :3] = displacement.clamp(-max_step_m, max_step_m) / arm.cfg.scale
                 action[:, -1] = float(closed)
                 _, _, terminated, truncated, _ = env.step(action)
                 assert not terminated.any() and not truncated.any(), "Grasp ended the episode unexpectedly."
@@ -206,11 +206,18 @@ def _test_gear_insertion_grasp_and_hold(simulation_app):
                 assert torch.isfinite(gear.data.root_pos_w.torch).all()
 
             # Approach, descend around the hub, close, then lift. Only env.step moves the gear.
-            for steps, height, closed in ((60, 0.1, False), (65, 0.025, False), (50, 0.025, True), (65, 0.145, True)):
+            # The lift is slow because a fast lift can pull the gear out of the fingers on Newton.
+            phases = (
+                (60, 0.1, False, 0.015),
+                (65, 0.025, False, 0.015),
+                (50, 0.025, True, 0.015),
+                (200, 0.145, True, 0.005),
+            )
+            for steps, height, closed, max_step_m in phases:
                 target = initial_position.clone()
                 target[:, 2] += height
                 for _ in range(steps):
-                    step_toward(target, closed)
+                    step_toward(target, closed, max_step_m)
 
             held_offset = gear.data.root_pos_w.torch - ee_frame.data.target_pos_w.torch[:, 0]
             held_offset = held_offset.clone()
