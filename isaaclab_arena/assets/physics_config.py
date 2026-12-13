@@ -55,21 +55,11 @@ class ColliderDisabledCfg(UsdPrimSpawnPhysicsCfg):
     """Turn off collision on one collider of an asset, leaving its other colliders unchanged."""
 
     def validate_target(self, prim: Usd.Prim, root: Usd.Prim) -> None:
-        """Require the target to be a collider.
-
-        Args:
-            prim: Resolved, editable target prim.
-            root: Spawned asset root.
-        """
+        """Require the target to be a collider."""
         assert prim.HasAPI(UsdPhysics.CollisionAPI), f"{prim.GetPath()} is not a collider."
 
     def apply(self, prim: Usd.Prim, root: Usd.Prim) -> None:
-        """Set the collider's collisionEnabled attribute to False.
-
-        Args:
-            prim: Resolved, editable target prim.
-            root: Spawned asset root.
-        """
+        """Set the collider's collisionEnabled attribute to False."""
         UsdPhysics.CollisionAPI(prim).CreateCollisionEnabledAttr(False)
 
 

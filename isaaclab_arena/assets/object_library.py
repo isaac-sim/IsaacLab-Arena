@@ -940,9 +940,7 @@ class Orange01FruitsVeggiesRobolab(LibraryObject):
     usd_path = (
         f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/objects/fruits_veggies/orange_01.usd"
     )
-    # The stem's collider is a thin spike standing proud of the skin. A gripper closing on it wedges it
-    # between the finger pads, and the depenetration flings the orange away (about 1 in 30 top-down grasps).
-    # The skin alone gives the orange its grasp shape.
+    # The stem collider occasionally produces unrealistically high velocities during grasping.
     spawn_cfg_addon = {"prim_physics": {"orange_01_inst/Orange_01/OrangeStem": ColliderDisabledCfg()}}
 
 
