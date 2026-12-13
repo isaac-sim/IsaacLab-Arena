@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from isaaclab.assets import ArticulationCfg, RigidObjectCfg
 from isaaclab.envs import ManagerBasedRLMimicEnv
-from isaaclab.managers import EventTermCfg
+from isaaclab.managers import EventTermCfg, TerminationTermCfg
 
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.gripper import Gripper
@@ -311,6 +311,24 @@ class EmbodimentBase(PlaceableAsset):
             for frame_transformer_name in self.get_ee_frame_transformer_names()
         }
         return make_trajectory_recorder_terms_cfg(asset_name_by_frame_transformer)
+
+    def get_termination_terms(self) -> dict[str, TerminationTermCfg]:
+        """Return the embodiment's termination terms, keyed by term name.
+
+        An episode ends as a failure when any articulation of the embodiment reaches a NaN or infinite state.
+        """
+        from isaaclab_arena.tasks.terminations import robot_state_non_finite
+
+        if self.scene_config is None:
+            return {}
+        articulation_names = [name for name, cfg in vars(self.scene_config).items() if isinstance(cfg, ArticulationCfg)]
+        if not articulation_names:
+            return {}
+        return {
+            "robot_state_non_finite": TerminationTermCfg(
+                func=robot_state_non_finite, params={"asset_names": articulation_names}
+            )
+        }
 
     def get_scene_key(self) -> str:
         """Return the embodiment's Isaac Lab scene key."""
