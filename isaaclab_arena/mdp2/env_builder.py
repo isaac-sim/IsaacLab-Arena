@@ -7,12 +7,11 @@
 
 from __future__ import annotations
 
-from dataclasses import fields
 from typing import TYPE_CHECKING, Any
 
-from isaaclab_arena.utils.camera_renderer import CameraRenderer
 from isaaclab_arena.utils.configclass import combine_configclass_instances
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
+from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg
@@ -45,7 +44,7 @@ def build_mdp2_env_cfg(builder: ArenaEnvBuilder) -> MDP2RLEnvCfg:
     from isaaclab_experimental.envs import MDP2RLEnvCfg
 
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import ARENA_DECIMATION
-    from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import render_newton_warp_cameras_with_arena_lighting
+    from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
 
     _assert_mdp2_buildable(builder)
     embodiment, task = builder.arena_env.embodiment, builder.arena_env.task
@@ -56,6 +55,7 @@ def build_mdp2_env_cfg(builder: ArenaEnvBuilder) -> MDP2RLEnvCfg:
     builder._apply_camera_renderer()
     task.configure_for_embodiment(embodiment)
     scene_cfg = build_mdp2_scene_cfg(builder)
+    _assert_scene_resets_supported(builder)
     task_cfg = build_mdp2_task_cfg(builder, placement_sampler)
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
@@ -67,9 +67,10 @@ def build_mdp2_env_cfg(builder: ArenaEnvBuilder) -> MDP2RLEnvCfg:
     arena_env = builder.arena_env
     if arena_env.env_cfg_callback is not None:
         env_cfg = arena_env.env_cfg_callback(env_cfg)
+    _assert_cameras_can_be_captured(env_cfg.scene)
     # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance, including
     # the cameras that the environment callback adds.
-    render_newton_warp_cameras_with_arena_lighting(env_cfg.scene)
+    configure_arena_newton_warp_renderer(env_cfg.scene)
     return env_cfg
 
 
@@ -90,7 +91,7 @@ def build_mdp2_sim_cfg() -> SimulationCfg:
 
 
 def build_mdp2_scene_cfg(builder: ArenaEnvBuilder) -> Any:
-    """Build the scene config of the builder's Arena environment, and assert that MDP2 can capture its cameras.
+    """Build the scene config of the builder's Arena environment.
 
     It merges the scene configs of the builder, the scene, the embodiment, and the task. Their scene configs depend on
     the embodiment's physics backend and cameras, and on the task's configuration for the embodiment, so set those
@@ -107,7 +108,6 @@ def build_mdp2_scene_cfg(builder: ArenaEnvBuilder) -> Any:
         arena_env.embodiment.get_scene_cfg(),
         arena_env.task.get_scene_cfg(),
     )
-    _assert_cameras_can_be_captured(scene_cfg, builder.cfg.cameras.renderer)
     return scene_cfg
 
 
@@ -126,7 +126,10 @@ def build_mdp2_task_cfg(builder: ArenaEnvBuilder, placement_sampler: PlacementSa
     embodiment, task = builder.arena_env.embodiment, builder.arena_env.task
     # The task gathers the embodiment's actions, observations, and events into one part, before its own.
     embodiment_part = build_embodiment_task_cfg(embodiment)
-    parts = [part for part in (embodiment_part, task.get_mdp2_task_cfg()) if part is not None]
+    task_part = task.get_mdp2_task_cfg()
+    # Without the task's terminations and time limit, episodes would never end.
+    assert task_part is not None, f"The task '{type(task).__name__}' has no MDP2 version"
+    parts = [embodiment_part, task_part]
     if placement_sampler is not None:
         # Last, so that it places the assets after the reset events that set their defaults.
         parts.append(build_placement_task_cfg(placement_sampler))
@@ -163,22 +166,57 @@ def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCf
 
 def _assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
     """Assert that the builder's Arena environment can be built as an MDP2 environment, before anything is built."""
-    # Arena configures MDP2 environments for Newton physics and cameras only, although Isaac Lab also runs MDP2 on
-    # OvPhysX.
+    # TODO(xyao, 2026-12-14): Enable OvPhysX, which Isaac Lab's MDP2 also runs on.
     assert builder.resolved_physics_backend is PhysicsBackend.NEWTON, "Arena builds MDP2 environments on Newton only"
     arena_env = builder.arena_env
     assert (
         arena_env.embodiment is not None and arena_env.task is not None
     ), "An MDP2 environment needs an embodiment and a task"
+    # MDP2 builds do not apply these yet. Reject them rather than build an environment without them.
+    # TODO(xyao, 2026-12-14): Remove once MDP2 builds apply variation overrides.
+    assert not builder.hydra_overrides, "MDP2 builds do not apply variation overrides yet"
+    # TODO(xyao, 2026-12-14): Remove once MDP2 builds run variations.
+    assert not get_enabled_variations_by_key(builder.get_all_variations()), "MDP2 builds do not run variations yet"
+    # TODO(xyao, 2026-12-14): Remove once MDP2 builds replay recorded variation samples.
+    assert builder.cfg.recorded_variation_samples_path is None, "MDP2 builds do not replay recorded variations yet"
+    # TODO(xyao, 2026-12-14): Remove once MDP2 builds apply env_cfg_override.
+    assert not builder.cfg.env_cfg_override, "MDP2 builds do not apply env_cfg_override yet"
 
 
-def _assert_cameras_can_be_captured(scene_cfg: Any, camera_renderer: CameraRenderer) -> None:
-    """Assert that the cameras of the scene, if any, render with a renderer that MDP2 can capture."""
+def _assert_scene_resets_supported(builder: ArenaEnvBuilder) -> None:
+    """Assert that the scene has no reset events that MDP2 builds drop, once relation placement and the scene config
+    have set them up.
+
+    MDP2 builds keep the pose resets of relation anchors, which relation placement never moves, such as gear
+    insertion's table; anchors that the robot moves stay moved.
+    """
+    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+
+    scene = builder.arena_env.scene
+    dropped = []
+    for asset in scene.assets.values():
+        keeps_pose = isinstance(asset, PlaceableAsset) and asset.is_anchor
+        for event_name, _ in asset.get_event_cfgs():
+            if not (keeps_pose and event_name == asset.name):
+                dropped.append(event_name)
+    # TODO(xyao, 2026-12-14): Remove once MDP2 builds run the scene's reset events.
+    assert not dropped, f"MDP2 builds do not run the scene's reset events {dropped} yet"
+    # TODO(xyao, 2026-12-14): Remove once MDP2 builds reset the physics of backgrounds.
+    assert not scene.get_background_physics_paths(), "MDP2 builds do not reset the physics of backgrounds yet"
+
+
+def _assert_cameras_can_be_captured(scene_cfg: Any) -> None:
+    """Assert that every camera of the scene, including those that the environment callback adds, renders with Newton
+    Warp, which MDP2 can capture."""
     from isaaclab.sensors import CameraCfg
+    from isaaclab_newton.renderers import NewtonWarpRendererCfg
 
-    cameras = [field.name for field in fields(scene_cfg) if isinstance(getattr(scene_cfg, field.name), CameraCfg)]
-    assert not cameras or camera_renderer is CameraRenderer.NEWTON_WARP, (
-        "MDP2 captures each step, physics included, in CUDA graphs, but the Isaac RTX renderer of the cameras"
-        f" {cameras} synchronizes the GPU stream on every physics step to update its transforms. Set"
-        " cameras.renderer to 'newton_warp'."
+    cameras = []
+    for name, camera_cfg in vars(scene_cfg).items():
+        if isinstance(camera_cfg, CameraCfg) and not isinstance(camera_cfg.renderer_cfg, NewtonWarpRendererCfg):
+            cameras.append(name)
+    assert not cameras, (
+        "MDP2 captures each step, physics included, in CUDA graphs, but the cameras"
+        f" {cameras} do not render with Newton Warp. Isaac RTX synchronizes the GPU stream on every physics step to"
+        " update its transforms. Set cameras.renderer to 'newton_warp'."
     )
