@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import Term
 
+from isaaclab_arena.assets.deformable_object import DeformableObject
 from isaaclab_arena.relations.runtime.placement_sampler import (
     placement_samples_to_pose_tensor,
     sample_placements_for_envs,
@@ -61,15 +62,15 @@ def make_layout_event(placement_sampler: PlacementSampler) -> mdp2.Event:
     """Return a reset event that places the movable assets of each reset world with the placement sampler.
 
     Args:
-        placement_sampler: The sampler, whose movable assets must place by writing their scene roots' poses.
+        placement_sampler: The sampler, whose movable assets must not be deformable.
 
     Returns:
         The event, whose name in the task is ``LAYOUT_EVENT_NAME``.
     """
     for asset in placement_sampler.write_assets:
-        assert (
-            asset.places_by_root_pose
-        ), f"MDP2 places assets by their root poses, but '{asset.name}' places another way"
+        assert not isinstance(
+            asset, DeformableObject
+        ), f"MDP2 places assets by their root poses, but '{asset.name}' is deformable"
     scene_keys = [key for asset in placement_sampler.write_assets for key in asset.get_scene_root_keys()]
     outputs = {}
     for k, key in enumerate(scene_keys):

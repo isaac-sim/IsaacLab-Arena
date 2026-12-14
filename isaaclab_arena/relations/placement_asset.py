@@ -30,13 +30,6 @@ if TYPE_CHECKING:
 class PlaceableAsset(Asset, ABC):
     """Asset whose root pose can be constrained by spatial relations."""
 
-    places_by_root_pose: bool = True
-    """Whether placement writes only the root poses of the asset's scene roots.
-
-    Subclasses that place another way, such as by moving nodal state, override ``write_scene_root_poses_to_sim()``
-    and set this to False.
-    """
-
     def __init__(
         self,
         name: str,
