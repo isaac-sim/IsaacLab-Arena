@@ -965,6 +965,6 @@ def test_prepare_live_relation_placement_drops_embodiment_from_event_params():
     sampler_handle = event.params["placement_sampler"]
     assert isinstance(sampler_handle, PlacementSamplerHandle)
     _validate(event, prefix="")
-    pool = sampler_handle.pool
+    pool = sampler_handle.sampler.placement_pool
     assert pool._placer.params.reachability_config.embodiment is None
     assert all(v._params.reachability_config.embodiment is None for v in pool._placer._validators)

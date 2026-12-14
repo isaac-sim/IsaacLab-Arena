@@ -30,6 +30,13 @@ if TYPE_CHECKING:
 class PlaceableAsset(Asset, ABC):
     """Asset whose root pose can be constrained by spatial relations."""
 
+    places_by_root_pose: bool = True
+    """Whether placement writes only the root poses of the asset's scene roots.
+
+    Subclasses that place another way, such as by moving nodal state, override ``write_scene_root_poses_to_sim()``
+    and set this to False.
+    """
+
     def __init__(
         self,
         name: str,
@@ -159,6 +166,10 @@ class PlaceableAsset(Asset, ABC):
     def has_pose_reset_event(self) -> bool:
         """Return whether the asset owns a root-pose reset event."""
         return self._pose_event_cfg is not None
+
+    def get_pose_reset_event_cfg(self) -> EventTermCfg | None:
+        """Return the asset-owned root-pose reset event, or None if the asset has none."""
+        return self._pose_event_cfg
 
     def clear_pose_reset_event(self) -> None:
         """Remove the asset-owned root-pose reset event."""
