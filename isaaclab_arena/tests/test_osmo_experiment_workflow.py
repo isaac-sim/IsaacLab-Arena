@@ -1239,6 +1239,15 @@ def test_cli_dry_run_renders_command_line_runs_without_an_experiment_file(capsys
     assert embedded_experiment["name"].endswith("_experiment")
 
 
+def test_submission_without_a_file_accepts_a_runs_mapping():
+    """A whole runs mapping defines the Runs, as it does for experiment_runner.py."""
+    submission_cfg = build_arena_experiment_submission_cfg(
+        None, ["experiment_cfg.runs={smoke:{environment:{type:cube_goal_pose},policy:{type:zero_action}}}"]
+    )
+
+    assert list(submission_cfg.experiment_cfg.runs) == ["smoke"]
+
+
 def test_cli_help_explains_paths_and_override_names(capsys):
     """Describe the Experiment path and typed override syntax."""
     with pytest.raises(SystemExit, match="0"):

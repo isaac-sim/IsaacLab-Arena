@@ -118,7 +118,7 @@ def build_arena_experiment_submission_cfg(
     experiment_overrides, submission_overrides = _split_experiment_overrides(overrides or [])
     if experiment_cfg_path is None:
         # Checked here so the example names the experiment_cfg. prefix that submission overrides need.
-        defines_a_run = any(override.lstrip("+~").startswith("runs.") for override in experiment_overrides)
+        defines_a_run = any(override.lstrip("+~").startswith(("runs.", "runs=")) for override in experiment_overrides)
         assert defines_a_run, (
             "Without --experiment_cfg, the overrides must define at least one Run, for example"
             " experiment_cfg.runs.<name>.environment.type=<type>"
