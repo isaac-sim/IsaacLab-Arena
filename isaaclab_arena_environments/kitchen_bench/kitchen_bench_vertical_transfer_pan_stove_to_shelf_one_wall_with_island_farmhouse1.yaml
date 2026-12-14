@@ -5,6 +5,9 @@
 
 
 env_name: kitchen_bench_vertical_transfer_pan_stove_to_shelf_one_wall_with_island_farmhouse1
+tags:
+- pick_and_place
+- vertical_transfer
 embodiment:
   id: droid
   registry_name: droid_abs_joint_pos

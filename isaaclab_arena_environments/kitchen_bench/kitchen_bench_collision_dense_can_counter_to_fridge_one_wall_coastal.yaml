@@ -4,6 +4,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 env_name: kitchen_bench_collision_dense_can_counter_to_fridge_one_wall_coastal
+tags:
+- pick_and_place
+- collision_dense
 embodiment:
   id: droid
   registry_name: droid_abs_joint_pos

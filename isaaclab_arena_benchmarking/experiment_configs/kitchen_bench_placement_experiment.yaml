@@ -356,3 +356,58 @@ runs:
       type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_turn_toaster_oven001_u_shaped_with_island_farmhouse2.yaml
     environment_builder:
       placement_seed: 5800000
+  kitchen_bench_collision_dense_bowl_counter_to_toaster_oven_l_shaped_scandinavian:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_bowl_counter_to_toaster_oven_l_shaped_scandinavian.yaml
+    environment_builder:
+      placement_seed: 6700000
+  kitchen_bench_collision_dense_can_counter_to_fridge_one_wall_coastal:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_can_counter_to_fridge_one_wall_coastal.yaml
+    environment_builder:
+      placement_seed: 6800000
+  kitchen_bench_collision_dense_cup_shelf_in_cupboard_u_shaped_with_island_farmhouse2:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_cup_shelf_in_cupboard_u_shaped_with_island_farmhouse2.yaml
+    environment_builder:
+      placement_seed: 6900000
+  kitchen_bench_collision_dense_mug_counter_to_microwave_l_shaped_scandinavian:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_mug_counter_to_microwave_l_shaped_scandinavian.yaml
+    environment_builder:
+      placement_seed: 7000000
+  kitchen_bench_collision_dense_soup_can_counter_to_upper_cabinet_l_shaped_scandinavian:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_collision_dense_soup_can_counter_to_upper_cabinet_l_shaped_scandinavian.yaml
+    environment_builder:
+      placement_seed: 7100000
+  kitchen_bench_vertical_transfer_ladle_drawer_to_counter_galley_industrial:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_ladle_drawer_to_counter_galley_industrial.yaml
+    environment_builder:
+      placement_seed: 7200000
+  kitchen_bench_vertical_transfer_masher_lower_drawer_to_counter_g_shaped_rustic:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_masher_lower_drawer_to_counter_g_shaped_rustic.yaml
+    environment_builder:
+      placement_seed: 7300000
+  kitchen_bench_vertical_transfer_mug_sink_to_counter_one_wall_farmhouse1:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_mug_sink_to_counter_one_wall_farmhouse1.yaml
+    environment_builder:
+      placement_seed: 7400000
+  kitchen_bench_vertical_transfer_orange_counter_to_shelf_u_shaped_with_island_farmhouse2:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_orange_counter_to_shelf_u_shaped_with_island_farmhouse2.yaml
+    environment_builder:
+      placement_seed: 7500000
+  kitchen_bench_vertical_transfer_pan_stove_to_shelf_one_wall_with_island_farmhouse1:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_pan_stove_to_shelf_one_wall_with_island_farmhouse1.yaml
+    environment_builder:
+      placement_seed: 7600000
+  kitchen_bench_vertical_transfer_serving_bowl_sink_to_counter_replicator_l_shape:
+    environment:
+      type: isaaclab_arena_environments/kitchen_bench/kitchen_bench_vertical_transfer_serving_bowl_sink_to_counter_replicator_l_shape.yaml
+    environment_builder:
+      placement_seed: 7700000

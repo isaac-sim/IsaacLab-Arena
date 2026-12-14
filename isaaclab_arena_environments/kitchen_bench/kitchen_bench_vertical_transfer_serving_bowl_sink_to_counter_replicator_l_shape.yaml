@@ -4,6 +4,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 env_name: kitchen_bench_vertical_transfer_serving_bowl_sink_to_counter_replicator_l_shape
+tags:
+- pick_and_place
+- vertical_transfer
 embodiment:
   id: droid
   registry_name: droid_abs_joint_pos

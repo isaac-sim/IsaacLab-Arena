@@ -4,6 +4,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 env_name: kitchen_bench_collision_dense_soup_can_counter_to_upper_cabinet_l_shaped_scandinavian
+tags:
+- pick_and_place
+- collision_dense
 embodiment:
   id: droid
   registry_name: droid_abs_joint_pos
