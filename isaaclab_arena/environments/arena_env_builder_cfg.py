@@ -92,7 +92,8 @@ class ArenaEnvBuilderCfg:
     env_type: EnvType = EnvType.MANAGER_BASED
     """Which kind of Isaac Lab environment to build: manager-based, or an experimental MDP2 environment.
 
-    The policy runner and Experiment Runs support manager-based environments only.
+    The policy runner and Experiment Runs support manager-based environments only. MDP2 builds do not call the
+    environment's ``env_cfg_callback``.
     """
     presets: PhysicsBackend | None = None
     device: str = "cuda:0"
