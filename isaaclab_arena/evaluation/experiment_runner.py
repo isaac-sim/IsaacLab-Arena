@@ -92,31 +92,41 @@ def _assert_exact_experiment_output_directory_is_available(experiment_output_dir
 
 
 def _write_arena_experiment_result(
-    experiment_cfg: ArenaExperimentCfg,
+    experiment_name: str,
+    environment_and_policy_metadata_by_run_name: dict[str, dict[str, Any]],
     run_results: list[ArenaRunResult],
     experiment_output_directory: Path,
     git_stamp: GitStamp,
 ) -> ArenaExperimentResult:
-    """Combine every Run's metadata and episode results into one Experiment JSON file and return the result."""
-    from isaaclab_arena.evaluation.arena_experiment_result import ArenaExperimentResult, build_arena_run_result_metadata
+    """Combine every Run's metadata and episode results into one Experiment JSON file and return the result.
+
+    Args:
+        experiment_name: Name of the Experiment.
+        environment_and_policy_metadata_by_run_name: Each configured Run's environment and policy metadata from
+            ``build_arena_run_result_metadata``, keyed by Run name.
+        run_results: One result per configured Run.
+        experiment_output_directory: Experiment output root, with one subdirectory per Run.
+        git_stamp: Git commit and branch of the Arena checkout that ran the Experiment.
+    """
+    from isaaclab_arena.evaluation.arena_experiment_result import ArenaExperimentResult
 
     run_results_by_name = {run_result.run_name: run_result for run_result in run_results}
     assert len(run_results_by_name) == len(run_results), "Experiment results must contain each Run exactly once"
     assert set(run_results_by_name) == set(
-        experiment_cfg.runs
+        environment_and_policy_metadata_by_run_name
     ), "Experiment results must contain exactly the configured Runs"
 
     run_metadata_by_name = {
         run_name: {
-            **build_arena_run_result_metadata(run_cfg),
+            **environment_and_policy_metadata,
             "status": run_results_by_name[run_name].status.value,
             "start_timestamp_ns": run_results_by_name[run_name].start_timestamp_ns,
             "end_timestamp_ns": run_results_by_name[run_name].end_timestamp_ns,
         }
-        for run_name, run_cfg in experiment_cfg.runs.items()
+        for run_name, environment_and_policy_metadata in environment_and_policy_metadata_by_run_name.items()
     }
     experiment_result = ArenaExperimentResult.from_run_outputs(
-        experiment_output_directory, run_metadata_by_name, git_stamp, experiment_name=experiment_cfg.name
+        experiment_output_directory, run_metadata_by_name, git_stamp, experiment_name=experiment_name
     )
     experiment_result.write()
     return experiment_result
@@ -171,7 +181,10 @@ def main():
     experiment_output_directory.mkdir(parents=True, exist_ok=True)
 
     with SimulationAppContext(args_cli):
-        from isaaclab_arena.evaluation.arena_experiment_result import ArenaExperimentResult
+        from isaaclab_arena.evaluation.arena_experiment_result import (
+            ArenaExperimentResult,
+            build_arena_run_result_metadata,
+        )
         from isaaclab_arena.evaluation.arena_run import build_runs_info_table
         from isaaclab_arena.evaluation.run_execution import execute_experiment
         from isaaclab_arena.evaluation.run_status import RunStatus
@@ -184,6 +197,11 @@ def main():
             if args_cli.visualizer is not None:
                 run.environment_builder.visualizer = args_cli.visualizer
         _assert_camera_support_enabled(experiment_cfg, args_cli.enable_cameras)
+        # Read each Run's metadata before any Run executes, so a graph-spec YAML that a Run fails on, or that changes
+        # during the Experiment, cannot stop the Experiment result from being written.
+        environment_and_policy_metadata_by_run_name = {
+            run_name: build_arena_run_result_metadata(run_cfg) for run_name, run_cfg in experiment_cfg.runs.items()
+        }
 
         print(build_runs_info_table(experiment_cfg.runs.values(), []))
         git_stamp = GitStamp.detect()
@@ -201,7 +219,11 @@ def main():
         )
 
         experiment_result = _write_arena_experiment_result(
-            experiment_cfg, run_results, experiment_output_directory, git_stamp
+            experiment_cfg.name,
+            environment_and_policy_metadata_by_run_name,
+            run_results,
+            experiment_output_directory,
+            git_stamp,
         )
         print(build_runs_info_table(experiment_cfg.runs.values(), run_results, experiment_result))
         variation_table = build_categorical_variation_table(experiment_result)

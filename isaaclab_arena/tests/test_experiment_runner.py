@@ -223,24 +223,13 @@ def test_experiment_runner_runs_an_experiment_given_only_on_the_command_line(tmp
     assert read_run_statuses(experiment_output_directory) == {"quick": "completed"}
 
 
-def test_written_experiment_result_has_integer_end_timestamp_for_every_run(monkeypatch, tmp_path):
-    from isaaclab_arena.evaluation import arena_experiment_result
+def test_written_experiment_result_has_integer_end_timestamp_for_every_run(tmp_path):
     from isaaclab_arena.evaluation.arena_run import ArenaRunResult
     from isaaclab_arena.evaluation.experiment_runner import _write_arena_experiment_result
     from isaaclab_arena.evaluation.run_status import RunStatus
     from isaaclab_arena.utils.git_stamp import GitStamp
 
-    monkeypatch.setattr(
-        arena_experiment_result,
-        "build_arena_run_result_metadata",
-        lambda run_cfg: {
-            "environment": {"name": "env", "definition": "env", "tags": []},
-            "policy_variant": "zero_action",
-        },
-    )
-    experiment_cfg = SimpleNamespace(
-        name="pnp_benchmark", runs={"passing": SimpleNamespace(), "failing": SimpleNamespace()}
-    )
+    run_metadata = {"environment": {"name": "env", "definition": "env", "tags": []}, "policy_variant": "zero_action"}
     run_results = [
         ArenaRunResult(
             run_name="passing",
@@ -258,7 +247,11 @@ def test_written_experiment_result_has_integer_end_timestamp_for_every_run(monke
     (tmp_path / "passing").mkdir()
 
     experiment_result = _write_arena_experiment_result(
-        experiment_cfg, run_results, tmp_path, GitStamp(git_sha="abc1234", git_branch="main")
+        "pnp_benchmark",
+        {"passing": run_metadata, "failing": run_metadata},
+        run_results,
+        tmp_path,
+        GitStamp(git_sha="abc1234", git_branch="main"),
     )
 
     assert experiment_result.to_dict()["experiment_name"] == "pnp_benchmark"
@@ -267,6 +260,70 @@ def test_written_experiment_result_has_integer_end_timestamp_for_every_run(monke
     assert runs["passing"]["end_timestamp_ns"] == 1792800000000000000
     assert runs["failing"]["start_timestamp_ns"] == 1760313600000000000
     assert runs["failing"]["end_timestamp_ns"] == 1760313700000000000
+
+
+def _test_experiment_runner_writes_the_result_after_a_failed_run_loses_its_graph_spec(
+    _simulation_app, monkeypatch, tmp_path
+):
+    """Write the Experiment result when a failed Run's graph-spec YAML is gone by the time the Runs finish."""
+    from contextlib import nullcontext
+
+    from isaaclab_arena.evaluation import experiment_runner, run_execution
+    from isaaclab_arena.evaluation.arena_run import ArenaRunResult
+    from isaaclab_arena.evaluation.run_status import RunStatus
+
+    graph_yaml_path = tmp_path / "graph_environment.yaml"
+    graph_yaml_path.write_text(
+        (Path(TestConstants.test_data_dir) / "pick_and_place_maple_table_env_graph.yaml").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    experiment_output_directory = tmp_path / "outputs"
+
+    def fail_the_run_after_deleting_its_graph_yaml(experiment_cfg, output_dir, **kwargs):
+        graph_yaml_path.unlink()
+        return [
+            ArenaRunResult(
+                run_name="graph_run",
+                status=RunStatus.FAILED,
+                start_timestamp_ns=1760313600000000000,
+                end_timestamp_ns=1760313700000000000,
+            )
+        ]
+
+    # The persistent SimulationApp is already running, and the Run itself is replaced; the Experiment is loaded and its
+    # result written as usual.
+    monkeypatch.setattr(experiment_runner, "SimulationAppContext", lambda args_cli: nullcontext())
+    monkeypatch.setattr(run_execution, "execute_experiment", fail_the_run_after_deleting_its_graph_yaml)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "experiment_runner.py",
+            "--continue_on_error",
+            "--experiment_output_directory",
+            str(experiment_output_directory),
+            "kpi_exporters=[]",
+            f"runs.graph_run.environment.type={graph_yaml_path}",
+            "runs.graph_run.policy.type=zero_action",
+        ],
+    )
+
+    experiment_runner.main()
+
+    experiment_result = json.loads(
+        (experiment_output_directory / ARENA_EXPERIMENT_RESULT_FILENAME).read_text(encoding="utf-8")
+    )
+    run_result = experiment_result["runs"]["graph_run"]
+    assert run_result["status"] == RunStatus.FAILED.value
+    assert run_result["environment"]["name"] == "pick_and_place_maple_table_default"
+    return True
+
+
+def test_experiment_runner_writes_the_result_after_a_failed_run_loses_its_graph_spec(monkeypatch, tmp_path):
+    assert run_function_with_persistent_simulation_app(
+        _test_experiment_runner_writes_the_result_after_a_failed_run_loses_its_graph_spec,
+        monkeypatch=monkeypatch,
+        tmp_path=tmp_path,
+    )
 
 
 @pytest.mark.with_subprocess
