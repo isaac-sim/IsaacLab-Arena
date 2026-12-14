@@ -13,9 +13,10 @@ ORIGINS = torch.tensor([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [20.0, 0.0, 0.0]])
 
 
 class _FakeSampler:
-    """Return, for each reset world, a sample that places scene root ``box`` at ``(env_id, 0, 1)``."""
+    """Return, for each reset world, a sample that places the ``k``-th scene root at ``(env_id, k, 1)``."""
 
-    def __init__(self) -> None:
+    def __init__(self, scene_keys: tuple[str, ...] = ("box",)) -> None:
+        self.scene_keys = scene_keys
         self.calls: list[list[int]] = []
 
     def sample(self, num_samples: int, env_ids: torch.Tensor) -> list:
@@ -25,13 +26,13 @@ class _FakeSampler:
         env_id_list = env_ids.tolist()
         assert num_samples == len(env_id_list)
         self.calls.append(env_id_list)
-        return [
-            PlacementSample(
-                layout_id=f"layout_{env_id}",
-                poses={"box": Pose(position_xyz=(float(env_id), 0.0, 1.0), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))},
-            )
-            for env_id in env_id_list
-        ]
+        samples = []
+        for env_id in env_id_list:
+            poses = {}
+            for k, scene_key in enumerate(self.scene_keys):
+                poses[scene_key] = Pose(position_xyz=(float(env_id), float(k), 1.0), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))
+            samples.append(PlacementSample(layout_id=f"layout_{env_id}", poses=poses))
+        return samples
 
 
 def _fields() -> dict[str, torch.Tensor]:
@@ -53,6 +54,20 @@ def test_layout_placement_writes_the_samples_of_the_reset_worlds():
     torch.testing.assert_close(fields["pose_0"][1], torch.full((7,), -1.0))
     torch.testing.assert_close(fields["vel_0"][[0, 2]], torch.zeros(2, 6))
     torch.testing.assert_close(fields["vel_0"][1], torch.full((6,), 5.0))
+
+
+def test_layout_placement_writes_each_scene_root_to_its_own_output():
+    """Each scene root's pose goes to the output of its index, from one batched sample tensor."""
+    from isaaclab_arena.mdp2.placement import LayoutPlacement
+
+    sampler = _FakeSampler(("box", "mug"))
+    fields = _fields() | {"pose_1": torch.full((3, 7), -1.0), "vel_1": torch.full((3, 6), 5.0)}
+    LayoutPlacement(sampler, ["box", "mug"])(mask=torch.tensor([False, True, False]), env_origins=ORIGINS, **fields)
+
+    torch.testing.assert_close(fields["pose_0"][1], torch.tensor([11.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]))
+    torch.testing.assert_close(fields["pose_1"][1], torch.tensor([11.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0]))
+    torch.testing.assert_close(fields["vel_1"][1], torch.zeros(6))
+    torch.testing.assert_close(fields["pose_1"][[0, 2]], torch.full((2, 7), -1.0))
 
 
 def test_layout_placement_draws_nothing_without_reset_worlds():

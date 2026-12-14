@@ -47,20 +47,6 @@ class PlacementSamplerHandle:
     def __init__(self, sampler: PlacementSampler | RecordedPlacementSampler) -> None:
         self.sampler = sampler
 
-    @property
-    def pool(self) -> PooledObjectPlacer | None:
-        """Return the live placement pool, if this is not recorded replay."""
-        if isinstance(self.sampler, PlacementSampler):
-            return self.sampler.placement_pool
-        return None
-
-    @property
-    def last_results(self) -> dict[int, PlacementResult]:
-        """Return layouts applied by the most recent live reset."""
-        if isinstance(self.sampler, PlacementSampler):
-            return self.sampler.last_results
-        return {}
-
     def __deepcopy__(self, memo: dict[int, object]) -> PlacementSamplerHandle:
         """Share the sampler across ``copy.deepcopy``.
 
@@ -80,9 +66,9 @@ def get_placement_sampler(env: gym.Env) -> PlacementSampler | RecordedPlacementS
     """
     base_env = env.unwrapped
     if not hasattr(base_env, "event_manager"):
-        from isaaclab_arena.mdp2.placement import get_placement_sampler as get_mdp2_placement_sampler
+        from isaaclab_arena.mdp2.placement import get_layout_event_sampler
 
-        return get_mdp2_placement_sampler(base_env)
+        return get_layout_event_sampler(base_env)
     try:
         term_cfg = base_env.event_manager.get_term_cfg(PLACEMENT_RESET_EVENT_NAME)
     except ValueError:
@@ -198,9 +184,10 @@ def write_placement_samples_to_sim(
 ) -> None:
     """Write prevalidated placement samples for the selected environments."""
     assert len(samples) == len(env_ids), "Placement sample count must match env_ids"
+    # Copy every placed root's poses to the device at once, then hand each asset its own roots.
+    scene_keys = [scene_key for asset in assets for scene_key in asset.get_scene_root_keys()]
+    T_E_R = placement_samples_to_pose_tensor(samples, scene_keys, env.device)
+    poses_by_key = {scene_key: T_E_R[:, k].contiguous() for k, scene_key in enumerate(scene_keys)}
     for asset in assets:
-        root_keys = asset.get_scene_root_keys()
-        owned_poses = {
-            scene_key: placement_samples_to_pose_tensor(samples, scene_key, env.device) for scene_key in root_keys
-        }
+        owned_poses = {scene_key: poses_by_key[scene_key] for scene_key in asset.get_scene_root_keys()}
         asset.write_scene_root_poses_to_sim(env, env_ids, owned_poses)

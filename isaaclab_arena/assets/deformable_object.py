@@ -35,6 +35,9 @@ if TYPE_CHECKING:
 class DeformableObject(ObjectBase):
     """Spawned deformable with an explicit physics backend."""
 
+    places_by_root_pose = False
+    """Placement moves the deformable's nodal state rather than writing a root pose."""
+
     def __init__(
         self,
         name: str,

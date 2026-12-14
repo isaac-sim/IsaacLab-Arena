@@ -70,7 +70,9 @@ from isaaclab_arena.variations.variation_replay_scheduler import VariationReplay
 if TYPE_CHECKING:
     from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
 
+    from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.policy.policy_base import PolicyCfg
+    from isaaclab_arena.tasks.task_base import TaskBase
 
 
 class ArenaEnvBuilder:
@@ -346,10 +348,7 @@ class ArenaEnvBuilder:
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
         if self.cfg.env_type is EnvType.MDP2:
-            # MDP2 is experimental, so its module loads only for MDP2 builds.
-            from isaaclab_arena.mdp2.env_builder import build_mdp2_env_cfg
-
-            return build_mdp2_env_cfg(self), {}
+            return self._build_mdp2_env_cfg(), {}
         # Apply Hydra variation overrides. Needs to happen before build-time variations are applied.
         variations = self.get_variations_with_overrides()
 
@@ -381,21 +380,7 @@ class ArenaEnvBuilder:
         resolved_physics_backend = self.resolved_physics_backend
 
         # Constructing the environment by combining inputs from the scene, embodiment, and task.
-        embodiment = self.arena_env.embodiment or NoEmbodiment()
-        embodiment.configure_physics_backend(resolved_physics_backend)
-        # Fit the cameras and select their renderer before embodiment.get_scene_cfg() and the observation cfgs read
-        # their dimensions.
-        self._apply_camera_resolution_mode()
-        self._apply_camera_renderer()
-        task = self.arena_env.task or NoTask()
-        task.configure_for_embodiment(embodiment)
-        scene_cfg = combine_configclass_instances(
-            "SceneCfg",
-            self.interactive_scene_cfg,
-            self.arena_env.scene.get_scene_cfg(),
-            embodiment.get_scene_cfg(),
-            task.get_scene_cfg(),
-        )
+        embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
         observation_cfg = combine_configclass_instances(
             "ObservationCfg",
             self.arena_env.scene.get_observation_cfg(),
@@ -608,11 +593,52 @@ class ArenaEnvBuilder:
             "variation_recorder": variation_recorder,
             "variation_replay_scheduler": variation_replay_scheduler,
         }
+        self._set_placement_diagnostics(placement_sampler)
+        return env_cfg, env_kwargs
+
+    def _configure_components_and_build_scene_cfg(self) -> tuple[EmbodimentBase, TaskBase, Any]:
+        """Configure the embodiment and task for this build and return them with the merged scene config.
+
+        Returns:
+            An (embodiment, task, scene_cfg) tuple; a missing embodiment or task is replaced by its no-op version.
+        """
+        embodiment = self.arena_env.embodiment or NoEmbodiment()
+        embodiment.configure_physics_backend(self.resolved_physics_backend)
+        # Fit the cameras and select their renderer before embodiment.get_scene_cfg() and the observation cfgs read
+        # their dimensions.
+        self._apply_camera_resolution_mode()
+        self._apply_camera_renderer()
+        task = self.arena_env.task or NoTask()
+        task.configure_for_embodiment(embodiment)
+        scene_cfg = combine_configclass_instances(
+            "SceneCfg",
+            self.interactive_scene_cfg,
+            self.arena_env.scene.get_scene_cfg(),
+            embodiment.get_scene_cfg(),
+            task.get_scene_cfg(),
+        )
+        return embodiment, task, scene_cfg
+
+    def _build_mdp2_env_cfg(self) -> MDP2RLEnvCfg:
+        """Build the Isaac Lab MDP2 environment config of the Arena environment."""
+        # MDP2 is experimental, so its module loads only for MDP2 builds.
+        from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg
+
+        assert_mdp2_buildable(self)
+        placement_sampler = self._prepare_relation_placement(None)
+        embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
+        env_cfg = build_mdp2_env_cfg(
+            self.arena_env.scene, embodiment, task, scene_cfg, placement_sampler, self.cfg.seed
+        )
+        self._set_placement_diagnostics(placement_sampler)
+        return env_cfg
+
+    def _set_placement_diagnostics(self, placement_sampler: PlacementSampler | RecordedPlacementSampler | None) -> None:
+        """Record how live relation placement filled its pool, once the build has succeeded."""
         # Only live placement solves a pool. The sampler is a RecordedPlacementSampler when the build replays recorded
         # layouts, and None when it solves no relations; neither has diagnostics.
         if isinstance(placement_sampler, PlacementSampler):
             self.placement_diagnostics = placement_sampler.placement_pool.last_fill_diagnostics
-        return env_cfg, env_kwargs
 
     def get_entry_point(self) -> str | type[ManagerBasedRLMimicEnv]:
         """Return the entry point of the environment."""
@@ -669,8 +695,9 @@ class ArenaEnvBuilder:
             "env_cfg_entry_point": env_cfg,
         }
         # MDP2 configs have no demo recorder.
-        if self.cfg.env_type is EnvType.MANAGER_BASED and env_cfg.demo_recorder_config is not None:
-            kwargs["demo_recorder_cfg_entry_point"] = env_cfg.demo_recorder_config
+        demo_recorder_config = getattr(env_cfg, "demo_recorder_config", None)
+        if demo_recorder_config is not None:
+            kwargs["demo_recorder_cfg_entry_point"] = demo_recorder_config
         if self.arena_env.rl_framework_entry_point is not None:
             kwargs[self.arena_env.rl_framework_entry_point] = self.arena_env.rl_policy_cfg
         gym.register(
