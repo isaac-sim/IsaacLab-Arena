@@ -311,16 +311,16 @@ def _test_robot_state_non_finite(simulation_app, output_dir):  # noqa: ARG001
     return True
 
 
-def _test_embodiment_termination_terms(simulation_app, output_dir):  # noqa: ARG001
+def _test_embodiment_termination_cfg(simulation_app, output_dir):  # noqa: ARG001
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.embodiments.no_embodiment import NoEmbodiment
 
     asset_registry = AssetRegistry()
-    franka_terms = asset_registry.get_asset_by_name("franka_ik")().get_termination_terms()
-    yam_terms = asset_registry.get_asset_by_name("yam_bimanual_abs_joint_pos")().get_termination_terms()
-    assert franka_terms["robot_state_non_finite"].params["asset_names"] == ["robot"]
-    assert set(yam_terms["robot_state_non_finite"].params["asset_names"]) == {"left_robot", "right_robot"}
-    assert NoEmbodiment().get_termination_terms() == {}
+    franka_cfg = asset_registry.get_asset_by_name("franka_ik")().get_termination_cfg()
+    yam_cfg = asset_registry.get_asset_by_name("yam_bimanual_abs_joint_pos")().get_termination_cfg()
+    assert franka_cfg.robot_state_non_finite.params["asset_names"] == ["robot"]
+    assert set(yam_cfg.robot_state_non_finite.params["asset_names"]) == {"left_robot", "right_robot"}
+    assert NoEmbodiment().get_termination_cfg() is None
     return True
 
 
@@ -348,9 +348,9 @@ def test_robot_state_non_finite(tmp_path):
     ), "non-finite robot state test failed"
 
 
-def test_embodiment_termination_terms(tmp_path):
+def test_embodiment_termination_cfg(tmp_path):
     assert run_function_with_persistent_simulation_app(
-        _test_embodiment_termination_terms, headless=HEADLESS, output_dir=tmp_path
+        _test_embodiment_termination_cfg, headless=HEADLESS, output_dir=tmp_path
     ), "embodiment termination terms test failed"
 
 
@@ -360,4 +360,4 @@ if __name__ == "__main__":
         test_variations_recorded(Path(_tmp_dir))
         test_custom_term(Path(_tmp_dir))
         test_robot_state_non_finite(Path(_tmp_dir))
-        test_embodiment_termination_terms(Path(_tmp_dir))
+        test_embodiment_termination_cfg(Path(_tmp_dir))

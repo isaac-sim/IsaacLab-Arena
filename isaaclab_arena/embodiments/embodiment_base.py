@@ -20,7 +20,7 @@ from isaaclab_arena.relations.collision_mode import CollisionMode
 from isaaclab_arena.relations.placement_asset import PlaceableAsset
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.cameras import ArenaCameraCfg, make_camera_observation_cfg
-from isaaclab_arena.utils.configclass import combine_configclass_instances
+from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 
@@ -312,23 +312,25 @@ class EmbodimentBase(PlaceableAsset):
         }
         return make_trajectory_recorder_terms_cfg(asset_name_by_frame_transformer)
 
-    def get_termination_terms(self) -> dict[str, TerminationTermCfg]:
-        """Return the embodiment's termination terms, keyed by term name.
+    def get_termination_cfg(self) -> Any:
+        """Return the embodiment's termination terms as a configclass instance, or None if it has none.
 
         An episode ends as a failure when any articulation of the embodiment reaches a NaN or infinite state.
         """
         from isaaclab_arena.tasks.terminations import robot_state_non_finite
 
         if self.scene_config is None:
-            return {}
+            return None
         articulation_names = [name for name, cfg in vars(self.scene_config).items() if isinstance(cfg, ArticulationCfg)]
         if not articulation_names:
-            return {}
-        return {
-            "robot_state_non_finite": TerminationTermCfg(
-                func=robot_state_non_finite, params={"asset_names": articulation_names}
-            )
-        }
+            return None
+        robot_state_non_finite_term = TerminationTermCfg(
+            func=robot_state_non_finite, params={"asset_names": articulation_names}
+        )
+        return make_configclass(
+            "EmbodimentTerminationsCfg",
+            [("robot_state_non_finite", TerminationTermCfg, robot_state_non_finite_term)],
+        )()
 
     def get_scene_key(self) -> str:
         """Return the embodiment's Isaac Lab scene key."""

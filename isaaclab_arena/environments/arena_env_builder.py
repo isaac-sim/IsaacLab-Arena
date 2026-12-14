@@ -310,18 +310,16 @@ class ArenaEnvBuilder:
     def _build_termination_manager_cfg(
         self,
         task_termination_cfg: TaskTerminationCfg,
-        embodiment_termination_terms: dict[str, TerminationTermCfg],
     ) -> object:
         """Translate TaskTerminationCfg into an Isaac Lab termination configclass.
 
         Args:
             task_termination_cfg: Task-owned success criteria, failures, and timeout.
-            embodiment_termination_terms: Termination terms the embodiment adds, keyed by term name.
 
         Returns:
             A configclass containing the requested failure, timeout, and success terms.
         """
-        termination_terms = {**task_termination_cfg.failures, **embodiment_termination_terms}
+        termination_terms = dict(task_termination_cfg.failures)
         if task_termination_cfg.timeout_s is not None:
             termination_terms["time_out"] = TerminationTermCfg(func=time_out, time_out=True)
         success_criteria = task_termination_cfg.success
@@ -465,7 +463,11 @@ class ArenaEnvBuilder:
             placement_event_cfg,
             variations_event_cfg,
         )
-        termination_cfg = self._build_termination_manager_cfg(task_termination_cfg, embodiment.get_termination_terms())
+        termination_cfg = combine_configclass_instances(
+            "TerminationsCfg",
+            self._build_termination_manager_cfg(task_termination_cfg),
+            embodiment.get_termination_cfg(),
+        )
         task_progress_cfg = None
         tracked_events = task.get_tracked_events()
         assert not tracked_events or task_termination_cfg.success, "Tracked events require task success criteria."
