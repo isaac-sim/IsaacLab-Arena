@@ -28,6 +28,7 @@ from isaaclab_arena.utils.git_stamp import GitStamp
 START_TIMESTAMP_NS = 1792799000000000000
 END_TIMESTAMP_NS = 1792800000000000000
 EXPERIMENT_NAME = "pnp_benchmark"
+GIT_STAMP = GitStamp(git_sha="abc1234", git_branch="main")
 
 
 def _metadata(
@@ -123,16 +124,17 @@ def test_collects_declared_runs_rebuilds_and_rank_files_without_changing_episode
     assert json.loads(result_path.read_text(encoding="utf-8")) == result.to_dict()
 
 
-def test_result_records_git_stamp_from_environment_outside_a_checkout(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARENA_GIT_SHA", "abc123")
-    monkeypatch.setenv("ARENA_GIT_BRANCH", "main")
+@pytest.mark.parametrize(
+    ("environment_value", "expected_value"), [("abc123", "abc123"), ("", "unknown")], ids=["set", "empty"]
+)
+def test_git_stamp_is_read_from_the_environment_outside_a_checkout(
+    tmp_path, monkeypatch, environment_value, expected_value
+):
+    monkeypatch.setenv("ARENA_GIT_SHA", environment_value)
+    monkeypatch.setenv("ARENA_GIT_BRANCH", environment_value)
     monkeypatch.setattr(git_stamp_module, "ARENA_CHECKOUT_DIRECTORY", tmp_path / "installed_package")
 
-    result = ArenaExperimentResult.from_run_outputs(
-        tmp_path, {"run": _metadata("task", status="failed")}, experiment_name=EXPERIMENT_NAME
-    )
-
-    assert result.to_dict()["git_stamp"] == {"git_sha": "abc123", "git_branch": "main"}
+    assert GitStamp.current() == GitStamp(git_sha=expected_value, git_branch=expected_value)
 
 
 def test_git_stamp_is_read_from_the_arena_checkout_before_the_environment(tmp_path, monkeypatch):
@@ -142,11 +144,7 @@ def test_git_stamp_is_read_from_the_arena_checkout_before_the_environment(tmp_pa
     commit_sha = _make_git_checkout(checkout_directory, branch="feature")
     monkeypatch.setattr(git_stamp_module, "ARENA_CHECKOUT_DIRECTORY", checkout_directory)
 
-    result = ArenaExperimentResult.from_run_outputs(
-        tmp_path, {"run": _metadata("task", status="failed")}, experiment_name=EXPERIMENT_NAME
-    )
-
-    assert result.to_dict()["git_stamp"] == {"git_sha": commit_sha, "git_branch": "feature"}
+    assert GitStamp.current() == GitStamp(git_sha=commit_sha, git_branch="feature")
 
 
 def _make_git_checkout(checkout_directory: Path, branch: str) -> str:
@@ -187,7 +185,7 @@ def test_run_metadata_requires_integer_start_timestamp(tmp_path):
     metadata["start_timestamp_ns"] = "1792799000000000000"
 
     with pytest.raises(AssertionError, match="start_timestamp_ns for Run 'run' must be an int"):
-        ArenaExperimentResult.from_run_outputs(tmp_path, {"run": metadata}, experiment_name=EXPERIMENT_NAME)
+        ArenaExperimentResult.from_run_outputs(tmp_path, {"run": metadata}, GIT_STAMP, experiment_name=EXPERIMENT_NAME)
 
 
 def test_run_metadata_requires_integer_end_timestamp(tmp_path):
@@ -195,7 +193,7 @@ def test_run_metadata_requires_integer_end_timestamp(tmp_path):
     metadata["end_timestamp_ns"] = "1792800000000000000"
 
     with pytest.raises(AssertionError, match="end_timestamp_ns for Run 'run' must be an int"):
-        ArenaExperimentResult.from_run_outputs(tmp_path, {"run": metadata}, experiment_name=EXPERIMENT_NAME)
+        ArenaExperimentResult.from_run_outputs(tmp_path, {"run": metadata}, GIT_STAMP, experiment_name=EXPERIMENT_NAME)
 
 
 def test_failed_runs_may_have_empty_or_missing_output_directories(tmp_path):
@@ -207,6 +205,7 @@ def test_failed_runs_may_have_empty_or_missing_output_directories(tmp_path):
             "empty": _metadata("task", status="failed"),
             "missing": _metadata("task", status="failed"),
         },
+        GIT_STAMP,
         experiment_name=EXPERIMENT_NAME,
     )
 
@@ -217,7 +216,7 @@ def test_failed_runs_may_have_empty_or_missing_output_directories(tmp_path):
 def test_completed_run_requires_an_output_directory(tmp_path):
     with pytest.raises(AssertionError, match="completed Run 'missing' is missing its output directory"):
         ArenaExperimentResult.from_run_outputs(
-            tmp_path, {"missing": _metadata("task")}, experiment_name=EXPERIMENT_NAME
+            tmp_path, {"missing": _metadata("task")}, GIT_STAMP, experiment_name=EXPERIMENT_NAME
         )
 
 
@@ -230,7 +229,9 @@ def test_malformed_and_nonobject_jsonl_records_fail_collection(tmp_path):
     )
 
     with pytest.raises(AssertionError) as error:
-        ArenaExperimentResult.from_run_outputs(tmp_path, {"run": _metadata("task")}, experiment_name=EXPERIMENT_NAME)
+        ArenaExperimentResult.from_run_outputs(
+            tmp_path, {"run": _metadata("task")}, GIT_STAMP, experiment_name=EXPERIMENT_NAME
+        )
 
     assert "run/episode_results.jsonl: line 2: invalid JSON" in str(error.value)
     assert "run/episode_results.jsonl: line 3: expected a JSON object" in str(error.value)
@@ -240,7 +241,7 @@ def test_malformed_and_nonobject_jsonl_records_fail_collection(tmp_path):
 def test_rejects_unsafe_run_paths(tmp_path, run_name):
     with pytest.raises(AssertionError):
         ArenaExperimentResult.from_run_outputs(
-            tmp_path, {run_name: _metadata("task", status="failed")}, experiment_name=EXPERIMENT_NAME
+            tmp_path, {run_name: _metadata("task", status="failed")}, GIT_STAMP, experiment_name=EXPERIMENT_NAME
         )
 
 
@@ -384,7 +385,7 @@ def test_from_experiment_output_builds_git_stamp_from_result(tmp_path):
 
 def test_result_round_trip_keeps_experiment_name(tmp_path):
     ArenaExperimentResult.from_run_outputs(
-        tmp_path, {"run": _metadata("task", status="failed")}, experiment_name=EXPERIMENT_NAME
+        tmp_path, {"run": _metadata("task", status="failed")}, GIT_STAMP, experiment_name=EXPERIMENT_NAME
     ).write()
 
     result = ArenaExperimentResult.from_experiment_output(tmp_path)
@@ -397,7 +398,7 @@ def test_result_round_trip_keeps_experiment_name(tmp_path):
 def test_result_rejects_invalid_experiment_name(tmp_path, experiment_name):
     with pytest.raises(AssertionError, match="experiment_name"):
         ArenaExperimentResult.from_run_outputs(
-            tmp_path, {"run": _metadata("task", status="failed")}, experiment_name=experiment_name
+            tmp_path, {"run": _metadata("task", status="failed")}, GIT_STAMP, experiment_name=experiment_name
         )
 
 
