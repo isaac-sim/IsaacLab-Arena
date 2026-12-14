@@ -26,7 +26,7 @@ env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.light
   .venv/bin/python -m pytest
 
 # Docker, with the container that mounts this checkout
-docker exec --user "$(id --user --name)" "$ARENA_CONTAINER" isaaclab.sh -p -m pytest
+docker exec --user "$(id --user --name)" "$ARENA_CONTAINER" isaaclab -p -m pytest
 ```
 
 For Docker, run the phase commands in the shell that set `$ARENA_CONTAINER`, or substitute the literal name.

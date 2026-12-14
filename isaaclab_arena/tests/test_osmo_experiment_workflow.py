@@ -15,6 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 from hydra.errors import ConfigCompositionException
+from isaaclab_arena_cosmos.policy.cosmos_remote_config import CosmosPolicyVariant, CosmosRemotePolicyCfg
+from isaaclab_arena_gr00t.policy.gr00t_remote_closedloop_policy import Gr00tRemoteClosedloopPolicyCfg
+from isaaclab_arena_openpi.policy.pi0_remote_config import Pi0RemotePolicyCfg
 
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
@@ -24,12 +27,9 @@ from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
 from isaaclab_arena.utils.git_stamp import GitStamp
 from isaaclab_arena_cosmos.policy import cosmos_remote_policy  # noqa: F401
-from isaaclab_arena_cosmos.policy.cosmos_remote_config import CosmosPolicyVariant, CosmosRemotePolicyCfg
 from isaaclab_arena_environments.pick_and_place_maple_table_environment import PickAndPlaceMapleTableEnvironmentCfg
 from isaaclab_arena_flux.policy.flux_remote_config import FluxRemotePolicyCfg
-from isaaclab_arena_gr00t.policy.gr00t_remote_closedloop_policy import Gr00tRemoteClosedloopPolicyCfg
 from isaaclab_arena_openpi.policy import pi0_remote_policy  # noqa: F401
-from isaaclab_arena_openpi.policy.pi0_remote_config import Pi0RemotePolicyCfg
 from osmo.scripts.build_experiment_output import ARENA_EXPERIMENT_DEFINITION_FILENAME, load_experiment_runner_result
 from osmo.submit_arena_experiment import (
     ArenaExperimentSubmissionCfg,
@@ -305,7 +305,7 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert experiment_runner_command.startswith("# Record the application result without failing the OSMO task")
     one_day_seconds = 24 * 60 * 60
     assert (
-        f"if timeout --kill-after=60 {one_day_seconds - EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS} isaaclab.sh -p"
+        f"if timeout --kill-after=60 {one_day_seconds - EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS} isaaclab -p"
         in experiment_runner_command
     )
     assert "experiment_runner.py" in experiment_runner_command
@@ -403,7 +403,7 @@ def test_experiment_runner_script_writes_a_result_the_collector_loads(
     )
     stub_bin_directory = tmp_path / "bin"
     stub_bin_directory.mkdir()
-    isaaclab_stub = stub_bin_directory / "isaaclab.sh"
+    isaaclab_stub = stub_bin_directory / "isaaclab"
     isaaclab_stub.write_text("#!/bin/bash\nexit 3\n")
     isaaclab_stub.chmod(0o755)
     run_script = task._get_run_script().replace(OSMO_TASK_OUTPUT_DIR, str(tmp_path))
@@ -818,7 +818,7 @@ def test_experiment_runner_without_timeout_runs_unbounded():
     experiment_runner_command = _task_file(experiment_runner_task.create_task_dict(), "/tmp/entry.sh")["contents"]
 
     assert "timeout" not in experiment_runner_command
-    assert "if isaaclab.sh -p" in experiment_runner_command
+    assert "if isaaclab -p" in experiment_runner_command
 
 
 def test_experiment_runner_timeout_ends_before_osmo_exec_timeout():
@@ -832,7 +832,7 @@ def test_experiment_runner_timeout_ends_before_osmo_exec_timeout():
     experiment_runner_command = _task_file(run_group["tasks"][0], "/tmp/entry.sh")["contents"]
 
     expected_timeout_seconds = 3 * 60 * 60 - EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS
-    assert f"if timeout --kill-after=60 {expected_timeout_seconds} isaaclab.sh -p" in experiment_runner_command
+    assert f"if timeout --kill-after=60 {expected_timeout_seconds} isaaclab -p" in experiment_runner_command
     assert experiment_runner_command.endswith("exit 0\n")
 
 

@@ -33,7 +33,7 @@ case "${1:-}" in
     workspace)
         find "${ISAACLAB_PATH}" -type f -name "*.sh" -exec sed -i 's/\r$//' {} +
         chmod 755 "${ISAACLAB_PATH}/isaaclab.sh"
-        "${ISAACLAB_PATH}/isaaclab.sh" -p \
+        isaaclab -p \
             "${ISAACLAB_PATH}/tools/install_deps.py" apt "${ISAACLAB_PATH}/source"
         apt-get -y autoremove
         apt-get clean
@@ -42,7 +42,7 @@ case "${1:-}" in
         # Prevent Sim 6.2's prebundled CUDA 12.8 Torch from shadowing Lab 3.0's
         # locked Torch 2.11/CUDA 13.0 packages on launch paths.
         # See submodules/IsaacLab/docker/Dockerfile.base:170-175
-        "${ISAACLAB_PATH}/isaaclab.sh" -p -c \
+        isaaclab -p -c \
             "from isaaclab.cli.commands.install import _repoint_prebundle_packages; _repoint_prebundle_packages()"
         ;;
     *)

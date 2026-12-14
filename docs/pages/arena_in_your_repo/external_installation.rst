@@ -107,7 +107,7 @@ Build the image from the root of your repository:
    docker build -f docker/Dockerfile -t my_project .
 
 The image has no ``python`` on its ``PATH``, so run Arena's scripts with Isaac Lab's launcher,
-``isaaclab.sh -p``. For example, to run the environment from :doc:`external_environments` with a
+``isaaclab -p``. For example, to run the environment from :doc:`external_environments` with a
 zero-action policy, with your package installed as an :ref:`Arena plugin <arena-plugins>`:
 
 .. code-block:: bash
@@ -116,7 +116,7 @@ zero-action policy, with your package installed as an :ref:`Arena plugin <arena-
    docker run --rm --gpus all -e ACCEPT_EULA=Y \
      --workdir /opt/arena \
      -v "$PWD/outputs:/opt/arena/outputs" \
-     --entrypoint /workspace/isaaclab/isaaclab.sh \
+     --entrypoint isaaclab \
      my_project \
      -p isaaclab_arena/evaluation/experiment_runner.py \
      runs.franka_table.environment.type=my_package_franka_table \

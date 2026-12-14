@@ -435,7 +435,7 @@ Running in Docker
 
 The Arena image installs Isaac Lab into ``/opt/isaaclab-venv``. In an interactive container shell,
 ``python`` and ``pytest`` are aliased to Isaac Lab's launcher, so documented commands work unchanged.
-In scripts and non-interactive ``docker exec`` commands, call ``isaaclab.sh -p`` explicitly.
+In scripts and non-interactive ``docker exec`` commands, call ``isaaclab -p`` explicitly.
 ``/isaac-sim/python.sh`` is no longer supported, because it bypasses Isaac Lab's environment (#1481).
 
 .. code-block:: bash
@@ -444,7 +444,7 @@ In scripts and non-interactive ``docker exec`` commands, call ``isaaclab.sh -p``
    docker exec <container> /isaac-sim/python.sh isaaclab_arena/evaluation/policy_runner.py ...
 
    # v0.4
-   docker exec <container> isaaclab.sh -p isaaclab_arena/evaluation/policy_runner.py ...
+   docker exec <container> isaaclab -p isaaclab_arena/evaluation/policy_runner.py ...
 
 The ``-c`` option of ``./docker/run_docker.sh``, v0.3.1's ``-t`` option, and the separate cuRobo image
 were removed. cuRobo is now part of every Docker and native ``uv`` install (#1550).

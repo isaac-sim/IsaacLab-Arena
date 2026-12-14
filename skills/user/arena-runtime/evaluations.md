@@ -29,7 +29,7 @@ Query: "Run `isaaclab_arena/scripts/run_placement_pool_validation.py` on the kit
 Expected behavior:
 
 - Discovers the container with the volume filter and checks the import inside it.
-- Runs the script with `docker exec --user <host-user> <container> isaaclab.sh -p`.
+- Runs the script with `docker exec --user <host-user> <container> isaaclab -p`.
 - Reports output paths translated from `/workspaces/isaaclab_arena` to the host repository root.
 
 Known failure modes:
