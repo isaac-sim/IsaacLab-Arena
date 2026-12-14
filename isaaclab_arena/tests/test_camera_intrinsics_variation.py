@@ -146,10 +146,20 @@ def _test_camera_intrinsics_variation_renders_independently_per_env(simulation_a
     arena_env = PickAndPlaceMapleTableEnvironment().build(
         PickAndPlaceMapleTableEnvironmentCfg(enable_cameras=True, hdr="home_office_robolab")
     )
+    rig = arena_env.embodiment.camera_config
+    rig.external_camera = None
+    rig.external_camera_2 = None
+    rig.fit_resolution(180, 320)
     # Keep robot poses and object placement repeatable so reset only changes the camera intrinsics.
     arena_env.embodiment.event_config.randomize_franka_joint_state.params["std"] = 0.0
     variation = arena_env.embodiment.get_variation(VARIATION_NAME)
     variation.apply_cfg(CameraIntrinsicsVariationCfg(sampler_cfg=UniformSamplerCfg(low=[-0.4], high=[0.6])))
+
+    # Compare two known focal lengths so a small random draw cannot mask a projection change.
+    def focal_length_delta(count, env_ids):
+        return [[-0.4 if count == 2 else 0.6] for _ in range(count)]
+
+    variation.set_replay_sampler(focal_length_delta)
     variation.enable()
     env = ArenaEnvBuilder(
         arena_env, ArenaEnvBuilderCfg(num_envs=2, placement_seed=42, resolve_on_reset=False)
