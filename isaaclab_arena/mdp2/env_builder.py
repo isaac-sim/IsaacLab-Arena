@@ -59,6 +59,13 @@ def build_mdp2_env_cfg(
         seed=seed,
     )
     _assert_cameras_can_be_captured(env_cfg.scene)
+    if placement_sampler is not None:
+        from isaaclab_experimental.envs import Stage
+
+        from isaaclab_arena.mdp2.placement import top_up_layouts
+
+        # First, so that the host tops up the placement event's layouts before the step's CUDA graph, not inside it.
+        env_cfg.step = [Stage(fn=top_up_layouts, capturable=False), *env_cfg.step]
     # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance.
     configure_arena_newton_warp_renderer(env_cfg.scene)
     return env_cfg
