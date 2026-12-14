@@ -22,7 +22,7 @@ from isaaclab.sim import (
 from isaaclab.sim.spawners.shapes.shapes_cfg import ShapeCfg
 from isaaclab.sim.spawners.spawner_cfg import SpawnerCfg
 from isaaclab.utils.assets import retrieve_file_path
-from pxr import Sdf, Usd
+from pxr import Sdf, Usd, UsdGeom, UsdPhysics
 
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.usd.helpers import compute_local_bounding_box_from_stage
@@ -45,7 +45,10 @@ def get_geometry_key(spawn_cfg: SpawnerCfg) -> tuple:
     if isinstance(spawn_cfg, UsdFileCfg):
         scale = tuple(spawn_cfg.scale) if spawn_cfg.scale is not None else None
         variant_selections = tuple(sorted(usd_variant_selections_to_dict(spawn_cfg.variants).items()))
-        return ("UsdFileCfg", str(spawn_cfg.usd_path), scale, variant_selections)
+        key = ("UsdFileCfg", str(spawn_cfg.usd_path), scale, variant_selections)
+        if spawn_cfg.make_uninstanceable or spawn_cfg.move_rigid_body_to_root:
+            return (*key, spawn_cfg.make_uninstanceable, spawn_cfg.move_rigid_body_to_root, spawn_cfg.func)
+        return key
     if isinstance(spawn_cfg, ShapeCfg):
         has_rigid_body = spawn_cfg.rigid_props is not None
         return (type(spawn_cfg).__name__, _get_shape_half_extents(spawn_cfg), has_rigid_body)
@@ -101,11 +104,26 @@ class SpawnCfgGeometry:
         return self._contact_body_path
 
     def open_usd_stage(self) -> Usd.Stage:
-        """Reference the USD asset at /Asset in a new in-memory stage with its USD variant selections applied.
+        """Open the configured USD geometry at /Asset, including its variant selections and prepared body hierarchy.
 
         The source file is never edited.
         """
         assert isinstance(self.spawn_cfg, UsdFileCfg), "A USD spawn configuration is required."
+        # Lab can move a nested body to the root or assemble multiple bodies into a single kinematic table.
+        # Inspect the prepared hierarchy so contact paths and placement use the same frame as physics.
+        if self.spawn_cfg.move_rigid_body_to_root or self.spawn_cfg.make_uninstanceable:
+            from isaaclab.sim.utils import use_stage
+
+            stage = Usd.Stage.CreateInMemory()
+            UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+            UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+            UsdPhysics.SetStageKilogramsPerUnit(stage, 1.0)
+            with use_stage(stage):
+                cfg = self.spawn_cfg.replace(scale=None, activate_contact_sensors=False)
+                root = cfg.func("/Asset", cfg)
+                stage.SetDefaultPrim(root)
+            return stage
+
         usd_path = retrieve_file_path(self.spawn_cfg.usd_path)
         layer = Sdf.Layer.FindOrOpen(usd_path)
         assert layer is not None and layer.defaultPrim, f"USD asset {self.spawn_cfg.usd_path} needs a default prim."

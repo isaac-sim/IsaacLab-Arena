@@ -12,8 +12,6 @@ runs:
         renderer: newton_warp
       num_envs: 4
       env_spacing: 3.0
-      env_cfg_override:
-        episode_length_s: 1.0
     policy:
       type: zero_action
     rollout_limit:
@@ -22,9 +20,9 @@ runs:
       pick_object.asset_selection.enabled: true
       pick_object.asset_selection.mode: reset
       pick_object.asset_selection.sampler_cfg.random_choice: true
-      pick_object.asset_selection.sampler_cfg.choices: [runtime_lab_av_chess_pawn, runtime_lab_av_apple]
+      pick_object.asset_selection.sampler_cfg.choices: [simready_pear_a01, simready_red_delicious_apple_a01]
       destination.asset_selection.enabled: true
       destination.asset_selection.mode: reset
       destination.asset_selection.sampler_cfg.random_choice: true
       # Independent seeded draws let each environment change both roles across resets.
-      destination.asset_selection.sampler_cfg.choices: [runtime_lab_bin_b04, runtime_lab_cubebox_a02]
+      destination.asset_selection.sampler_cfg.choices: [simready_kitchenware_bowl_d01, simready_tray_a01]

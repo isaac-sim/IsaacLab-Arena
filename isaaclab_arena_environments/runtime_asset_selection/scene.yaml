@@ -7,26 +7,25 @@ embodiment:
   id: droid
   registry_name: droid_abs_joint_pos
   params:
-    stand_height_m: 0.697
+    stand_height_m: 0.758
 background:
   id: ground
   registry_name: runtime_lab_ground
   params:
     initial_pose:
-      position_xyz: [0.0, 0.0, -0.697]
+      position_xyz: [0.0, 0.0, -0.758]
       rotation_xyzw: [0.0, 0.0, 0.0, 1.0]
 objects:
 - id: table
-  registry_name: runtime_lab_table_oak
+  registry_name: simready_desk_a01_01
   params:
-    kinematic: true
     initial_pose:
-      position_xyz: [0.6, 0.0, -0.347]
+      position_xyz: [0.65, 0.0, -0.758]
       rotation_xyzw: [0.0, 0.0, 0.0, 1.0]
 - id: pick_object
-  registry_name: runtime_lab_av_chess_pawn
+  registry_name: simready_pear_a01
 - id: destination
-  registry_name: runtime_lab_bin_b04
+  registry_name: simready_kitchenware_bowl_d01
 - id: light
   registry_name: light
   params:

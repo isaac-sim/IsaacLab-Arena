@@ -14,4 +14,4 @@ task:
       pick_up_object: pick_object
       destination_location: destination
       background_scene: ground
-      episode_length_s: 60.0
+      episode_length_s: 30.0

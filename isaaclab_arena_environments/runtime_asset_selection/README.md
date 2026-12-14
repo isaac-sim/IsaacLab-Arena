@@ -1,13 +1,18 @@
 # Runtime rigid-object selection
 
 This example varies the **pick object and destination at episode reset**, within one
-persistent Newton simulation. Four parallel environments select a chess pawn or
-apple and a bin or cube box. It uses five original asset packages from
-[`LiFanxing/HeteroTask`](https://huggingface.co/datasets/LiFanxing/HeteroTask), pinned
-to `f7eacb6db16e3cc4479c5f620686337edc4e209e`. These are assets from Lab's heterogeneous
-RoboLab suite; the example uses Arena's ordinary `PickAndPlaceTask` and relation
-placement, rather than porting Lab's task-allocation manager or its success criteria.
-The dataset retains its own asset licenses. No USD files are bundled here.
+persistent Newton simulation. Four parallel environments select a pear or red apple
+and a blue bowl or deep rectangular tray on a desk. These assets come from the pinned Isaac
+Lab heterogeneous tabletop catalog. Arena registers all 100 props and nine work
+surfaces in its SimReady object library and uses its own `PickAndPlaceTask` and
+placement relations for this example.
+
+![Four environments changing pick objects and destinations across four episodes](../../docs/images/runtime_object_selection_2x2.gif)
+
+The props use `simready_<lowercase Lab catalog label>` as their registry keys. Tables
+use `simready_<lowercase USD filename stem without sm_>`. For example,
+`simready_red_delicious_apple_a01` and `simready_desk_a01_01` can be used directly
+in another Arena scene.
 
 After syncing the checkout's Lab submodule and uv environment:
 
@@ -17,9 +22,9 @@ uv run python isaaclab_arena/evaluation/experiment_runner.py \
   --viz none
 ```
 
-This is a 16-episode, four-environment **zero-action smoke test**, with a one-second
-episode override. It exercises selection, placement, stepping and episode recording;
-it is not a policy-success benchmark. The original task timeout remains 60 seconds.
+The experiment runs 16 episodes across four environments with the task's **30-second
+timeout**. The default policy sends zero actions. To reproduce the short reset
+preview, append `runs.reset_selection.environment_builder.env_cfg_override.episode_length_s=1.0`.
 The Experiment selects Newton Warp for the DROID cameras. Add
 `--record_camera_video` to the command above to enable the cameras and save
 one video per camera, environment and episode. The checked-in preview tiles the
@@ -27,9 +32,22 @@ external camera recordings in environment order (0–3), with four episodes per 
 Use `--viz newton` for the interactive Newton OpenGL viewer. The Kit viewer and
 RTX cameras cannot display the reset-time mesh switches on this Lab pin.
 
-Asset packages download on demand to the Hugging Face cache. To reuse an existing
-copy of the Lab dataset, set `VLA_BENCHMARKS_ASSETS_DIR` to its revision directory,
-containing `objects/<name>/<name>.usd`. Outputs go to a fresh timestamped directory.
+To evaluate OpenPI with camera recording, start the [DROID π0.5 server](../../docs/pages/quickstart/running_a_real_policy/openpi.rst)
+and run:
+
+```bash
+uv run python isaaclab_arena/evaluation/experiment_runner.py \
+  --experiment_config isaaclab_arena_environments/runtime_asset_selection/experiment_configs/selection.yaml \
+  --viz none --experience isaaclab.python.headless.kit --record_camera_video \
+  runs.reset_selection.environment_builder.cameras.resolution_mode=policy_default \
+  runs.reset_selection.policy.type=isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy
+```
+
+This launch uses Newton Warp for all three camera views and fits them to the
+policy input size while preserving their aspect ratio (224×126 for DROID).
+
+Lab loads the selected USD packages from the public Isaac Sim asset root on demand.
+The Experiment writes recordings to a fresh timestamped directory.
 
 ## Configuration and API
 
@@ -40,11 +58,11 @@ in an Experiment's `variations` mapping:
 pick_object.asset_selection.enabled: true
 pick_object.asset_selection.mode: reset
 pick_object.asset_selection.sampler_cfg.random_choice: true
-pick_object.asset_selection.sampler_cfg.choices: [runtime_lab_av_chess_pawn, runtime_lab_av_apple]
+pick_object.asset_selection.sampler_cfg.choices: [simready_pear_a01, simready_red_delicious_apple_a01]
 destination.asset_selection.enabled: true
 destination.asset_selection.mode: reset
 destination.asset_selection.sampler_cfg.random_choice: true
-destination.asset_selection.sampler_cfg.choices: [runtime_lab_bin_b04, runtime_lab_cubebox_a02]
+destination.asset_selection.sampler_cfg.choices: [simready_kitchenware_bowl_d01, simready_tray_a01]
 ```
 
 The example draws each role independently with a seeded random sampler. Repeated
