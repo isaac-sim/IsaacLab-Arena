@@ -30,6 +30,7 @@ from isaaclab_arena.assets.object_utils import (
     get_joint_drive_props,
     get_passive_joint_actuators,
 )
+from isaaclab_arena.assets.physics_config import ColliderDisabledCfg
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.assets.simready_constants import SIMREADY_CENTRAL_PHYSICS_VARIANTS, SIMREADY_PHYSICS_VARIANTS
 from isaaclab_arena.assets.sources.base import UsdSource
@@ -939,6 +940,8 @@ class Orange01FruitsVeggiesRobolab(LibraryObject):
     usd_path = (
         f"{ARENA_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/objects/fruits_veggies/orange_01.usd"
     )
+    # The stem collider occasionally produces unrealistically high velocities during grasping.
+    spawn_cfg_addon = {"prim_physics": {"orange_01_inst/Orange_01/OrangeStem": ColliderDisabledCfg()}}
 
 
 @register_asset
