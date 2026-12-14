@@ -22,6 +22,8 @@ from isaaclab_arena.utils.cameras import get_viewer_cfg_look_at_object
 
 @register_task
 class PressButtonTask(TaskBase):
+    DEFAULT_EPISODE_LENGTH_S: float = 30.0
+
     def __init__(
         self,
         pressable_object: Pressable,
