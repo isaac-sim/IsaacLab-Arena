@@ -70,9 +70,6 @@ class GitStamp:
 def _find_arena_checkout() -> Path | None:
     """Return the git checkout that directly holds the ``isaaclab_arena`` package, or None when there is none."""
     checkout_directory = Path(isaaclab_arena.__file__).resolve().parent.parent
-    # Check for .git rather than asking git for the top level: git would also accept a repository that only encloses
-    # an installed package, and a checkout whose git directory is not mounted must record "unknown", not an image's
-    # ARENA_GIT_SHA.
     if not (checkout_directory / ".git").exists():
         return None
     return checkout_directory
