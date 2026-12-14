@@ -313,10 +313,7 @@ class EmbodimentBase(PlaceableAsset):
         return make_trajectory_recorder_terms_cfg(asset_name_by_frame_transformer)
 
     def get_termination_cfg(self) -> Any:
-        """Return the embodiment's termination terms as a configclass instance, or None if it has none.
-
-        An episode ends as a failure when any articulation of the embodiment reaches a NaN or infinite state.
-        """
+        """Return the embodiment's termination terms as a configclass instance, or None if it has none."""
         from isaaclab_arena.tasks.terminations import robot_state_non_finite
 
         if self.scene_config is None:
