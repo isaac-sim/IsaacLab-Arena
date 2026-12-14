@@ -4,6 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 
+import math
+
 import isaaclab.sim as sim_utils
 from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets import ArticulationCfg
@@ -112,6 +114,19 @@ EMPTY_ARTICULATION_INIT_STATE_CFG = ArticulationCfg.InitialStateCfg(
     joint_pos={},
     joint_vel={},
 )
+
+
+def get_viscous_joint_actuator(joint_viscous_friction: dict[str, float]) -> ImplicitActuatorCfg:
+    """Set viscous friction in N·m·s/rad or N·s/m and inherit the other joint properties from USD."""
+    assert all(
+        math.isfinite(value) and value >= 0 for value in joint_viscous_friction.values()
+    ), "Viscous joint friction must be finite and nonnegative"
+    return ImplicitActuatorCfg(
+        joint_names_expr=list(joint_viscous_friction),
+        stiffness=None,
+        damping=None,
+        viscous_friction=dict(joint_viscous_friction),
+    )
 
 
 def get_passive_joint_actuators(
