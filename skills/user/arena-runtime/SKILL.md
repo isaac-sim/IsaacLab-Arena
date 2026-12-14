@@ -51,9 +51,15 @@ Choose the route as follows:
 
 ## Select a backend and viewer
 
-Arena defaults to OVPhysX for physics and OVRTX for camera observations. For Arena's Python runners,
-`--presets physx` and `--presets ovphysx` both select OVPhysX. Use `--presets newton` where the task
-calls for Newton. Use `--viz newton` for the OpenGL GUI, `--viz newton_rtx` for an OVRTX viewport, or
+Arena defaults to OVPhysX for physics and OVRTX for camera observations.
+
+- In Policy Runner and Environment Runner, use `--presets physx` or `--presets ovphysx` for OVPhysX
+  and `--presets newton` for Newton.
+- Experiment Runner ignores `--presets`. Set `shared.environment_builder.presets=NEWTON` for Newton
+  or `shared.environment_builder.presets=PHYSX` for OVPhysX. A run's own preset takes precedence.
+  To change it, use a per-run override such as `runs.<name>.environment_builder.presets=NEWTON`.
+
+Use `--viz newton` for the OpenGL GUI, `--viz newton_rtx` for an OVRTX viewport, or
 `--viz none` for headless execution. The camera renderer is selected independently of the viewer.
 Use the standalone runtime for OVPhysX and OVRTX since each is incompatible with an active Kit process.
 
