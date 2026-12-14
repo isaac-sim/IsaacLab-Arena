@@ -465,7 +465,11 @@ class ArenaEnvBuilder:
             placement_event_cfg,
             variations_event_cfg,
         )
-        termination_cfg = self._build_termination_manager_cfg(task_termination_cfg)
+        termination_cfg = combine_configclass_instances(
+            "TerminationsCfg",
+            self._build_termination_manager_cfg(task_termination_cfg),
+            embodiment.get_termination_cfg(),
+        )
         task_progress_cfg = None
         tracked_events = task.get_tracked_events()
         assert not tracked_events or task_termination_cfg.success, "Tracked events require task success criteria."
