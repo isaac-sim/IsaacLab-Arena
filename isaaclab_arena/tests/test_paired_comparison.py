@@ -1,0 +1,153 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+"""Test the paired comparison of runs that replayed the same recorded file, without Isaac Sim."""
+
+import json
+
+import pytest
+
+from isaaclab_arena.analysis.paired_comparison import (
+    PairedSuccessComparison,
+    compare_paired_success,
+    episodes_by_start,
+    main,
+)
+
+
+def _layout(start_index: int) -> dict:
+    """The relation placement recorded for one row of the replayed file."""
+    pose = {"position_xyz": [0.1 * start_index, 0.0, 0.8], "rotation_xyzw": [0.0, 0.0, 0.0, 1.0]}
+    return {"layout_id": f"layout_{start_index:06d}", "poses": {"apple": pose}}
+
+
+def _episode_records(
+    successes: list[bool], finish_order: list[int], live_value: float = 0.0, with_layouts: bool = True
+) -> list[dict]:
+    """Episode records of a run that replayed one row per start, written in the order its episodes finished.
+
+    Each record also holds a variation that was drawn live, not replayed, so its value differs between runs.
+    """
+    records = []
+    for start_index in finish_order:
+        record = {
+            "replay_source_record_index": start_index,
+            "success": successes[start_index],
+            "variations": {"camera.offset": [live_value + start_index]},
+        }
+        if with_layouts:
+            record["placement"] = _layout(start_index)
+        records.append(record)
+    return records
+
+
+def test_paired_counts_and_rates_follow_the_start_index():
+    # Parallel episodes finish in a different order in each run.
+    baseline = episodes_by_start(
+        _episode_records([True, True, False, False, True, False], finish_order=[5, 4, 3, 2, 1, 0]), "baseline"
+    )
+    treatment = episodes_by_start(
+        _episode_records([True, False, False, True, True, True], finish_order=[2, 0, 5, 1, 3, 4], live_value=0.5),
+        "treatment",
+    )
+
+    comparison = compare_paired_success(baseline, treatment)
+
+    assert comparison == PairedSuccessComparison(
+        num_both_succeeded=2,
+        num_only_baseline_succeeded=1,
+        num_only_treatment_succeeded=2,
+        num_neither_succeeded=1,
+    )
+    assert comparison.num_starts == 6
+    assert comparison.baseline_success_rate == pytest.approx(3 / 6)
+    assert comparison.treatment_success_rate == pytest.approx(4 / 6)
+    assert comparison.success_rate_difference == pytest.approx(1 / 6)
+
+
+@pytest.mark.parametrize(
+    "num_only_baseline, num_only_treatment, expected_p_value",
+    [
+        (0, 0, 1.0),
+        (5, 5, 1.0),
+        # All 8 discordant starts favour one run: 2 * (1/2)**8.
+        (0, 8, 2 / 256),
+        # 1 of 4 discordant starts: 2 * P(X <= 1) for X ~ Binomial(4, 1/2) = 2 * 5/16.
+        (1, 3, 10 / 16),
+    ],
+)
+def test_mcnemar_p_value_is_exact(num_only_baseline, num_only_treatment, expected_p_value):
+    comparison = PairedSuccessComparison(
+        num_both_succeeded=3,
+        num_only_baseline_succeeded=num_only_baseline,
+        num_only_treatment_succeeded=num_only_treatment,
+        num_neither_succeeded=2,
+    )
+    assert comparison.mcnemar_p_value == pytest.approx(expected_p_value)
+
+
+def test_runs_must_replay_the_same_starts():
+    three_starts = episodes_by_start(_episode_records([True] * 3, finish_order=[0, 1, 2]), "three")
+    two_starts = episodes_by_start(_episode_records([True] * 3, finish_order=[0, 1]), "two")
+    with pytest.raises(AssertionError, match=r"\[2\] only in the baseline"):
+        compare_paired_success(three_starts, two_starts)
+    with pytest.raises(AssertionError, match=r"\[2\] only in the treatment"):
+        compare_paired_success(two_starts, three_starts)
+
+
+def test_runs_that_started_from_different_layouts_are_rejected():
+    baseline = episodes_by_start(_episode_records([True, False], finish_order=[0, 1]), "baseline")
+    # Row 1 of another file reuses the layout id but places the apple elsewhere.
+    treatment_records = _episode_records([True, False], finish_order=[0, 1])
+    treatment_records[1]["placement"]["poses"]["apple"]["position_xyz"] = [0.5, 0.0, 0.8]
+    treatment = episodes_by_start(treatment_records, "treatment")
+    with pytest.raises(AssertionError, match="different layouts at start 1"):
+        compare_paired_success(baseline, treatment)
+
+
+def test_a_second_episode_for_a_start_is_rejected():
+    with pytest.raises(AssertionError, match="more than one episode for start 0"):
+        episodes_by_start(_episode_records([True], finish_order=[0, 0]), "baseline")
+
+
+def test_a_run_that_did_not_replay_is_rejected():
+    with pytest.raises(AssertionError, match="Only runs that replay"):
+        episodes_by_start([{"success": True}], "baseline")
+
+
+def test_an_episode_without_success_is_rejected():
+    records = _episode_records([None], finish_order=[0])
+    with pytest.raises(AssertionError, match="no recorded success for start 0"):
+        episodes_by_start(records, "baseline")
+
+
+def test_command_line_prints_one_row_per_treatment(tmp_path, capsys):
+    # Environments without relation placement record no layout, so there is nothing to match.
+    runs = {
+        "pi05": _episode_records([True, False, False, True], finish_order=[3, 1, 0, 2], with_layouts=False),
+        "gr00t": _episode_records([True] * 4, finish_order=[0, 1, 2, 3], with_layouts=False),
+        "zero_action": _episode_records([False] * 4, finish_order=[2, 3, 0, 1], with_layouts=False),
+    }
+    paths = {}
+    for name, records in runs.items():
+        paths[name] = tmp_path / f"{name}.jsonl"
+        paths[name].write_text("".join(json.dumps(record) + "\n" for record in records))
+
+    main([
+        "--baseline",
+        f"pi05={paths['pi05']}",
+        "--treatment",
+        f"gr00t={paths['gr00t']}",
+        "--treatment",
+        f"zero_action={paths['zero_action']}",
+    ])
+
+    output = capsys.readouterr().out
+    assert "Baseline: pi05" in output
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in output.splitlines() if line[:1] == "|"]
+    assert rows[1:] == [
+        ["gr00t", "4", "0.500", "1.000", "+0.500", "0", "2", "0.5"],
+        ["zero_action", "4", "0.500", "0.000", "-0.500", "2", "0", "0.5"],
+    ]
