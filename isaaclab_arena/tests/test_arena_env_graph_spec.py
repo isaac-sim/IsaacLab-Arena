@@ -399,6 +399,14 @@ def test_apply_cli_override_args_leaves_unset_flags_as_authored():
     assert spec.objects[0].registry_name == "rubiks_cube_hot3d_robolab"
 
 
+def test_apply_registry_name_overrides_rejects_an_undeclared_override():
+    spec = ArenaEnvGraphSpec.from_dict(_minimal_env_graph_data())
+    spec.cli_override_specs = [CliOverrideSpec(arg="object", target_node_id="cube")]
+    with pytest.raises(AssertionError, match="declares no override for pick_object. Its overrides are: object"):
+        spec.apply_registry_name_overrides({"pick_object": "dex_cube"})
+    assert spec.objects[0].registry_name == "rubiks_cube_hot3d_robolab"
+
+
 def test_validate_rejects_cli_override_targeting_unknown_asset():
     data = _minimal_env_graph_data()
     data["cli_override_specs"] = [{"arg": "object", "target_node_id": "missing_node"}]

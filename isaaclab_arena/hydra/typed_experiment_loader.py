@@ -7,8 +7,10 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from hydra import compose, initialize
@@ -111,6 +113,7 @@ def _build_arena_run_cfg(
         The typed Run configuration.
     """
     from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
+    from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEnvironmentCfg
     from isaaclab_arena.policy.policy_base import PolicyCfg
 
     remaining_values = dict(run_values)
@@ -143,6 +146,9 @@ def _build_arena_run_cfg(
     )
     run = OmegaConf.to_object(compose(config_name=hydra_run_config_name))
     assert isinstance(run, ArenaRunCfg)
+    if isinstance(run.environment, LegacyGraphEnvironmentCfg):
+        # Checked after composition, so the graph-spec path and the override values have their interpolations resolved.
+        _check_graph_environment_cfg(run.environment)
     return run
 
 
@@ -154,18 +160,18 @@ def _build_environment_cfg(
 ) -> ArenaEnvironmentCfg:
     """Build a Run's environment from a graph-spec YAML path or a typed selector.
 
-    When environment.type names a graph-spec YAML file it is built on the temporary
-    argparse compatibility path; otherwise the type selects a registered typed config.
+    When environment.type names a graph-spec YAML file, the Run's other environment values become the graph spec's
+    settings; otherwise the type selects a registered typed config.
     """
     from isaaclab_arena.assets.registries import PLUGIN_REGISTRATION_HINT
     from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg
 
     environment_type = environment_values["type"]
     if environment_type.lower().endswith((".yaml", ".yml")):
-        per_run_overrides = {
+        environment_settings = {
             field_name: value for field_name, value in environment_values.items() if field_name != "type"
         }
-        return _build_graph_environment_cfg(environment_type, per_run_overrides)
+        return _build_graph_environment_cfg(environment_type, environment_settings)
     available_types = ", ".join(sorted(environment_cfg_types)) or "(none)"
     assert (
         environment_type in environment_cfg_types
@@ -181,25 +187,81 @@ def _build_environment_cfg(
 
 
 # TODO(cvolk, 2026-07-07): [typed-config-migration] Delete this factory when graph-YAML
-# environments have a typed configuration and no longer use the argparse compatibility path.
+# environments have a typed configuration.
 def _build_graph_environment_cfg(
     env_spec_path: str,
-    per_run_overrides: dict[str, Any],
+    environment_settings: dict[str, Any],
 ) -> LegacyGraphEnvironmentCfg:
-    """Create the temporary graph-YAML compatibility config from a Run's environment values.
+    """Create the config of a graph-spec environment from a Run's environment values other than ``type``.
 
-    The path and environment values are stored structured and rendered into CLI tokens for
-    the existing graph-environment argparse path on demand at execution; the Run's
-    environment_builder section stays typed and is applied directly (see
-    build_arena_builder_from_legacy_graph).
+    ``enable_cameras`` becomes the typed field and the other values become the graph spec's overrides.
+    _check_graph_environment_cfg checks them once the Run is composed.
+
+    Args:
+        env_spec_path: Path to the graph-spec YAML, possibly with interpolations.
+        environment_settings: The Run's environment values other than ``type``, for example
+            ``{"enable_cameras": True, "object": "dex_cube"}``.
     """
     from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEnvironmentCfg
 
     return LegacyGraphEnvironmentCfg(
-        enable_cameras=bool(per_run_overrides.get("enable_cameras", False)),
+        enable_cameras=environment_settings.get("enable_cameras", False),
         env_spec_path=env_spec_path,
-        per_run_overrides=dict(per_run_overrides),
+        per_run_overrides={
+            setting_name: value
+            for setting_name, value in environment_settings.items()
+            if setting_name != "enable_cameras"
+        },
     )
+
+
+def _check_graph_environment_cfg(environment_cfg: LegacyGraphEnvironmentCfg) -> None:
+    """Check that a Run's graph-spec YAML loads and takes the Run's overrides, before any Run executes.
+
+    A Run can set the overrides that the graph spec declares under ``cli_override_specs``, each to a registered
+    asset name.
+
+    Args:
+        environment_cfg: The Run's graph-spec environment, with interpolations resolved.
+    """
+    import yaml
+
+    from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
+    from isaaclab_arena.environment_spec.arena_env_graph_yaml_loader import load_env_graph_spec_dict
+    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
+
+    env_spec_path = environment_cfg.env_spec_path
+    assert Path(env_spec_path).is_file(), (
+        f"graph-spec YAML '{env_spec_path}' does not exist. A relative path starts from the working directory,"
+        f" {Path.cwd()}"
+    )
+    try:
+        graph_spec_values = load_env_graph_spec_dict(env_spec_path)
+    except (OSError, yaml.YAMLError) as exc:
+        raise ValueError(f"Could not load graph-spec YAML '{env_spec_path}': {exc}") from exc
+    assert (
+        "runs" not in graph_spec_values
+    ), f"'{env_spec_path}' is an Experiment file, not a graph spec. Pass an Experiment file with --experiment_config"
+    graph_spec = ArenaEnvGraphSpec.from_dict(graph_spec_values)
+
+    override_args = [override.arg for override in graph_spec.cli_override_specs or []]
+    builder_field_names = {builder_field.name for builder_field in dataclasses.fields(ArenaEnvBuilderCfg)}
+    unknown_setting_names = [
+        setting_name for setting_name in environment_cfg.per_run_overrides if setting_name not in override_args
+    ]
+    builder_setting_names = [name for name in unknown_setting_names if name in builder_field_names]
+    assert not builder_setting_names, (
+        f"{', '.join(f'environment.{name}' for name in builder_setting_names)}: environment builder settings belong"
+        f" under environment_builder, for example environment_builder.{builder_setting_names[0]}"
+    )
+    assert not unknown_setting_names, (
+        f"graph spec '{env_spec_path}' has no setting"
+        f" {', '.join(f'environment.{name}' for name in unknown_setting_names)}. A Run can set enable_cameras and the"
+        f" overrides that the graph spec declares: {', '.join(override_args) or '(none)'}"
+    )
+    # Validate the overridden registry names the way the graph spec validates its own.
+    graph_spec.apply_registry_name_overrides(environment_cfg.per_run_overrides)
+    ArenaEnvGraphSpec.from_dict(graph_spec.to_dict())
 
 
 def _build_cfg_from_values(

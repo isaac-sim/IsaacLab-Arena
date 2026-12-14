@@ -473,8 +473,8 @@ GRAPH_SPEC_EXPERIMENT_CONTENTS = """
 runs:
   graph_run:
     environment:
-      type: robolab/tasks/banana_in_bowl.yaml
-      pick_up_object: banana
+      type: isaaclab_arena/tests/test_data/pick_and_place_maple_table_env_graph.yaml
+      object: dex_cube
     policy:
       type: zero_action
     environment_builder:
@@ -491,8 +491,8 @@ def test_graph_spec_yaml_environment_builds_legacy_cfg(tmp_path):
     run = experiment_cfg.runs["graph_run"]
 
     assert run.environment == LegacyGraphEnvironmentCfg(
-        env_spec_path="robolab/tasks/banana_in_bowl.yaml",
-        per_run_overrides={"pick_up_object": "banana"},
+        env_spec_path="isaaclab_arena/tests/test_data/pick_and_place_maple_table_env_graph.yaml",
+        per_run_overrides={"object": "dex_cube"},
     )
     assert run.policy == ZeroActionPolicyCfg()
     assert run.environment_builder.num_envs == 2
@@ -641,7 +641,7 @@ def test_graph_spec_yaml_environment_populates_enable_cameras(tmp_path):
 runs:
   graph_run:
     environment:
-      type: robolab/tasks/banana_in_bowl.yaml
+      type: isaaclab_arena/tests/test_data/pick_and_place_maple_table_env_graph.yaml
       enable_cameras: true
     policy:
       type: zero_action
@@ -650,11 +650,124 @@ runs:
 
     run = _load_experiment(config_path).runs["graph_run"]
 
-    # The typed enable_cameras field drives pre-startup camera detection; the same value is
-    # retained in per_run_overrides, from which the graph-environment CLI tokens are built at
-    # execution. Both must reflect the YAML value.
+    # enable_cameras is the typed field, not an override of the graph spec.
     assert run.environment.enable_cameras is True
-    assert run.environment.per_run_overrides["enable_cameras"] is True
+    assert run.environment.per_run_overrides == {}
+
+
+@pytest.mark.parametrize(
+    ("environment_lines", "exception_type", "error"),
+    [
+        pytest.param(
+            ["pick_object: banana"],
+            AssertionError,
+            r"Run 'graph_run': graph spec '.*' has no setting environment\.pick_object\. A Run can set"
+            r" enable_cameras and"
+            r" the overrides that the graph spec declares: embodiment, object",
+            id="unknown_setting",
+        ),
+        pytest.param(
+            ["num_envs: 4"],
+            AssertionError,
+            r"Run 'graph_run': environment\.num_envs: environment builder settings belong under environment_builder",
+            id="builder_setting",
+        ),
+        pytest.param(
+            ["object: [banana, apple]"],
+            ValueError,
+            r"Run 'graph_run'",
+            id="list_value",
+        ),
+        pytest.param(
+            ["object: not_a_registered_asset"],
+            ValueError,
+            r"Run 'graph_run': (?s:.*)Unknown asset registry_name 'not_a_registered_asset'",
+            id="unregistered_asset",
+        ),
+    ],
+)
+def test_graph_spec_run_rejects_settings_the_graph_spec_does_not_take(
+    tmp_path, environment_lines, exception_type, error
+):
+    """Check a graph-spec Run's environment values when the Experiment loads, before any Run executes."""
+    setting_lines = "".join(f"      {line}\n" for line in environment_lines)
+    config_path = _write_experiment(
+        tmp_path,
+        f"""
+runs:
+  graph_run:
+    environment:
+      type: isaaclab_arena/tests/test_data/pick_and_place_maple_table_env_graph.yaml
+{setting_lines}    policy:
+      type: zero_action
+""",
+    )
+
+    with pytest.raises(exception_type, match=error):
+        _load_experiment(config_path)
+
+
+def test_graph_spec_run_settings_resolve_interpolations_before_the_check(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARENA_TEST_GRAPH_SPEC_DIR", str(TestConstants.test_data_dir))
+    monkeypatch.delenv("ARENA_TEST_OBJECT", raising=False)
+    config_path = _write_experiment(
+        tmp_path,
+        """
+runs:
+  graph_run:
+    environment:
+      type: ${oc.env:ARENA_TEST_GRAPH_SPEC_DIR}/pick_and_place_maple_table_env_graph.yaml
+      object: ${oc.env:ARENA_TEST_OBJECT,null}
+    policy:
+      type: zero_action
+""",
+    )
+
+    run = _load_experiment(config_path).runs["graph_run"]
+
+    assert run.environment.env_spec_path == f"{TestConstants.test_data_dir}/pick_and_place_maple_table_env_graph.yaml"
+    # An override that resolves to null keeps the authored asset.
+    assert run.environment.per_run_overrides == {"object": None}
+
+
+def test_graph_spec_run_rejects_a_missing_graph_spec(tmp_path):
+    config_path = _write_experiment(
+        tmp_path,
+        """
+runs:
+  graph_run:
+    environment:
+      type: does_not_exist/graph_spec.yaml
+    policy:
+      type: zero_action
+""",
+    )
+
+    with pytest.raises(
+        AssertionError,
+        match=r"Run 'graph_run': graph-spec YAML 'does_not_exist/graph_spec\.yaml' does not exist\. A relative path"
+        r" starts from the working directory",
+    ):
+        _load_experiment(config_path)
+
+
+def test_graph_spec_run_rejects_an_experiment_file_as_its_graph_spec(tmp_path):
+    other_experiment_path = tmp_path / "other_experiment.yaml"
+    other_experiment_path.write_text(GRAPH_SPEC_EXPERIMENT_CONTENTS, encoding="utf-8")
+    config_path = _write_experiment(
+        tmp_path,
+        f"""
+runs:
+  graph_run:
+    environment:
+      type: {other_experiment_path}
+    policy:
+      type: zero_action
+""",
+    )
+
+    with pytest.raises(AssertionError, match="is an Experiment file, not a graph spec"):
+        _load_experiment(config_path)
 
 
 @pytest.mark.parametrize(

@@ -145,9 +145,9 @@ def test_load_typed_yaml_experiment_with_graph_spec_environment(tmp_path, monkey
 runs:
   graph_run:
     environment:
-      type: robolab/tasks/banana_in_bowl.yaml
+      type: isaaclab_arena/tests/test_data/pick_and_place_maple_table_env_graph.yaml
       enable_cameras: true
-      pick_up_object: banana
+      object: dex_cube
     policy:
       type: zero_action
     environment_builder:
@@ -163,10 +163,10 @@ runs:
     run = experiment_cfg.runs["graph_run"]
 
     assert isinstance(run.environment, LegacyGraphEnvironmentCfg)
-    # Only environment values are stored (and later become CLI tokens at execution); the
-    # environment_builder section stays typed and reaches the argparse path directly.
-    assert run.environment.env_spec_path == "robolab/tasks/banana_in_bowl.yaml"
-    assert run.environment.per_run_overrides == {"enable_cameras": True, "pick_up_object": "banana"}
+    # The graph spec's declared override is kept by its arg; the environment_builder section stays typed.
+    assert run.environment.env_spec_path == "isaaclab_arena/tests/test_data/pick_and_place_maple_table_env_graph.yaml"
+    assert run.environment.enable_cameras is True
+    assert run.environment.per_run_overrides == {"object": "dex_cube"}
     assert run.environment_builder.num_envs == 2
     assert run.environment_builder.device == "cuda:1"
     assert run.environment_builder.language_instruction == "Pick up the banana."
@@ -186,9 +186,9 @@ def test_graph_spec_environment_serializes_to_reloadable_yaml(tmp_path, monkeypa
 runs:
   graph_run:
     environment:
-      type: robolab/tasks/banana_in_bowl.yaml
+      type: isaaclab_arena/tests/test_data/pick_and_place_maple_table_env_graph.yaml
       enable_cameras: true
-      pick_up_object: banana
+      object: dex_cube
     policy:
       type: zero_action
     environment_builder:
@@ -204,9 +204,9 @@ runs:
     serialized_values = yaml.safe_load(serialized_experiment)
     serialized_environment = serialized_values["runs"]["graph_run"]["environment"]
     assert serialized_environment == {
-        "type": "robolab/tasks/banana_in_bowl.yaml",
+        "type": "isaaclab_arena/tests/test_data/pick_and_place_maple_table_env_graph.yaml",
         "enable_cameras": True,
-        "pick_up_object": "banana",
+        "object": "dex_cube",
     }
 
     serialized_path = tmp_path / "serialized_experiment.yaml"
