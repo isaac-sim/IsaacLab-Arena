@@ -33,7 +33,7 @@ Run these read-only checks from the repository root, confirmed with `git rev-par
 
    ```bash
    docker exec --user "$(id --user --name)" <container> \
-     isaaclab.sh -p -c 'import isaaclab_arena; print(isaaclab_arena.__file__)'
+     isaaclab -p -c 'import isaaclab_arena; print(isaaclab_arena.__file__)'
    ```
 
    If several containers mount the checkout, ask which one to use instead of taking the first.
@@ -62,8 +62,8 @@ env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.light
 Docker, as the host user:
 
 ```bash
-docker exec --user "$(id --user --name)" <container> isaaclab.sh -p <script.py> [args...]
-docker exec --user "$(id --user --name)" <container> isaaclab.sh -p -m pytest [args...]
+docker exec --user "$(id --user --name)" <container> isaaclab -p <script.py> [args...]
+docker exec --user "$(id --user --name)" <container> isaaclab -p -m pytest [args...]
 ```
 
 - Do not run Arena code with a bare `python` or `python3`, and do not rely on
