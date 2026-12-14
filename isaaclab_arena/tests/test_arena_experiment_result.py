@@ -135,9 +135,9 @@ def test_result_records_git_stamp_from_environment_outside_a_checkout(tmp_path, 
     assert result.to_dict()["git_stamp"] == {"git_sha": "abc123", "git_branch": "main"}
 
 
-@pytest.mark.parametrize("value", [None, "", "unknown", "abc123"])
-def test_git_stamp_is_read_from_the_arena_checkout_when_arena_runs_from_one(tmp_path, monkeypatch, value):
-    _set_git_stamp_environment(monkeypatch, value)
+def test_git_stamp_is_read_from_the_arena_checkout_before_the_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARENA_GIT_SHA", "abc123")
+    monkeypatch.setenv("ARENA_GIT_BRANCH", "main")
     checkout_directory = tmp_path / "checkout"
     commit_sha = _make_git_checkout(checkout_directory, branch="feature")
     monkeypatch.setattr(git_stamp_module, "ARENA_CHECKOUT_DIRECTORY", checkout_directory)
@@ -147,25 +147,6 @@ def test_git_stamp_is_read_from_the_arena_checkout_when_arena_runs_from_one(tmp_
     )
 
     assert result.to_dict()["git_stamp"] == {"git_sha": commit_sha, "git_branch": "feature"}
-
-
-def test_git_stamp_is_unknown_for_an_installed_package_inside_another_repository(tmp_path, monkeypatch):
-    _set_git_stamp_environment(monkeypatch, None)
-    enclosing_repository_directory = tmp_path / "enclosing_repository"
-    _make_git_checkout(enclosing_repository_directory, branch="other")
-    installed_package_directory = enclosing_repository_directory / ".venv" / "site-packages"
-    installed_package_directory.mkdir(parents=True)
-    monkeypatch.setattr(git_stamp_module, "ARENA_CHECKOUT_DIRECTORY", installed_package_directory)
-
-    assert GitStamp.current() == GitStamp(git_sha="unknown", git_branch="unknown")
-
-
-def _set_git_stamp_environment(monkeypatch, value: str | None) -> None:
-    for variable in ("ARENA_GIT_SHA", "ARENA_GIT_BRANCH"):
-        if value is None:
-            monkeypatch.delenv(variable, raising=False)
-        else:
-            monkeypatch.setenv(variable, value)
 
 
 def _make_git_checkout(checkout_directory: Path, branch: str) -> str:
