@@ -93,7 +93,6 @@ class PackingTableBackground(LibraryBackground):
     usd_path = f"{ARENA_NUCLEUS_DIR}/Arena/assets/background_library/packing_table/packing_table.usd"
     initial_pose = Pose(position_xyz=(0.72193, -0.04727, -0.92512), rotation_xyzw=(0.0, 0.0, -0.70711, 0.70711))
     object_min_z = -0.2
-    shared_light_prim_paths = ["DistantLight"]
 
 
 @register_asset
