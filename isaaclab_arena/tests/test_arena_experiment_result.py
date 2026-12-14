@@ -141,19 +141,24 @@ def test_git_stamp_is_read_from_the_arena_checkout_before_the_environment(tmp_pa
     monkeypatch.setenv("ARENA_GIT_SHA", "abc123")
     monkeypatch.setenv("ARENA_GIT_BRANCH", "main")
     checkout_directory = tmp_path / "checkout"
-    commit_sha = _make_git_checkout(checkout_directory, branch="feature")
+    commit_sha = _create_git_repository_with_one_commit(checkout_directory, branch="feature")
     monkeypatch.setattr(git_stamp_module, "ARENA_CHECKOUT_DIRECTORY", checkout_directory)
 
     assert GitStamp.current() == GitStamp(git_sha=commit_sha, git_branch="feature")
 
 
-def _make_git_checkout(checkout_directory: Path, branch: str) -> str:
-    """Create a git repository with one commit on ``branch`` and return the commit SHA."""
-    subprocess.run(["git", "init", "-q", "-b", branch, str(checkout_directory)], check=True)
-    git_in_checkout = ["git", "-C", str(checkout_directory)]
-    commit_identity = ["-c", "user.name=Arena", "-c", "user.email=arena@example.com", "-c", "commit.gpgsign=false"]
-    subprocess.run([*git_in_checkout, *commit_identity, "commit", "-q", "--allow-empty", "-m", "Initial"], check=True)
-    rev_parse = subprocess.run([*git_in_checkout, "rev-parse", "HEAD"], check=True, capture_output=True, text=True)
+def _create_git_repository_with_one_commit(repository_directory: Path, branch: str) -> str:
+    """Create a git repository with a known branch and commit to stand in for the Arena checkout.
+
+    Returns:
+        The commit SHA.
+    """
+    subprocess.run(["git", "init", "-q", "-b", branch, str(repository_directory)], check=True)
+    git_in_repository = ["git", "-C", str(repository_directory)]
+    # An explicit identity and no signing let the commit succeed regardless of the user's git config.
+    commit_options = ["-c", "user.name=Arena", "-c", "user.email=arena@example.com", "-c", "commit.gpgsign=false"]
+    subprocess.run([*git_in_repository, *commit_options, "commit", "-q", "--allow-empty", "-m", "Initial"], check=True)
+    rev_parse = subprocess.run([*git_in_repository, "rev-parse", "HEAD"], check=True, capture_output=True, text=True)
     return rev_parse.stdout.strip()
 
 
