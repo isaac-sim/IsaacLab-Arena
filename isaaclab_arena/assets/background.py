@@ -5,20 +5,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import fields
 from typing import TYPE_CHECKING
 
 from isaaclab.envs.common import ViewerCfg
+from isaaclab.managers import EventTermCfg
 from isaaclab.sim.spawners.from_files import spawn_from_usd
 from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.sim.utils import clone
-from isaaclab.utils import configclass
 
 from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.physics_spawner import deactivate_physics_scenes
 from isaaclab_arena.assets.sources.base import UsdSource
+from isaaclab_arena.terms.events import deactivate_lights_outside_first_env
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.prim_tree import load_usd_physics_roots
 
@@ -49,7 +48,7 @@ class Background(Object):
         self.shared_light_prim_paths = list(shared_light_prim_paths or [])
         """Paths of lights in the USD, relative to the background root, that light the whole stage, such as dome lights.
 
-        Each listed light is moved out of the environments and created once, instead of once per environment.
+        Only the first environment keeps these lights; the other environments' copies are deactivated.
         """
         self.ground_plane_z = ground_plane_z
         """Height of a ground plane collider that the scene spawns once for all environments, or None for none.
@@ -76,22 +75,29 @@ class Background(Object):
     def _get_spawn_cfg(self, activate_contact_sensors: bool = False):
         """Return the USD spawner for this background.
 
-        The spawner deactivates the physics scenes authored in the USD and moves the shared lights out of the
-        environments. With reset_nested_physics, it also de-instances nested physics, so physics scenes inside
-        those subtrees are deactivated too.
+        The spawner deactivates the physics scenes authored in the USD. With reset_nested_physics, it also
+        de-instances nested physics, so physics scenes inside those subtrees are deactivated too.
         """
         cfg = super()._get_spawn_cfg(activate_contact_sensors)
-        if not (self.reset_nested_physics or self.shared_light_prim_paths):
-            return cfg
-        assert type(cfg) is UsdFileCfg, "Nested background physics and shared lights require a plain USD file spawner"
-        values = {field.name: getattr(cfg, field.name) for field in fields(cfg) if field.init}
-        values.update(
-            func=_spawn_background_from_usd,
-            reset_nested_physics=self.reset_nested_physics,
-            shared_light_prim_paths=self.shared_light_prim_paths,
-            shared_lights_root_path=f"/World/{self.name}_shared_lights",
-        )
-        return BackgroundUsdFileCfg(**values)
+        if self.reset_nested_physics:
+            assert isinstance(cfg, UsdFileCfg), "Nested background physics requires a USD file spawner"
+            cfg = cfg.copy()
+            cfg.func = _spawn_background_from_usd
+        return cfg
+
+    def get_event_cfgs(self) -> list[tuple[str, EventTermCfg]]:
+        """Return this background's events, including deactivating its shared lights outside environment 0."""
+        event_cfgs = super().get_event_cfgs()
+        # A background spawned once for all environments has a single copy of each light.
+        if self.shared_light_prim_paths and "{ENV_REGEX_NS}" in self.prim_path:
+            light_prim_paths = [f"{self.prim_path}/{path}" for path in self.shared_light_prim_paths]
+            event_cfg = EventTermCfg(
+                func=deactivate_lights_outside_first_env,
+                mode="prestartup",
+                params={"light_prim_paths": light_prim_paths},
+            )
+            event_cfgs.append((f"{self.name}_shared_lights", event_cfg))
+        return event_cfgs
 
     def _warn_about_lights(self, stage: Usd.Stage) -> None:
         """Print a warning listing the dome lights in the USD that are not in shared_light_prim_paths."""
@@ -168,88 +174,24 @@ def _deinstance_nested_physics(prim: Usd.Prim) -> None:
         assert deinstanced, f"Failed to de-instance nested physics subtree '{path}'"
 
 
-def _move_shared_lights_out_of_env(prim: Usd.Prim, light_prim_paths: list[str], root_path: str) -> None:
-    """Deactivate the given lights in a spawned background and create one copy of each under root_path.
-
-    Each copy keeps the light's authored attributes and its transform relative to the background's parent, so
-    the environment origin is dropped. This keeps the direction of dome and distant lights.
-
-    Args:
-        prim: Spawned background root.
-        light_prim_paths: Light paths relative to the background root.
-        root_path: Prim outside the environments under which the copies are created.
-    """
-    from pxr import Sdf, Usd, UsdGeom, UsdLux
-
-    stage = prim.GetStage()
-    xform_cache = UsdGeom.XformCache(Usd.TimeCode.Default())
-    T_W_P = xform_cache.GetLocalToWorldTransform(prim.GetParent())
-    stage.DefinePrim(root_path, "Xform")
-    for relative_path in light_prim_paths:
-        light = stage.GetPrimAtPath(prim.GetPath().AppendPath(relative_path))
-        assert light.IsValid() and light.HasAPI(UsdLux.LightAPI), f"Shared light '{relative_path}' is not a light"
-        shared_light_path = f"{root_path}/{light.GetName()}"
-        assert not stage.GetPrimAtPath(shared_light_path).IsValid(), f"Shared light '{shared_light_path}' exists"
-        shared_light = stage.DefinePrim(shared_light_path, light.GetTypeName())
-        for schema in light.GetAppliedSchemas():
-            shared_light.AddAppliedSchema(schema)
-        for attribute in light.GetAttributes():
-            name = attribute.GetName()
-            if not attribute.HasAuthoredValue() or name.startswith("xformOp"):
-                continue
-            value = attribute.Get()
-            # The copy is authored in a different layer, so relative asset paths must be made absolute.
-            if isinstance(value, Sdf.AssetPath) and value.path:
-                authoring_layer = attribute.GetPropertyStack(Usd.TimeCode.Default())[0].layer
-                value = Sdf.AssetPath(authoring_layer.ComputeAbsolutePath(value.path))
-            shared_light.CreateAttribute(name, attribute.GetTypeName(), attribute.IsCustom()).Set(value)
-        # Gf matrices act on row vectors, so T_P_L = inverse(T_W_P) * T_W_L is written in reverse order.
-        T_P_L = xform_cache.GetLocalToWorldTransform(light) * T_W_P.GetInverse()
-        UsdGeom.Xformable(shared_light).AddTransformOp().Set(T_P_L)
-        light.SetActive(False)
-    print(f"[INFO] Moved shared lights {light_prim_paths} of {prim.GetPath()} to {root_path}.")
-
-
 @clone
 def _spawn_background_from_usd(
     prim_path: str,
-    cfg: BackgroundUsdFileCfg,
+    cfg: UsdFileCfg,
     translation: tuple[float, float, float] | None = None,
     orientation: tuple[float, float, float, float] | None = None,
     **kwargs,
 ) -> Usd.Prim:
-    """Spawn a background USD with the edits it needs before it is cloned into every environment.
+    """Spawn a background USD, de-instance its nested physics, and deactivate its own physics scenes.
 
-    The spawner deactivates the USD's own physics scenes, moves the shared lights out of the environments, and,
-    with cfg.reset_nested_physics, de-instances nested physics. Reset views need the nested rigid bodies and
-    articulations outside instances. A physics scene authored in the USD would add one PhysX scene per
-    environment, and with many environments the first simulation step never returns. A shared light, such as a
-    dome light, lights the whole stage, so a copy per environment would make the scene brighter with every
-    environment.
+    Reset views need the nested rigid bodies and articulations outside instances. A physics scene authored
+    in the USD would add one PhysX scene per environment, and with many environments the first simulation
+    step never returns.
     """
     prim = spawn_from_usd(prim_path, cfg, translation, orientation, **kwargs)
-    if cfg.reset_nested_physics:
-        # PhysX tensor views cannot bind dynamic instance proxies. Materialize only
-        # instanceable subtrees containing physics so reset views can control them.
-        _deinstance_nested_physics(prim)
+    # PhysX tensor views cannot bind dynamic instance proxies. Materialize only
+    # instanceable subtrees containing physics so reset views can control them.
+    _deinstance_nested_physics(prim)
     # After de-instancing, so scenes inside those subtrees are editable too.
     deactivate_physics_scenes(prim)
-    if cfg.shared_light_prim_paths:
-        _move_shared_lights_out_of_env(prim, cfg.shared_light_prim_paths, cfg.shared_lights_root_path)
     return prim
-
-
-@configclass
-class BackgroundUsdFileCfg(UsdFileCfg):
-    """USD spawn config for a background, with the settings of its spawn-time edits."""
-
-    func: Callable = _spawn_background_from_usd
-
-    reset_nested_physics: bool = True
-    """Whether to de-instance subtrees that contain nested physics."""
-
-    shared_light_prim_paths: list[str] = []
-    """Paths of lights, relative to the background root, to move out of the environments."""
-
-    shared_lights_root_path: str = "/World/shared_lights"
-    """Prim outside the environments under which the shared lights are created."""
