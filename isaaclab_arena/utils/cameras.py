@@ -17,6 +17,7 @@ from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.sensors import CameraCfg
 from isaaclab.utils.images import is_depth_like, is_normals_like, is_rgb_like
+from isaaclab.utils.string import ResolvableString
 
 from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
@@ -87,6 +88,10 @@ class ArenaCameraCfg:
                 camera_cfg.renderer_cfg = _to_newton_warp_renderer_cfg(camera_cfg)
             else:
                 camera_cfg.renderer_cfg = _to_ovrtx_renderer_cfg(camera_cfg.renderer_cfg)
+                if not self.use_tiled_camera:
+                    camera_cfg.renderer_cfg.class_type = ResolvableString(
+                        "isaaclab_arena.utils.untiled_ovrtx_renderer:UntiledOVRTXRenderer"
+                    )
             # Both renderers read the world pose from camera data, including for cameras on moving links.
             camera_cfg.update_latest_camera_pose = True
         return rig
