@@ -112,7 +112,11 @@ def _assert_runner_args(args: argparse.Namespace) -> None:
     assert not args.distributed, "object_control_runner does not support distributed execution"
     assert not args.list_variations, "object_control_runner does not support --list_variations"
     if not args.no_record:
-        assert args.visualizer is not None and "newton" in args.visualizer, "recording requires the Newton visualizer"
+        from isaaclab.visualizers.visualizer_cfg import VISUALIZER_ALIASES
+
+        assert any(
+            VISUALIZER_ALIASES.get(name, name) == "newton" for name in args.visualizer or ()
+        ), "recording requires the Newton visualizer"
 
 
 def _add_runner_args(parser: argparse.ArgumentParser) -> None:
