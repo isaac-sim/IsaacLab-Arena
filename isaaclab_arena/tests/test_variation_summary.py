@@ -53,7 +53,9 @@ def test_groups_hdr_episodes_across_rebuilds_and_ranks_per_completed_run(tmp_pat
     for filename, records in records_by_file.items():
         (tmp_path / filename).write_text("".join(json.dumps(record) + "\n" for record in records))
 
-    result = ArenaExperimentResult.from_run_outputs(tmp_path, metadata, experiment_name="pnp_benchmark")
+    result = ArenaExperimentResult.from_run_outputs(
+        tmp_path, metadata, GitStamp("abc1234", "main"), experiment_name="pnp_benchmark"
+    )
     table = build_categorical_variation_table(result)
 
     assert table.rows == [
