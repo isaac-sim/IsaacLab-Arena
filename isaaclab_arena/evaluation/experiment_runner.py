@@ -184,7 +184,7 @@ def main():
         _assert_camera_support_enabled(experiment_cfg, args_cli.enable_cameras)
 
         print(build_runs_info_table(experiment_cfg.runs.values(), []))
-        git_stamp = GitStamp.current()
+        git_stamp = GitStamp.detect()
         print(f"[INFO] Arena commit: {git_stamp.git_sha} (branch: {git_stamp.git_branch})")
 
         if args_cli.record_viewport_video:

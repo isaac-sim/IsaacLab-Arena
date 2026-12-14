@@ -13,6 +13,8 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
+import isaaclab_arena
+
 UNKNOWN_GIT_STAMP_VALUE = "unknown"
 """Value recorded when the git commit or branch is not known."""
 
@@ -21,9 +23,6 @@ ARENA_GIT_SHA_ENV_VAR = "ARENA_GIT_SHA"
 
 ARENA_GIT_BRANCH_ENV_VAR = "ARENA_GIT_BRANCH"
 """Environment variable holding the Arena git branch name."""
-
-ARENA_CHECKOUT_DIRECTORY = Path(__file__).resolve().parents[2]
-"""Root of the Arena checkout when Arena runs from source."""
 
 
 @dataclass(frozen=True)
@@ -37,19 +36,22 @@ class GitStamp:
     """Git branch name, or ``"unknown"``."""
 
     @classmethod
-    def current(cls) -> GitStamp:
+    def detect(cls) -> GitStamp:
         """Return the git commit and branch of the Arena code this process runs.
 
         Read with git from the Arena checkout, or from ``ARENA_GIT_SHA`` and ``ARENA_GIT_BRANCH`` when Arena does not
         run from a checkout, as in the images CI builds.
         """
-        # Check for .git here; git itself would fall back to an enclosing repository.
-        if not (ARENA_CHECKOUT_DIRECTORY / ".git").exists():
+        arena_checkout = _find_arena_checkout()
+        if arena_checkout is None:
             return cls(
                 git_sha=os.environ.get(ARENA_GIT_SHA_ENV_VAR) or UNKNOWN_GIT_STAMP_VALUE,
                 git_branch=os.environ.get(ARENA_GIT_BRANCH_ENV_VAR) or UNKNOWN_GIT_STAMP_VALUE,
             )
-        return cls(git_sha=_run_git("rev-parse", "HEAD"), git_branch=_run_git("branch", "--show-current"))
+        return cls(
+            git_sha=_run_git(arena_checkout, "rev-parse", "HEAD"),
+            git_branch=_run_git(arena_checkout, "branch", "--show-current"),
+        )
 
     @classmethod
     def from_dict(cls, git_stamp: Mapping[str, str]) -> GitStamp:
@@ -65,11 +67,22 @@ class GitStamp:
         return asdict(self)
 
 
-def _run_git(*git_arguments: str) -> str:
-    """Return the output of a git command run in the Arena checkout, or ``"unknown"`` when git cannot answer."""
+def _find_arena_checkout() -> Path | None:
+    """Return the git checkout that directly holds the ``isaaclab_arena`` package, or None when there is none."""
+    checkout_directory = Path(isaaclab_arena.__file__).resolve().parent.parent
+    # Check for .git rather than asking git for the top level: git would also accept a repository that only encloses
+    # an installed package, and a checkout whose git directory is not mounted must record "unknown", not an image's
+    # ARENA_GIT_SHA.
+    if not (checkout_directory / ".git").exists():
+        return None
+    return checkout_directory
+
+
+def _run_git(directory: Path, *git_arguments: str) -> str:
+    """Return the output of a git command run in ``directory``, or ``"unknown"`` when git cannot answer."""
     # safe.directory lets git read a checkout owned by another user, such as a host checkout mounted into a
     # container shell that runs as root.
-    command = ["git", "-c", "safe.directory=*", "-C", str(ARENA_CHECKOUT_DIRECTORY), *git_arguments]
+    command = ["git", "-c", "safe.directory=*", "-C", str(directory), *git_arguments]
     try:
         completed = subprocess.run(command, capture_output=True, text=True, check=True, timeout=10)
     except (OSError, subprocess.SubprocessError):

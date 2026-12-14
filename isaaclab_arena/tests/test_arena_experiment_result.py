@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+import isaaclab_arena
 from isaaclab_arena.assets.registries import EnvironmentRegistry, PolicyRegistry
 from isaaclab_arena.environment_spec import arena_env_graph_yaml_loader
 from isaaclab_arena.evaluation.arena_experiment_result import (
@@ -22,7 +23,6 @@ from isaaclab_arena.evaluation.arena_experiment_result import (
     ArenaExperimentResult,
     build_arena_run_result_metadata,
 )
-from isaaclab_arena.utils import git_stamp as git_stamp_module
 from isaaclab_arena.utils.git_stamp import GitStamp
 
 START_TIMESTAMP_NS = 1792799000000000000
@@ -132,19 +132,26 @@ def test_git_stamp_is_read_from_the_environment_outside_a_checkout(
 ):
     monkeypatch.setenv("ARENA_GIT_SHA", environment_value)
     monkeypatch.setenv("ARENA_GIT_BRANCH", environment_value)
-    monkeypatch.setattr(git_stamp_module, "ARENA_CHECKOUT_DIRECTORY", tmp_path / "installed_package")
+    _place_arena_package_in(monkeypatch, tmp_path / "installed")
 
-    assert GitStamp.current() == GitStamp(git_sha=expected_value, git_branch=expected_value)
+    assert GitStamp.detect() == GitStamp(git_sha=expected_value, git_branch=expected_value)
 
 
 def test_git_stamp_is_read_from_the_arena_checkout_before_the_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("ARENA_GIT_SHA", "abc123")
     monkeypatch.setenv("ARENA_GIT_BRANCH", "main")
-    checkout_directory = tmp_path / "checkout"
-    commit_sha = _create_git_repository_with_one_commit(checkout_directory, branch="feature")
-    monkeypatch.setattr(git_stamp_module, "ARENA_CHECKOUT_DIRECTORY", checkout_directory)
+    repository_directory = tmp_path / "checkout"
+    commit_sha = _create_git_repository_with_one_commit(repository_directory, branch="feature")
+    _place_arena_package_in(monkeypatch, repository_directory)
 
-    assert GitStamp.current() == GitStamp(git_sha=commit_sha, git_branch="feature")
+    assert GitStamp.detect() == GitStamp(git_sha=commit_sha, git_branch="feature")
+
+
+def _place_arena_package_in(monkeypatch, directory: Path) -> None:
+    """Make ``GitStamp.detect()`` treat ``directory`` as the folder that holds the ``isaaclab_arena`` package."""
+    package_directory = directory / "isaaclab_arena"
+    package_directory.mkdir(parents=True)
+    monkeypatch.setattr(isaaclab_arena, "__file__", str(package_directory / "__init__.py"))
 
 
 def _create_git_repository_with_one_commit(repository_directory: Path, branch: str) -> str:
