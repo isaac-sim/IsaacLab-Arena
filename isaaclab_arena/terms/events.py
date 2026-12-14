@@ -447,6 +447,32 @@ def reset_placement_asset_pose_per_env(
             _write_scene_pose(env, scene_name, pose, single_env)
 
 
+def hide_dome_lights_outside_first_env(env: ManagerBasedEnv, env_ids: torch.Tensor | None) -> None:
+    """Hide the dome lights inside every environment except the first, as a prestartup event.
+
+    A dome light lights the whole stage, so each environment's copy of a dome light authored in an asset's USD
+    adds to every camera. Keeping only the first environment's copy lights every environment once.
+
+    Args:
+        env: The environment whose stage is edited.
+        env_ids: Unused; prestartup events apply to the whole stage.
+    """
+    from pxr import Usd, UsdGeom, UsdLux
+
+    hidden_paths = []
+    for env_prim_path in env.scene.env_prim_paths[1:]:
+        for prim in Usd.PrimRange(env.scene.stage.GetPrimAtPath(env_prim_path)):
+            if prim.IsA(UsdLux.DomeLight):
+                # Setting the intensity to zero does not stop RTX from rendering a copy; hiding it does.
+                UsdGeom.Imageable(prim).MakeInvisible()
+                hidden_paths.append(str(prim.GetPath()))
+    if hidden_paths:
+        print(
+            f"[INFO] Hid {len(hidden_paths)} dome lights outside environment 0 so that each dome light lights the"
+            " scene once."
+        )
+
+
 def reset_all_articulation_joints(env: ManagerBasedEnv, env_ids: torch.Tensor):
     """Reset the articulation joints to the initial state."""
     for articulation_asset in env.scene.articulations.values():

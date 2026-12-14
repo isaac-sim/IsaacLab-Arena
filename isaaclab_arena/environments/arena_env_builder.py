@@ -56,7 +56,7 @@ from isaaclab_arena.relations.runtime.placement_sampler import (
 from isaaclab_arena.tasks.no_task import NoTask
 from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 from isaaclab_arena.tasks.terminations import task_success_from_progress
-from isaaclab_arena.terms.events import ResetBackgroundPhysics
+from isaaclab_arena.terms.events import ResetBackgroundPhysics, hide_dome_lights_outside_first_env
 from isaaclab_arena.terms.recorders import ArenaEnvRecorderManagerCfg
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
 from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
@@ -454,6 +454,14 @@ class ArenaEnvBuilder:
                 [("reset_background_physics", EventTermCfg, reset_background_physics)],
             )
             background_physics_events_cfg = BackgroundPhysicsEventsCfg()
+        DomeLightEventsCfg = make_configclass(
+            "DomeLightEventsCfg",
+            [(
+                "hide_dome_lights_outside_first_env",
+                EventTermCfg,
+                EventTermCfg(func=hide_dome_lights_outside_first_env, mode="prestartup"),
+            )],
+        )
         # Keep the background term first so its one-time snapshot observes the
         # composed startup state before any reset event can mutate scene entities.
         events_cfg = combine_configclass_instances(
@@ -464,6 +472,7 @@ class ArenaEnvBuilder:
             task.get_events_cfg(),
             placement_event_cfg,
             variations_event_cfg,
+            DomeLightEventsCfg(),
         )
         termination_cfg = combine_configclass_instances(
             "TerminationsCfg",
