@@ -20,6 +20,7 @@ from isaaclab_arena.affordances.turnable import Turnable
 from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_base import ObjectBase, RootedObjectBase
 from isaaclab_arena.assets.object_type import ObjectType
+from isaaclab_arena.assets.object_utils import get_viscous_joint_actuator
 from isaaclab_arena.relations.relations import IsAnchor, RelationBase
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.pose import Pose
@@ -404,17 +405,25 @@ class ObjectReference(RootedObjectBase):
 class ArticulationObjectReference(ObjectReference):
     """Refer to an existing articulation with optional initial joint positions."""
 
-    def __init__(self, initial_joint_positions: dict[str, float] | None = None, **kwargs):
+    def __init__(
+        self,
+        initial_joint_positions: dict[str, float] | None = None,
+        joint_viscous_friction: dict[str, float] | None = None,
+        **kwargs,
+    ):
         """Set joint defaults in radians for revolute joints and metres for prismatic joints.
 
         Args:
             initial_joint_positions: Joint names or Isaac Lab regex patterns mapped to positions.
                 None preserves Isaac Lab's defaults; an empty dict leaves all joints unspecified.
+            joint_viscous_friction: Measured viscous friction by joint name, in N·m·s/rad or N·s/m.
             **kwargs: ObjectReference arguments other than object_type, which is always ARTICULATION.
         """
         super().__init__(object_type=ObjectType.ARTICULATION, **kwargs)
+        assert isinstance(self.object_cfg, ArticulationCfg)
+        if joint_viscous_friction:
+            self.object_cfg.actuators["fixture_joints"] = get_viscous_joint_actuator(joint_viscous_friction)
         if initial_joint_positions is not None:
-            assert isinstance(self.object_cfg, ArticulationCfg)
             self.object_cfg.init_state.joint_pos = dict(initial_joint_positions)
 
 
