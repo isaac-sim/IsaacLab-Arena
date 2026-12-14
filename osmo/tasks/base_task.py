@@ -5,7 +5,7 @@
 
 """Base class for Isaac Lab Arena OSMO tasks.
 
-Child classes define the task-specific entry script, inputs, image, and credentials; ``BaseTask``
+Child classes define the task-specific entry script, inputs, and image; ``BaseTask``
 assembles the dict that OSMO consumes under ``workflow.groups[*].tasks``.
 """
 
