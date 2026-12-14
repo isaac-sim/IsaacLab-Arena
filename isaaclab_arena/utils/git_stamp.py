@@ -40,21 +40,16 @@ class GitStamp:
     def current(cls) -> GitStamp:
         """Return the git commit and branch of the Arena code this process runs.
 
-        When Arena runs from a git checkout, the values are read from that checkout with git, and are ``"unknown"``
-        when git cannot read it. Otherwise they come from ``ARENA_GIT_SHA`` and ``ARENA_GIT_BRANCH``, which CI sets in
-        the images it builds.
+        Read with git from the Arena checkout, or from ``ARENA_GIT_SHA`` and ``ARENA_GIT_BRANCH`` when Arena does not
+        run from a checkout, as in the images CI builds.
         """
-        # A checkout mounted over an image's install is the code that runs, so it wins over the image's variables.
-        # Without its own .git, the directory may sit inside another repository, whose commit would be wrong.
-        if (ARENA_CHECKOUT_DIRECTORY / ".git").exists():
+        # Check for .git here; git itself would fall back to an enclosing repository.
+        if not (ARENA_CHECKOUT_DIRECTORY / ".git").exists():
             return cls(
-                git_sha=_read_from_arena_checkout("rev-parse", "HEAD"),
-                git_branch=_read_from_arena_checkout("branch", "--show-current"),
+                git_sha=os.environ.get(ARENA_GIT_SHA_ENV_VAR) or UNKNOWN_GIT_STAMP_VALUE,
+                git_branch=os.environ.get(ARENA_GIT_BRANCH_ENV_VAR) or UNKNOWN_GIT_STAMP_VALUE,
             )
-        return cls(
-            git_sha=os.environ.get(ARENA_GIT_SHA_ENV_VAR) or UNKNOWN_GIT_STAMP_VALUE,
-            git_branch=os.environ.get(ARENA_GIT_BRANCH_ENV_VAR) or UNKNOWN_GIT_STAMP_VALUE,
-        )
+        return cls(git_sha=_run_git("rev-parse", "HEAD"), git_branch=_run_git("branch", "--show-current"))
 
     @classmethod
     def from_dict(cls, git_stamp: Mapping[str, str]) -> GitStamp:
@@ -70,7 +65,7 @@ class GitStamp:
         return asdict(self)
 
 
-def _read_from_arena_checkout(*git_arguments: str) -> str:
+def _run_git(*git_arguments: str) -> str:
     """Return the output of a git command run in the Arena checkout, or ``"unknown"`` when git cannot answer."""
     # safe.directory lets git read a checkout owned by another user, such as a host checkout mounted into a
     # container shell that runs as root.
