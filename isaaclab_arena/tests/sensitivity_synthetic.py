@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from isaaclab_arena.analysis.sensitivity.analyzer import SensitivityAnalyzer
 from isaaclab_arena.analysis.sensitivity.dataset import FactorSpec, SensitivityDataset
 from isaaclab_arena.analysis.sensitivity.plotting import plot_marginals
+from isaaclab_arena.analysis.sensitivity.success_rates import success_rates_by_factor
 
 
 @dataclass(frozen=True)
@@ -197,7 +198,8 @@ def _demo():
     analyzer.fit()
     observation = dataset.default_observation()
     samples = analyzer.sample_posterior(observation)
-    plot_marginals(samples, dataset, observation, output_path=args.output)
+    success_rates = success_rates_by_factor(dataset, observation)
+    plot_marginals(samples, dataset, observation, output_path=args.output, success_rates=success_rates)
     print(f"[INFO] Wrote synthetic sensitivity report → {args.output}")
 
 

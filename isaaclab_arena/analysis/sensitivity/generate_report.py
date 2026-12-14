@@ -13,6 +13,7 @@ from pathlib import Path
 from isaaclab_arena.analysis.sensitivity.analyzer import SensitivityAnalyzer
 from isaaclab_arena.analysis.sensitivity.episode_results_reader import dataset_from_episode_results
 from isaaclab_arena.analysis.sensitivity.plotting import plot_marginals
+from isaaclab_arena.analysis.sensitivity.success_rates import success_rates_by_factor
 
 
 def generate_report(
@@ -22,11 +23,13 @@ def generate_report(
     factor_names: list[str] | tuple[str, ...] | None = None,
     observation: list[float] | None = None,
     seed: int | None = 0,
+    num_bins: int = 5,
 ) -> Path:
     """Build a sensitivity report from an episode_results.jsonl, fit, and save a figure.
 
-    The factor schema is discovered from the recorder's per-episode variation draws. The output
-    format follows the output_path extension (.png, .pdf, …).
+    The figure shows each factor's posterior marginal above its success rate per bin. The factor
+    schema is discovered from the recorder's per-episode variation draws. The output format
+    follows the output_path extension (.png, .pdf, …).
 
     Args:
         episode_results_path: episode_results.jsonl produced by the per-episode recorder.
@@ -37,6 +40,7 @@ def generate_report(
             success (1) for every binary outcome.
         seed: Seed for torch's global RNG so a report is reproducible. Pass None to leave the
             RNG untouched.
+        num_bins: Number of bins for each continuous factor's success rate.
 
     Returns:
         The resolved output path.
@@ -47,15 +51,17 @@ def generate_report(
         torch.manual_seed(seed)
 
     dataset = dataset_from_episode_results(episode_results_path, outcome_names, factor_names)
-    analyzer = SensitivityAnalyzer(dataset)
-    analyzer.fit()
-
     observation_tensor = (
         dataset.default_observation() if observation is None else torch.tensor(observation, dtype=torch.float32)
     )
+    # Counting needs no fit, so invalid outcomes or bins fail here before the slow training.
+    success_rates = success_rates_by_factor(dataset, observation_tensor, num_bins)
+
+    analyzer = SensitivityAnalyzer(dataset)
+    analyzer.fit()
     samples = analyzer.sample_posterior(observation_tensor)
     output_path = Path(output_path)
-    plot_marginals(samples, dataset, observation_tensor, output_path=str(output_path))
+    plot_marginals(samples, dataset, observation_tensor, output_path=str(output_path), success_rates=success_rates)
     plt.close("all")
     print(f"[INFO] Wrote report → {output_path}")
     return output_path
@@ -64,7 +70,7 @@ def generate_report(
 def main():
     parser = argparse.ArgumentParser(
         description=(
-            "Build a sensitivity report (one posterior-marginal panel per factor) from an "
+            "Build a sensitivity report (a posterior-marginal panel and a success-rate panel per factor) from an "
             "episode_results.jsonl. Output format follows the --output extension."
         )
     )
@@ -113,6 +119,12 @@ def main():
         default=0,
         help="Seed for torch's global RNG so a report is reproducible. Default: 0.",
     )
+    parser.add_argument(
+        "--num_bins",
+        type=int,
+        default=5,
+        help="Number of bins for each continuous factor's success rate. Default: 5.",
+    )
     args = parser.parse_args()
 
     generate_report(
@@ -122,6 +134,7 @@ def main():
         factor_names=args.factors,
         observation=args.observation,
         seed=args.seed,
+        num_bins=args.num_bins,
     )
 
 
