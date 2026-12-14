@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import torch
 from enum import Enum
@@ -16,6 +17,8 @@ from isaaclab.managers import SceneEntityCfg, TerminationTermCfg
 
 if TYPE_CHECKING:
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env import IsaacLabArenaManagerBasedRLEnv
+
+_logger = logging.getLogger(__name__)
 
 
 class SuccessMode(str, Enum):
@@ -60,7 +63,15 @@ def robot_state_non_finite(env: ManagerBasedRLEnv, asset_names: list[str]) -> to
     for asset_name in asset_names:
         data = env.scene[asset_name].data
         states.extend([data.joint_pos.torch, data.joint_vel.torch, data.root_pose_w.torch])
-    return ~torch.isfinite(torch.cat(states, dim=-1)).all(dim=-1)
+    non_finite = ~torch.isfinite(torch.cat(states, dim=-1)).all(dim=-1)
+    if non_finite.any():
+        env_ids = non_finite.nonzero().flatten().tolist()
+        _logger.warning(
+            "Robot state became NaN or infinite in envs %s at step %d; ending their episodes as failures.",
+            env_ids,
+            env.common_step_counter,
+        )
+    return non_finite
 
 
 def check_success(
