@@ -280,6 +280,41 @@ def get_bounds_purpose(prim: Usd.Prim) -> str:
     return UsdGeom.Tokens.default_
 
 
+def _compute_world_range_from_geometry(prim: Usd.Prim, purpose: str) -> Gf.Range3d:
+    """Return the world-aligned range of a prim's visible geometry, computed from the geometry itself.
+
+    Unlike UsdGeom.BBoxCache, this ignores authored extent attributes, which imported assets may leave stale.
+
+    Args:
+        prim: Root of the subtree to bound.
+        purpose: USD purpose whose geometry is included.
+
+    Returns:
+        The union of the world-aligned bounds of every matching boundable prim.
+    """
+    time_code = Usd.TimeCode.Default()
+    xform_cache = UsdGeom.XformCache(time_code)
+    world_range = Gf.Range3d()
+    prim_range = iter(Usd.PrimRange(prim, Usd.TraverseInstanceProxies()))
+    for descendant in prim_range:
+        imageable = UsdGeom.Imageable(descendant)
+        if imageable and imageable.GetVisibilityAttr().Get(time_code) == UsdGeom.Tokens.invisible:
+            prim_range.PruneChildren()
+            continue
+        if not descendant.IsA(UsdGeom.Boundable) or imageable.ComputePurpose() != purpose:
+            continue
+        extent = UsdGeom.Boundable.ComputeExtentFromPlugins(UsdGeom.Boundable(descendant), time_code)
+        if descendant.IsA(UsdGeom.PointInstancer):
+            # The instancer's extent already covers its instanced prototypes.
+            prim_range.PruneChildren()
+        if extent is None:
+            continue
+        T_W_P = xform_cache.GetLocalToWorldTransform(descendant)
+        box_P = Gf.BBox3d(Gf.Range3d(Gf.Vec3d(*extent[0]), Gf.Vec3d(*extent[1])), T_W_P)
+        world_range.UnionWith(box_P.ComputeAlignedRange())
+    return world_range
+
+
 def compute_world_aligned_bounding_box_relative_to_prim_origin(
     stage: Usd.Stage,
     prim_path: str,
@@ -303,9 +338,7 @@ def compute_world_aligned_bounding_box_relative_to_prim_origin(
 
     # Compute the world-space bounding box of the prim
     purpose = get_bounds_purpose(prim)
-    bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), includedPurposes=[purpose])
-    bbox = bbox_cache.ComputeWorldBound(prim)
-    bbox_range = bbox.ComputeAlignedBox()
+    bbox_range = _compute_world_range_from_geometry(prim, purpose)
     assert not bbox_range.IsEmpty(), f"Prim '{prim_path}' has no {purpose}-purpose geometry."
 
     # Get world-space min/max

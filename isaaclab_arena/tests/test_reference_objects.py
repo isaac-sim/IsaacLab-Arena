@@ -202,7 +202,19 @@ def _write_scaled_drawer_articulation(
         physics_variants.SetVariantSelection("none")
     else:
         UsdPhysics.RigidBodyAPI.Apply(drawer.GetPrim())
-    collider = UsdGeom.Cube.Define(stage, cabinet_path + "/Drawer/Collider")
+    collider = UsdGeom.Mesh.Define(stage, cabinet_path + "/Drawer/Collider")
+    collider.CreatePointsAttr([
+        (-0.2, -0.1, -0.05),
+        (0.4, -0.1, -0.05),
+        (0.4, 0.1, -0.05),
+        (-0.2, 0.1, -0.05),
+        (-0.2, -0.1, 0.05),
+        (0.4, -0.1, 0.05),
+        (0.4, 0.1, 0.05),
+        (-0.2, 0.1, 0.05),
+    ])
+    collider.CreateFaceVertexCountsAttr([4] * 6)
+    collider.CreateFaceVertexIndicesAttr([0, 3, 2, 1, 4, 5, 6, 7, 0, 1, 5, 4, 1, 2, 6, 5, 2, 3, 7, 6, 3, 0, 4, 7])
     collider.CreateExtentAttr([Gf.Vec3f(-0.2, -0.1, -0.05), Gf.Vec3f(0.4, 0.1, 0.05)])
     if collider_scale != 1.0:
         collider.AddScaleOp().Set(Gf.Vec3f(collider_scale))
