@@ -81,7 +81,7 @@ class Background(Object):
         return cfg
 
     def get_event_cfgs(self) -> list[tuple[str, EventTermCfg]]:
-        """Return this background's events, including deactivating its shared lights outside environment 0."""
+        """Return this background's events."""
         event_cfgs = super().get_event_cfgs()
         # A background spawned once for all environments has a single copy of each light.
         if self.shared_light_prim_paths and "{ENV_REGEX_NS}" in self.prim_path:
