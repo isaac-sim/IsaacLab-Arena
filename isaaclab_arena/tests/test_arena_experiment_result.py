@@ -22,6 +22,7 @@ from isaaclab_arena.evaluation.arena_experiment_result import (
     ArenaExperimentResult,
     build_arena_run_result_metadata,
 )
+from isaaclab_arena.utils import git_stamp as git_stamp_module
 from isaaclab_arena.utils.git_stamp import GitStamp
 
 START_TIMESTAMP_NS = 1792799000000000000
@@ -54,7 +55,7 @@ def _write_jsonl(path: Path, records: list[object]) -> None:
     path.write_text("".join(f"{json.dumps(record)}\n" for record in records), encoding="utf-8")
 
 
-def test_collects_declared_runs_rebuilds_and_rank_files_without_changing_episode_objects(tmp_path, monkeypatch):
+def test_collects_declared_runs_rebuilds_and_rank_files_without_changing_episode_objects(tmp_path):
     rank_zero_records = [
         {
             "env_id": 7,
@@ -72,14 +73,13 @@ def test_collects_declared_runs_rebuilds_and_rank_files_without_changing_episode
     _write_jsonl(tmp_path / "failed/episode_results.jsonl", [{"partial": True}])
     _write_jsonl(tmp_path / "undeclared/episode_results.jsonl", [{"ignored": True}])
 
-    monkeypatch.delenv("ARENA_GIT_SHA", raising=False)
-    monkeypatch.delenv("ARENA_GIT_BRANCH", raising=False)
     result = ArenaExperimentResult.from_run_outputs(
         tmp_path,
         {
             "completed": _metadata("completed_task", tags=["pick_and_place"]),
             "failed": _metadata("failed_task", status="failed"),
         },
+        GitStamp(git_sha="unknown", git_branch="unknown"),
         experiment_name=EXPERIMENT_NAME,
     )
 
@@ -123,9 +123,10 @@ def test_collects_declared_runs_rebuilds_and_rank_files_without_changing_episode
     assert json.loads(result_path.read_text(encoding="utf-8")) == result.to_dict()
 
 
-def test_result_records_git_stamp_from_environment(tmp_path, monkeypatch):
+def test_result_records_git_stamp_from_environment_outside_a_checkout(tmp_path, monkeypatch):
     monkeypatch.setenv("ARENA_GIT_SHA", "abc123")
     monkeypatch.setenv("ARENA_GIT_BRANCH", "main")
+    monkeypatch.setattr(git_stamp_module, "ARENA_CHECKOUT_DIRECTORY", tmp_path / "installed_package")
 
     result = ArenaExperimentResult.from_run_outputs(
         tmp_path, {"run": _metadata("task", status="failed")}, experiment_name=EXPERIMENT_NAME
@@ -134,19 +135,47 @@ def test_result_records_git_stamp_from_environment(tmp_path, monkeypatch):
     assert result.to_dict()["git_stamp"] == {"git_sha": "abc123", "git_branch": "main"}
 
 
-@pytest.mark.parametrize("value", [None, ""])
-def test_git_stamp_is_unknown_when_unset_or_empty(tmp_path, monkeypatch, value):
+@pytest.mark.parametrize("value", [None, "", "unknown", "abc123"])
+def test_git_stamp_is_read_from_the_arena_checkout_when_arena_runs_from_one(tmp_path, monkeypatch, value):
+    _set_git_stamp_environment(monkeypatch, value)
+    checkout_directory = tmp_path / "checkout"
+    commit_sha = _make_git_checkout(checkout_directory, branch="feature")
+    monkeypatch.setattr(git_stamp_module, "ARENA_CHECKOUT_DIRECTORY", checkout_directory)
+
+    result = ArenaExperimentResult.from_run_outputs(
+        tmp_path, {"run": _metadata("task", status="failed")}, experiment_name=EXPERIMENT_NAME
+    )
+
+    assert result.to_dict()["git_stamp"] == {"git_sha": commit_sha, "git_branch": "feature"}
+
+
+def test_git_stamp_is_unknown_for_an_installed_package_inside_another_repository(tmp_path, monkeypatch):
+    _set_git_stamp_environment(monkeypatch, None)
+    enclosing_repository_directory = tmp_path / "enclosing_repository"
+    _make_git_checkout(enclosing_repository_directory, branch="other")
+    installed_package_directory = enclosing_repository_directory / ".venv" / "site-packages"
+    installed_package_directory.mkdir(parents=True)
+    monkeypatch.setattr(git_stamp_module, "ARENA_CHECKOUT_DIRECTORY", installed_package_directory)
+
+    assert GitStamp.current() == GitStamp(git_sha="unknown", git_branch="unknown")
+
+
+def _set_git_stamp_environment(monkeypatch, value: str | None) -> None:
     for variable in ("ARENA_GIT_SHA", "ARENA_GIT_BRANCH"):
         if value is None:
             monkeypatch.delenv(variable, raising=False)
         else:
             monkeypatch.setenv(variable, value)
 
-    result = ArenaExperimentResult.from_run_outputs(
-        tmp_path, {"run": _metadata("task", status="failed")}, experiment_name=EXPERIMENT_NAME
-    )
 
-    assert result.to_dict()["git_stamp"] == {"git_sha": "unknown", "git_branch": "unknown"}
+def _make_git_checkout(checkout_directory: Path, branch: str) -> str:
+    """Create a git repository with one commit on ``branch`` and return the commit SHA."""
+    subprocess.run(["git", "init", "-q", "-b", branch, str(checkout_directory)], check=True)
+    git_in_checkout = ["git", "-C", str(checkout_directory)]
+    commit_identity = ["-c", "user.name=Arena", "-c", "user.email=arena@example.com", "-c", "commit.gpgsign=false"]
+    subprocess.run([*git_in_checkout, *commit_identity, "commit", "-q", "--allow-empty", "-m", "Initial"], check=True)
+    rev_parse = subprocess.run([*git_in_checkout, "rev-parse", "HEAD"], check=True, capture_output=True, text=True)
+    return rev_parse.stdout.strip()
 
 
 def test_result_records_given_git_stamp(tmp_path):
