@@ -229,16 +229,18 @@ class Object(RootedObjectBase):
         assert self.object_type == ObjectType.BASE
         if self.spawner_cfg is None:
             with open_stage(self.usd_path) as stage:
-                if has_light(stage):
-                    print(
-                        "WARNING: Base object has lights, this may cause issues when using with multiple environments."
-                    )
+                self._warn_about_lights(stage)
         object_cfg = AssetBaseCfg(
             prim_path=self.prim_path,
             spawn=self._get_spawn_cfg(),
             **self.asset_cfg_addon,
         )
         return self._add_initial_pose_to_cfg(object_cfg)
+
+    def _warn_about_lights(self, stage: Usd.Stage) -> None:
+        """Print a warning if the USD has lights, which are copied into every environment."""
+        if has_light(stage):
+            print("WARNING: Base object has lights, this may cause issues when using with multiple environments.")
 
     def _add_initial_pose_to_cfg(
         self, object_cfg: RigidObjectCfg | ArticulationCfg | AssetBaseCfg

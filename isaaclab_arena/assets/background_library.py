@@ -34,6 +34,7 @@ class LibraryBackground(Background):
     initial_pose: Pose | None = None
     object_min_z: float
     ground_plane_z: float | None = None
+    shared_light_prim_paths: list[str] = []
     spawn_cfg_addon: dict[str, Any] = {}
     asset_cfg_addon: dict[str, Any] = {}
 
@@ -46,6 +47,7 @@ class LibraryBackground(Background):
             initial_pose=self.initial_pose,
             object_min_z=self.object_min_z,
             ground_plane_z=self.ground_plane_z,
+            shared_light_prim_paths=self.shared_light_prim_paths,
             spawn_cfg_addon=self.spawn_cfg_addon,
             asset_cfg_addon=self.asset_cfg_addon,
             **kwargs,
@@ -283,6 +285,7 @@ class ReplicatorKitchenBackground(LibraryBackground):
     tags = ["background", "replicator"]
     initial_pose = Pose.identity()
     object_min_z = -0.2
+    shared_light_prim_paths = ["OutsideEnvironment"]
 
     def get_viewer_cfg(self) -> ViewerCfg:
         return ViewerCfg(eye=(0.0, -1.0, 1.65), lookat=(0.0, 0.0, 1.35))
