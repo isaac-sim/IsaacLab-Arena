@@ -130,8 +130,52 @@ env_cfg_override:
     - true
   scene:
     env_spacing: 30.0
+    robot:
+      actuators:
+        gripper:
+          damping: 2.0
+    external_camera:
+      offset:
+        pos:
+        - -0.4050000000000002
+        - 0.6809999999999999
+        - 0.94
+        rot:
+        - -0.25341007910335395
+        - 0.45721453755634767
+        - 0.7456234550017354
+        - -0.41326004138706895
+        convention: opengl
+      spawn:
+        focal_length: 2.3
+    external_camera_2:
+      offset:
+        pos:
+        - -0.15499999999999983
+        - -0.8689999999999998
+        - 0.94
+        rot:
+        - 0.4526419185133734
+        - -0.21058533220030626
+        - -0.3654941107195802
+        - 0.7856100600781041
+        convention: opengl
+      spawn:
+        focal_length: 2.3
+    lightwheel_kitchen_one_wall_with_island_farmhouse1:
+      spawn:
+        joint_drive_props:
+          /stovetop_main_group/.*/knob_.*_joint:
+          - _target_: isaaclab.sim.UsdPhysicsDriveCfg
+            drive_type: force
+            stiffness: 0.0
+            damping: 2.0
+            max_force: 10.0
   terminations:
     object_dropped_subtask_0:
       params:
         minimum_height: 0.3
   episode_length_s: 70
+  sim:
+    render_interval: 8
+  num_rerenders_on_reset: 2

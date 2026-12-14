@@ -139,12 +139,25 @@ env_name: kitchen_bench_collision_dense_mug_counter_to_microwave_l_shaped_scandi
 env_cfg_override:
   episode_length_s: 70
   scene:
+    microwave:
+      actuators:
+        disc_drag:
+          _target_: isaaclab.actuators.ImplicitActuatorCfg
+          joint_names_expr:
+          - Disc001_joint
+          stiffness: 1000.0
+          damping: 100.0
+          joint_effort_limit: 100.0
     contact_sensor_mug:
       filter_prim_paths_expr: &id001
       - '{ENV_REGEX_NS}/lightwheel_kitchen_l_shaped_scandinavian/microwave_right_group/Microwave039'
       - '{ENV_REGEX_NS}/lightwheel_kitchen_l_shaped_scandinavian/microwave_right_group/Microwave039_Disc001'
     contact_sensor_mug_in_microwave_body:
       filter_prim_paths_expr: *id001
+  events:
+    microwave_joints:
+      params:
+        reset_joint_targets: true
   task_progress:
     desired_subtask_success_state:
     - true
