@@ -38,7 +38,7 @@ class GitStamp:
 
     @classmethod
     def current(cls) -> GitStamp:
-        """Return the git stamp of the running Arena.
+        """Return the git commit and branch of the Arena code this process runs.
 
         When Arena runs from a git checkout, the values are read from that checkout with git, and are ``"unknown"``
         when git cannot read it. Otherwise they come from ``ARENA_GIT_SHA`` and ``ARENA_GIT_BRANCH``, which CI sets in

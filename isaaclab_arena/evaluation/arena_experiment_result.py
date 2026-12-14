@@ -201,7 +201,8 @@ class ArenaExperimentResult:
         Args:
             experiment_output_directory: Experiment output root containing one directory per Run.
             run_metadata_by_name: Environment, policy variant, final status, start time, and end time for each declared Run.
-            git_stamp: Arena git commit and branch; those of the running Arena when omitted.
+            git_stamp: Arena git commit and branch the Experiment ran with. Defaults to ``GitStamp.current()``, the
+                commit and branch of the Arena code this process runs.
             experiment_name: Name of the Experiment, a non-empty single-line string.
 
         Returns:
