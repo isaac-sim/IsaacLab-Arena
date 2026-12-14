@@ -1,0 +1,155 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+"""Translate Lab's task-tree state into the milestones and recurring events used by Arena reports."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+from isaaclab_experimental import mdp2
+
+
+def tasks_with_paths(task: mdp2.TaskCfg, path: str = "") -> Iterator[tuple[str, mdp2.TaskCfg]]:
+    """Yield the root and its descendants using Lab's dotted progress paths."""
+    yield path, task
+    for name, child in task.subtasks.items():
+        yield from tasks_with_paths(child, f"{path}.{name}" if path else name)
+
+
+def _milestone_paths(task: mdp2.TaskCfg, path: str = "") -> Iterator[str]:
+    if task.tracked:
+        return
+    if task.done is not None and path:
+        yield path
+    for name, child in task.subtasks.items():
+        yield from _milestone_paths(child, f"{path}.{name}" if path else name)
+
+
+class MDP2EpisodeProgress:
+    """Read progress from Lab while it still belongs to the finishing episode."""
+
+    def __init__(self, lab):
+        self.events = [[] for _ in range(lab.num_envs)]
+        self.criteria = [name for name, task in lab.cfg.task.subtasks.items() if not task.tracked]
+        self.completed_paths = list(dict.fromkeys(path for tree in lab.mdp.tasks for path in sorted(tree.completes)))
+        self.repeated_paths = list(
+            dict.fromkeys(node.path for tree in lab.mdp.tasks for node in tree.nodes if node.repeat)
+        )
+        self.leaves = tuple(_milestone_paths(lab.cfg.task))
+        self.sequences = {}
+        tasks = dict(tasks_with_paths(lab.cfg.task))
+        for path in self.leaves:
+            criterion = path.split(".", 1)[0]
+            parent, _, predicate = path.rpartition(".")
+            if parent and tasks[parent].mode is mdp2.TaskMode.SEQUENCE:
+                sequence_name = parent.partition(".")[2] or "default_sequence"
+            else:
+                # Sibling milestones in a parallel Lab task can progress independently.
+                sequence_name = path.partition(".")[2] or predicate
+            self.sequences[path] = (criterion, sequence_name)
+        self.holds = {
+            path: task.hold for path, task in tasks_with_paths(lab.cfg.task) if path in self.leaves and task.hold > 1
+        }
+        self.tracked_once = [path for path, task in tasks_with_paths(lab.cfg.task) if task.tracked and not task.repeat]
+
+    def record_occurrences(self, lab, active, done):
+        active = active | done
+        for path in self.repeated_paths:
+            occurred = lab.state.arrays[mdp2.progress_field(path, "occurred")].torch
+            for world in (occurred & active).nonzero().flatten().tolist():
+                self.events[world].append({"name": path or "task", "step": int(lab.episode_length_buf[world])})
+
+    @property
+    def needs_terminal_values(self) -> bool:
+        """Lab's episode records include the root score but omit per-child scores and partial holds."""
+        return bool(self.holds) or len(self.criteria) > 1
+
+    def terminal_values(self, lab, world: int) -> dict:
+        row = {}
+        for path in self.holds:
+            row["progress/" + path + "/streak"] = int(
+                lab.state.arrays[mdp2.progress_field(path, "streak")].torch[world]
+            )
+        for name in self.criteria:
+            if name in self.completed_paths:
+                row["progress/" + name + "/score"] = float(
+                    lab.state.arrays[mdp2.progress_field(name, "score")].torch[world]
+                )
+        return row
+
+    def episode_result(self, raw: dict, world: int, step_dt: float) -> dict | None:
+        """Translate recorded completion steps and outstanding milestones into the Arena report schema."""
+        if "progress/task" not in raw and not self.repeated_paths and not self.tracked_once:
+            return None
+
+        milestones = []
+        streaks = []
+        active_predicates = {}
+        sequence_indices = {}
+        for path in self.leaves:
+            criterion, sequence = self.sequences[path]
+            sequence_key = (criterion, sequence)
+            index = sequence_indices.get(sequence_key, 0)
+            sequence_indices[sequence_key] = index + 1
+            step = int(raw.get("progress/" + path, -1))
+            predicate = path.rsplit(".", 1)[-1]
+            active = active_predicates.setdefault(criterion, {})
+            active.setdefault(sequence, None)
+            if step < 0 and active[sequence] is None:
+                active[sequence] = predicate
+            if path in self.holds:
+                status = "completed" if step >= 0 else "active" if active[sequence] == predicate else "waiting"
+                streaks.append(
+                    dict(
+                        criteria_name=criterion,
+                        sequence_name=sequence,
+                        predicate_name=predicate,
+                        predicate_index=index,
+                        required_steps=self.holds[path],
+                        status=status,
+                        consecutive_steps=self.holds[path] if step >= 0 else raw["progress/" + path + "/streak"],
+                        first_satisfied_step=step if step >= 0 else None,
+                    )
+                )
+            if step >= 0:
+                milestones.append(
+                    dict(
+                        step=step,
+                        criteria_name=criterion,
+                        sequence_name=sequence,
+                        predicate_name=path.rsplit(".", 1)[-1],
+                        predicate_index=index,
+                    )
+                )
+        for path in self.tracked_once:
+            step = int(raw.get("progress/" + path, -1))
+            if step >= 0:
+                self.events[world].append({"name": path, "step": step})
+        progress = dict(
+            events=sorted(milestones, key=lambda item: item["step"]),
+            control_step_dt=step_dt,
+            tracked_event_names=[*self.repeated_paths, *self.tracked_once],
+            tracked_events=sorted(self.events[world], key=lambda event: event["step"]),
+        )
+        if streaks:
+            progress["consecutive_step_summary"] = streaks
+        self.events[world] = []
+        if "progress/score" in raw:
+            score, complete = raw["progress/score"], raw["progress/task"] >= 0
+            criteria = {}
+            for name in self.criteria:
+                key = "progress/" + name
+                if key in raw:
+                    active = active_predicates.get(name, {})
+                    criteria[name] = dict(
+                        score=raw.get(key + "/score", score),
+                        is_complete=raw[key] >= 0,
+                        active_predicates=active,
+                        total_sequences=len(active),
+                        completed_sequences=sum(predicate is None for predicate in active.values()),
+                    )
+            progress.update(overall_score=score, all_complete=complete, criteria_by_name=criteria)
+        return progress

@@ -20,7 +20,7 @@ from isaaclab_arena.relations.runtime.placement_sampler import (
 )
 
 if TYPE_CHECKING:
-    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
+    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler, RecordedPlacementSampler
 
 LAYOUT_EVENT_NAME = "relation_placement"
 """Name of the reset event that places the movable assets."""
@@ -29,7 +29,7 @@ LAYOUT_EVENT_NAME = "relation_placement"
 class LayoutPlacement:
     """Torch hook of the placement reset event: writes each reset world's placement sample and zero velocity."""
 
-    def __init__(self, sampler: PlacementSampler, scene_keys: list[str]) -> None:
+    def __init__(self, sampler: PlacementSampler | RecordedPlacementSampler, scene_keys: list[str]) -> None:
         self.sampler = sampler
         """The sampler that gives each reset world its placement sample."""
 
@@ -58,7 +58,7 @@ class LayoutPlacement:
             fields[f"vel_{k}"][env_ids] = 0.0
 
 
-def make_layout_event(placement_sampler: PlacementSampler) -> mdp2.Event:
+def make_layout_event(placement_sampler: PlacementSampler | RecordedPlacementSampler) -> mdp2.Event:
     """Return a reset event that places the movable assets of each reset world with the placement sampler.
 
     Args:
@@ -87,7 +87,7 @@ def make_layout_event(placement_sampler: PlacementSampler) -> mdp2.Event:
     )
 
 
-def get_layout_event_sampler(env: Any) -> PlacementSampler | None:
+def get_layout_event_sampler(env: Any) -> PlacementSampler | RecordedPlacementSampler | None:
     """Return the placement sampler of an MDP2 environment's placement event, or None when it places nothing.
 
     Args:

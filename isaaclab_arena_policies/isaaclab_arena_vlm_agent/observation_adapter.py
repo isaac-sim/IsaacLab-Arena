@@ -58,6 +58,13 @@ class StateObservationAdapter(VLMObservationAdapter):
         """
         base = env.unwrapped
         state = {}
+        if hasattr(base, "mdp"):
+            terms = observation.get(POLICY_OBSERVATION_GROUP)
+            assert isinstance(terms, dict), "State modality requires named policy observations"
+            return {
+                "policy": {name: values[env_id].detach().cpu().tolist() for name, values in terms.items()},
+                "command_body_poses": {},
+            }
         manager = base.observation_manager
         assert POLICY_OBSERVATION_GROUP in manager.active_terms, "State modality requires policy observations"
         assert not manager.group_obs_concatenate[
@@ -96,16 +103,11 @@ class ImageObservationAdapter(VLMObservationAdapter):
 
     def extract_vlm_input_from_observation(self, env, observation, env_id: int):
         """Return RGB views and optical-frame camera calibration for one environment."""
-        base = env.unwrapped
-        camera_cfg = getattr(base.cfg.observations, CAMERA_OBSERVATION_GROUP, None)
-        assert camera_cfg is not None, "RGB modality requires camera observations; enable the embodiment's cameras"
-        camera_keys = tuple(
-            name
-            for name, term in vars(camera_cfg).items()
-            if hasattr(term, "func") and term.params.get("data_type") == "rgb"
+        sensors = _rgb_camera_sensors(env.unwrapped)
+        assert sensors, "RGB modality requires at least one configured RGB observation"
+        images = extract_rgb_images_from_camera_observations(
+            observation[CAMERA_OBSERVATION_GROUP], tuple(sensors), env_id
         )
-        assert camera_keys, "RGB modality requires at least one configured RGB observation"
-        images = extract_rgb_images_from_camera_observations(observation[CAMERA_OBSERVATION_GROUP], camera_keys, env_id)
         return images, {"camera_geometry": _extract_camera_geometry(env, images, env_id)}
 
 
@@ -123,6 +125,29 @@ class ImageStateObservationAdapter(VLMObservationAdapter):
         return images, {**state, **geometry}
 
 
+def _rgb_camera_sensors(base) -> dict[str, str]:
+    """Map RGB observation names to the scene sensors that provide their calibration."""
+    if hasattr(base, "mdp"):
+        from isaaclab_experimental import mdp2
+
+        group = base.cfg.task.observations.get(CAMERA_OBSERVATION_GROUP)
+        terms = group.terms if isinstance(group, mdp2.ObservationGroup) else group
+        sensors = {}
+        for name, term in (terms or {}).items():
+            image = term.inputs.get("image") if term else None
+            if getattr(image, "field", None) == "rgb":
+                sensors[name] = image.entity
+        return sensors
+
+    camera_cfg = getattr(base.cfg.observations, CAMERA_OBSERVATION_GROUP, None)
+    assert camera_cfg is not None, "RGB modality requires camera observations; enable the embodiment's cameras"
+    return {
+        name: term.params["sensor_cfg"].name
+        for name, term in vars(camera_cfg).items()
+        if hasattr(term, "func") and term.params.get("data_type") == "rgb"
+    }
+
+
 def _extract_camera_geometry(env, images: dict[str, np.ndarray], env_id: int) -> dict[str, dict[str, Any]]:
     """Read camera intrinsics and optical-frame poses for the selected RGB views.
 
@@ -135,12 +160,11 @@ def _extract_camera_geometry(env, images: dict[str, np.ndarray], env_id: int) ->
         Calibration by observation term, with world and robot-root poses using XYZW quaternions.
     """
     base = env.unwrapped
-    camera_cfg = getattr(base.cfg.observations, CAMERA_OBSERVATION_GROUP)
+    sensors = _rgb_camera_sensors(base)
     roots = read_robot_root_poses_w(base, env_id)
     geometry = {}
     for key, image in images.items():
-        term = getattr(camera_cfg, key)
-        sensor = base.scene[term.params["sensor_cfg"].name]
+        sensor = base.scene[sensors[key]]
         # C is the optical frame (+X right, +Y down, +Z forward).
         t_W_C, q_W_C = _read_mounted_camera_pose_w(base, sensor.cfg, env_id)
         intrinsics = sensor.data.intrinsic_matrices.torch[env_id]

@@ -30,7 +30,7 @@ from isaaclab_arena.inference.backend import (
     InferenceUsage,
     build_strict_schema,
 )
-from isaaclab_arena.policy.idle_envs import idle_env_ids
+from isaaclab_arena.policy.idle_envs import idle_env_ids, last_applied_actions
 from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
 from isaaclab_arena.utils.timer import Timer
 from isaaclab_arena_vlm_agent.action_adapter import AgentActionAdapter, ChunkActionAdapter, GoalActionAdapter
@@ -271,7 +271,7 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         # An environment is idle once its episode ended without a replacement, or if it never got one.
         # The env holds its robot and discards its actions, so it sends no request.
         inactive_env_ids = set(idle_env_ids(env))
-        last_actions = env.unwrapped.action_manager.action if inactive_env_ids else None
+        last_actions = last_applied_actions(env) if inactive_env_ids else None
 
         # Build a request for every active environment whose current prediction is used up or finished.
         contents = {}
@@ -585,7 +585,8 @@ class VLMGoalPolicy(VLMPolicy, PolicyBase[VLMGoalPolicyCfg]):
             self.action_adapter.motion_generator.compute_command(current_goal, env, env_id),
             dtype=np.float32,
         )
-        expected_dim = env.unwrapped.action_manager.total_action_dim
+        base = env.unwrapped
+        expected_dim = base.mdp.action_dim if hasattr(base, "mdp") else base.action_manager.total_action_dim
         assert (
             command.shape == (expected_dim,) and np.isfinite(command).all()
         ), f"Expected a finite goal command with dimension {expected_dim}, got shape {command.shape}"

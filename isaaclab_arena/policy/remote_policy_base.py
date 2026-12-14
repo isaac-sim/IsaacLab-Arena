@@ -14,7 +14,7 @@ from typing import Any
 import websockets.exceptions
 from openpi_client import websocket_client_policy
 
-from isaaclab_arena.policy.idle_envs import idle_env_ids
+from isaaclab_arena.policy.idle_envs import idle_env_ids, last_applied_actions
 from isaaclab_arena.policy.remote_policy_config import RemoteChunkReplayPolicyCfg
 from isaaclab_arena.policy.websocket_client import WebsocketClientPolicy
 
@@ -121,7 +121,7 @@ class RemoteChunkReplayPolicy:
         # Envs that finished their last episode get no more chunks. The env holds their robots and discards
         # their actions, so their rows repeat the last action the env processed.
         idle_ids = set(idle_env_ids(env))
-        last_actions = env.unwrapped.action_manager.action.cpu().numpy() if idle_ids else None
+        held_actions = last_applied_actions(env).cpu().numpy() if idle_ids else None
         for env_id in idle_ids:
             self._cached_action_chunks[env_id] = None
             self._next_chunk_steps[env_id] = 0
@@ -137,7 +137,7 @@ class RemoteChunkReplayPolicy:
         actions = []
         for env_id in range(num_envs):
             if env_id in idle_ids:
-                actions.append(last_actions[env_id])
+                actions.append(held_actions[env_id])
                 continue
             actions.append(self._cached_action_chunks[env_id][self._next_chunk_steps[env_id]])
             self._next_chunk_steps[env_id] += 1

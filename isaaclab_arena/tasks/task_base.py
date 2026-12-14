@@ -62,6 +62,10 @@ class TaskBase(ABC):
     def get_observation_cfg(self) -> Any:
         return None
 
+    def get_mdp2_tracked_events(self) -> dict[str, mdp2.TaskCfg]:
+        """Return named MDP2 milestones or sequences to watch independently of task success."""
+        return {}
+
     def get_tracked_events(self) -> list[TrackedEventCfg]:
         """Return recurring observations that do not affect task success or termination."""
         return []

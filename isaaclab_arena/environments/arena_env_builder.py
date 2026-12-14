@@ -71,6 +71,7 @@ if TYPE_CHECKING:
     from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
+    from isaaclab_arena.mdp2.arena_resets import ArenaResetEvents
     from isaaclab_arena.policy.policy_base import PolicyCfg
     from isaaclab_arena.tasks.task_base import TaskBase
 
@@ -110,6 +111,7 @@ class ArenaEnvBuilder:
         # How live relation placement filled its pool in the last build_env_cfg(), or None when that build solved no
         # relations or failed.
         self.placement_diagnostics: PlacementDiagnostics | None = None
+        self.mdp2_resets: ArenaResetEvents | None = None
 
     def _apply_camera_resolution_mode(self) -> None:
         """Resize the embodiment camera rig as selected by ``cfg.cameras.resolution_mode``."""
@@ -347,8 +349,6 @@ class ArenaEnvBuilder:
         """
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
-        if self.cfg.env_type is EnvType.MDP2:
-            return self._build_mdp2_env_cfg(), {}
         # Apply Hydra variation overrides. Needs to happen before build-time variations are applied.
         variations = self.get_variations_with_overrides()
 
@@ -377,6 +377,9 @@ class ArenaEnvBuilder:
                 serialize_placement_samples,
             )
 
+        if self.cfg.env_type is EnvType.MDP2:
+            return self._build_mdp2_env_cfg(placement_sampler, variation_recorder, variation_replay_scheduler), {}
+
         resolved_physics_backend = self.resolved_physics_backend
 
         # Constructing the environment by combining inputs from the scene, embodiment, and task.
@@ -400,17 +403,8 @@ class ArenaEnvBuilder:
             task_termination_cfg, TaskTerminationCfg
         ), "Tasks must return TaskTerminationCfg with success criteria, failures, and timeout_s."
         background_physics_events_cfg = None
-        background_physics_paths = self.arena_env.scene.get_background_physics_paths()
-        if background_physics_paths:
-            reset_background_physics = EventTermCfg(
-                func=ResetBackgroundPhysics,
-                mode="reset",
-                params={
-                    "background_prim_paths": self.arena_env.scene.get_background_physics_prim_paths(),
-                    "physics_paths": background_physics_paths,
-                    "referenced_paths": self.arena_env.scene.get_background_physics_referenced_paths(),
-                },
-            )
+        reset_background_physics = self._background_reset_term()
+        if reset_background_physics is not None:
             BackgroundPhysicsEventsCfg = make_configclass(
                 "BackgroundPhysicsEventsCfg",
                 [("reset_background_physics", EventTermCfg, reset_background_physics)],
@@ -618,17 +612,62 @@ class ArenaEnvBuilder:
         )
         return embodiment, task, scene_cfg
 
-    def _build_mdp2_env_cfg(self) -> MDP2RLEnvCfg:
-        """Build the Isaac Lab MDP2 environment config of the Arena environment."""
-        # MDP2 is experimental, so its module loads only for MDP2 builds.
-        from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg
+    def _background_reset_term(self) -> EventTermCfg | None:
+        scene = self.arena_env.scene
+        paths = scene.get_background_physics_paths()
+        if not paths:
+            return None
+        return EventTermCfg(
+            func=ResetBackgroundPhysics,
+            mode="reset",
+            params={
+                "background_prim_paths": scene.get_background_physics_prim_paths(),
+                "physics_paths": paths,
+                "referenced_paths": scene.get_background_physics_referenced_paths(),
+            },
+        )
+
+    def _build_mdp2_env_cfg(
+        self,
+        placement_sampler: PlacementSampler | RecordedPlacementSampler | None,
+        recorder: VariationRecorder,
+        replay: VariationReplayScheduler | None,
+    ) -> MDP2RLEnvCfg:
+        """Compile the prepared Arena scene, task, and reset events into a Lab environment config."""
+        from isaaclab_arena.mdp2.arena_resets import ArenaResetEvents
+        from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg, configure_mdp2_cameras
 
         assert_mdp2_buildable(self)
-        placement_sampler = self._prepare_relation_placement(None)
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
-        env_cfg = build_mdp2_env_cfg(
-            self.arena_env.scene, embodiment, task, scene_cfg, placement_sampler, self.cfg.seed
-        )
+        env_cfg = build_mdp2_env_cfg(embodiment, task, scene_cfg, placement_sampler, self.cfg.seed)
+        background_reset = self._background_reset_term()
+        scene_terms = [background_reset] if background_reset is not None else []
+        scene_events = self.arena_env.scene.get_events_cfg()
+        if scene_events is not None:
+            scene_terms.extend(term for term in vars(scene_events).values() if term is not None)
+        task_events = task.get_events_cfg()
+        if task_events is not None:
+            # A ported task can define its resets directly as native Lab events.
+            scene_terms.extend(
+                term for name, term in vars(task_events).items() if term is not None and name not in env_cfg.task.events
+            )
+        variation_cfg = self._build_variation_events_cfg()
+        variation_terms = []
+        if variation_cfg is not None:
+            variation_terms = [term for term in vars(variation_cfg).values() if term is not None]
+        if scene_terms or variation_terms or recorder.records or recorder.placement_record or replay:
+            self.mdp2_resets = ArenaResetEvents(recorder, replay, scene_terms, variation_terms)
+            self.mdp2_resets.install(env_cfg)
+        else:
+            self.mdp2_resets = None
+        if self.arena_env.env_cfg_callback is not None:
+            env_cfg = self.arena_env.env_cfg_callback(env_cfg)
+        if self.cfg.env_cfg_override:
+            env_cfg = apply_env_cfg_override(env_cfg, self.cfg.env_cfg_override)
+        assert isinstance(
+            env_cfg.sim.physics, NewtonCfg
+        ), "The MDP2 configuration changed the physics backend away from Newton."
+        configure_mdp2_cameras(env_cfg.scene)
         self._apply_visualizer_selection(env_cfg)
         self._set_placement_diagnostics(placement_sampler)
         return env_cfg

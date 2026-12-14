@@ -28,6 +28,7 @@ import numpy as np
 import os
 import re
 import torch
+from collections.abc import Callable
 from dataclasses import dataclass, fields
 
 from moviepy.video.io.ffmpeg_writer import FFMPEG_VideoWriter
@@ -129,6 +130,9 @@ class CameraObsVideoRecorder(gym.Wrapper):
     ``<name_prefix>-env<N>-<camera_name>-episode-<E>.mp4``.
 
     RGB observations are supported.
+
+    A native Lab environment supplies its RGB term names, live episode mask, and current episode index. Its
+    terminal camera observations are available in `extras["final_obs"]` before a replacement episode starts.
     """
 
     def __init__(
@@ -137,13 +141,19 @@ class CameraObsVideoRecorder(gym.Wrapper):
         video_folder: str,
         name_prefix: str = "robot-cam",
         fps: int | None = None,
+        *,
+        rgb_names: set[str] | None = None,
+        active_mask: torch.Tensor | None = None,
+        episode_index: Callable[[int], int] | None = None,
     ):
         super().__init__(env)
         os.makedirs(video_folder, exist_ok=True)
         self.video_folder = video_folder
         self.name_prefix = name_prefix
         self.fps = fps if fps is not None else int(env.metadata.get("render_fps", 30))
-        self._rgb_camera_observation_names = _get_rgb_camera_observation_names(env)
+        self._rgb_camera_observation_names = _get_rgb_camera_observation_names(env) if rgb_names is None else rgb_names
+        self._active_mask = active_mask
+        self._episode_index = episode_index
 
         # camera_name -> one entry per env, holding that env's open encoder for its current
         # episode, or None while no episode is in progress.
@@ -151,19 +161,21 @@ class CameraObsVideoRecorder(gym.Wrapper):
 
     def step(self, action):
         result = self.env.step(action)
-        obs, _, terminated, truncated, _ = result
+        obs, _, terminated, truncated, extras = result
         cam_obs = obs.get(CAMERA_OBS_GROUP_KEY, {}) if isinstance(obs, dict) else {}
 
         if cam_obs:
             n_envs = next(iter(cam_obs.values())).shape[0]
 
-            # Skip completion-step frames so replacement observations cannot enter
-            # the completed episode's video. Inactive environments must not reopen writers.
+            # step() returns the replacement episode's observation for a reset world.
             completed_episode_mask = terminated | truncated
             completed_env_ids = completed_episode_mask.nonzero().flatten().tolist()
-            env_ids_to_record = (
-                (self.unwrapped.active_episode_mask & ~completed_episode_mask).nonzero().flatten().tolist()
-            )
+            # Lab supplies the last image before auto-reset. The native episode counter still names that clip.
+            final_cameras = {}
+            if self._episode_index is not None:
+                final_cameras = extras.get("final_obs", {}).get(CAMERA_OBS_GROUP_KEY, {})
+            active = self.unwrapped.active_episode_mask if self._active_mask is None else self._active_mask
+            env_ids_to_record = (active & ~completed_episode_mask).nonzero().flatten().tolist()
 
             with Timer("record_camera_frames"):
                 for camera_name, frames in cam_obs.items():
@@ -176,6 +188,9 @@ class CameraObsVideoRecorder(gym.Wrapper):
                         self.writers[camera_name] = [None] * n_envs
                     for env_idx in env_ids_to_record:
                         self._write_frame(camera_name, env_idx, _to_uint8(frames[env_idx]))
+                    if camera_name in final_cameras:
+                        for env_idx in completed_env_ids:
+                            self._write_frame(camera_name, env_idx, _to_uint8(final_cameras[camera_name][env_idx]))
 
             if completed_env_ids:
                 # The encoder shutdown that finalises one episode's mp4 files.
@@ -194,7 +209,7 @@ class CameraObsVideoRecorder(gym.Wrapper):
         if episode_writer is None:
             # The env's counter still names the episode now in progress; it is advanced on reset,
             # inside env.step.
-            episode_num = self.unwrapped.get_episode_index(env_idx)
+            episode_num = (self._episode_index or self.unwrapped.get_episode_index)(env_idx)
             path = os.path.join(
                 self.video_folder,
                 format_episode_video_filename(self.name_prefix, env_idx, camera_name, episode_num),

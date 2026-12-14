@@ -14,8 +14,11 @@ from scipy.spatial.transform import Rotation
 def read_robot_root_poses_w(base, env_id: int) -> dict[str, np.ndarray]:
     """Return the world pose of each commanded asset root, as XYZ then XYZW, indexed by asset name."""
     roots = {}
-    for name in base.action_manager.active_terms:
-        asset_name = base.action_manager.get_term(name).cfg.asset_name
+    if hasattr(base, "mdp"):
+        asset_names = base.scene.articulations.keys()
+    else:
+        asset_names = [base.action_manager.get_term(name).cfg.asset_name for name in base.action_manager.active_terms]
+    for asset_name in asset_names:
         if asset_name not in roots:
             roots[asset_name] = base.arena_world.get_pose_w(asset_name)[env_id].detach().cpu().numpy()
     return roots

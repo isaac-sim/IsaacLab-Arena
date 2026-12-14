@@ -92,8 +92,7 @@ class ArenaEnvBuilderCfg:
     env_type: EnvType = EnvType.MANAGER_BASED
     """Which kind of Isaac Lab environment to build: manager-based, or an experimental MDP2 environment.
 
-    The policy runner and Experiment Runs support manager-based environments only. MDP2 builds do not call the
-    environment's ``env_cfg_callback``.
+    Experiment Runs can use either environment type.
     """
     presets: PhysicsBackend | None = None
     device: str = "cuda:0"
@@ -110,9 +109,6 @@ class ArenaEnvBuilderCfg:
 
     cameras: EmbodimentCamerasCfg = field(default_factory=EmbodimentCamerasCfg)
     """Image size and renderer of the embodiment cameras."""
-
-    visualizer: list[str] | None = None
-    """Isaac Lab visualizers selected with --viz, or None to use the environment's declarations."""
 
     visualizer: list[str] | None = None
     """Isaac Lab visualizers selected with --viz, or None to use the environment's declarations."""

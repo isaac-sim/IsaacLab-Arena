@@ -13,6 +13,10 @@ actions, so a policy can skip inference for them and send any finite action in t
 from __future__ import annotations
 
 import gymnasium as gym
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import torch
 
 
 def idle_env_ids(env: gym.Env) -> list[int]:
@@ -23,4 +27,11 @@ def idle_env_ids(env: gym.Env) -> list[int]:
     Args:
         env: Arena environment, optionally gym-wrapped.
     """
-    return (~env.unwrapped.active_episode_mask).nonzero(as_tuple=True)[0].tolist()
+    state = getattr(env, "arena_episode_state", env.unwrapped)
+    return (~state.active_episode_mask).nonzero(as_tuple=True)[0].tolist()
+
+
+def last_applied_actions(env: gym.Env) -> torch.Tensor:
+    """The most recent action applied by the manager-based or MDP2 environment."""
+    base = env.unwrapped
+    return base.action_manager.action if hasattr(base, "action_manager") else base.actions.torch

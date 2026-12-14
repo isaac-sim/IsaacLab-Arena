@@ -23,6 +23,14 @@ class ArenaEnvironmentCfg:
     """Spawn the embodiment's cameras."""
 
 
+@dataclass
+class LabMDP2EnvironmentCfg(ArenaEnvironmentCfg):
+    """Run a Gym-registered Lab MDP2 environment, optionally qualified with its registration module."""
+
+    gym_id: str = ""
+    """Gym environment ID, optionally prefixed by the Python module that registers it and a colon."""
+
+
 ArenaEnvironmentCfgT = TypeVar("ArenaEnvironmentCfgT", bound=ArenaEnvironmentCfg)
 
 
