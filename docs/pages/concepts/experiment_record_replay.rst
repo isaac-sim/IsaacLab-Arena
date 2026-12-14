@@ -186,7 +186,8 @@ To compare runs:
    uses relation placement, keep the placement in the file; otherwise each run
    solves its own layouts and paired episodes do not share them.
 #. Replay the file in every run you compare, with the same
-   ``environment_builder.seed`` and at most one episode per row, which is the
+   ``environment_builder.seed``, so that build-time variations not in the file
+   take the same values, and at most one episode per row, which is the
    default. The run that recorded the file cannot be the baseline: its rows
    have no ``replay_source_record_index`` or, if it replayed a placement
    recording, indices into that other file.
@@ -198,11 +199,17 @@ To compare runs:
           --baseline pi05=outputs/<timestamp>/pi05/episode_results_rebuild0.jsonl \
           --treatment gr00t=outputs/<timestamp>/gr00t/episode_results_rebuild0.jsonl
 
-The command stops with an error if the runs cover different rows, if a run has
-more than one episode for a row, or if paired episodes started from different
-placements, as they do when the runs replayed different files or a file without
-placement. It cannot tell different files apart when the environment has no
-placement to record.
+The command stops with an error if:
+
+* the runs cover different rows;
+* a run has more than one episode for a row;
+* paired episodes used different seeds, from different
+  ``environment_builder.seed`` values or different rebuilds;
+* paired episodes started from different placements, as they do when the runs
+  replayed different files or a file without placement.
+
+When the runs recorded no placement, the command cannot check the layouts and
+prints a note below the table.
 
 Repeat ``--treatment`` to compare several runs with the same baseline. Each
 row of the printed table gives the number of starts, both success rates and
@@ -211,6 +218,10 @@ p-value: the chance that those starts split at least this unevenly if both runs
 succeed equally often. With five or fewer such starts, the p-value cannot fall
 below 0.05. Each p-value covers one comparison: the more treatments you
 compare, the more likely one of them falls below 0.05 by chance.
+
+The test counts every row as a separate start. A file that repeats starts, such
+as one recorded with ``resolve_on_reset`` off and few environments, where each
+environment keeps one layout, makes the p-value too small.
 
 A replay repeats only what the file records. Every run draws these again:
 
@@ -222,7 +233,12 @@ A replay repeats only what the file records. Every run draws these again:
 * randomness inside the policy.
 
 These make paired episodes less alike, so the comparison detects small
-differences less often. Use the same seed in every run: with different seeds, a
-build-time variation that is not in the file takes a different value in each
-run, and the comparison then measures that difference together with the one you
-meant to compare.
+differences less often.
+
+Some start state belongs to the environment, not the row: the member of a
+:doc:`RigidObjectSet <scene/concept_rigid_object_set>` and a start pose given
+per environment. Rows go to whichever environment is free next, so paired
+episodes can run in different environments and start with different objects.
+Arena records no placement for scenes with a ``RigidObjectSet``, so the command
+cannot catch this. Pair such environments only with
+``environment_builder.num_envs`` set to 1.

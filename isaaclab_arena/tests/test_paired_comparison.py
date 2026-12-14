@@ -24,7 +24,7 @@ def _layout(start_index: int) -> dict:
 
 
 def _episode_records(
-    successes: list[bool], finish_order: list[int], live_value: float = 0.0, with_layouts: bool = True
+    successes: list[bool], finish_order: list[int], live_value: float = 0.0, with_layouts: bool = True, seed: int = 0
 ) -> list[dict]:
     """Episode records of a run that replayed one row per start, written in the order its episodes finished.
 
@@ -34,6 +34,7 @@ def _episode_records(
     for start_index in finish_order:
         record = {
             "replay_source_record_index": start_index,
+            "seed": seed,
             "success": successes[start_index],
             "variations": {"camera.offset": [live_value + start_index]},
         }
@@ -107,6 +108,14 @@ def test_runs_that_started_from_different_layouts_are_rejected():
         compare_paired_success(baseline, treatment)
 
 
+def test_runs_with_different_seeds_are_rejected():
+    baseline = episodes_by_start(_episode_records([True, False], finish_order=[0, 1]), "baseline")
+    # The second rebuild of a run adds one to its seed.
+    treatment = episodes_by_start(_episode_records([True, False], finish_order=[0, 1], seed=1), "treatment")
+    with pytest.raises(AssertionError, match="different seeds at start 0: 0 and 1"):
+        compare_paired_success(baseline, treatment)
+
+
 def test_a_second_episode_for_a_start_is_rejected():
     with pytest.raises(AssertionError, match="more than one episode for start 0"):
         episodes_by_start(_episode_records([True], finish_order=[0, 0]), "baseline")
@@ -117,18 +126,21 @@ def test_a_run_that_did_not_replay_is_rejected():
         episodes_by_start([{"success": True}], "baseline")
 
 
-def test_an_episode_without_success_is_rejected():
-    records = _episode_records([None], finish_order=[0])
-    with pytest.raises(AssertionError, match="no recorded success for start 0"):
+# A task without a 'success' termination term records None; a hand-edited file may hold a string.
+@pytest.mark.parametrize("success", [None, "false"])
+def test_an_episode_without_a_boolean_success_is_rejected(success):
+    records = _episode_records([success], finish_order=[0])
+    with pytest.raises(AssertionError, match="no true or false success for start 0"):
         episodes_by_start(records, "baseline")
 
 
-def test_command_line_prints_one_row_per_treatment(tmp_path, capsys):
-    # Environments without relation placement record no layout, so there is nothing to match.
+# Environments without relation placement record no layout, so the command notes that it could not check one.
+@pytest.mark.parametrize("with_layouts", [True, False])
+def test_command_line_prints_one_row_per_treatment(tmp_path, capsys, with_layouts):
     runs = {
-        "pi05": _episode_records([True, False, False, True], finish_order=[3, 1, 0, 2], with_layouts=False),
-        "gr00t": _episode_records([True] * 4, finish_order=[0, 1, 2, 3], with_layouts=False),
-        "zero_action": _episode_records([False] * 4, finish_order=[2, 3, 0, 1], with_layouts=False),
+        "pi05": _episode_records([True, False, False, True], finish_order=[3, 1, 0, 2], with_layouts=with_layouts),
+        "gr00t": _episode_records([True] * 4, finish_order=[0, 1, 2, 3], with_layouts=with_layouts),
+        "zero_action": _episode_records([False] * 4, finish_order=[2, 3, 0, 1], with_layouts=with_layouts),
     }
     paths = {}
     for name, records in runs.items():
@@ -151,3 +163,4 @@ def test_command_line_prints_one_row_per_treatment(tmp_path, capsys):
         ["gr00t", "4", "0.500", "1.000", "+0.500", "0", "2", "0.5"],
         ["zero_action", "4", "0.500", "0.000", "-0.500", "2", "0", "0.5"],
     ]
+    assert ("recorded no placement" in output) == (not with_layouts)

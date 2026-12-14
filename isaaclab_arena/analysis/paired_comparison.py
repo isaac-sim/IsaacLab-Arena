@@ -103,9 +103,9 @@ def episodes_by_start(records: Sequence[Mapping[str, Any]], run_name: str) -> di
             f"Run '{run_name}' has more than one episode for start {start_index}. Compare one rebuild per run, with"
             " at most one episode per row of the replayed file; the run that recorded the file cannot be paired."
         )
-        assert record.get("success") is not None, (
-            f"Run '{run_name}' has no recorded success for start {start_index}; its task has no 'success'"
-            " termination term."
+        assert isinstance(record.get("success"), bool), (
+            f"Run '{run_name}' has no true or false success for start {start_index}. Tasks without a 'success'"
+            " termination term record none."
         )
         episodes[start_index] = record
     return episodes
@@ -116,8 +116,8 @@ def compare_paired_success(
 ) -> PairedSuccessComparison:
     """Count where both, one, or neither run succeeded, pairing the runs' episodes by start.
 
-    Both runs must cover the same starts. Paired episodes must also start from the same relation placement when
-    either recorded one; a different layout means the runs did not replay the same file.
+    Both runs must cover the same starts. Paired episodes must also share their seed, and their relation placement
+    when either recorded one; a different layout means the runs did not replay the same file.
 
     Args:
         baseline_episodes: The baseline run's episode records keyed by start, from episodes_by_start().
@@ -133,11 +133,16 @@ def compare_paired_success(
     outcome_counts: Counter[tuple[bool, bool]] = Counter()
     for start_index, baseline_episode in baseline_episodes.items():
         treatment_episode = treatment_episodes[start_index]
+        assert baseline_episode.get("seed") == treatment_episode.get("seed"), (
+            f"The runs used different seeds at start {start_index}: {baseline_episode.get('seed')} and"
+            f" {treatment_episode.get('seed')}. Pair runs with the same environment_builder.seed, and compare the"
+            " same rebuild of each run."
+        )
         assert baseline_episode.get("placement") == treatment_episode.get("placement"), (
             f"The runs started from different layouts at start {start_index}. Pair only runs that replayed the same"
-            " file, with the placement recorded in it, and compare the same rebuild of each run."
+            " file, with the placement recorded in it."
         )
-        outcome_counts[bool(baseline_episode["success"]), bool(treatment_episode["success"])] += 1
+        outcome_counts[baseline_episode["success"], treatment_episode["success"]] += 1
     return PairedSuccessComparison(
         num_both_succeeded=outcome_counts[True, True],
         num_only_baseline_succeeded=outcome_counts[True, False],
@@ -198,6 +203,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         ])
     print(f"Baseline: {baseline_name}")
     print(table)
+    if all(episode.get("placement") is None for episode in baseline_episodes.values()):
+        print(
+            "Note: the runs recorded no placement, so the command could not check that paired episodes started from"
+            " the same layout and objects."
+        )
 
 
 if __name__ == "__main__":
