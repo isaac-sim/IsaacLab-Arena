@@ -320,7 +320,8 @@ Each Run writes its own ``episode_results_rebuild0.jsonl`` under
 ``<PATH_TO_DOWNLOAD_FOLDER>/<run_name>/``. Replace ``banana_in_bowl_pi0`` with the Run
 you want to analyze.
 
-For our experiment, the sensitivity analysis report looks like this:
+For our experiment, the posterior marginals in the sensitivity analysis report look like this. The
+current report also draws each factor's success rate per bin below its posterior:
 
 .. figure:: ../../../images/multinode_sensitivty_results_pi0_100_episodes.png
    :width: 100%
