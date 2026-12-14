@@ -19,7 +19,7 @@ from isaaclab_arena.assets.physics_spawner import deactivate_physics_scenes
 from isaaclab_arena.assets.sources.base import UsdSource
 from isaaclab_arena.terms.events import deactivate_lights_outside_first_env
 from isaaclab_arena.utils.pose import Pose
-from isaaclab_arena.utils.usd.helpers import get_dome_light_paths_relative_to_default_prim
+from isaaclab_arena.utils.usd.helpers import get_stage_wide_light_paths_relative_to_default_prim
 from isaaclab_arena.utils.usd.prim_tree import load_usd_physics_roots
 
 if TYPE_CHECKING:
@@ -46,7 +46,7 @@ class Background(Object):
     ):
         # Whether to de-instance and reset physics nested in the USD.
         self.reset_nested_physics = reset_nested_physics
-        # Whole-stage lights, such as dome lights, relative to the background root; only environment 0 keeps them.
+        # Whole-stage lights, such as dome and distant lights, relative to the background root; only env 0 keeps them.
         self.shared_light_prim_paths = list(shared_light_prim_paths or [])
         # Height, in the background root's frame, of a ground plane spawned once for all environments, or None.
         self.ground_plane_z = ground_plane_z
@@ -92,16 +92,16 @@ class Background(Object):
         return event_cfgs
 
     def _warn_about_lights(self, stage: Usd.Stage) -> None:
-        """Print a warning listing the dome lights in the USD that are not in shared_light_prim_paths."""
+        """Print a warning listing the dome and distant lights in the USD that are not in shared_light_prim_paths."""
         unlisted_paths = []
-        for path in get_dome_light_paths_relative_to_default_prim(stage):
+        for path in get_stage_wide_light_paths_relative_to_default_prim(stage):
             if path not in self.shared_light_prim_paths:
                 unlisted_paths.append(path)
         if unlisted_paths:
             print(
-                f"WARNING: Background '{self.name}' has dome lights that are not in shared_light_prim_paths:"
-                f" {unlisted_paths}. Each environment renders its own copy, so the scene gets brighter with more"
-                " environments."
+                f"WARNING: Background '{self.name}' has dome or distant lights that are not in"
+                f" shared_light_prim_paths: {unlisted_paths}. Each environment renders its own copy, so the scene gets"
+                " brighter with more environments."
             )
 
     def get_nested_physics_prim_paths(
