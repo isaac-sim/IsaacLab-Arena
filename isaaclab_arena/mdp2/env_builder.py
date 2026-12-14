@@ -141,6 +141,13 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
     assert builder.cfg.recorded_variation_samples_path is None, "MDP2 builds do not replay recorded variations yet"
     # TODO(xyao, 2026-12-14): Remove once MDP2 builds apply env_cfg_override.
     assert not builder.cfg.env_cfg_override, "MDP2 builds do not apply env_cfg_override yet"
+    # TODO(xyao, 2026-12-14): Remove once MDP2 builds record trajectories and datasets.
+    assert not (
+        builder.cfg.record_trajectories
+        or builder.cfg.recorder_dataset_filename is not None
+        or builder.cfg.recorder_dataset_export_dir_path is not None
+    ), "MDP2 builds do not record trajectories or datasets yet"
+    assert builder.cfg.language_instruction is None, "MDP2 configs have no task description to set"
 
 
 def _assert_scene_resets_supported(scene: Scene) -> None:

@@ -582,12 +582,7 @@ class ArenaEnvBuilder:
         # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance, including
         # the cameras that the environment callback adds.
         configure_arena_newton_warp_renderer(env_cfg.scene)
-        if self.cfg.visualizer is not None:
-            # Arena starts Kit before building the scene. Apply the launcher's viewer
-            # selection to the actual environment configuration as well.
-            from isaaclab.app import validate_launch
-
-            validate_launch(env_cfg, {"visualizer": self.cfg.visualizer, "require_kit": True})
+        self._apply_visualizer_selection(env_cfg)
 
         env_kwargs: dict[str, Any] = {
             "variation_recorder": variation_recorder,
@@ -630,8 +625,19 @@ class ArenaEnvBuilder:
         env_cfg = build_mdp2_env_cfg(
             self.arena_env.scene, embodiment, task, scene_cfg, placement_sampler, self.cfg.seed
         )
+        self._apply_visualizer_selection(env_cfg)
         self._set_placement_diagnostics(placement_sampler)
         return env_cfg
+
+    def _apply_visualizer_selection(self, env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg) -> None:
+        """Apply the visualizers selected by ``cfg.visualizer`` to the environment config, if any are selected."""
+        if self.cfg.visualizer is None:
+            return
+        # Arena starts Kit before building the scene. Apply the launcher's viewer
+        # selection to the actual environment configuration as well.
+        from isaaclab.app import validate_launch
+
+        validate_launch(env_cfg, {"visualizer": self.cfg.visualizer, "require_kit": True})
 
     def _set_placement_diagnostics(self, placement_sampler: PlacementSampler | RecordedPlacementSampler | None) -> None:
         """Record how live relation placement filled its pool, once the build has succeeded."""
