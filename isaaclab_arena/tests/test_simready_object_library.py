@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Unit tests for the generic SimReady USD object asset."""
+"""Tests for registered SimReady objects and their USD spawn configuration."""
 
 from __future__ import annotations
 
@@ -173,3 +173,28 @@ def test_simready_factory_merges_variant_selections_without_mutating_inputs(tmp_
         assert caller_variants.to_dict() == expected
     else:
         assert caller_variants == {"Quality": "High"}
+
+
+def test_lab_tabletop_catalog_registered_with_native_spawners():
+    from pathlib import PurePosixPath
+
+    from isaaclab_tasks.contrib.heterogeneous_tasks.heterogeneous_tasks_env_cfg import ASSET_CATALOG, TABLE_VARIANTS
+
+    registry = AssetRegistry()
+    catalog = dict(ASSET_CATALOG)
+    for table in TABLE_VARIANTS:
+        label = PurePosixPath(table.spawn.usd_path).stem.removeprefix("sm_")
+        catalog[label] = table.spawn
+    assert len(catalog) == 109
+    for label, source in catalog.items():
+        cls = registry.get_asset_by_name(f"simready_{label.lower()}")
+        asset = cls(name="scene_role")
+        assert asset.name == "scene_role"
+        assert asset.usd_path == source.usd_path
+        assert dict(source.semantic_tags)["category"] in asset.tags
+        spawn = asset.object_cfg.spawn
+        assert spawn.to_dict() == source.replace(activate_contact_sensors=True).to_dict()
+
+    apple = registry.get_asset_by_name("simready_red_delicious_apple_a01")
+    assert apple(scale=(0.5, 0.5, 0.5)).object_cfg.spawn.scale == (0.5, 0.5, 0.5)
+    assert apple().object_cfg.spawn.scale is None

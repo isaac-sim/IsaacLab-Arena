@@ -405,3 +405,39 @@ def test_library_primitive_objects_get_geometry():
         _test_library_primitive_objects_get_geometry, headless=HEADLESS
     )
     assert result, "Test failed"
+
+
+def _test_prepared_usd_geometry(simulation_app, usd_path: str) -> bool:
+    import isaaclab.sim as sim_utils
+    from pxr import Usd, UsdGeom, UsdPhysics
+
+    from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry, get_geometry_key
+
+    stage = Usd.Stage.CreateNew(usd_path)
+    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+    root = UsdGeom.Xform.Define(stage, "/Prop").GetPrim()
+    stage.SetDefaultPrim(root)
+    body = UsdGeom.Cube.Define(stage, "/Prop/Body")
+    body.CreateSizeAttr(0.1)
+    UsdPhysics.RigidBodyAPI.Apply(body.GetPrim())
+    stage.GetRootLayer().Save()
+
+    original = sim_utils.UsdFileCfg(usd_path=usd_path)
+    moved = original.replace(make_uninstanceable=True, move_rigid_body_to_root=True)
+    assert get_geometry_key(original) != get_geometry_key(moved)
+    assert SpawnCfgGeometry(original).get_contact_body_path() == "/Body"
+    live_stage = sim_utils.get_current_stage()
+    geometry = SpawnCfgGeometry(moved)
+    assert geometry.get_contact_body_path() == ""
+    bounds = geometry.get_bounding_box()
+    assert bounds.size[0, 2].item() == pytest.approx(0.1)
+    assert sim_utils.get_current_stage() == live_stage
+    return True
+
+
+def test_prepared_usd_geometry(tmp_path):
+    result = run_function_with_persistent_simulation_app(
+        _test_prepared_usd_geometry, headless=HEADLESS, usd_path=str(tmp_path / "prop.usda")
+    )
+    assert result

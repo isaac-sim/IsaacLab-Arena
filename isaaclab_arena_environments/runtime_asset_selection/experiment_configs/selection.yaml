@@ -1,0 +1,28 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+runs:
+  reset_selection:
+    environment:
+      type: isaaclab_arena_environments/runtime_asset_selection/pick_and_place.yaml
+    environment_builder:
+      cameras:
+        renderer: newton_warp
+      num_envs: 4
+      env_spacing: 3.0
+    policy:
+      type: zero_action
+    rollout_limit:
+      num_episodes: 16
+    variations:
+      pick_object.asset_selection.enabled: true
+      pick_object.asset_selection.mode: reset
+      pick_object.asset_selection.sampler_cfg.random_choice: true
+      pick_object.asset_selection.sampler_cfg.choices: [simready_pear_a01, simready_red_delicious_apple_a01]
+      destination.asset_selection.enabled: true
+      destination.asset_selection.mode: reset
+      destination.asset_selection.sampler_cfg.random_choice: true
+      # Independent seeded draws let each environment change both roles across resets.
+      destination.asset_selection.sampler_cfg.choices: [simready_kitchenware_bowl_d01, simready_tray_a01]

@@ -6,6 +6,7 @@
 
 import copy
 from abc import ABC
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 import isaaclab.sim as sim_utils
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
 
 from isaaclab.sim.spawners.from_files.from_files_cfg import GroundPlaneCfg
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR, ISAACLAB_NUCLEUS_DIR
+from isaaclab_tasks.contrib.heterogeneous_tasks.heterogeneous_tasks_env_cfg import ASSET_CATALOG, TABLE_VARIANTS
 
 from isaaclab_arena.affordances.openable import Openable
 from isaaclab_arena.affordances.placeable import Placeable
@@ -29,6 +31,7 @@ from isaaclab_arena.assets.object_utils import (
     get_joint_drive_props,
     get_passive_joint_actuators,
 )
+from isaaclab_arena.assets.physics_spawner import make_usd_spawn_cfg_with_addons
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.assets.simready_constants import SIMREADY_CENTRAL_PHYSICS_VARIANTS, SIMREADY_PHYSICS_VARIANTS
 from isaaclab_arena.assets.sources.base import UsdSource
@@ -2157,6 +2160,54 @@ class GearInsertionMediumGear(_NewtonGearInsertionObject):
     usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/gear_insertion/factory_gear_medium.usda"
     object_type = ObjectType.RIGID
     spawn_cfg_addon = _newton_gear_insertion_spawn_cfg(mass=0.019, kinematic=False, friction=0.8)
+
+
+def _register_tabletop_asset(label: str, spawn: sim_utils.UsdFileCfg) -> None:
+    """Register one of Lab's SimReady tabletop spawners with its catalog category."""
+    key = f"simready_{label.lower()}"
+    category = dict(spawn.semantic_tags)["category"]
+    asset_tags = ["sim-ready", category]
+    if category not in {"object", "table"}:
+        asset_tags.append("object")
+
+    @register_asset
+    class TabletopObject(Object):
+        """A catalogued Lab SimReady asset with its native USD spawner and collision settings."""
+
+        registry_name = key
+        tags = asset_tags
+        object_type = ObjectType.RIGID
+
+        usd_path = spawn.usd_path
+
+        def __init__(
+            self,
+            name: str | None = None,
+            scale: tuple[float, float, float] | None = None,
+            spawn_cfg_addon: dict[str, Any] | None = None,
+            **kwargs,
+        ):
+            super().__init__(
+                name=name or self.registry_name,
+                object_type=self.object_type,
+                tags=self.tags,
+                usd_path=self.usd_path,
+                scale=scale if scale is not None else (1.0, 1.0, 1.0),
+                spawn_cfg_addon={"scale": scale, **(spawn_cfg_addon or {})},
+                **kwargs,
+            )
+
+        def _get_spawn_cfg(self, activate_contact_sensors: bool = False) -> sim_utils.UsdFileCfg:
+            cfg = spawn.replace(activate_contact_sensors=activate_contact_sensors)
+            return make_usd_spawn_cfg_with_addons(cfg, self.spawn_cfg_addon)
+
+
+for _label, _spawn in ASSET_CATALOG.items():
+    _register_tabletop_asset(_label, _spawn)
+
+for _table in TABLE_VARIANTS:
+    _label = PurePosixPath(_table.spawn.usd_path).stem.removeprefix("sm_")
+    _register_tabletop_asset(_label, _table.spawn)
 
 
 def _make_simready_central_hand_tool_spawn_cfg_addon() -> dict[str, object]:
