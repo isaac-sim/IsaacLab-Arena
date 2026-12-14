@@ -20,6 +20,7 @@ from isaaclab_physx.physics import PhysxCfg
 from isaaclab_physx.renderers import IsaacRtxRendererGlobalSettingsCfg
 from isaaclab_tasks.utils import PresetCfg
 
+from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
 from isaaclab_arena.progress_tracking.task_progress_cfg import TaskProgressCfg
 from isaaclab_arena.utils.newton_buffer_monitor import NewtonBufferMonitor
 
@@ -127,13 +128,6 @@ class ArenaPhysicsCfg(PresetCfg):
         debug_mode=False,
     )
     default = physx
-
-
-ARENA_SIM_DT = 1 / 120
-"""Physics step of an Arena environment, in seconds."""
-
-ARENA_DECIMATION = 8
-"""Physics steps per control step of an Arena environment, for 15 Hz control at ``ARENA_SIM_DT``."""
 
 
 @configclass
