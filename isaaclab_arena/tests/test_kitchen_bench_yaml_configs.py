@@ -21,6 +21,8 @@ KITCHEN_BENCH_TAGS = {
     "spatial_reasoning",
     "stack",
     "multi_level",
+    "vertical_transfer",
+    "collision_dense",
 }
 
 
