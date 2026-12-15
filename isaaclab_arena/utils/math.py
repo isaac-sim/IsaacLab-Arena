@@ -5,6 +5,8 @@
 
 import torch
 
+from isaaclab.utils.math import combine_frame_transforms
+
 
 def normalize_value(value: torch.Tensor, min_value: float, max_value: float):
     return (value - min_value) / (max_value - min_value)
@@ -21,3 +23,23 @@ def repeat_per_row(values: tuple[float, ...], reference: torch.Tensor) -> torch.
     for column, value in enumerate(values):
         rows[:, column] = value
     return rows
+
+
+def pose_in_frame_to_world(T_W_F: torch.Tensor, T_F_O: tuple[float, ...]) -> torch.Tensor:
+    """Return the world poses ``T_W_O = T_W_F * T_F_O`` of a frame O fixed at ``T_F_O`` in frames F.
+
+    Poses are ``(x, y, z, qx, qy, qz, qw)``, with ``T_W_F`` one row per frame F.
+    """
+    t_W_O, q_W_O = combine_frame_transforms(
+        T_W_F[:, :3], T_W_F[:, 3:7], repeat_per_row(T_F_O[:3], T_W_F), repeat_per_row(T_F_O[3:], T_W_F)
+    )
+    return torch.cat((t_W_O, q_W_O), dim=-1)
+
+
+def pose_in_env_to_world(env_origins: torch.Tensor, T_E_O: tuple[float, ...]) -> torch.Tensor:
+    """Return the world poses ``(x, y, z, qx, qy, qz, qw)`` of a frame O fixed at ``T_E_O`` in each environment frame E.
+
+    Environment frames are translated by ``env_origins`` from the world frame, without rotation.
+    """
+    t_W_O = env_origins + repeat_per_row(T_E_O[:3], env_origins)
+    return torch.cat((t_W_O, repeat_per_row(T_E_O[3:], env_origins)), dim=-1)

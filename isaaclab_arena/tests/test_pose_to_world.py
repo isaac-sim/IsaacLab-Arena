@@ -3,17 +3,17 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for the MDP2 world poses of Arena object references."""
+"""Tests for the functions that compute world poses of frames fixed in other frames."""
 
 import math
 
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 
 
-def _test_object_reference_poses(simulation_app) -> bool:
+def _test_pose_to_world(simulation_app) -> bool:
     import torch
 
-    from isaaclab_arena.mdp2 import object_reference_terms
+    from isaaclab_arena.utils.math import pose_in_env_to_world, pose_in_frame_to_world
     from isaaclab_arena.utils.pose import Pose
 
     # The x, y, z, or w component of a quaternion that turns a quarter turn.
@@ -27,18 +27,18 @@ def _test_object_reference_poses(simulation_app) -> bool:
     )
     T_W_O = T_W_P.multiply(T_P_O)
 
-    pose_w = object_reference_terms._pose_w_in_frame(
+    pose_w = pose_in_frame_to_world(
         T_W_P.to_tensor(torch.device("cpu")).repeat(2, 1), T_F_O=(*T_P_O.position_xyz, *T_P_O.rotation_xyzw)
     )
     expected = torch.tensor([[*T_W_O.position_xyz, *T_W_O.rotation_xyzw]]).repeat(2, 1)
     assert torch.allclose(pose_w, expected, atol=1e-6), (pose_w, expected)
 
     env_origins = torch.tensor([[0.0, 0.0, 0.0], [2.0, -1.0, 0.0]])
-    pose_w = object_reference_terms._pose_w_in_env(env_origins, T_E_O=(*T_W_O.position_xyz, *T_W_O.rotation_xyzw))
+    pose_w = pose_in_env_to_world(env_origins, T_E_O=(*T_W_O.position_xyz, *T_W_O.rotation_xyzw))
     assert torch.allclose(pose_w[:, :3], env_origins + torch.tensor(T_W_O.position_xyz))
     assert torch.allclose(pose_w[:, 3:], torch.tensor(T_W_O.rotation_xyzw).repeat(2, 1))
     return True
 
 
-def test_object_reference_poses():
-    assert run_function_with_persistent_simulation_app(_test_object_reference_poses)
+def test_pose_to_world():
+    assert run_function_with_persistent_simulation_app(_test_pose_to_world)
