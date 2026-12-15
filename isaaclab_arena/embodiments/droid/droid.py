@@ -38,6 +38,7 @@ from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.droid.actions import BinaryJointPositionZeroToOneAction
 from isaaclab_arena.embodiments.droid.observations import (
     _DROID_NEWTON_GRIPPER_CLOSE_RAD,
+    _DROID_PHYSX_GRIPPER_CLOSE_RAD,
     arm_joint_pos,
     ee_pos,
     ee_quat,
@@ -245,10 +246,13 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
     def get_command_body_name(self) -> str:
         return self.action_config.arm_action.body_name
 
-    def _get_mdp2_gripper_positions(self) -> tuple[float, float]:
-        """Return the finger joint positions of the open and the closed gripper."""
-        gripper_action = self.action_config.gripper_action
-        return gripper_action.open_command_expr["finger_joint"], gripper_action.close_command_expr["finger_joint"]
+    def get_gripper_open_close_positions(self) -> tuple[float, float]:
+        """Return the finger joint positions of the open and the closed gripper for the configured physics backend."""
+        backend = self._configured_physics_backend
+        assert backend is not None, "configure the physics backend before building MDP2 terms"
+        if backend is PhysicsBackend.NEWTON:
+            return 0.0, _DROID_NEWTON_GRIPPER_CLOSE_RAD
+        return 0.0, _DROID_PHYSX_GRIPPER_CLOSE_RAD
 
     def get_mdp2_actions(self):
         """Return DROID's MDP2 actions: absolute arm joint position targets and a binary gripper command."""
@@ -259,7 +263,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             self.action_config, DroidAbsoluteJointPositionActionsCfg
         ), f"MDP2 has no action term for the actions of '{self.name}'; use the droid_abs_joint_pos embodiment"
         robot = mdp2.Entity("robot")
-        open_position, close_position = self._get_mdp2_gripper_positions()
+        open_position, close_position = self.get_gripper_open_close_positions()
         return {
             "arm_action": mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints("panda_joint.*")),
             "gripper_action": mdp2.Action(
@@ -285,7 +289,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
 
         robot = mdp2.Entity("robot")
         gripper_base = robot.bodies("base_link")
-        open_position, close_position = self._get_mdp2_gripper_positions()
+        open_position, close_position = self.get_gripper_open_close_positions()
         policy_terms = {
             "actions": mdp2.Observation(mdp2_mdp.last_action, inputs={"actions": mdp2.last_action}),
             "robot_joint_pos": mdp2.Observation(
@@ -603,7 +607,7 @@ _DROID_DEFAULT_GRIPPER_ACTION_CFG = BinaryJointPositionZeroToOneActionCfg(
     asset_name="robot",
     joint_names=["finger_joint"],
     open_command_expr={"finger_joint": 0.0},
-    close_command_expr={"finger_joint": torch.pi / 4},
+    close_command_expr={"finger_joint": _DROID_PHYSX_GRIPPER_CLOSE_RAD},
 )
 
 
