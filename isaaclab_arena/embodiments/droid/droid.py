@@ -61,9 +61,6 @@ from isaaclab_arena.utils.pose import Pose
 if TYPE_CHECKING:
     import trimesh
 
-_DROID_JOINT_NOISE_STD = 0.02
-"""Standard deviation [rad] of the Gaussian noise added to DROID's arm joint positions at reset."""
-
 _DROID_ROBOT_PRIM = RobotPrimSpec(
     robot_usd_path=f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/robot_library/droid/franka_robotiq_2f_85_flattened_v2.usd",
     root_prim_path="/panda",
@@ -255,7 +252,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
     def get_gripper_open_close_positions(self) -> tuple[float, float]:
         """Return the finger joint positions of the open and the closed gripper for the configured physics backend."""
         backend = self._configured_physics_backend
-        assert backend is not None, "configure the physics backend before building MDP2 terms"
+        assert backend is not None, "configure the physics backend before reading the gripper positions"
         if backend is PhysicsBackend.NEWTON:
             return 0.0, _DROID_NEWTON_GRIPPER_CLOSE_RAD
         return 0.0, _DROID_PHYSX_GRIPPER_CLOSE_RAD
@@ -321,16 +318,19 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         return observations
 
     def get_mdp2_events(self):
-        """Return DROID's MDP2 events: the resets of its joints and joint targets to their defaults, then Gaussian
-        noise on its arm joints."""
+        """Return DROID's MDP2 events: the resets of its joints and joint targets to their defaults, then the Gaussian
+        noise of ``event_config.randomize_franka_joint_state`` on its arm joints, unless that is None."""
         robot = mdp2.Entity("robot")
-        return {
+        events = {
             "reset_robot_joints": embodiment_terms.reset_joints_event(robot),
             "reset_robot_joint_targets": embodiment_terms.reset_joint_targets_event(robot),
-            "randomize_robot_joints": embodiment_terms.randomize_joints_by_gaussian_offset_event(
-                robot, "panda_joint.*", mean=0.0, std=_DROID_JOINT_NOISE_STD
-            ),
         }
+        joint_noise = self.event_config.randomize_franka_joint_state
+        if joint_noise is not None:
+            events["randomize_robot_joints"] = embodiment_terms.randomize_joints_by_gaussian_offset_event(
+                robot, "panda_joint.*", mean=joint_noise.params["mean"], std=joint_noise.params["std"]
+            )
+        return events
 
 
 @register_asset
@@ -669,7 +669,7 @@ class DroidEventCfg:
         mode="reset",
         params={
             "mean": 0.0,
-            "std": _DROID_JOINT_NOISE_STD,
+            "std": 0.02,
             "asset_cfg": SceneEntityCfg("robot"),
         },
     )

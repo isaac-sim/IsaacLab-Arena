@@ -136,6 +136,8 @@ class GearInsertionEnvironment(ArenaEnvironmentFactory[GearInsertionEnvironmentC
 
         embodiment = self.asset_registry.get_asset_by_name(cfg.embodiment)(enable_cameras=cfg.enable_cameras)
         embodiment.set_joint_initial_pos(DROID_GEAR_APPROACH_JOINT_POSITIONS)
+        # Episodes start from the approach pose, without DROID's joint noise.
+        embodiment.event_config.randomize_franka_joint_state = None
         for camera_name in embodiment.camera_config.camera_names():
             camera = getattr(embodiment.camera_config, camera_name)
             if cfg.camera_width is not None:

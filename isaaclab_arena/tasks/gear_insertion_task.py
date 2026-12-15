@@ -138,14 +138,8 @@ class GearInsertionTask(TaskBase):
         }
 
     def get_mdp2_task_cfg(self):
-        """Return the partial MDP2 task config of gear insertion: the ``insert_gear`` milestone, done once the gear
-        sits on its peg for consecutive steps, which ends the episode as a success, the dropped-gear failure, the time
-        limit, and the gear's peak speed. Episode records hold the step at which ``insert_gear`` was done and the peak
-        speed, as manager-based episode results hold the completion criterion and ``object_peak_speed``.
-
-        Returns:
-            The partial task config.
-        """
+        """Return gear insertion's MDP2 task config: the ``insert_gear`` milestone, its terminations, and the gear's
+        peak speed."""
         criteria = self.success_criteria
         T_B_T = self.insertion_target.initial_pose_relative_to_parent
         assert T_B_T.rotation_xyzw == (0.0, 0.0, 0.0, 1.0), "The MDP2 task needs a target aligned with its base"
@@ -184,9 +178,6 @@ class GearInsertionTask(TaskBase):
                     params={"minimum_height": self.background_scene.object_min_z},
                 ),
             },
-            # Episodes start from DROID's default joint positions, as gear_insertion_newton_env_cfg_callback sets for
-            # manager-based builds.
-            events={"randomize_robot_joints": None},
         )
         # The completion criterion as a named milestone, held for consecutive steps as TrueForConsecutiveStepsCfg
         # counts them, so that progress/insert_gear records the step at which it was done.

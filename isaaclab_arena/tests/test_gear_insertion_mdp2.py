@@ -66,9 +66,8 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
 
     env, arena, offset = _make_mdp2_gear_env(episode_budget=BUDGET)
     try:
-        # DROID randomizes its arm joints at reset, and gear insertion removes that event.
-        assert "randomize_robot_joints" in arena.embodiment.get_mdp2_events()
-        assert env.cfg.task.events.get("randomize_robot_joints") is None
+        # Gear insertion turns off DROID's joint noise, so episodes start from the approach pose.
+        assert "randomize_robot_joints" not in env.cfg.task.events
         obs, _ = env.reset()
         policy, cameras = obs["policy"], obs["camera_obs"]
         assert {name: tuple(value.shape[1:]) for name, value in policy.items()} == {

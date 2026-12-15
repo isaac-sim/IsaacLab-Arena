@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from isaaclab_experimental.envs import MDP2RLEnvCfg
-
 if TYPE_CHECKING:
+    from isaaclab_experimental.envs import MDP2RLEnvCfg
+
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
 
 
@@ -48,7 +48,4 @@ def gear_insertion_newton_env_cfg_callback(
     env_cfg.scene.robot.spawn.physics_material.static_friction = 0.8
     env_cfg.scene.robot.spawn.physics_material.dynamic_friction = 0.8
     env_cfg.scene.robot.spawn.physics_material.torsional_friction = 0.005
-    # MDP2 configs have no manager-based events.
-    if not isinstance(env_cfg, MDP2RLEnvCfg):
-        env_cfg.events.randomize_franka_joint_state = None
     return env_cfg

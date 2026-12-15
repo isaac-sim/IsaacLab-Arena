@@ -41,7 +41,7 @@ def _seated_at_target(
 
 
 seated_at_target = Term(torch=_seated_at_target)
-"""One where the subject point sits at a target point of the receiver, as the ``lateral_in_proximity``,
+"""1.0 where the subject point sits at a target point of the receiver, else 0.0, as the ``lateral_in_proximity``,
 ``depth_in_range``, ``tilt_axis_aligned``, and ``velocity_below_threshold`` predicates check together, with the same
 functions. The points are ``subject_offset_xyz`` in the subject frame and ``target_offset_xyz`` in the receiver frame
 [m]; distances are along and across the receiver's z axis."""
