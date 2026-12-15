@@ -8,7 +8,7 @@ import pytest
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 
 
-def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
+def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app, device):
     import torch
 
     import isaaclab.sim as sim_utils
@@ -62,7 +62,7 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
     )
     scene = Scene(assets=[cube, AssetRegistry().get_asset_by_name("light")()])
     arena_env = IsaacLabArenaEnvironment(name="test_ovrtx_renderer", scene=scene, env_cfg_callback=configure)
-    env = ArenaEnvBuilder(arena_env, ArenaEnvBuilderCfg(num_envs=2)).make_registered()
+    env = ArenaEnvBuilder(arena_env, ArenaEnvBuilderCfg(num_envs=2, device=device)).make_registered()
     try:
         env.reset()
         actions = torch.zeros(env.action_space.shape, device=env.unwrapped.device)
@@ -72,6 +72,7 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
             image = observations["camera_obs"][f"{name}_rgb"]
             camera_cfg = getattr(rig, name)
             assert image.shape == (2, camera_cfg.height, camera_cfg.width, 3)
+            assert image.device == torch.device(device)
             assert image.any(), "The renderer must produce a nonblank image"
             assert image.float().std() > 1.0, "The image must contain scene detail"
 
@@ -94,7 +95,8 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
 
 
 @pytest.mark.with_cameras
-def test_ovrtx_renderer_produces_images_and_cleans_up():
+@pytest.mark.parametrize("device", ["cpu", "cuda:0"])
+def test_ovrtx_renderer_produces_images_and_cleans_up(device):
     assert run_function_with_persistent_simulation_app(
-        _test_ovrtx_renderer_produces_images_and_cleans_up, enable_cameras=True
+        _test_ovrtx_renderer_produces_images_and_cleans_up, enable_cameras=True, device=device
     )

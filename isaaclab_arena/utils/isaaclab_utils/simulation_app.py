@@ -12,7 +12,6 @@ from contextlib import nullcontext, suppress
 from functools import cache
 from types import SimpleNamespace
 
-from isaaclab.app import AppLauncher
 from isaaclab.utils.version import has_kit
 
 
@@ -61,14 +60,20 @@ class _StandaloneSimulationApp:
         teardown_simulation_app(make_new_stage=False)
 
 
-def get_app_launcher(args: argparse.Namespace) -> AppLauncher | SimpleNamespace:
-    """Prepare the standalone runtime, or start Kit for an explicit Kit visualizer or experience."""
+def get_app_launcher(args: argparse.Namespace) -> SimpleNamespace:
+    """Prepare the Lab runtime, or start Isaac Sim directly for Kit-only tools."""
     import time
 
     t0 = time.monotonic()
     visualizers = getattr(args, "visualizer", None) or ()
-    if "kit" in visualizers or getattr(args, "experience", None) or getattr(args, "require_kit", False):
-        app_launcher = AppLauncher(vars(args).copy())
+    assert "kit" not in visualizers, "Lab main supports --viz newton, newton_rtx, rerun, or viser."
+    experience = getattr(args, "experience", None)
+    if experience or getattr(args, "require_kit", False):
+        from isaacsim import SimulationApp
+
+        app_launcher = SimpleNamespace(
+            app=SimulationApp({"headless": getattr(args, "headless", True)}, experience=experience or "")
+        )
     else:
         app_launcher = SimpleNamespace(app=_StandaloneSimulationApp())
     elapsed = time.monotonic() - t0

@@ -15,11 +15,11 @@ from isaaclab_arena.utils.isaaclab_utils.simulation_app import get_app_launcher
 
 def launch_args() -> argparse.Namespace:
     """AppLauncher args for the review GUI SimApp (Kit UI + viewport capture)."""
-    return argparse.Namespace(visualizer=["kit"], enable_cameras=True, livestream=-1)
+    return argparse.Namespace(require_kit=True, headless=False)
 
 
 def launch_simulation_app():
-    """Boot Isaac Sim's ``SimulationApp`` with the Kit visualizer, or ``None`` on failure."""
+    """Boot Isaac Sim's ``SimulationApp`` for the Kit viewport, or ``None`` on failure."""
     try:
         return get_app_launcher(launch_args()).app
     except Exception as exc:

@@ -380,7 +380,7 @@ def _test_reset_background_physics_handles_mixed_rigids(_) -> bool:
         env_origins=torch.zeros(1, 3),
         num_envs=1,
     )
-    env = SimpleNamespace(scene=scene, device="cpu")
+    env = SimpleNamespace(scene=scene, device="cpu", sim=object())
 
     term = object.__new__(ResetBackgroundPhysics)
     term._background_prim_paths = {"background": "{ENV_REGEX_NS}/background"}
@@ -398,7 +398,8 @@ def _test_reset_background_physics_handles_mixed_rigids(_) -> bool:
 
     assets = {}
 
-    def initialize_asset(asset_cfg, prim_path, _asset_kind):
+    def initialize_asset(asset_cfg, sim, prim_path, _asset_kind):
+        assert sim is env.sim
         asset = MagicMock()
         asset.cfg = asset_cfg
         asset.data.root_pose_w.torch = torch.tensor([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]])

@@ -22,10 +22,11 @@ overrides = [
     { name = "botocore", specifier = "==1.40.61" },
     { name = "coverage", specifier = "==7.4.4" },
     { name = "fsspec", specifier = ">=2026.6.0" },
+    { name = "imgui-bundle", specifier = ">=1.93.101" },
     { name = "mujoco", specifier = "~=4.1.0" },
     { name = "mujoco-usd-converter", specifier = "==0.11.0", index = "https://pypi.org/simple" },
     { name = "mujoco-warp", specifier = "~=4.1.0" },
-    { name = "newton", extras = ["sim"], specifier = "==1.9.0" },
+    { name = "newton", extras = ["sim"], git = "https://github.com/newton-physics/newton.git?rev=7fe30483f6136c5dcc8065f70ff6585f8e09a5d4" },
     { name = "newton-usd-schemas", specifier = ">=0.9.0" },
     { name = "numpy", specifier = "==2.3.1" },
     { name = "packaging", specifier = "==26.0" },
@@ -39,7 +40,7 @@ overrides = [
     { name = "urllib3", specifier = ">=2.8.0" },
     { name = "usd-exchange", specifier = "==3.0.1" },
     { name = "usd-optimize", specifier = "~=1.3.1" },
-    { name = "warp-lang", specifier = "==1.20.0" },
+    { name = "warp-lang", specifier = "==1.20.1" },
     { name = "websockets", specifier = ">=17.3" },
     { name = "yarl", specifier = ">=1.25.1" },
 ]
@@ -1485,15 +1486,12 @@ glfw = [
 
 [[package]]
 name = "imgui-bundle"
-version = "1.92.601"
+version = "1.93.101"
 source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/51/c3/b98029cae81265e8eb13464e812747ccc662916265a95f5a840db62547c5/imgui_bundle-1.92.601.tar.gz", hash = "sha256:2151f3ba42f385b3eb0c6e24df3702e5500bfd520e8c9cf257bf62538d36fd13", size = 32911277, upload-time = "2026-03-18T13:18:28.088Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/af/d2/a0b41fdd2e911cbb4e963c8910b2e045bd0c296456995af6827df54ea82b/imgui_bundle-1.93.101.tar.gz", hash = "sha256:3d2605ab2777839dfca2cec4f8c9de69eb6f5be6a59289e77b822570bc50a417", size = 54152358, upload-time = "2026-12-01T15:00:31.901Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/01/89/862a822ecc14aeea5ce834bc70dbba6838cfa9a6dbbef189acd47337cfbd/imgui_bundle-1.92.601-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:20750fe1613a0d45402f3d7c96d2cfb79b9a8c16bfee43fea27febd90b41d71b", size = 10822628, upload-time = "2026-03-18T13:17:54.44Z" },
-    { url = "https://files.pythonhosted.org/packages/98/d0/5acce2943eeded5ceea77c4d098fd3aa56350c225356e042579510d84c13/imgui_bundle-1.92.601-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:43affef5202ea467ab377d0f2fa4e3b07c6b37f47d01188929dd44fb4bb59fc8", size = 11669035, upload-time = "2026-03-18T13:17:58.324Z" },
+    { url = "https://files.pythonhosted.org/packages/5b/ab/1d679b1c75156774bb9597dd391350e7b87aaaa1430db9b1fd6e814f8e4e/imgui_bundle-1.93.101-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:3cf193259ad15dfc5e3e0843c65939cac05a1e2ea9358defdee1826c27906129", size = 14807177, upload-time = "2026-12-01T14:59:17.503Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/63/95ea99974dbb4a4eebbce5ec12a9eecedeb3780423a64a1803066517fef4/imgui_bundle-1.93.101-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:dca88a4a95577de0a4581790fc324e914b7a238fdb31a81c695879b1c15a334e", size = 15647700, upload-time = "2026-12-01T14:59:22.896Z" },
 ]
 
 [[package]]
@@ -1634,7 +1632,7 @@ ui = [
 
 [[package]]
 name = "isaaclab"
-version = "52.0.0"
+version = "57.0.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab" }
 
 [[package]]
@@ -1699,7 +1697,7 @@ isaaclab-from-source = [
     { name = "isaaclab" },
     { name = "isaaclab-assets" },
     { name = "isaaclab-contrib" },
-    { name = "isaaclab-dev", extra = ["isaacsim", "mimic", "ov", "rerun", "rsl-rl", "teleop"] },
+    { name = "isaaclab-dev", extra = ["mimic", "ov", "rerun", "rsl-rl", "teleop"] },
     { name = "isaaclab-experimental" },
     { name = "isaaclab-isaacsim" },
     { name = "isaaclab-mimic" },
@@ -1712,7 +1710,9 @@ isaaclab-from-source = [
     { name = "isaaclab-tasks-experimental" },
     { name = "isaaclab-teleop" },
     { name = "isaaclab-visualizers" },
+    { name = "isaacsim", extra = ["all", "extscache"] },
     { name = "openpi-client" },
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "torch" },
     { name = "torchvision" },
 ]
@@ -1772,7 +1772,7 @@ isaaclab-from-source = [
     { name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" },
     { name = "isaaclab-assets", editable = "submodules/IsaacLab/source/isaaclab_assets" },
     { name = "isaaclab-contrib", editable = "submodules/IsaacLab/source/isaaclab_contrib" },
-    { name = "isaaclab-dev", extras = ["isaacsim", "ov", "mimic", "teleop", "rsl-rl", "rerun"], editable = "submodules/IsaacLab" },
+    { name = "isaaclab-dev", extras = ["ov", "mimic", "teleop", "rsl-rl", "rerun"], editable = "submodules/IsaacLab" },
     { name = "isaaclab-experimental", editable = "submodules/IsaacLab/source/isaaclab_experimental" },
     { name = "isaaclab-isaacsim", editable = "submodules/IsaacLab/source/isaaclab_isaacsim" },
     { name = "isaaclab-mimic", editable = "submodules/IsaacLab/source/isaaclab_mimic" },
@@ -1785,7 +1785,9 @@ isaaclab-from-source = [
     { name = "isaaclab-tasks-experimental", editable = "submodules/IsaacLab/source/isaaclab_tasks_experimental" },
     { name = "isaaclab-teleop", editable = "submodules/IsaacLab/source/isaaclab_teleop" },
     { name = "isaaclab-visualizers", editable = "submodules/IsaacLab/source/isaaclab_visualizers" },
+    { name = "isaacsim", extras = ["all", "extscache"], specifier = "==6.2.0.0" },
     { name = "openpi-client", git = "https://github.com/Physical-Intelligence/openpi?subdirectory=packages%2Fopenpi-client&rev=c23745b5ad24e98f66967ea795a07b2588ed6c79" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1,<3" },
     { name = "torch", specifier = "==2.11.0", index = "https://download.pytorch.org/whl/cu130" },
     { name = "torchvision", specifier = "==0.26.0", index = "https://download.pytorch.org/whl/cu130" },
 ]
@@ -1793,26 +1795,26 @@ openpi = [{ name = "openpi-client", git = "https://github.com/Physical-Intellige
 
 [[package]]
 name = "isaaclab-assets"
-version = "3.0.3"
+version = "4.0.1"
 source = { editable = "submodules/IsaacLab/source/isaaclab_assets" }
 dependencies = [
     { name = "isaaclab" },
     { name = "isaaclab-contrib" },
-    { name = "isaaclab-isaacsim" },
     { name = "isaaclab-newton" },
+    { name = "isaaclab-ov" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" },
     { name = "isaaclab-contrib", editable = "submodules/IsaacLab/source/isaaclab_contrib" },
-    { name = "isaaclab-isaacsim", editable = "submodules/IsaacLab/source/isaaclab_isaacsim" },
     { name = "isaaclab-newton", editable = "submodules/IsaacLab/source/isaaclab_newton" },
+    { name = "isaaclab-ov", editable = "submodules/IsaacLab/source/isaaclab_ov" },
 ]
 
 [[package]]
 name = "isaaclab-contrib"
-version = "7.1.0"
+version = "8.0.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_contrib" }
 dependencies = [
     { name = "isaaclab" },
@@ -1894,14 +1896,11 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-isaacsim = [
-    { name = "isaacsim", extra = ["all", "extscache"] },
-    { name = "pyjwt", extra = ["crypto"] },
-]
 mimic = [
     { name = "ipywidgets" },
     { name = "isaaclab-mimic" },
     { name = "isaaclab-teleop" },
+    { name = "opencv-python-headless-noffmpeg" },
     { name = "robomimic" },
 ]
 ov = [
@@ -1950,7 +1949,7 @@ requires-dist = [
     { name = "h5py", specifier = ">=3.15.0" },
     { name = "hf-xet", marker = "platform_machine == 'AMD64' or platform_machine == 'aarch64' or platform_machine == 'x86_64'", specifier = ">=1.4.1,<2.0.0" },
     { name = "hydra-core", specifier = ">=1.4.0rc3" },
-    { name = "imgui-bundle", specifier = ">=1.92.5" },
+    { name = "imgui-bundle", specifier = ">=1.93.101" },
     { name = "ipywidgets", marker = "extra == 'mimic'", specifier = ">=8.1.5" },
     { name = "isaaccapture", extras = ["ovxr", "desktop-mirror"], marker = "platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'ovxr'" },
     { name = "isaaccapture", extras = ["retargeters", "ui", "cloudxr"], marker = "sys_platform == 'linux' and extra == 'teleop'", specifier = "==1.7.135" },
@@ -1975,7 +1974,6 @@ requires-dist = [
     { name = "isaaclab-teleop", marker = "extra == 'mimic'", editable = "submodules/IsaacLab/source/isaaclab_teleop" },
     { name = "isaaclab-teleop", marker = "extra == 'teleop'", editable = "submodules/IsaacLab/source/isaaclab_teleop" },
     { name = "isaaclab-visualizers", editable = "submodules/IsaacLab/source/isaaclab_visualizers" },
-    { name = "isaacsim", extras = ["all", "extscache"], marker = "extra == 'isaacsim'", specifier = "==6.2.0.0" },
     { name = "isaacsim-asset-isolated", marker = "extra == 'importers'", specifier = "==6.2.0.1" },
     { name = "jax", extras = ["cuda13"], marker = "sys_platform == 'linux' and extra == 'skrl-jax'" },
     { name = "jinja2" },
@@ -1986,8 +1984,8 @@ requires-dist = [
     { name = "meshio", specifier = ">=5.3.5" },
     { name = "moviepy", marker = "extra == 'video'", specifier = ">=1.0.3,<2.0.0.dev0" },
     { name = "myst-parser", marker = "extra == 'dev'" },
-    { name = "newton", extras = ["optix"], marker = "extra == 'optix'", index = "https://pypi.org/simple" },
-    { name = "newton", extras = ["sim"], specifier = "==1.9.0", index = "https://pypi.org/simple" },
+    { name = "newton", extras = ["optix"], marker = "extra == 'optix'" },
+    { name = "newton", extras = ["sim"], git = "https://github.com/newton-physics/newton.git?rev=7fe30483f6136c5dcc8065f70ff6585f8e09a5d4" },
     { name = "newton-neural", marker = "extra == 'newton-neural'", specifier = "==0.1.0rc1", index = "https://pypi.org/simple" },
     { name = "newton-usd-schemas", specifier = ">=0.9.0" },
     { name = "numba", specifier = ">=0.63.1" },
@@ -1995,6 +1993,7 @@ requires-dist = [
     { name = "numpydantic", marker = "extra == 'rlinf'", specifier = ">=1.7.0" },
     { name = "onnx", specifier = ">=1.18.0" },
     { name = "open3d", marker = "(python_full_version < '3.13' and platform_machine != 'aarch64') or (python_full_version < '3.13' and sys_platform != 'linux')", specifier = ">=0.19.0" },
+    { name = "opencv-python-headless-noffmpeg", marker = "extra == 'mimic'" },
     { name = "ovphysx", marker = "extra == 'ov'", specifier = "==0.8.1.45833638316", index = "https://pypi.org/simple" },
     { name = "ovphysx", marker = "extra == 'ovphysx'", specifier = "==0.8.1.45833638316", index = "https://pypi.org/simple" },
     { name = "ovrtx", marker = "extra == 'ov'", specifier = "==0.7.0.1794596436", index = "https://pypi.org/simple" },
@@ -2018,7 +2017,6 @@ requires-dist = [
     { name = "pyarrow", marker = "extra == 'rerun'", specifier = "==23.0.1" },
     { name = "pycollada", specifier = ">=0.9" },
     { name = "pyglet", specifier = ">=2.1.6,<3" },
-    { name = "pyjwt", extras = ["crypto"], marker = "extra == 'isaacsim'", specifier = ">=2.15.1,<3" },
     { name = "pyopengl-accelerate", specifier = ">=3.1.0" },
     { name = "pytest", marker = "extra == 'test'" },
     { name = "pytest-mock", marker = "extra == 'test'" },
@@ -2032,8 +2030,8 @@ requires-dist = [
     { name = "rich", marker = "extra == 'sb3'" },
     { name = "rl-games", marker = "extra == 'rl-games'", git = "https://github.com/isaac-sim/rl_games.git?rev=optional-ray" },
     { name = "robomimic", marker = "sys_platform == 'linux' and extra == 'mimic'", git = "https://github.com/ARISE-Initiative/robomimic.git?rev=v0.4.0" },
-    { name = "rsl-rl-lib-extras", specifier = "==6.0.0.2" },
-    { name = "rsl-rl-lib-extras", marker = "extra == 'rsl-rl'", specifier = "==6.0.0.2" },
+    { name = "rsl-rl-lib-extras", specifier = "==6.1.0.0" },
+    { name = "rsl-rl-lib-extras", marker = "extra == 'rsl-rl'", specifier = "==6.1.0.0" },
     { name = "scipy", specifier = ">=1.18.0" },
     { name = "skrl", extras = ["jax"], marker = "extra == 'skrl-jax'", specifier = ">=2.1.1" },
     { name = "skrl", extras = ["torch", "warp"], marker = "extra == 'skrl'", specifier = ">=2.1.1" },
@@ -2067,14 +2065,14 @@ requires-dist = [
     { name = "virtualenv", marker = "extra == 'rlinf'", specifier = ">=21.17.0" },
     { name = "viser", marker = "extra == 'viser'", specifier = ">=1.0.16" },
     { name = "wandb", marker = "extra == 'wandb'", specifier = ">=0.13.11" },
-    { name = "warp-lang", specifier = "==1.20.0" },
+    { name = "warp-lang", specifier = "==1.20.1" },
     { name = "warp-nn", specifier = ">=0.5.0" },
 ]
-provides-extras = ["tetrahedralization", "video", "optix", "newton-neural", "importers", "test", "dev", "sb3", "skrl", "skrl-jax", "rl-games", "wandb", "rsl-rl", "torchrl", "viser", "rerun", "isaacsim", "ov", "ovphysx", "ovrtx", "mimic", "teleop", "ovxr", "rlinf", "leapp", "fovi", "all"]
+provides-extras = ["tetrahedralization", "video", "optix", "newton-neural", "importers", "test", "dev", "sb3", "skrl", "skrl-jax", "rl-games", "wandb", "rsl-rl", "torchrl", "viser", "rerun", "ov", "ovphysx", "ovrtx", "mimic", "teleop", "ovxr", "rlinf", "leapp", "fovi", "all"]
 
 [[package]]
 name = "isaaclab-experimental"
-version = "4.0.3"
+version = "5.1.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_experimental" }
 dependencies = [
     { name = "isaaclab" },
@@ -2089,7 +2087,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-isaacsim"
-version = "15.1.2"
+version = "21.0.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_isaacsim" }
 dependencies = [
     { name = "isaaclab" },
@@ -2100,7 +2098,7 @@ requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isa
 
 [[package]]
 name = "isaaclab-mimic"
-version = "2.2.2"
+version = "2.2.4"
 source = { editable = "submodules/IsaacLab/source/isaaclab_mimic" }
 dependencies = [
     { name = "isaaclab" },
@@ -2117,7 +2115,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-neural"
-version = "0.1.1"
+version = "0.1.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_neural" }
 dependencies = [
     { name = "isaaclab" },
@@ -2132,7 +2130,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-newton"
-version = "21.0.1"
+version = "24.0.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_newton" }
 dependencies = [
     { name = "isaaclab" },
@@ -2143,7 +2141,7 @@ requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isa
 
 [[package]]
 name = "isaaclab-ov"
-version = "12.2.0"
+version = "13.3.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_ov" }
 dependencies = [
     { name = "isaaclab" },
@@ -2169,7 +2167,7 @@ requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isa
 
 [[package]]
 name = "isaaclab-rl"
-version = "5.6.1"
+version = "5.8.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_rl" }
 dependencies = [
     { name = "isaaclab" },
@@ -2186,7 +2184,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-tasks"
-version = "33.0.1"
+version = "37.0.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_tasks" }
 dependencies = [
     { name = "isaaclab" },
@@ -2203,7 +2201,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-tasks-experimental"
-version = "1.1.1"
+version = "1.3.0"
 source = { editable = "submodules/IsaacLab/source/isaaclab_tasks_experimental" }
 dependencies = [
     { name = "isaaclab" },
@@ -2218,7 +2216,7 @@ requires-dist = [
 
 [[package]]
 name = "isaaclab-teleop"
-version = "0.12.2"
+version = "3.0.2"
 source = { editable = "submodules/IsaacLab/source/isaaclab_teleop" }
 dependencies = [
     { name = "isaaclab" },
@@ -2229,7 +2227,7 @@ requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isa
 
 [[package]]
 name = "isaaclab-visualizers"
-version = "4.2.4"
+version = "5.0.2"
 source = { editable = "submodules/IsaacLab/source/isaaclab_visualizers" }
 dependencies = [
     { name = "isaaclab" },
@@ -3546,13 +3544,10 @@ wheels = [
 
 [[package]]
 name = "newton"
-version = "1.9.0"
-source = { registry = "https://pypi.org/simple" }
+version = "1.10.0.dev0"
+source = { git = "https://github.com/newton-physics/newton.git?rev=7fe30483f6136c5dcc8065f70ff6585f8e09a5d4#7fe30483f6136c5dcc8065f70ff6585f8e09a5d4" }
 dependencies = [
     { name = "warp-lang" },
-]
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a0/64/6e00888721f3d5bf757da89f6837fee4a96a84270719fac9b81fce23075d/newton-1.9.0-py3-none-any.whl", hash = "sha256:1307f81f4aacccc122504e3d28c451f4b1e1be3011b4e419b293ee01387a22c6", size = 9694204, upload-time = "2026-12-10T15:08:53.989Z" },
 ]
 
 [package.optional-dependencies]
@@ -4957,7 +4952,7 @@ wheels = [
 
 [[package]]
 name = "rsl-rl-lib-extras"
-version = "6.0.0.2"
+version = "6.1.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "gitpython" },
@@ -4968,9 +4963,9 @@ dependencies = [
     { name = "tensordict" },
     { name = "torch" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4f/44/17605bc86fb3fe14de6731078113a38a38b15d4771885d958fe95a6ce565/rsl_rl_lib_extras-6.0.0.2.tar.gz", hash = "sha256:e05f3cda1598f3463a880780645e97a12aa02a74e8978d51b182b829395994b9", size = 116268, upload-time = "2026-11-25T09:30:06.68Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a8/c4/bdcab62cf6520a9d266ce06195da6db5b43407094e456fbf081a5557bbf3/rsl_rl_lib_extras-6.1.0.0.tar.gz", hash = "sha256:c891bc80b2a2060e8986600184315067f91ba1484849fdfa03db0674b87dcf04", size = 116888, upload-time = "2026-12-07T18:43:29.065Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/72/b8/5b3b471d4b079fb6f1b89103e949459c31e73517e9fe8d197536f537f576/rsl_rl_lib_extras-6.0.0.2-py3-none-any.whl", hash = "sha256:0a122e27c1198514d18b8030204cac09c0860ae2e6816920791d9090c272b540", size = 158685, upload-time = "2026-11-25T09:30:05.466Z" },
+    { url = "https://files.pythonhosted.org/packages/05/18/f03ba3dd3c1c4763ce17200711b0a29de5c403fa6372a963c90cec1392b9/rsl_rl_lib_extras-6.1.0.0-py3-none-any.whl", hash = "sha256:cf66cb4dd5bfcde8257098c32545e77de17c264a5f33457f7b49ca643ffe4625", size = 159314, upload-time = "2026-12-07T18:43:27.755Z" },
 ]
 
 [[package]]
@@ -5914,13 +5909,13 @@ wheels = [
 
 [[package]]
 name = "warp-lang"
-version = "1.20.0"
+version = "1.20.1"
 source = { registry = "https://pypi.nvidia.com/" }
 dependencies = [
     { name = "numpy" },
 ]
 wheels = [
-    { url = "https://pypi.nvidia.com/warp-lang/warp_lang-1.20.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:18ac0c593fbb9f2686639daf7919f5fbbdb267800799193a279b760c3cba2ef0" },
+    { url = "https://pypi.nvidia.com/warp-lang/warp_lang-1.20.1-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:6b04a0f2bdba5a6ec3dac2339a5ed3b54ee5339daf14713d9a56ca667c2b0d72" },
 ]
 
 [[package]]

@@ -29,8 +29,7 @@ if TYPE_CHECKING:
 
 
 # TODO(xyao, 2026-12-12): Replace NewtonArenaMJWarpSolver and NewtonBufferMonitor with
-# MJWarpOverflowMonitorCfg(action="raise", interval=1) once https://github.com/isaac-sim/IsaacLab/pull/9532 reaches
-# Arena's pinned Isaac Lab release.
+# MJWarpOverflowMonitorCfg once Lab supports it on MJWarp entries in a coupled solver.
 class NewtonArenaMJWarpSolver(MJWarpSolver):
     """Customize Isaac Lab's MuJoCo-Warp solver adapter for Arena.
 
@@ -83,13 +82,13 @@ class NewtonArenaMJWarpSolver(MJWarpSolver):
         super().step(state_in, state_out, control, contacts, dt, observables=observables)
         self._buffer_monitor.record_solver_status()
 
-    def check_step(self, debug: bool) -> None:
+    def check_step(self) -> None:
         """Abort on recorded buffer failures after each physics step. Isaac Lab calls this outside CUDA graph capture.
 
         The monitor synchronizes a small status array to the host and asserts with capacity
         guidance if any monitored substep overflowed.
         """
-        super().check_step(debug)
+        super().check_step()
         assert self._buffer_monitor is not None, "Newton buffer monitor is not initialized"
         # A coupled solver entry is stepped by Newton directly, so step() above never records it. Record the final
         # substep here. For a coupled entry this covers only that substep's constraint rows and MuJoCo-Warp flags:

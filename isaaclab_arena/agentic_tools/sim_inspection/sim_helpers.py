@@ -58,7 +58,7 @@ def capture_viewer(output_path, width=640, height=360):
     from omni.kit.viewport.utility import capture_viewport_to_file, get_active_viewport
 
     viewport = get_active_viewport()
-    assert viewport is not None, "No viewport in this process; launch with --viz kit."
+    assert viewport is not None, "Capturing a viewport requires an active Kit viewport."
     viewport.resolution = (width, height)
     capture_viewport_to_file(viewport, file_path=output_path)
     return output_path
@@ -72,14 +72,20 @@ def set_camera(eye, target, env_index=None):
         target: Point the camera looks at, in the same frame as eye.
         env_index: Env whose origin eye and target are relative to.
     """
-    from isaaclab_isaacsim.renderers.kit_viewport_utils import set_kit_renderer_camera_view
+    from omni.kit.viewport.utility import get_active_viewport
+    from omni.kit.viewport.utility.camera_state import ViewportCameraState
+    from pxr import Gf
 
     eye_W, target_W = list(eye), list(target)
     if env_index is not None:
         t_W_E = find_arena_env().scene.env_origins[env_index].tolist()
         eye_W = [eye_coordinate + origin for eye_coordinate, origin in zip(eye, t_W_E)]
         target_W = [target_coordinate + origin for target_coordinate, origin in zip(target, t_W_E)]
-    set_kit_renderer_camera_view(eye=eye_W, target=target_W, camera_prim_path="/OmniverseKit_Persp")
+    viewport = get_active_viewport()
+    assert viewport is not None, "An active Kit viewport is required to set its camera."
+    camera = ViewportCameraState("/OmniverseKit_Persp", viewport)
+    camera.set_position_world(Gf.Vec3d(*eye_W), False)
+    camera.set_target_world(Gf.Vec3d(*target_W), True)
 
 
 def print_scene_state(env_index=0):
@@ -145,14 +151,13 @@ def move_object(scene_key, t_E_O, env_index=0):
 def pause_physics():
     """Pause the simulation; the server keeps answering, so the frozen state can be captured from several views.
 
-    Pausing also stops the episode clock. The pause takes effect a step or two later. Needs a playing Kit timeline:
-    Use Newton physics with the Kit viewer (--viz kit).
+    Pausing also stops the episode clock. The pause takes effect a step or two later. Requires a playing Kit timeline.
     """
     import omni.timeline
 
     timeline = omni.timeline.get_timeline_interface()
     # Newton runs without the Kit viewer keep the timeline stopped and step regardless, so pausing would do nothing.
-    assert not timeline.is_stopped(), "The Kit timeline is stopped; pausing needs Newton physics with --viz kit."
+    assert not timeline.is_stopped(), "Pausing requires a playing Kit timeline."
     timeline.pause()
 
 
@@ -165,7 +170,7 @@ def pause_when(condition):
     For events faster than a request round trip, such as an object falling. The pause takes effect a step or two later.
     The condition gets the current environment, so it keeps working when the runner builds a new one, and it can be
     armed before the environment exists or while paused. It fires once; a new call replaces the previous condition, so
-    watch several things with one condition joined by ``or``. Pausing needs Newton physics with --viz kit, like pause_physics().
+    watch several things with one condition joined by ``or``. Pausing requires a playing Kit timeline.
 
     Args:
         condition: Function of the Arena env that returns true when to pause, for example
