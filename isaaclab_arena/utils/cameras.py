@@ -13,9 +13,11 @@ from typing import Any, ClassVar
 from isaaclab.envs import mdp
 from isaaclab.envs.common import ViewerCfg
 from isaaclab.managers import ObservationGroupCfg as ObsGroup
+from isaaclab.managers import ObservationManager
 from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.managers import SceneEntityCfg
-from isaaclab.sensors import CameraCfg
+from isaaclab.scene import InteractiveScene
+from isaaclab.sensors import Camera, CameraCfg, SensorBase
 from isaaclab.utils.images import is_depth_like, is_normals_like, is_rgb_like
 from isaaclab.utils.string import ResolvableString
 
@@ -150,6 +152,40 @@ def fit_image_size(height: int, width: int, max_height: int, max_width: int) -> 
     assert max_height > 0 and max_width > 0, "bounding box dimensions must be greater than zero"
     ratio = max(height / max_height, width / max_width)
     return max(1, int(height / ratio)), max(1, int(width / ratio))
+
+
+def batch_ovrtx_camera_observations(manager: ObservationManager, scene: InteractiveScene) -> None:
+    """Refresh OVRTX cameras declared by active observation terms in one batch before a full observation."""
+    cameras = {
+        name: sensor
+        for name, sensor in scene.sensors.items()
+        if isinstance(sensor, Camera)
+        and sensor.cfg.renderer_cfg.renderer_type == CameraRenderer.OVRTX
+        and sensor.supports_batch_update
+    }
+    if len(cameras) < 2:
+        return
+
+    groups = manager.cfg if isinstance(manager.cfg, dict) else vars(manager.cfg)
+    observed = {}
+    for group_name, term_names in manager.active_terms.items():
+        for term_name in term_names:
+            term = getattr(groups[group_name], term_name)
+            for param in term.params.values():
+                if isinstance(param, SceneEntityCfg) and param.name in cameras:
+                    observed[param.name] = cameras[param.name]
+    if len(observed) < 2:
+        return
+
+    camera_batch = tuple(observed.values())
+    compute = manager.compute
+
+    def compute_with_camera_batch(update_history: bool = False):
+        # Scene updates already advanced the sensor clocks during physics substeps.
+        SensorBase._process_batch(camera_batch)
+        return compute(update_history=update_history)
+
+    manager.compute = compute_with_camera_batch
 
 
 def make_camera_observation_cfg(

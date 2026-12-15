@@ -10,6 +10,7 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 
 def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
     import torch
+    from unittest.mock import patch
 
     import isaaclab.sim as sim_utils
     from isaaclab.sensors import CameraCfg
@@ -47,6 +48,8 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
         cameras = rig.get_cfg()
         for name in cameras.camera_names():
             setattr(env_cfg.scene, name, getattr(cameras, name))
+        # Scene cameras outside the observation terms must keep their lazy readout.
+        env_cfg.scene.unobserved_camera = cameras.left.replace(prim_path="{ENV_REGEX_NS}/Unobserved")
         env_cfg.observations = make_camera_observation_cfg(cameras)
         return env_cfg
 
@@ -66,8 +69,20 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
     try:
         env.reset()
         actions = torch.zeros(env.action_space.shape, device=env.unwrapped.device)
-        for _ in range(2):
-            observations, _, _, _, _ = env.step(actions)
+        cameras = [env.unwrapped.scene[name] for name in rig.camera_names()]
+        renderer = cameras[0]._renderer
+        assert isinstance(renderer, UntiledOVRTXRenderer)
+        assert all(camera._renderer is renderer for camera in cameras)
+        with patch.object(renderer, "render_batch", wraps=renderer.render_batch) as render_batch:
+            for _ in range(2):
+                render_batch.reset_mock()
+                observations, _, _, _, _ = env.step(actions)
+                render_batch.assert_called_once()
+                assert [id(data) for data in render_batch.call_args.args[0]] == [
+                    id(cam._render_data) for cam in cameras
+                ]
+                env.unwrapped.observation_manager.compute()
+                render_batch.assert_called_once()
         for name in rig.camera_names():
             image = observations["camera_obs"][f"{name}_rgb"]
             camera_cfg = getattr(rig, name)
@@ -75,10 +90,6 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
             assert image.any(), "The renderer must produce a nonblank image"
             assert image.float().std() > 1.0, "The image must contain scene detail"
 
-        cameras = [env.unwrapped.scene[name] for name in rig.camera_names()]
-        renderer = cameras[0]._renderer
-        assert isinstance(renderer, UntiledOVRTXRenderer)
-        assert all(camera._renderer is renderer for camera in cameras)
         products = renderer.backend.render_products.copy()
         assert len(products) >= len(cameras)
         for camera in cameras:

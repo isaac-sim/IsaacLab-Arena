@@ -17,6 +17,7 @@ from isaaclab_arena.progress_tracking.progress_tracker import ProgressTracker
 from isaaclab_arena.recording.arena_recorder_manager import ArenaRecorderManager, env_ids_to_tensor
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderManager
 from isaaclab_arena.tasks.predicates.object_settling import ObjectInitialRestPoseRecorder
+from isaaclab_arena.utils.cameras import batch_ovrtx_camera_observations
 from isaaclab_arena.variations.variation_recorder import VariationRecorder
 
 if TYPE_CHECKING:
@@ -128,6 +129,8 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
             super().load_managers()
         finally:
             self.cfg.recorders = recorder_cfg
+        if hasattr(self, "observation_manager"):
+            batch_ovrtx_camera_observations(self.observation_manager, self.scene)
         if self.cfg.task_progress is not None:
             progress_cfg = self.cfg.task_progress
             self._progress_tracker = ProgressTracker(
