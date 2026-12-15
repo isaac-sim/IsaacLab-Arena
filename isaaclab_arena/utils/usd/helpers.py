@@ -83,6 +83,18 @@ def has_light(stage: Usd.Stage) -> bool:
     return has_light
 
 
+def get_stage_wide_light_paths_relative_to_default_prim(stage: Usd.Stage) -> list[str]:
+    """Return the paths of the dome and distant lights under the stage's default prim, relative to the default prim.
+
+    Dome and distant lights light the whole stage, wherever they are placed.
+    """
+    stage_wide_light_paths = []
+    for prim in Usd.PrimRange(stage.GetDefaultPrim()):
+        if prim.IsA(UsdLux.DomeLight) or prim.IsA(UsdLux.DistantLight):
+            stage_wide_light_paths.append(relative_path_from_default_prim(stage, str(prim.GetPath())))
+    return stage_wide_light_paths
+
+
 def is_articulation_root(prim: Usd.Prim) -> bool:
     """Check if prim is articulation root"""
     return prim.HasAPI(UsdPhysics.ArticulationRootAPI)

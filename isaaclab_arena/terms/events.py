@@ -447,6 +447,26 @@ def reset_placement_asset_pose_per_env(
             _write_scene_pose(env, scene_name, pose, single_env)
 
 
+def deactivate_lights_outside_first_env(
+    env: ManagerBasedEnv, env_ids: torch.Tensor | None, light_prim_paths: list[str]
+) -> None:
+    """Deactivate the given lights in every environment except the first, as a prestartup event.
+
+    A light such as a dome light lights the whole stage, so a copy per environment would make the scene brighter
+    with every environment. Keeping only the first environment's copy lights every environment once.
+
+    Args:
+        env: The environment whose stage is edited.
+        env_ids: Unused; prestartup events apply to the whole stage.
+        light_prim_paths: Light prim paths containing ``{ENV_REGEX_NS}``.
+    """
+    for env_prim_path in env.scene.env_prim_paths[1:]:
+        for light_prim_path in light_prim_paths:
+            light = env.scene.stage.GetPrimAtPath(light_prim_path.format(ENV_REGEX_NS=env_prim_path))
+            assert light.IsValid(), f"Missing shared light at '{light_prim_path}' in '{env_prim_path}'"
+            light.SetActive(False)
+
+
 def reset_all_articulation_joints(env: ManagerBasedEnv, env_ids: torch.Tensor):
     """Reset the articulation joints to the initial state."""
     for articulation_asset in env.scene.articulations.values():
