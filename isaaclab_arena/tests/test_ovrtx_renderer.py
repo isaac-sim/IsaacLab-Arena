@@ -5,17 +5,15 @@
 
 import pytest
 
-from isaaclab_arena.tests.utils.constants import TestConstants
-from isaaclab_arena.tests.utils.subprocess import run_subprocess
+from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 
 
-def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
+def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app, device):
     import torch
 
     import isaaclab.sim as sim_utils
     from isaaclab.sensors import CameraCfg
     from isaaclab.utils import configclass
-    from isaaclab_ov.renderers import OVRTXRenderer
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_type import ObjectType
@@ -25,6 +23,7 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.utils.cameras import ArenaCameraCfg, make_camera_observation_cfg
+    from isaaclab_arena.utils.untiled_ovrtx_renderer import UntiledOVRTXRenderer
 
     def camera_cfg(name, x):
         return CameraCfg(
@@ -63,7 +62,7 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
     )
     scene = Scene(assets=[cube, AssetRegistry().get_asset_by_name("light")()])
     arena_env = IsaacLabArenaEnvironment(name="test_ovrtx_renderer", scene=scene, env_cfg_callback=configure)
-    env = ArenaEnvBuilder(arena_env, ArenaEnvBuilderCfg(num_envs=2)).make_registered()
+    env = ArenaEnvBuilder(arena_env, ArenaEnvBuilderCfg(num_envs=2, device=device)).make_registered()
     try:
         env.reset()
         actions = torch.zeros(env.action_space.shape, device=env.unwrapped.device)
@@ -73,12 +72,13 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
             image = observations["camera_obs"][f"{name}_rgb"]
             camera_cfg = getattr(rig, name)
             assert image.shape == (2, camera_cfg.height, camera_cfg.width, 3)
+            assert image.device == torch.device(device)
             assert image.any(), "The renderer must produce a nonblank image"
             assert image.float().std() > 1.0, "The image must contain scene detail"
 
         cameras = [env.unwrapped.scene[name] for name in rig.camera_names()]
         renderer = cameras[0]._renderer
-        assert isinstance(renderer, OVRTXRenderer)
+        assert isinstance(renderer, UntiledOVRTXRenderer)
         assert all(camera._renderer is renderer for camera in cameras)
         products = renderer.backend.render_products.copy()
         assert len(products) >= len(cameras)
@@ -95,16 +95,8 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
 
 
 @pytest.mark.with_cameras
-@pytest.mark.with_subprocess
-def test_ovrtx_renderer_produces_images_and_cleans_up():
-    run_subprocess([TestConstants.python_path, __file__])
-
-
-if __name__ == "__main__":
-    from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
-    from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
-
-    args_cli = get_isaaclab_arena_cli_parser().parse_args([])
-    args_cli.enable_cameras = True
-    with SimulationAppContext(args_cli) as simulation_app_context:
-        assert _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app_context.app_launcher.app)
+@pytest.mark.parametrize("device", ["cpu", "cuda:0"])
+def test_ovrtx_renderer_produces_images_and_cleans_up(device):
+    assert run_function_with_persistent_simulation_app(
+        _test_ovrtx_renderer_produces_images_and_cleans_up, enable_cameras=True, device=device
+    )

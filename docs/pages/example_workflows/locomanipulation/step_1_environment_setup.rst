@@ -139,6 +139,10 @@ Replay the downloaded dataset to verify the environment setup
 
    The downloaded dataset was generated using CPU device physics, therefore the replay uses ``--device cpu`` to ensure reproducibility.
 
+   In the Newton OpenGL viewer, the warehouse shelf can be hidden, making the boxes appear to float.
+   Expand **Model Overlays** and enable **Show Collision** to see the shelf.
+   The G1 head camera renders the shelf with its normal appearance.
+
 You should see the G1 robot replaying the generated demonstrations, performing box pick and place task in the Galileo lab environment.
 
 

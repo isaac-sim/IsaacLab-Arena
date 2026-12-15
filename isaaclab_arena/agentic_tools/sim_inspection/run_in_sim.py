@@ -25,8 +25,8 @@ import time
 from pathlib import Path
 
 NO_REPLY_HINT = (
-    "The server answers only while the simulation updates Kit every step: launch with --viz kit and DISPLAY unset "
-    "(not HEADLESS=1), or with camera sensors enabled. It also pauses while the environment is being built and while "
+    "The server answers only while its Isaac Sim process updates Kit every step. "
+    "It also pauses while the environment is being built and while "
     "the runner is blocked, for example on a policy server. The request may still run once the server resumes."
 )
 

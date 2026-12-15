@@ -10,7 +10,10 @@ the OVRTX viewport. For a headless policy run, use [run-experiment](../../user/r
 to capture camera or viewport video and extract the relevant frames. Preserve the run's physics
 and camera renderer when reproducing backend-specific behavior.
 
-## On-demand inspection with Kit
+## On-demand inspection on older Lab releases with the Kit visualizer
+
+The pinned Lab main revision removed the Kit visualizer. Use the standalone viewers or recorded frames above
+for this checkout. The following procedure requires a checkout that supports `--viz kit`.
 
 Ask the running simulation for PNGs and read the files. Never take a desktop or X11 screenshot without asking the
 user: it captures their whole screen, and it needs a visible window.

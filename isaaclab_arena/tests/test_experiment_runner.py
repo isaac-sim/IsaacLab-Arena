@@ -31,7 +31,7 @@ from isaaclab_arena_benchmarking.tests.utils.influxdb_kpi_records_validation imp
 
 HEADLESS = True
 NUM_STEPS = 2
-DEFAULT_VISUALIZER = "kit"
+DEFAULT_VISUALIZER = "newton"
 
 
 def test_experiment_runner_parses_native_hydra_overrides():

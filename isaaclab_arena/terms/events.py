@@ -11,6 +11,7 @@ import warp as wp
 from isaaclab.assets import ArticulationCfg, BaseArticulation, BaseRigidObject, RigidObjectCfg
 from isaaclab.envs import ManagerBasedEnv
 from isaaclab.managers import EventTermCfg, ManagerTermBase, SceneEntityCfg
+from isaaclab.sim import SimulationContext
 from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.utils import math as math_utils
 
@@ -167,9 +168,9 @@ class ResetBackgroundPhysics(ManagerTermBase):
         return False
 
     @staticmethod
-    def _initialize_asset(asset_cfg: Any, prim_path: str, asset_kind: str) -> Any | None:
+    def _initialize_asset(asset_cfg: Any, sim: SimulationContext, prim_path: str, asset_kind: str) -> Any | None:
         """Initialize a private asset, returning None when no backend object exists."""
-        asset = asset_cfg.class_type(asset_cfg)
+        asset = asset_cfg.class_type(asset_cfg, sim)
         try:
             asset._initialize_callback(None)
         except Exception as exc:
@@ -225,7 +226,7 @@ class ResetBackgroundPhysics(ManagerTermBase):
                         actuators={},
                         init_state=ArticulationCfg.InitialStateCfg(joint_pos={}, joint_vel={}),
                     )
-                    asset = self._initialize_asset(asset_cfg, prim_path, "articulation")
+                    asset = self._initialize_asset(asset_cfg, env.sim, prim_path, "articulation")
                     if asset is None:
                         continue
                     self._articulation_resets.append(
@@ -237,7 +238,7 @@ class ResetBackgroundPhysics(ManagerTermBase):
                     )
                 elif object_type == ObjectType.RIGID:
                     asset_cfg = RigidObjectCfg(prim_path=prim_path)
-                    asset = self._initialize_asset(asset_cfg, prim_path, "rigid body")
+                    asset = self._initialize_asset(asset_cfg, env.sim, prim_path, "rigid body")
                     if asset is None:
                         continue
                     runtime_prim = env.scene.stage.GetPrimAtPath(
