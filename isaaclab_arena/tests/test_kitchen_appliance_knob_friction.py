@@ -3,6 +3,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import sys
+from unittest.mock import patch
+
 import pytest
 
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
@@ -20,7 +23,10 @@ def _test_kicked_referenced_knobs_stop(simulation_app, env_spec: str, appliance_
 
     from isaaclab_arena_environments.cli import get_arena_builder_from_cli, get_isaaclab_arena_environments_cli_parser
 
-    args = get_isaaclab_arena_environments_cli_parser().parse_args(["--env_spec", env_spec, "--num_envs", "1"])
+    # The parser reads sys.argv while it is built, so isolate it from pytest's and earlier tests' arguments.
+    argv = ["test", "--env_spec", env_spec, "--num_envs", "1"]
+    with patch.object(sys, "argv", argv):
+        args = get_isaaclab_arena_environments_cli_parser().parse_args(argv[1:])
     builder = get_arena_builder_from_cli(args)
     env_cfg, env_kwargs = builder.build_env_cfg()
     # A knob that coasts to the target level would end the episode and reset the knob, hiding the coast.
