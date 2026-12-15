@@ -184,6 +184,9 @@ class GearInsertionTask(TaskBase):
                     params={"minimum_height": self.background_scene.object_min_z},
                 ),
             },
+            # Episodes start from DROID's default joint positions, as gear_insertion_newton_env_cfg_callback sets for
+            # manager-based builds.
+            events={"randomize_robot_joints": None},
         )
         # The completion criterion as a named milestone, held for consecutive steps as TrueForConsecutiveStepsCfg
         # counts them, so that progress/insert_gear records the step at which it was done.

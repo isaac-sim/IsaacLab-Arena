@@ -61,6 +61,9 @@ from isaaclab_arena.utils.pose import Pose
 if TYPE_CHECKING:
     import trimesh
 
+_DROID_JOINT_NOISE_STD = 0.02
+"""Standard deviation [rad] of the Gaussian noise added to DROID's arm joint positions at reset."""
+
 _DROID_ROBOT_PRIM = RobotPrimSpec(
     robot_usd_path=f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/robot_library/droid/franka_robotiq_2f_85_flattened_v2.usd",
     root_prim_path="/panda",
@@ -318,11 +321,15 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         return observations
 
     def get_mdp2_events(self):
-        """Return DROID's MDP2 events: the resets of its joints and joint targets to their defaults."""
+        """Return DROID's MDP2 events: the resets of its joints and joint targets to their defaults, then Gaussian
+        noise on its arm joints."""
         robot = mdp2.Entity("robot")
         return {
             "reset_robot_joints": embodiment_terms.reset_joints_event(robot),
             "reset_robot_joint_targets": embodiment_terms.reset_joint_targets_event(robot),
+            "randomize_robot_joints": embodiment_terms.randomize_joints_by_gaussian_offset_event(
+                robot, "panda_joint.*", mean=0.0, std=_DROID_JOINT_NOISE_STD
+            ),
         }
 
 
@@ -662,7 +669,7 @@ class DroidEventCfg:
         mode="reset",
         params={
             "mean": 0.0,
-            "std": 0.02,
+            "std": _DROID_JOINT_NOISE_STD,
             "asset_cfg": SceneEntityCfg("robot"),
         },
     )
