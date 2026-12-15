@@ -149,7 +149,6 @@ class GearInsertionTask(TaskBase):
         from isaaclab_arena.mdp2 import task_terms
 
         criteria = self.success_criteria
-        assert criteria.gear_insertion_offset_xyz == (0.0, 0.0, 0.0), "The MDP2 task seats the gear origin"
         T_B_T = self.insertion_target.initial_pose_relative_to_parent
         assert T_B_T.rotation_xyzw == (0.0, 0.0, 0.0, 1.0), "The MDP2 task needs a target aligned with its base"
         gear = mdp2.Entity(self.held_asset.name)
@@ -164,7 +163,8 @@ class GearInsertionTask(TaskBase):
                         "receiver_pose_w": base.root_link_pose_w,
                     },
                     params={
-                        "target_offset": tuple(T_B_T.position_xyz),
+                        "target_offset_xyz": tuple(T_B_T.position_xyz),
+                        "subject_offset_xyz": tuple(criteria.gear_insertion_offset_xyz),
                         "max_lateral": criteria.xy_threshold,
                         "max_depth_below": criteria.max_depth_below_target_m,
                         "max_height_above": criteria.max_height_above_target_m,

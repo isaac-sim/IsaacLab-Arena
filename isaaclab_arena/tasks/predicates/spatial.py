@@ -184,29 +184,70 @@ def object_is_moving_slowly(
     return torch.linalg.vector_norm(object_linear_velocity_w, dim=-1) < velocity_threshold
 
 
-def _position_relative_to_target(
-    env: IsaacLabArenaManagerBasedRLEnv,
-    subject_name: str,
-    receiver_name: str,
+def _unit_axis(axis: tuple[float, float, float]) -> tuple[float, float, float]:
+    """Return the axis scaled to unit length."""
+    assert len(axis) == 3, f"axis must have 3 components, got {axis}."
+    norm = math.sqrt(sum(component * component for component in axis))
+    assert norm > 0.0, f"axis must be nonzero, got {axis}."
+    return tuple(component / norm for component in axis)
+
+
+def _vectors_like(xyz: tuple[float, float, float], reference: torch.Tensor) -> torch.Tensor:
+    """Return ``xyz`` repeated per row of ``reference``, filled on its device rather than copied from the host."""
+    vectors = torch.zeros_like(reference[:, :3])
+    for axis, value in enumerate(xyz):
+        vectors[:, axis] = value
+    return vectors
+
+
+def axial_distances_to_target(
+    T_W_S: torch.Tensor,
+    T_W_R: torch.Tensor,
     target_offset_xyz: tuple[float, float, float],
     subject_offset_xyz: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    receiver_axis: tuple[float, float, float] = (0.0, 0.0, 1.0),
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Return the signed depth along a receiver axis and the distance across it, of a subject point from a target.
+
+    Poses are world-frame ``(x, y, z, qx, qy, qz, qw)`` rows. The subject point is ``subject_offset_xyz`` in the
+    subject frame, and the target and axis are in the receiver frame. CUDA graphs can capture the computation.
+    """
+    t_W_P = T_W_S[:, :3] + quat_apply(T_W_S[:, 3:7], _vectors_like(subject_offset_xyz, T_W_S))
+    t_R_P = quat_apply_inverse(T_W_R[:, 3:7], t_W_P - T_W_R[:, :3])
+    t_T_P_in_R = t_R_P - _vectors_like(target_offset_xyz, t_R_P)
+    axis_R = _vectors_like(_unit_axis(receiver_axis), t_R_P)
+    depth = torch.sum(t_T_P_in_R * axis_R, dim=-1)
+    lateral = torch.linalg.vector_norm(t_T_P_in_R - depth[:, None] * axis_R, dim=-1)
+    return depth, lateral
+
+
+def axis_alignment_cosine(
+    q_W_S: torch.Tensor,
+    q_W_R: torch.Tensor,
+    subject_axis: tuple[float, float, float] = (0.0, 0.0, 1.0),
+    receiver_axis: tuple[float, float, float] = (0.0, 0.0, 1.0),
+    allow_antiparallel: bool = False,
 ) -> torch.Tensor:
-    """Return a subject-local point relative to a target, expressed in the receiver frame."""
-    arena_world = env.arena_world
-    T_W_S = arena_world.get_pose_w(subject_name)
-    T_W_R = arena_world.get_pose_w(receiver_name)
-    subject_offset_S = torch.as_tensor(subject_offset_xyz, dtype=T_W_S.dtype, device=T_W_S.device)
-    subject_point_W = T_W_S[:, :3] + quat_apply(T_W_S[:, 3:], subject_offset_S.expand(env.num_envs, -1))
-    position_R = quat_apply_inverse(T_W_R[:, 3:], subject_point_W - T_W_R[:, :3])
-    target_position_R = torch.as_tensor(target_offset_xyz, dtype=position_R.dtype, device=position_R.device)
-    return position_R - target_position_R
+    """Return the cosine of the angle between a subject axis and a receiver axis, its magnitude if
+    ``allow_antiparallel``. Orientations are world-frame ``(qx, qy, qz, qw)`` rows; CUDA graphs can capture it.
+    """
+    subject_axis_W = quat_apply(q_W_S, _vectors_like(_unit_axis(subject_axis), q_W_S))
+    receiver_axis_W = quat_apply(q_W_R, _vectors_like(_unit_axis(receiver_axis), q_W_R))
+    axis_dot = torch.sum(subject_axis_W * receiver_axis_W, dim=-1)
+    return torch.abs(axis_dot) if allow_antiparallel else axis_dot
 
 
-def _normalized_axis(axis: tuple[float, float, float], reference: torch.Tensor) -> torch.Tensor:
-    """Return a unit axis matching the reference tensor's dtype and device."""
-    vector = torch.as_tensor(axis, dtype=reference.dtype, device=reference.device)
-    assert vector.shape == (3,) and torch.linalg.vector_norm(vector) > 0
-    return vector / torch.linalg.vector_norm(vector)
+def speeds_below_thresholds(
+    linear_velocity_w: torch.Tensor,
+    angular_velocity_w: torch.Tensor | None,
+    linear_velocity_threshold: float,
+    angular_velocity_threshold: float | None = None,
+) -> torch.Tensor:
+    """Return whether the linear speed and, with an angular threshold, the angular speed are at most the thresholds."""
+    result = torch.linalg.vector_norm(linear_velocity_w, dim=-1) <= linear_velocity_threshold
+    if angular_velocity_threshold is not None:
+        result &= torch.linalg.vector_norm(angular_velocity_w, dim=-1) <= angular_velocity_threshold
+    return result
 
 
 def _relative_axial_distances(
@@ -218,11 +259,14 @@ def _relative_axial_distances(
     receiver_axis: tuple[float, float, float] = (0.0, 0.0, 1.0),
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Return signed axial depth and perpendicular distance from a receiver-local target."""
-    position_R = _position_relative_to_target(env, subject_name, receiver_name, target_offset_xyz, subject_offset_xyz)
-    axis_R = _normalized_axis(receiver_axis, position_R)
-    depth = torch.sum(position_R * axis_R, dim=-1)
-    lateral = torch.linalg.vector_norm(position_R - depth[:, None] * axis_R, dim=-1)
-    return depth, lateral
+    arena_world = env.arena_world
+    return axial_distances_to_target(
+        arena_world.get_pose_w(subject_name),
+        arena_world.get_pose_w(receiver_name),
+        target_offset_xyz,
+        subject_offset_xyz,
+        receiver_axis,
+    )
 
 
 def lateral_in_proximity(
@@ -306,16 +350,14 @@ def tilt_axis_aligned(
     """Check the angle between configured axes, optionally accepting opposite directions."""
     assert 0.0 <= max_tilt_rad <= math.pi, f"max_tilt_rad must be in [0, pi], got {max_tilt_rad}."
     arena_world = env.arena_world
-    T_W_S = arena_world.get_pose_w(subject_name)
-    T_W_R = arena_world.get_pose_w(receiver_name)
-    subject_axis_F = _normalized_axis(subject_axis, T_W_S)
-    receiver_axis_F = _normalized_axis(receiver_axis, T_W_R)
-    subject_axis_w = quat_apply(T_W_S[:, 3:], subject_axis_F.expand(env.num_envs, -1))
-    receiver_axis_w = quat_apply(T_W_R[:, 3:], receiver_axis_F.expand(env.num_envs, -1))
-    axis_dot = torch.sum(subject_axis_w * receiver_axis_w, dim=-1)
-    if allow_antiparallel:
-        axis_dot = torch.abs(axis_dot)
-    return axis_dot >= math.cos(max_tilt_rad)
+    axis_cosine = axis_alignment_cosine(
+        arena_world.get_pose_w(subject_name)[:, 3:7],
+        arena_world.get_pose_w(receiver_name)[:, 3:7],
+        subject_axis,
+        receiver_axis,
+        allow_antiparallel,
+    )
+    return axis_cosine >= math.cos(max_tilt_rad)
 
 
 def velocity_below_threshold(
@@ -326,12 +368,15 @@ def velocity_below_threshold(
 ) -> torch.Tensor:
     """Check subject root linear speed and, optionally, angular speed."""
     arena_world = env.arena_world
-    linear_velocity_w = arena_world.get_root_linear_velocity_w(subject_name)
-    result = torch.linalg.vector_norm(linear_velocity_w, dim=-1) <= linear_velocity_threshold
+    angular_velocity_w = None
     if angular_velocity_threshold is not None:
         angular_velocity_w = arena_world.get_root_angular_velocity_w(subject_name)
-        result &= torch.linalg.vector_norm(angular_velocity_w, dim=-1) <= angular_velocity_threshold
-    return result
+    return speeds_below_thresholds(
+        arena_world.get_root_linear_velocity_w(subject_name),
+        angular_velocity_w,
+        linear_velocity_threshold,
+        angular_velocity_threshold,
+    )
 
 
 def object_is_above_height(

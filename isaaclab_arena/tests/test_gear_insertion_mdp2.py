@@ -165,7 +165,8 @@ def _test_mdp2_gear_insertion_seated_thresholds(simulation_app) -> bool:
     from isaaclab_arena.mdp2 import task_terms
 
     thresholds = {
-        "target_offset": (0.0366185, 0.0, 0.0075),
+        "target_offset_xyz": (0.0366185, 0.0, 0.0075),
+        "subject_offset_xyz": (0.0, 0.0, 0.0),
         "max_lateral": 0.0035,
         "max_depth_below": 0.002,
         "max_height_above": 0.001,
@@ -175,7 +176,7 @@ def _test_mdp2_gear_insertion_seated_thresholds(simulation_app) -> bool:
     }
     q_W_B = quat_from_euler_xyz(torch.tensor([0.0]), torch.tensor([0.0]), torch.tensor([math.pi / 2]))
     T_W_B = torch.cat([torch.tensor([[0.5, -0.1, 0.09]]), q_W_B], dim=-1)
-    t_W_T = T_W_B[:, :3] + quat_apply(q_W_B, torch.tensor([thresholds["target_offset"]]))
+    t_W_T = T_W_B[:, :3] + quat_apply(q_W_B, torch.tensor([thresholds["target_offset_xyz"]]))
 
     def seated(t_T_S=(0.0, 0.0, 0.0), tilt_deg=0.0, linear_speed=0.0, angular_speed=0.0) -> float:
         tilt = quat_from_euler_xyz(torch.tensor([math.radians(tilt_deg)]), torch.zeros(1), torch.zeros(1))
