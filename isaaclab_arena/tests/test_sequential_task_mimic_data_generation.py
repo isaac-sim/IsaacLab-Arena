@@ -40,8 +40,6 @@ def test_franka_put_and_close_door_mimic_data_generation_single_env():
             args.extend(["--viz", "kit"])
         if ENABLE_CAMERAS:
             args.append("--enable_cameras")
-        args.append("--external_callback")
-        args.append("isaaclab_arena.environments.isaaclab_interop.environment_registration_callback")
         args.append("--mimic")
         # example env
         args.append("--task")
@@ -75,8 +73,6 @@ def test_franka_put_and_close_door_mimic_data_generation_multi_env():
             args.extend(["--viz", "kit"])
         if ENABLE_CAMERAS:
             args.append("--enable_cameras")
-        args.append("--external_callback")
-        args.append("isaaclab_arena.environments.isaaclab_interop.environment_registration_callback")
         args.append("--mimic")
         # example env
         args.append("--task")

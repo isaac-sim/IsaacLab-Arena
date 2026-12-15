@@ -30,8 +30,6 @@ def run_rl_train(
         "train",
         "--rl_library",
         "rsl_rl",
-        "--external_callback",
-        "isaaclab_arena.environments.isaaclab_interop.environment_registration_callback",
         "--task",
         example_environment,
         "--rl_training_mode",
