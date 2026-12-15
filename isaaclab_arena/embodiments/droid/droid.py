@@ -101,8 +101,6 @@ _DROID_NEWTON_GRIPPER_MIMIC_SIGNS = {
     "right_inner_finger_joint": 1.0,
     "right_inner_finger_knuckle_joint": -1.0,
 }
-_DROID_OVPHYSX_GRIPPER_EFFORT_LIMIT = 0.18
-"""Robotiq motor effort limit in N·m, calibrated to the legacy PhysX pinch load."""
 
 
 class DroidEmbodimentBase(EmbodimentBase, ABC):
@@ -174,8 +172,6 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         if backend is PhysicsBackend.NEWTON:
             self._configure_newton_spawn()
             self._configure_newton_gripper()
-        elif backend is PhysicsBackend.OVPHYSX:
-            self.scene_config.robot.actuators["gripper"].joint_effort_limit = _DROID_OVPHYSX_GRIPPER_EFFORT_LIMIT
 
     def _configure_newton_spawn(self) -> None:
         """Apply Newton-compatible robot spawning shared across DROID control modes."""
