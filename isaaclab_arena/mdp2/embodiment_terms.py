@@ -3,14 +3,16 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""MDP2 terms of Arena embodiments: end-effector and camera observations, and joint-target resets."""
+"""MDP2 terms and events of Arena embodiments: end-effector and camera observations, and joint resets."""
 
 from __future__ import annotations
 
 import torch
 
 import warp as wp
+from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import Term
+from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
 end_effector_pos_w = Term(
     torch=lambda body_link_pose_w, body_ids: body_link_pose_w[:, body_ids][:, 0, :3], shape=("worlds", 3)
@@ -35,3 +37,27 @@ def _reset_joint_targets(mask: torch.Tensor, default_joint_pos: torch.Tensor, jo
 reset_joint_targets = Term(torch=_reset_joint_targets)
 """Set the joint position targets of the reset worlds to the default joint positions, as
 ``reset_scene_to_default(reset_joint_targets=True)`` does. Bind ``joint_pos_target`` as an output."""
+
+
+def reset_joints_event(robot: mdp2.Entity, joint_names: str = ".*") -> mdp2.Event:
+    """Return an event that resets the matching joints of ``robot`` to their default positions and velocities."""
+    return mdp2.Event(
+        mdp2_mdp.reset_joints,
+        inputs={
+            "default_joint_pos": robot.default_joint_pos,
+            "default_joint_vel": robot.default_joint_vel,
+            "soft_joint_pos_limits": robot.soft_joint_pos_limits,
+            "soft_joint_vel_limits": robot.soft_joint_vel_limits,
+            "joint_ids": robot.joints(joint_names),
+        },
+        outputs={"joint_pos": robot.joint_pos, "joint_vel": robot.joint_vel},
+    )
+
+
+def reset_joint_targets_event(robot: mdp2.Entity) -> mdp2.Event:
+    """Return an event that sets the joint position targets of ``robot`` to its default joint positions."""
+    return mdp2.Event(
+        reset_joint_targets,
+        inputs={"default_joint_pos": robot.default_joint_pos},
+        outputs={"joint_pos_target": robot.joint_pos_target},
+    )
