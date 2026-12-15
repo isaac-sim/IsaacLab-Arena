@@ -259,6 +259,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         from isaaclab_experimental import mdp2
         from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
+        # TODO(xinjieyao): Support the differential IK embodiments once MDP2 exposes the articulation's Jacobian as a field.
         assert isinstance(
             self.action_config, DroidAbsoluteJointPositionActionsCfg
         ), f"MDP2 has no action term for the actions of '{self.name}'; use the droid_abs_joint_pos embodiment"
