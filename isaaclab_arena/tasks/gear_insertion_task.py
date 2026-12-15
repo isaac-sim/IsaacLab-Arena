@@ -151,7 +151,7 @@ class GearInsertionTask(TaskBase):
         assert T_B_T.rotation_xyzw == (0.0, 0.0, 0.0, 1.0), "The MDP2 task needs a target aligned with its base"
         gear = mdp2.Entity(self.held_asset.name)
         base = mdp2.Entity(self.fixed_asset.name)
-        measurements_and_endings = mdp2.TaskCfg(
+        measurement_and_termination_terms = mdp2.TaskCfg(
             quantities={
                 "gear_seated": mdp2.Quantity(
                     task_terms.seated_at_target,
@@ -188,7 +188,7 @@ class GearInsertionTask(TaskBase):
         # The completion criterion as a named milestone, held for consecutive steps as TrueForConsecutiveStepsCfg
         # counts them, so that progress/insert_gear records the step at which it was done.
         insert_gear = mdp2.Milestone(mdp2.quantities.gear_seated, hold=criteria.consecutive_success_steps)
-        return mdp2.compose(measurements_and_endings, **{INSERT_GEAR_CRITERION: insert_gear})
+        return mdp2.compose(measurement_and_termination_terms, **{INSERT_GEAR_CRITERION: insert_gear})
 
     def get_viewer_cfg(self) -> ViewerCfg:
         return ViewerCfg(eye=(0.81, 0.46, 0.76), lookat=(0.48, 0.03, 0.105))
