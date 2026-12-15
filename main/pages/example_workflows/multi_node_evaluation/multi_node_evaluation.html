@@ -701,7 +701,9 @@ docker<span class="w"> </span>push<span class="w"> </span>&lt;registry&gt;/isaac
 <a class="reference external" href="https://huggingface.co/nvidia/Cosmos-Guardrail1">nvidia/Cosmos-Guardrail1</a> with that account first.
 Pass each image at submission with the override in its comment, for example
 <code class="docutils literal notranslate"><span class="pre">policy_servers.pi0_remote.image=&lt;registry&gt;/isaaclab_arena:openpi_server</span></code>. <code class="docutils literal notranslate"><span class="pre">--list_overrides</span></code> prints the
-default images. This repository has no build script for the GR00T server image.</p>
+default images. This repository has no build script for the GR00T server image.
+An environment from an <a class="reference internal" href="../../arena_in_your_repo/external_tasks_and_embodiments.html#arena-plugins"><span class="std std-ref">Arena plugin</span></a> must be installed both in the Arena
+image and on the machine you submit from.</p>
 <p><strong>Registry credential:</strong> If your registry requires a login, store a credential so that OSMO can pull the images.
 For NGC:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>osmo<span class="w"> </span>credential<span class="w"> </span><span class="nb">set</span><span class="w"> </span>my-ngc-cred<span class="w"> </span>--type<span class="w"> </span>REGISTRY<span class="w"> </span><span class="se">\</span>
@@ -735,8 +737,10 @@ on a new cluster:</p>
 <section id="submit-an-experiment">
 <h2>Submit an Experiment<a class="headerlink" href="#submit-an-experiment" title="Link to this heading">#</a></h2>
 <p>Submit an Experiment with the <code class="docutils literal notranslate"><span class="pre">osmo.submit_arena_experiment</span></code> module. Run the commands on this
-page from the root of the Arena repository. Point <code class="docutils literal notranslate"><span class="pre">--experiment_cfg</span></code> at an Experiment YAML file.
-The command uses an experiment file included in the Arena repository.</p>
+page from the root of the Arena repository. Point <code class="docutils literal notranslate"><span class="pre">--experiment_cfg</span></code> at an Experiment YAML file,
+or leave it out and define the Runs with <code class="docutils literal notranslate"><span class="pre">experiment_cfg.runs.&lt;name&gt;.*</span></code> overrides, as shown in
+<a class="reference internal" href="../../concepts/concept_arena_experiments.html#experiment-without-file"><span class="std std-ref">Run an Experiment without a file</span></a>. The command below uses an experiment file included in the Arena
+repository.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>osmo.submit_arena_experiment<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_cfg<span class="w"> </span>isaaclab_arena_environments/robolab/experiment_configs/robolab_2_tasks_pi0_and_cosmos.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>osmo.pool<span class="o">=</span>isaac-dev-l40-03<span class="w"> </span><span class="se">\</span>

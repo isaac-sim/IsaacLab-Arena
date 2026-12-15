@@ -773,8 +773,8 @@ individual Run still takes priority over the shared override.</p>
 <section id="run-an-experiment-without-a-file">
 <span id="experiment-without-file"></span><h3>Run an Experiment without a file<a class="headerlink" href="#run-an-experiment-without-a-file" title="Link to this heading">#</a></h3>
 <p>Overrides change the Experiment the same way editing its YAML file would. Without
-<code class="docutils literal notranslate"><span class="pre">--experiment_config</span></code>, they start from an empty Experiment. OSMO submission always needs a file.
-This command runs one Run named <code class="docutils literal notranslate"><span class="pre">quick</span></code>:</p>
+<code class="docutils literal notranslate"><span class="pre">--experiment_config</span></code>, they start from an empty Experiment. This command runs one Run named
+<code class="docutils literal notranslate"><span class="pre">quick</span></code>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.quick.environment.type<span class="o">=</span>kitchen_pick_and_place<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.quick.environment.object<span class="o">=</span>mustard_bottle<span class="w"> </span><span class="se">\</span>
@@ -784,6 +784,8 @@ This command runs one Run named <code class="docutils literal notranslate"><span
 </div>
 <p>The Experiment is named <code class="docutils literal notranslate"><span class="pre">&lt;timestamp&gt;_experiment</span></code>, for example
 <code class="docutils literal notranslate"><span class="pre">2026-11-27_14-42-54_experiment</span></code>, unless you pass <code class="docutils literal notranslate"><span class="pre">name=&lt;name&gt;</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">osmo.submit_arena_experiment</span></code> accepts the same overrides without <code class="docutils literal notranslate"><span class="pre">--experiment_cfg</span></code>,
+each prefixed with <code class="docutils literal notranslate"><span class="pre">experiment_cfg.</span></code>.</p>
 </section>
 <section id="override-rules">
 <h3>Override rules<a class="headerlink" href="#override-rules" title="Link to this heading">#</a></h3>
