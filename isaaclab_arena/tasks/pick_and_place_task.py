@@ -7,7 +7,7 @@ import math
 import numpy as np
 from collections.abc import Callable
 from dataclasses import MISSING
-from functools import partial
+from functools import cached_property, partial
 from typing import TYPE_CHECKING
 
 import isaaclab.envs.mdp as mdp_isaac_lab
@@ -89,7 +89,6 @@ class PickAndPlaceTask(TaskBase):
         self.contact_sensor_name = (
             None if pick_up_object.object_type == ObjectType.DEFORMABLE else f"contact_sensor_{pick_up_object.name}"
         )
-        self.contact_sensor_cfg = SceneEntityCfg(self.contact_sensor_name) if self.contact_sensor_name else None
         self.force_threshold = force_threshold
         assert velocity_threshold >= 0.0, f"velocity_threshold must be non-negative, got {velocity_threshold}"
         self.velocity_threshold = velocity_threshold
@@ -121,15 +120,20 @@ class PickAndPlaceTask(TaskBase):
         """The robot must reach the object it picks up and the location it places onto."""
         self._apply_reachability_constraints([self.pick_up_object, self.destination_location])
 
+    @cached_property
+    def contact_sensor_cfg(self) -> SceneEntityCfg | None:
+        """Build the sensor reference when a manager-based predicate needs it."""
+        return SceneEntityCfg(self.contact_sensor_name) if self.contact_sensor_name else None
+
     def get_scene_cfg(self):
-        if self.contact_sensor_cfg is None:
+        if self.contact_sensor_name is None:
             return None
         sensor_cfg = self.pick_up_object.get_contact_sensor_cfg(
             contact_against_object=self.destination_location,
         )
         scene_cfg_type = make_configclass(
             "SceneCfg",
-            [(self.contact_sensor_cfg.name, type(sensor_cfg), sensor_cfg)],
+            [(self.contact_sensor_name, type(sensor_cfg), sensor_cfg)],
         )
         return scene_cfg_type()
 
@@ -197,9 +201,11 @@ class PickAndPlaceTask(TaskBase):
         }
 
     def get_mdp2_task_cfg(self) -> "mdp2.TaskCfg":
-        """Track lift then placement and end on success, a dropped object, or timeout.
+        """Require a lift followed by stable placement, as in get_termination_cfg().
 
-        Lab records the step of each milestone and the object's maximum displacement.
+        Quantities describe the current step. The sequence remembers the lift while
+        the object is lowered and counts consecutive steps of support at the destination.
+        A fall below the scene limit or a timeout can end the episode early.
         """
         from isaaclab_experimental import mdp2
         from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
@@ -223,7 +229,7 @@ class PickAndPlaceTask(TaskBase):
                     "root_link_pose_w": pick_up_object.root_link_pose_w,
                     "root_com_vel_w": pick_up_object.root_com_vel_w,
                 },
-                # The rest that object_is_above_height records with use_settled_state.
+                # Measure lift from the first settled height. The object may spawn above its support.
                 params={
                     "max_linear_speed": DEFAULT_LINEAR_VELOCITY_THRESHOLD,
                     "max_angular_speed": DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
@@ -244,6 +250,7 @@ class PickAndPlaceTask(TaskBase):
                     "support_cone_half_angle_rad": self.support_cone_half_angle_rad,
                 },
             ),
+            # Record the same metric as the manager-based task without adding a success condition.
             "object_maximum_displacement": mdp2.Quantity(
                 pick_and_place_terms.maximum_displacement,
                 inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
@@ -259,8 +266,8 @@ class PickAndPlaceTask(TaskBase):
                 params={"minimum_height": self.background_scene.object_min_z},
             ),
         }
-        # The predicates of the completion criterion, in order, as get_termination_cfg() defines them; the last one
-        # holds for consecutive steps.
+        # pick_and_place is the only required subtask, so completing it sets the parent
+        # progress.done read by the success termination above.
         return mdp2.compose(
             mdp2.TaskCfg(quantities=quantities, terminations=terminations),
             pick_and_place=mdp2.sequence(

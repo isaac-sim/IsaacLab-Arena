@@ -54,7 +54,8 @@ class StateObservationAdapter(VLMObservationAdapter):
             env_id: Environment index within the batched observations.
 
         Returns:
-            Policy terms and root-relative command-body poses, indexed by their configuration names.
+            Named policy terms and root-relative command-body poses. The MDP2 joint
+            controller supplies no command-body poses, so its pose mapping is empty.
         """
         base = env.unwrapped
         state = {}
@@ -126,7 +127,11 @@ class ImageStateObservationAdapter(VLMObservationAdapter):
 
 
 def _rgb_camera_sensors(base) -> dict[str, str]:
-    """Map RGB observation names to the scene sensors that provide their calibration."""
+    """Find each RGB observation's calibration even when its name differs from the sensor name.
+
+    MDP2 binds the image input to a scene entity. Manager terms identify the sensor
+    through their sensor configuration.
+    """
     if hasattr(base, "mdp"):
         from isaaclab_experimental import mdp2
 

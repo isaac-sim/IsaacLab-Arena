@@ -10,9 +10,10 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
+    from isaaclab_experimental.envs import MDP2RLEnv
 
 
-def step_physics(env: ManagerBasedEnv, num_steps: int, render: bool = False) -> None:
+def step_physics(env: ManagerBasedEnv | MDP2RLEnv, num_steps: int, render: bool = False) -> None:
     """Advance physics, optionally rendering each step.
 
     Args:
@@ -30,26 +31,28 @@ def step_physics(env: ManagerBasedEnv, num_steps: int, render: bool = False) -> 
 
 
 def are_all_objects_settled_per_env(
-    env: ManagerBasedEnv,
+    env: ManagerBasedEnv | MDP2RLEnv,
     env_ids: list[int],
     object_names: list[str],
     lin_vel_thresh: float,
     ang_vel_thresh: float,
 ) -> list[bool]:
-    """Settled check for a batch of envs, reading each object's velocity once per env in parallel."""
+    """Check all objects against the speed limits and return one result per requested environment."""
+    from isaaclab_arena.environments.arena_world import ArenaWorld
     from isaaclab_arena.tasks.predicates.object_settling import compute_objects_settled_mask
 
     if not env_ids:
         return []
-    arena_env = env.unwrapped
+    # Placement validation can run before the evaluation wrapper attaches an ArenaWorld.
+    scene = env.unwrapped.scene
     settled_mask = compute_objects_settled_mask(
-        arena_env.arena_world,
-        arena_env.scene,
+        ArenaWorld(scene),
+        scene,
         object_names,
         lin_vel_thresh,
         ang_vel_thresh,
     )
-    environment_ids = torch.as_tensor(env_ids, device=arena_env.device)
+    environment_ids = torch.as_tensor(env_ids, device=scene.device)
     return settled_mask[environment_ids].tolist()
 
 

@@ -22,6 +22,11 @@ def rollout_policy(
     num_steps: int | None,
     num_episodes: int | None,
 ) -> None:
+    """Step the policy until the run reaches its step limit or total episode budget.
+
+    Parallel environments finish independently. Reset the policy only for environments
+    starting a new episode so the others keep their action history.
+    """
     import torch
 
     assert num_steps is not None or num_episodes is not None, "Either num_steps or num_episodes must be provided"

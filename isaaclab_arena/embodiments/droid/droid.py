@@ -34,6 +34,7 @@ from isaaclab.utils.assets import ISAACLAB_NUCLEUS_DIR
 from isaaclab.utils.configclass import configclass
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
+from isaaclab_tasks.contrib.stack.mdp import franka_stack_events
 
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
@@ -48,7 +49,6 @@ from isaaclab_arena.embodiments.droid.observations import (
     newton_gripper_pos,
 )
 from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
-from isaaclab_arena.embodiments.franka.franka import franka_stack_events
 from isaaclab_arena.embodiments.gripper import RobotiqGripper
 from isaaclab_arena.embodiments.robot_on_stand_utils import RobotPrimSpec, StandPrimSpec, compose_on_stand_usd
 from isaaclab_arena.mdp2 import embodiment_terms
@@ -60,6 +60,9 @@ from isaaclab_arena.utils.pose import Pose
 
 if TYPE_CHECKING:
     import trimesh
+
+_JOINT_NOISE_MEAN = 0.0
+_JOINT_NOISE_STD = 0.02
 
 _DROID_ROBOT_PRIM = RobotPrimSpec(
     robot_usd_path=f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/robot_library/droid/franka_robotiq_2f_85_flattened_v2.usd",
@@ -250,39 +253,19 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         return self.action_config.arm_action.body_name
 
     def get_gripper_open_close_positions(self) -> tuple[float, float]:
-        """Return the finger joint positions of the open and the closed gripper for the configured physics backend."""
+        """Return the open and closed finger angles in radians for the selected backend.
+
+        The controller and the gripper observation must agree on which angle represents
+        a fully closed gripper. Newton and PhysX use different limits.
+        """
         backend = self._configured_physics_backend
         assert backend is not None, "configure the physics backend before reading the gripper positions"
         if backend is PhysicsBackend.NEWTON:
             return 0.0, _DROID_NEWTON_GRIPPER_CLOSE_RAD
         return 0.0, _DROID_PHYSX_GRIPPER_CLOSE_RAD
 
-    def get_mdp2_actions(self):
-        """Return DROID's MDP2 actions: absolute arm joint position targets and a binary gripper command."""
-        # TODO(xinjieyao): Support the differential IK embodiments once MDP2 exposes the articulation's Jacobian as a field.
-        assert isinstance(
-            self.action_config, DroidAbsoluteJointPositionActionsCfg
-        ), f"MDP2 has no action term for the actions of '{self.name}'; use the droid_abs_joint_pos embodiment"
-        robot = mdp2.Entity("robot")
-        open_position, close_position = self.get_gripper_open_close_positions()
-        return {
-            "arm_action": mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints("panda_joint.*")),
-            "gripper_action": mdp2.Action(
-                mdp2_mdp.binary_joint_position,
-                inputs={"joint_ids": robot.joints("finger_joint")},
-                outputs={"joint_pos_target": robot.joint_pos_target},
-                params={
-                    "open_position": open_position,
-                    "close_position": close_position,
-                    # As BinaryJointPositionZeroToOneAction: close above 0.5.
-                    "threshold": 0.5,
-                    "close_above": True,
-                },
-            ),
-        }
-
     def get_mdp2_observations(self):
-        """Return DROID's MDP2 observation groups: its policy observations and, with cameras, their images."""
+        """Expose the named joint, gripper and camera inputs expected by existing DROID policies."""
         robot = mdp2.Entity("robot")
         gripper_base = robot.bodies("base_link")
         open_position, close_position = self.get_gripper_open_close_positions()
@@ -317,18 +300,29 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             observations["camera_obs"] = mdp2.ObservationGroup(terms=camera_terms, concatenate=False)
         return observations
 
+    def _joint_reset_noise(self) -> tuple[float, float] | None:
+        """Return the Gaussian mean and standard deviation in radians, or None to disable noise."""
+        # Existing environments can disable or tune noise on the embodiment's manager term.
+        # Reuse that setting when building the native MDP2 reset event.
+        if self.event_config is not None:
+            override = self.event_config.randomize_franka_joint_state
+            if override is None:
+                return None
+            return override.params["mean"], override.params["std"]
+        return _JOINT_NOISE_MEAN, _JOINT_NOISE_STD
+
     def get_mdp2_events(self):
-        """Return DROID's MDP2 events: the resets of its joints and joint targets to their defaults, then the Gaussian
-        noise of ``event_config.randomize_franka_joint_state`` on its arm joints, unless that is None."""
+        """Reset joints and targets, then optionally perturb the arm joints."""
         robot = mdp2.Entity("robot")
         events = {
             "reset_robot_joints": embodiment_terms.reset_joint_pos_vel_to_default_event(robot),
             "reset_robot_joint_targets": embodiment_terms.reset_joint_targets_to_default_event(robot),
         }
-        joint_noise = self.event_config.randomize_franka_joint_state
+        joint_noise = self._joint_reset_noise()
         if joint_noise is not None:
+            mean, std = joint_noise
             events["randomize_robot_joints"] = embodiment_terms.randomize_joints_by_gaussian_offset_event(
-                robot, "panda_joint.*", mean=joint_noise.params["mean"], std=joint_noise.params["std"]
+                robot, "panda_joint.*", mean=mean, std=std
             )
         return events
 
@@ -341,6 +335,7 @@ class DroidDifferentialIKEmbodiment(DroidEmbodimentBase):
     spawn, gripper, and IK overrides before the env is built.
     """
 
+    # TODO(xinjieyao): Support MDP2 actions once it exposes the articulation's Jacobian as a field.
     registry_name = "droid_differential_ik"
 
     use_relative_ik_mode: bool = True
@@ -465,6 +460,25 @@ class DroidAbsoluteJointPositionEmbodiment(DroidEmbodimentBase):
             collision_mode=collision_mode,
         )
         self.action_config = DroidAbsoluteJointPositionActionsCfg()
+
+    def get_mdp2_actions(self):
+        """Read the seven arm targets first, then close the gripper if the last command exceeds 0.5."""
+        robot = mdp2.Entity("robot")
+        open_position, close_position = self.get_gripper_open_close_positions()
+        return {
+            "arm_action": mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints("panda_joint.*")),
+            "gripper_action": mdp2.Action(
+                mdp2_mdp.binary_joint_position,
+                inputs={"joint_ids": robot.joints("finger_joint")},
+                outputs={"joint_pos_target": robot.joint_pos_target},
+                params={
+                    "open_position": open_position,
+                    "close_position": close_position,
+                    "threshold": 0.5,
+                    "close_above": True,
+                },
+            ),
+        }
 
 
 @configclass
@@ -668,8 +682,8 @@ class DroidEventCfg:
         func=franka_stack_events.randomize_joint_by_gaussian_offset,
         mode="reset",
         params={
-            "mean": 0.0,
-            "std": 0.02,
+            "mean": _JOINT_NOISE_MEAN,
+            "std": _JOINT_NOISE_STD,
             "asset_cfg": SceneEntityCfg("robot"),
         },
     )

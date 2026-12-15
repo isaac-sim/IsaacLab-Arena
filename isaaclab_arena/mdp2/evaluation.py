@@ -3,7 +3,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Adapt native Lab MDP2 episodes to Arena's rollout, recording and report interfaces."""
+"""Run Arena evaluations on a standard Lab MDP2RLEnv.
+
+An Arena builder and a Lab Gym registration both supply an MDP2RLEnvCfg. At build time we
+add the recording stages that need access to the scene before Lab resets it. At run time
+the Gym wrapper gives Arena's shared rollout loop the episode information it needs.
+"""
 
 from __future__ import annotations
 
@@ -35,12 +40,16 @@ from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport
 if TYPE_CHECKING:
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
-    from isaaclab_arena.mdp2.arena_resets import ArenaResetEvents
+    from isaaclab_arena.mdp2.arena_resets import EpisodeSamples
     from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderManager
 
 
 def _load_lab_environment(run: ArenaRunCfg) -> tuple[str, MDP2RLEnvCfg]:
-    """Load a native Lab registration without assuming it has an Arena scene or placement solver."""
+    """Load the config registered with Gym and apply this run's overrides to a private copy.
+
+    A Lab registration supplies the whole scene. Without an Arena builder there is no
+    placement pool, variation catalogue or embodiment camera config to customize.
+    """
     assert isinstance(run.environment, LabMDP2EnvironmentCfg)
     module, _, gym_id = run.environment.gym_id.rpartition(":")
     assert gym_id, "A lab_mdp2 environment requires environment.gym_id."
@@ -74,7 +83,12 @@ def _load_lab_environment(run: ArenaRunCfg) -> tuple[str, MDP2RLEnvCfg]:
 
 
 def _add_recording_observations(cfg: MDP2RLEnvCfg) -> bool:
-    """Expose raw RGB frames for Lab tasks whose policy observes processed or stacked images."""
+    """Expose raw RGB frames for video while preserving the policy's observation keys.
+
+    Returns:
+        True if the wrapper must hide a newly added camera group from the policy.
+        An existing camera_obs group remains visible to both the recorder and the policy.
+    """
     from isaaclab.sensors import CameraCfg
 
     from isaaclab_arena.mdp2.embodiment_terms import camera_rgb
@@ -98,14 +112,22 @@ def _add_recording_observations(cfg: MDP2RLEnvCfg) -> bool:
 
 
 class MDP2EpisodeState:
-    """Read the terminal state before Lab resets and associate it with the completed episode after step()."""
+    """Keep Arena's episode counters and results for all parallel environments in one rollout.
+
+    Arena's manager-based environment provides this information directly. With MDP2 the
+    evaluation wrapper owns it, so a standard Lab environment needs no Arena subclass.
+
+    Lab can finish one episode and reset the scene for the next inside a single step().
+    before_reset() captures the outgoing episode's values. after_step() joins them with
+    Lab's result and advances the episode index only after the recorders have used it.
+    """
 
     def __init__(
         self,
         env: MDP2RLEnv,
         run: ArenaRunCfg,
         instruction: str | None,
-        resets: ArenaResetEvents | None,
+        samples: EpisodeSamples | None,
         metrics: EpisodeRecorderManager | None,
         trajectories: MDP2Trajectories | None,
         log: TextIO,
@@ -113,7 +135,7 @@ class MDP2EpisodeState:
         self.env = env
         self.job = run.name
         self.instruction = instruction
-        self.resets = resets
+        self.samples = samples
         self.metrics = metrics
         self.trajectories = trajectories
         self.log = log
@@ -142,7 +164,7 @@ class MDP2EpisodeState:
         )
 
     def configure_episode_limit(self, num_episodes: int) -> None:
-        """Lab allocates its episode buffers at construction, before the shared rollout starts."""
+        """Check the requested limit against the budget Lab used to allocate its episode buffers."""
         assert self.env.cfg.episode_budget == num_episodes, "The rollout must use the configured Lab episode budget"
 
     def get_language_instruction(self) -> str | None:
@@ -152,13 +174,14 @@ class MDP2EpisodeState:
         return self.episode_indices[env_id]
 
     def reset(self) -> None:
+        """Start recording after the rollout's initial reset. Lab handles later resets inside step()."""
         if self.metrics:
             self.metrics.reset()
         if self.trajectories:
             self.trajectories.start(self.active_episode_mask.nonzero().flatten())
 
     def before_reset(self, lab: MDP2RLEnv) -> None:
-        """Collect the values that Lab's reset would overwrite, before new observations replace them."""
+        """Sample every step, then save final values only for environments about to reset."""
         if self.trajectories:
             self.trajectories.before_reset(lab)
         done = lab.transition.done.torch
@@ -184,14 +207,16 @@ class MDP2EpisodeState:
             self.step_records = _step_limited_records(lab, ended, self.progress)
 
     def after_step(self, terminated: torch.Tensor, truncated: torch.Tensor) -> None:
-        """Write each finished episode once. Only environments starting another episode reset the policy."""
+        """Write each finished episode and tell the rollout which policy instances to reset."""
         done = terminated | truncated
+        # An environment that just used its last episode still needs a result, but no new policy state.
         self.reset_env_ids = (done & self.active_episode_mask).nonzero().flatten()
         if not done.any():
             return
         if self.env.cfg.episode_budget is None:
             rows, self.step_records = self.step_records, []
         else:
+            # Lab accumulates records across the run. Only copy the new rows back from the device.
             records = self.env.episode_records()
             rows = _rows({key: col[self.completed_episode_count :] for key, col in records.items()})
         assert len(rows) == int(done.sum()), "Each completed environment must have one episode record"
@@ -211,7 +236,9 @@ class MDP2EpisodeState:
             self.trajectories.start(self.reset_env_ids)
 
     def _report_row(self, raw: dict, env_id: int, episode: int) -> dict:
+        """Combine Lab's episode record with Arena metrics, sampled variations and task progress."""
         lab = self.env
+        # A Lab task may terminate for several reasons. Without an explicit success term the outcome is unknown.
         success = raw.get("termination/success")
         row = dict(
             job_name=self.job,
@@ -239,8 +266,8 @@ class MDP2EpisodeState:
         collisions = (reserved | row.keys()) & metrics.keys()
         assert not collisions, f"Duplicate episode metrics: {collisions}"
         row.update(metrics)
-        if self.resets:
-            row.update(self.resets.episode_samples(env_id, episode))
+        if self.samples:
+            row.update(self.samples.episode_samples(env_id, episode))
         progress = self.progress.episode_result(raw, env_id, lab.step_dt)
         if progress is not None:
             row["progress"] = progress
@@ -248,7 +275,11 @@ class MDP2EpisodeState:
 
 
 class MDP2Evaluation(gym.Wrapper):
-    """Expose the Arena episode interface without modifying Lab's step or reset implementations."""
+    """Expose Arena's episode state while delegating simulation to the wrapped Lab environment.
+
+    Keep this wrapper outside the video recorder so it can finish the outgoing clip before
+    the episode index advances. Only the policy sees observations with recording-only images removed.
+    """
 
     def __init__(self, env: gym.Env, state: MDP2EpisodeState, resources: ExitStack, hide_recording_images: bool):
         super().__init__(env)
@@ -336,14 +367,27 @@ def build_evaluation_env(
     num_steps: int | None,
     num_episodes: int | None,
 ) -> MDP2Evaluation:
-    """Build an Arena-authored or Lab-registered MDP2 environment and attach the requested recorders."""
+    """Prepare a standard MDP2 environment for Arena's shared policy rollout.
+
+    Args:
+        run: Experiment run with the environment and recording settings.
+        builder: Arena builder for an Arena-authored scene, or None to load a Lab Gym registration.
+        results_path: JSONL file for completed episodes. Trajectories go in the same directory.
+        rebuild: Index used to distinguish datasets when the run rebuilds its scene.
+        video: Camera and viewport recording options.
+        num_steps: Control step limit for a step-based run, otherwise None.
+        num_episodes: Total episode budget across all environments, otherwise None.
+
+    Returns:
+        The Gym wrapper to step and close. It owns the environment, recorders and results file.
+    """
     from isaaclab_arena.environments.arena_world import ArenaWorld
     from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderManager
 
     options = run.environment_builder
     assert not options.mimic, "Mimic data generation requires its manager-based environment."
     instruction = options.language_instruction
-    resets = None
+    samples = None
     if builder is None:
         gym_id, cfg = _load_lab_environment(run)
     else:
@@ -353,9 +397,11 @@ def build_evaluation_env(
         cfg = copy(cfg)
         if instruction is None:
             instruction = builder.arena_env.task.get_task_description()
-        resets = builder.mdp2_resets
+        samples = builder.mdp2_episode_samples
     cfg.episode_budget = num_episodes
     hide_recording_images = video.record_camera_video and _add_recording_observations(cfg)
+    # Ordinary observations can already show the next episode. Enable the extra render
+    # pass for video and preserve any request for final observations from the task.
     cfg.compute_final_obs |= video.record_camera_video
     if video.record_viewport_video:
         add_viewport_visualizer(cfg)
@@ -382,10 +428,13 @@ def build_evaluation_env(
         any(task.repeat or task.hold > 1 for _, task in tasks_with_paths(cfg.task)) or len(cfg.task.subtasks) > 1
     )
     if dataset or num_episodes is None or metric_cfg or needs_progress:
+        # A step stage runs every control step, even when no environment resets.
+        # Place it before RESET to read the state that ended each episode.
         cfg.step = list(cfg.step)
         cfg.step.insert(cfg.step.index(Step.RESET), Stage(before_reset, capturable=False))
     if dataset:
         cfg.env_name = run.environment.gym_id if builder is None else gym_id
+        # Pair the command going into physics with the resulting scene state captured before reset.
         cfg.step.insert(cfg.step.index(Step.PHYSICS), Stage(record_pre_step, capturable=False))
         if requires_physics_step_recording(dataset):
             assert cfg.decimation == 1, (
@@ -401,6 +450,7 @@ def build_evaluation_env(
         resources.callback(lambda: env.close())
         lab = env.unwrapped
         assert isinstance(lab, MDP2RLEnv), f"{gym_id} must instantiate a Lab MDP2RLEnv"
+        # Arena metrics and policies use this view to look up poses in either type of Lab scene.
         lab.arena_world = ArenaWorld(lab.scene)
         log = resources.enter_context(results_path.open("w", encoding="utf-8"))
         trajectories = None
@@ -408,7 +458,7 @@ def build_evaluation_env(
             trajectories = MDP2Trajectories(dataset, lab)
             resources.callback(trajectories.close)
         metrics = EpisodeRecorderManager(metric_cfg, lab) if metric_cfg else None
-        state = MDP2EpisodeState(lab, run, instruction, resets, metrics, trajectories, log)
+        state = MDP2EpisodeState(lab, run, instruction, samples, metrics, trajectories, log)
         # The wrapper owns the state. Stages on the Lab environment must not keep it alive after close.
         stage_state = weakref.proxy(state)
         camera_options = None

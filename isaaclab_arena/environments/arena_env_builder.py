@@ -27,17 +27,12 @@ from isaaclab_arena.embodiments.no_embodiment import NoEmbodiment
 from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
 from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode, EnvType
 from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
-    ArenaPhysicsCfg,
-    IsaacArenaManagerBasedMimicEnvCfg,
-    IsaacLabArenaManagerBasedRLEnvCfg,
-    apply_arena_global_settings,
-)
 from isaaclab_arena.environments.relation_solver_interface import (
     make_placement_event,
     prepare_live_relation_placement,
     prepare_recorded_relation_placement,
 )
+from isaaclab_arena.environments.simulation import ArenaPhysicsCfg, apply_arena_global_settings
 from isaaclab_arena.progress_tracking.task_progress_cfg import TaskProgressCfg
 from isaaclab_arena.recording.common_terms import PlacementEpisodeRecorderTermCfg, VariationEpisodeRecorderTermCfg
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
@@ -71,7 +66,8 @@ if TYPE_CHECKING:
     from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
-    from isaaclab_arena.mdp2.arena_resets import ArenaResetEvents
+    from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
+    from isaaclab_arena.mdp2.arena_resets import EpisodeSamples
     from isaaclab_arena.policy.policy_base import PolicyCfg
     from isaaclab_arena.tasks.task_base import TaskBase
 
@@ -79,7 +75,8 @@ if TYPE_CHECKING:
 class ArenaEnvBuilder:
     """Build Isaac Lab configurations and registered environments from an Arena environment.
 
-    ``cfg.env_type`` selects a manager-based environment or an experimental Isaac Lab MDP2 environment.
+    Both environment types use the same Arena assets, variation settings and placement solver.
+    ``cfg.env_type`` selects how to express the prepared scene and task in Lab's config classes.
     """
 
     def __init__(
@@ -111,7 +108,8 @@ class ArenaEnvBuilder:
         # How live relation placement filled its pool in the last build_env_cfg(), or None when that build solved no
         # relations or failed.
         self.placement_diagnostics: PlacementDiagnostics | None = None
-        self.mdp2_resets: ArenaResetEvents | None = None
+        # The reset events write samples here and the evaluation wrapper reads them after step().
+        self.mdp2_episode_samples: EpisodeSamples | None = None
 
     def _apply_camera_resolution_mode(self) -> None:
         """Resize the embodiment camera rig as selected by ``cfg.cameras.resolution_mode``."""
@@ -342,7 +340,7 @@ class ArenaEnvBuilder:
 
         Applies variation overrides and build-time variations, prepares relation placement,
         and combines scene, embodiment, and task settings. Updates the components of ``arena_env`` in place.
-        ``cfg.env_type`` selects a manager-based or an MDP2 config; an MDP2 environment takes no constructor arguments.
+        MDP2 stores the reset events in the task config, so it needs no extra Arena constructor arguments.
 
         Returns:
             An (env_cfg, env_kwargs) tuple, with constructor arguments to forward to gym.make.
@@ -379,6 +377,11 @@ class ArenaEnvBuilder:
 
         if self.cfg.env_type is EnvType.MDP2:
             return self._build_mdp2_env_cfg(placement_sampler, variation_recorder, variation_replay_scheduler), {}
+
+        from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
+            IsaacArenaManagerBasedMimicEnvCfg,
+            IsaacLabArenaManagerBasedRLEnvCfg,
+        )
 
         resolved_physics_backend = self.resolved_physics_backend
 
@@ -613,6 +616,7 @@ class ArenaEnvBuilder:
         return embodiment, task, scene_cfg
 
     def _background_reset_term(self) -> EventTermCfg | None:
+        """Reset background physics through the event manager for a manager-based build."""
         scene = self.arena_env.scene
         paths = scene.get_background_physics_paths()
         if not paths:
@@ -633,33 +637,24 @@ class ArenaEnvBuilder:
         recorder: VariationRecorder,
         replay: VariationReplayScheduler | None,
     ) -> MDP2RLEnvCfg:
-        """Compile the prepared Arena scene, task, and reset events into a Lab environment config."""
-        from isaaclab_arena.mdp2.arena_resets import ArenaResetEvents
+        """Build a Lab MDP2RLEnvCfg from the prepared Arena components.
+
+        Scene resets belong to the environment and run even outside evaluation. A policy
+        evaluation can later add its own budget and recording stages to a copy of this config.
+        """
+        from isaaclab_arena.mdp2.arena_resets import EpisodeSamples, add_arena_reset_events
         from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg, configure_mdp2_cameras
 
         assert_mdp2_buildable(self)
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
         env_cfg = build_mdp2_env_cfg(embodiment, task, scene_cfg, placement_sampler, self.cfg.seed)
-        background_reset = self._background_reset_term()
-        scene_terms = [background_reset] if background_reset is not None else []
-        scene_events = self.arena_env.scene.get_events_cfg()
-        if scene_events is not None:
-            scene_terms.extend(term for term in vars(scene_events).values() if term is not None)
-        task_events = task.get_events_cfg()
-        if task_events is not None:
-            # A ported task can define its resets directly as native Lab events.
-            scene_terms.extend(
-                term for name, term in vars(task_events).items() if term is not None and name not in env_cfg.task.events
-            )
-        variation_cfg = self._build_variation_events_cfg()
-        variation_terms = []
-        if variation_cfg is not None:
-            variation_terms = [term for term in vars(variation_cfg).values() if term is not None]
-        if scene_terms or variation_terms or recorder.records or recorder.placement_record or replay:
-            self.mdp2_resets = ArenaResetEvents(recorder, replay, scene_terms, variation_terms)
-            self.mdp2_resets.install(env_cfg)
-        else:
-            self.mdp2_resets = None
+        self.mdp2_episode_samples = None
+        if recorder.records or recorder.placement_record or replay:
+            self.mdp2_episode_samples = EpisodeSamples(recorder, replay)
+        env_cfg.task = add_arena_reset_events(
+            env_cfg.task, self.arena_env.scene, self.get_all_variations(), self.mdp2_episode_samples
+        )
+        # Apply per-run overrides last so they take precedence over the environment's defaults.
         if self.arena_env.env_cfg_callback is not None:
             env_cfg = self.arena_env.env_cfg_callback(env_cfg)
         if self.cfg.env_cfg_override:

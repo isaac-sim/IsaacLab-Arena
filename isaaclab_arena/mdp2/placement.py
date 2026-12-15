@@ -3,7 +3,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Relation placement in MDP2: a reset event that places the reset worlds' assets with Arena's placement sampler."""
+"""Apply Arena layouts to the MDP2 environments selected for reset.
+
+The sampler chooses a solved layout or replays a recorded one. Both paths write the
+same Lab root poses and velocities, leaving the other environments untouched.
+"""
 
 from __future__ import annotations
 
@@ -27,30 +31,30 @@ LAYOUT_EVENT_NAME = "relation_placement"
 
 
 class LayoutPlacement:
-    """Torch hook of the placement reset event: writes each reset world's placement sample and zero velocity."""
+    """Write the sampled poses and zero the placed assets' velocities on reset."""
 
     def __init__(self, sampler: PlacementSampler | RecordedPlacementSampler, scene_keys: list[str]) -> None:
         self.sampler = sampler
-        """The sampler that gives each reset world its placement sample."""
+        """Source of layouts for the environments being reset."""
 
         self.scene_keys = scene_keys
         """Scene roots that the hook places, in the order of its ``pose_<k>`` and ``vel_<k>`` outputs."""
 
     def __call__(self, mask: torch.Tensor, env_origins: torch.Tensor, **fields: Any) -> None:
-        """Place the assets of the worlds that ``mask`` selects.
+        """Place assets in the environments selected by ``mask``.
 
         Args:
-            mask: Whether each world resets.
-            env_origins: Each world's origin in the simulation world.
+            mask: One reset flag per environment.
+            env_origins: Each environment's origin in the simulation world.
             fields: The outputs ``pose_<k>`` and ``vel_<k>``, the root pose and velocity of scene root ``k``.
         """
         env_ids = mask.nonzero().flatten()
         if env_ids.numel() == 0:
             return
         samples = sample_placements_for_envs(self.sampler, env_ids, mask.shape[0])
-        # Poses of every placed scene root R, relative to each reset world's origin E: (num_resets, num_roots, 7).
+        # Each sampled pose places a scene root R relative to its environment E.
         T_E_R = placement_samples_to_pose_tensor(samples, self.scene_keys, env_origins.device)
-        # A world's frame E differs from the simulation world W only by the translation of its origin.
+        # Lab stores root poses in the simulation world W. All environment axes are aligned with W.
         t_W_E = env_origins[env_ids].unsqueeze(1)
         T_W_R = torch.cat([T_E_R[..., :3] + t_W_E, T_E_R[..., 3:]], dim=-1)
         for k in range(len(self.scene_keys)):
@@ -59,7 +63,7 @@ class LayoutPlacement:
 
 
 def make_layout_event(placement_sampler: PlacementSampler | RecordedPlacementSampler) -> mdp2.Event:
-    """Return a reset event that places the movable assets of each reset world with the placement sampler.
+    """Declare the Lab scene fields that the layout event writes on reset.
 
     Args:
         placement_sampler: The sampler, whose movable assets must not be deformable.

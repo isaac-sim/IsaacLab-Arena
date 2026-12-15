@@ -118,8 +118,7 @@ class RemoteChunkReplayPolicy:
         num_envs = env.unwrapped.num_envs
         self._maybe_init_per_env_state(num_envs)
 
-        # Envs that finished their last episode get no more chunks. The env holds their robots and discards
-        # their actions, so their rows repeat the last action the env processed.
+        # Keep the full batch shape while requesting new chunks only for active environments.
         idle_ids = set(idle_env_ids(env))
         held_actions = last_applied_actions(env).cpu().numpy() if idle_ids else None
         for env_id in idle_ids:

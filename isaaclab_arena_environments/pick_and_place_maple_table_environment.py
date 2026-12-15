@@ -108,8 +108,8 @@ class PickAndPlaceMapleTableEnvironment(ArenaEnvironmentFactory[PickAndPlaceMapl
             episode_length_s=cfg.episode_length_s,
         )
 
-        # Set viewport camera to match the robolab droid view
         def _set_viewer_cfg(env_cfg):
+            """Use the same DROID viewpoint for the manager-based viewer and the MDP2 visualizer."""
             eye, lookat = (1.5, 0.0, 1.0), (0.2, 0.0, 0.0)
             if hasattr(env_cfg, "viewer"):
                 env_cfg.viewer = ViewerCfg(eye=eye, lookat=lookat)

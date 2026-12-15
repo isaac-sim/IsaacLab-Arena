@@ -269,7 +269,7 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
             env
         ), "Robot action space is unsupported by this adapter"
         # An environment is idle once its episode ended without a replacement, or if it never got one.
-        # The env holds its robot and discards its actions, so it sends no request.
+        # Reuse its last command to keep the batch shape without sending another request.
         inactive_env_ids = set(idle_env_ids(env))
         last_actions = last_applied_actions(env) if inactive_env_ids else None
 

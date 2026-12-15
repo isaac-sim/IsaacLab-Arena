@@ -3,7 +3,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Record native MDP2 actions and pre-reset scene states in Lab's episode dataset format."""
+"""Record MDP2 trajectories in Lab's HDF5 format.
+
+Lab's RecorderManager can still buffer and export episodes. In an MDP2 environment
+Arena schedules its callbacks with step stages and supplies a recorder that reads
+actions directly from Lab's tensors.
+"""
 
 from __future__ import annotations
 
@@ -26,7 +31,11 @@ if TYPE_CHECKING:
 
 
 class MDP2ActionRecorder(RecorderTerm):
-    """Read commands, applied targets and gripper state without an action manager."""
+    """Record what the policy requested and, where available, what the controller commanded.
+
+    A binary gripper command may be 1 while its target is a joint angle in radians.
+    Keep the original action for replay and read the resulting target from the scene.
+    """
 
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
@@ -57,6 +66,7 @@ class MDP2ActionRecorder(RecorderTerm):
                 self.grippers[slot.name] = (positions, targets, ids, action.params)
 
     def _gripper_states(self, env_ids=None) -> dict:
+        """Express measured finger positions on the same open (0) to closed (1) scale across robots."""
         values = {}
         for name, (positions, targets, ids, params) in self.grippers.items():
             opened, closed = params["open_position"], params["close_position"]
@@ -78,7 +88,7 @@ class MDP2ActionRecorder(RecorderTerm):
         return "initial_state/kinematics", self._gripper_states(env_ids)
 
     def processed_actions(self) -> torch.Tensor | None:
-        """Return targets only if every action has a known mapping to actuator buffers."""
+        """Omit processed_actions if any target is unknown so the remaining columns cannot shift."""
         if self.all_targets_known and self.target_fields:
             return torch.cat([buffer[:, ids] for buffer, ids in self.target_fields], dim=1)
         return None
@@ -101,7 +111,11 @@ def requires_physics_step_recording(cfg: RecorderManagerBaseCfg) -> bool:
 def dataset_recorder_cfg(
     run: ArenaRunCfg, builder: ArenaEnvBuilder | None, results_path: Path, rebuild: int
 ) -> RecorderManagerBaseCfg | None:
-    """Combine authored recorder terms with optional native state and action recording."""
+    """Combine task and robot recorder terms with optional trajectory recording.
+
+    Authored terms can request a dataset even when full trajectories are disabled.
+    Return None when neither source requests recording so the rollout skips the recorder.
+    """
     task_terms = embodiment_terms = None
     embodiment = None
     if builder is not None:
@@ -131,7 +145,12 @@ def dataset_recorder_cfg(
 
 
 class MDP2Trajectories(RecorderManager):
-    """Use Lab's recorder buffers, dataset settings and exporter at MDP2 episode boundaries."""
+    """Drive Lab's recorder at MDP2 episode boundaries.
+
+    Save the last physical state before Lab resets the scene. Export the episode
+    after step() returns, when Arena can attach the same outcome and episode ID
+    that appear in the report.
+    """
 
     def get_episode(self, env_id):
         episode = super().get_episode(env_id)
@@ -139,26 +158,34 @@ class MDP2Trajectories(RecorderManager):
         return episode
 
     def start(self, worlds: torch.Tensor) -> None:
+        """Capture initial states only for environments starting a new episode."""
         if len(worlds):
             self.reset(worlds)
             self.record_post_reset(worlds)
 
     def before_reset(self, lab) -> None:
+        """Record the transition on every step, including the step that ends an episode."""
         self.record_post_step()
         if "record_mdp2_actions" in self.active_terms:
             processed = self.get_term("record_mdp2_actions").processed_actions()
             if processed is not None:
                 self.add_to_episodes("processed_actions", processed)
             if "policy" in lab.obs_buf:
+                # Lab refreshes obs_buf later. This is the policy input that produced the recorded action.
                 self.add_to_episodes("obs/policy", lab.obs_buf["policy"])
         ended = lab.transition.done.torch.nonzero().flatten()
         if len(ended):
+            # Lab normally infers success from a termination manager. MDP2 reports it
+            # through the episode record, so defer export until finish() has that result.
             self.record_pre_reset(ended, force_export_or_skip=False)
 
     def finish(self, world: int, index: int, success: bool | None) -> None:
+        """Export a completed episode with its report ID and outcome."""
         ids = [world]
+        # Parallel episodes can finish out of order. The HDF5 demo number alone cannot identify a report row.
         identity = torch.tensor([world, index], device=self._env.device)
         self.add_to_episodes("episode_id", {"env_id": identity[:1], "episode_in_env": identity[1:]}, ids)
+        # Lab's recorder uses -1 internally for an unknown outcome, distinct from a failed attempt.
         self.set_success_to_episodes(
             ids, torch.tensor([-1 if success is None else int(success)], device=self._env.device)
         )

@@ -45,7 +45,8 @@ class Cable(ObjectBase):
         self.object_cfg = self._init_object_cfg()
         if initial_pose is not None:
             self.set_initial_pose(initial_pose, create_reset_event=False)
-        self._pose_event_cfg = self._build_reset_event()
+        # The cable restores its default segments even when spawned at the default pose.
+        self._pose_on_reset = initial_pose or Pose.identity()
 
     def _init_object_cfg(self) -> CableObjectCfg:
         """Create the Isaac Lab cable configuration."""
@@ -70,6 +71,12 @@ class Cable(ObjectBase):
         super()._set_initial_pose(pose)
         self.object_cfg.init_state.pos = pose.position_xyz
         self.object_cfg.init_state.rot = pose.rotation_xyzw
+
+    def get_mdp2_events(self):
+        """Restore segment poses and velocities for each resetting environment."""
+        from isaaclab_arena.mdp2.scene_events import cable_reset_event
+
+        return {self.name: cable_reset_event(self.name)} if self.has_pose_reset_event() else {}
 
     def _build_reset_event(self) -> EventTermCfg:
         """Build the event that restores the cable's default segment state."""

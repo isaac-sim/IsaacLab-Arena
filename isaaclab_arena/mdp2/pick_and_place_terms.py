@@ -17,7 +17,7 @@ def _maximum_displacement(
     root_link_pose_w: torch.Tensor, start_w: torch.Tensor, has_start: torch.Tensor, largest: torch.Tensor
 ) -> torch.Tensor:
     t_W_O = root_link_pose_w[:, :3]
-    # From the position after the episode's first step, which leaves out a short drop onto the support after spawning.
+    # Match Arena's displacement metric by taking the first reading after physics has stepped.
     first = has_start < 0.5
     start_w.copy_(torch.where(first[:, None], t_W_O, start_w))
     has_start.fill_(1.0)
@@ -29,8 +29,7 @@ maximum_displacement = Term(
     torch=_maximum_displacement,
     state={"start_w": State(("worlds", 3)), "has_start": State(), "largest": State()},
 )
-"""The largest distance [m] the object got from its position after the episode's first step, like the
-``ObjectMaximumDisplacement`` episode recorder."""
+"""Maximum distance in metres from the object's position after the first step of this episode."""
 
 
 def _at_rest(root_com_vel_w: torch.Tensor, max_linear_speed: float, max_angular_speed: float) -> torch.Tensor:
@@ -58,9 +57,11 @@ def _above_rest_height(
 
 
 above_rest_height = Term(torch=_above_rest_height, state={"rest_height": State(), "rested": State()})
-"""One where an object is more than ``distance`` [m] above the height at which it first came to rest in the episode,
-slower than ``max_linear_speed`` [m/s] and ``max_angular_speed`` [rad/s], as ``object_is_above_height`` with
-``use_settled_state``; zero before the object came to rest."""
+"""Return 1 when the object is more than ``distance`` metres above its first settled height.
+
+Both speed limits must be met to establish that height. Until then the result is 0.
+Once recorded, the reference height stays fixed even if the object settles elsewhere.
+"""
 
 
 def _on_destination(
@@ -83,14 +84,14 @@ def _on_destination(
     )
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
-    # The center C of the object's bounds, and the destination D.
+    # The object's root can be offset from the center C of its geometry. Test C against destination D.
     t_W_C = object_pose_w[:, :3] + math_utils.quat_apply(object_pose_w[:, 3:7], object_center)
     over = object_bounds_center_over_destination(
         object_centroid_W=t_W_C,
         T_W_D=destination_pose_w[:, :7],
         destination_bounds_D=AxisAlignedBoundingBox(min_point=destination_min, max_point=destination_max),
     )
-    # The sensor senses the object's one body and filters the destination's.
+    # The contact sensor monitors one object body and filters against one destination body.
     support = contact_force_is_upward_support(
         normal_force_matrix_w[:, 0, 0, :], force_threshold, support_cone_half_angle_rad
     )
@@ -98,8 +99,7 @@ def _on_destination(
 
 
 def _init_on_destination(ctx: TermContext, **_) -> None:
-    """Keep the center of the object's bounds and the bounds of the destination, in their frames, as Arena computes
-    them from the spawned geometry."""
+    """Cache geometry in each asset's local frame so the bounds stay valid as the assets move and reset."""
     from isaaclab_arena.environments.arena_world_scene_access import compute_spawned_geometry_bounds_in_local_frame
 
     scene = ctx.scene_data.scene
@@ -124,7 +124,8 @@ on_destination = Term(
         "destination_max": State(("worlds", 3), persistent=True),
     },
 )
-"""One where an object rests on its destination, as the ``object_on_destination`` predicate of a rigid object: the
-center of the object's bounds is over the destination's bounds, the destination pushes the object up with at least
-``force_threshold`` [N] within ``support_cone_half_angle_rad`` of +Z, and the object is slower than
-``max_linear_speed`` [m/s]. The sensor of ``normal_force_matrix_w`` senses the object and filters the destination."""
+"""Return 1 while the destination supports a slow-moving object whose center lies over it.
+
+The contact force must meet ``force_threshold`` in newtons and point within
+``support_cone_half_angle_rad`` of +Z. A purely sideways push cannot count as support.
+"""

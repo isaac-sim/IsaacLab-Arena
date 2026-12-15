@@ -5,9 +5,9 @@
 
 """Skip inference for environments that finished their last episode.
 
-With an episode limit, the Arena env stops replacing finished episodes once the limit is reached but keeps
-stepping those envs until the remaining episodes end. The env holds their robots in place and discards their
-actions, so a policy can skip inference for them and send any finite action in their rows.
+Parallel environments can finish at different times. Once all episodes have been
+assigned, some rows of the action batch are still required even though the policy
+has no more work to do for them.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 
 def idle_env_ids(env: gym.Env) -> list[int]:
-    """Return the envs that finished their last episode and were not assigned a new one.
+    """Return the indices of environments with no active episode.
 
     Without an episode limit every finished episode is replaced at once, so the list is empty.
 
@@ -32,6 +32,6 @@ def idle_env_ids(env: gym.Env) -> list[int]:
 
 
 def last_applied_actions(env: gym.Env) -> torch.Tensor:
-    """The most recent action applied by the manager-based or MDP2 environment."""
+    """Return the last action batch so policies can fill idle rows without running inference."""
     base = env.unwrapped
     return base.action_manager.action if hasattr(base, "action_manager") else base.actions.torch

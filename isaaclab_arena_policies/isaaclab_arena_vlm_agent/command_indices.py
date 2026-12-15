@@ -68,7 +68,7 @@ def read_absolute_command_indices(env) -> AbsoluteCommandIndices | None:
     manager = env.unwrapped.action_manager
     poses, joints, grippers = [], [], []
     first_index = 0
-    # Diff controller could have diff indices for pose, joint, and gripper
+    # Each controller contributes its own consecutive columns to the action vector.
     for name, dimension in zip(manager.active_terms, manager.action_term_dim, strict=True):
         term = manager.get_term(name)
         cfg = term.cfg
@@ -99,7 +99,11 @@ def read_absolute_command_indices(env) -> AbsoluteCommandIndices | None:
 
 
 def _mdp2_command_indices(env) -> AbsoluteCommandIndices | None:
-    """Read absolute joint and gripper commands from the Lab task and their compiled column ranges."""
+    """Find absolute joint and gripper commands in Lab's compiled action vector.
+
+    Lab assigns the columns. The task config tells us what the values mean. Return
+    None if writing a target into those columns would require inverting a controller.
+    """
     from isaaclab_experimental import mdp2
     from isaaclab_experimental.mdp2 import mdp
 

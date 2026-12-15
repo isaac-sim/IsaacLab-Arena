@@ -148,7 +148,7 @@ class EmbodimentBase(PlaceableAsset):
         # prims travel with their parent on reset and the two paths converge.
         from isaaclab_arena.terms.events import reset_placement_asset_pose, reset_placement_asset_pose_per_env
 
-        initial_pose = self.initial_pose
+        initial_pose = self._pose_on_reset
         if initial_pose is None:
             return None
         if isinstance(initial_pose, PosePerEnv):
@@ -251,26 +251,31 @@ class EmbodimentBase(PlaceableAsset):
         return self.command_config
 
     def get_events_cfg(self) -> Any:
-        if self._pose_event_cfg is None:
+        pose_event = self.get_pose_reset_event_cfg()
+        if pose_event is None:
             return self.event_config
         from isaaclab_arena.utils.configclass import make_configclass
 
         pose_reset_cfg = make_configclass(
             "EmbodimentPoseResetCfg",
-            [("robot_reset_pose", EventTermCfg, self._pose_event_cfg)],
+            [("robot_reset_pose", EventTermCfg, pose_event)],
         )()
         # Merge the pose reset last so it runs after joint/root resets in ``event_config``.
         return combine_configclass_instances("EventsCfg", self.event_config, pose_reset_cfg)
 
     def get_mdp2_actions(self) -> dict[str, mdp2.Action | mdp2.DirectAction] | None:
-        """Return the embodiment's MDP2 actions by name, or None if the embodiment has no MDP2 version."""
+        """Define how Lab maps the policy's action vector to robot commands.
+
+        Keep the terms in the order the policy supplies them. Returning None means
+        this embodiment does not yet support MDP2.
+        """
 
     def get_mdp2_observations(self) -> dict[str, mdp2.ObservationGroup]:
-        """Return the embodiment's MDP2 observation groups by name; none by default."""
+        """Return the named observation groups the policy and camera recorder can read."""
         return {}
 
     def get_mdp2_events(self) -> dict[str, mdp2.Event]:
-        """Return the embodiment's MDP2 events by name, such as the resets of its joints; none by default."""
+        """Return robot-specific events such as restoring joint positions and actuator targets."""
         return {}
 
     def get_mimic_env(self) -> ManagerBasedRLMimicEnv:

@@ -3,94 +3,93 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Run Arena-authored reset terms and retain their samples for the episode report."""
+"""Record Arena episode samples and schedule scene changes in Lab's MDP2 reset sequence."""
+
 from __future__ import annotations
 
 import torch
-import weakref
-from copy import copy, deepcopy
 from typing import TYPE_CHECKING
 
-from isaaclab.managers import EventTermCfg, SceneEntityCfg
 from isaaclab_experimental import mdp2
-from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg, ResetStep, Stage
+from isaaclab_experimental.mdp2 import TermContext
 
 from isaaclab_arena.recording.common_terms import record_placement_sample, record_variation_samples
+from isaaclab_arena.variations.variation_base import RunTimeVariationBase, get_enabled_variations_by_key
 
 if TYPE_CHECKING:
+    from isaaclab_arena.scene.scene import Scene
+    from isaaclab_arena.variations.variation_base import VariationBase
     from isaaclab_arena.variations.variation_recorder import VariationRecorder
     from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
 
 
-class ArenaResetEvents:
-    """Keep Arena reset callbacks and their per-episode placement and variation draws together."""
+def add_arena_reset_events(
+    task: mdp2.TaskCfg,
+    scene: Scene,
+    variations: dict[str, list[VariationBase]],
+    samples: EpisodeSamples | None,
+) -> mdp2.TaskCfg:
+    """Restore scene defaults before placement and apply variations to the resulting layout.
 
-    def __init__(
-        self,
-        recorder: VariationRecorder,
-        replay: VariationReplayScheduler | None,
-        scene_terms: list[EventTermCfg],
-        variation_terms: list[EventTermCfg],
-    ):
+    The incoming task already contains the robot resets and any placement event.
+    Save the previous episode's samples before any event can change them.
+    """
+    from isaaclab_arena.mdp2.scene_events import background_physics_event, scene_reset_event
+
+    before = {}
+    if samples is not None:
+        # A new placement draw would otherwise overwrite the episode that just finished.
+        before["arena_episode_start"] = mdp2.Event(
+            mdp2.Term(init=samples.startup, torch=samples.begin, capturable=False)
+        )
+    if scene.get_background_physics_paths():
+        before["reset_background_physics"] = background_physics_event(scene)
+    for asset in scene.assets.values():
+        for name, event in asset.get_mdp2_events().items():
+            assert name not in before, f"Duplicate MDP2 scene event '{name}'"
+            before[name] = event
+
+    after = {}
+    variation_resets = [
+        variation.bind_reset
+        for variation in get_enabled_variations_by_key(variations).values()
+        if isinstance(variation, RunTimeVariationBase)
+    ]
+    if variation_resets:
+        # These operations use the live assets. Commit earlier writes first so a variation
+        # such as hiding an object takes precedence over its sampled layout.
+        after["arena_variations"] = scene_reset_event(*variation_resets, commit=True)
+
+    return mdp2.compose(mdp2.TaskCfg(events=before), task, mdp2.TaskCfg(events=after))
+
+
+class EpisodeSamples:
+    """Associate each episode with the layout and variations it actually used.
+
+    A Lab reset can draw the next layout before step() returns the previous result.
+    Keep one completed set of samples per environment until the report reads it.
+    """
+
+    def __init__(self, recorder: VariationRecorder, replay: VariationReplayScheduler | None):
         self.variation_recorder = recorder
         self.replay = replay
-        self.scene_terms = scene_terms
-        self.variation_terms = variation_terms
         self.indices: dict[int, int] = {}
         self.finished_samples: dict[int, dict] = {}
-        self.bound_scene_terms = []
-        self.bound_variation_terms = []
-        self.env = None
-        self.ids = None
 
-    def install(self, cfg: MDP2RLEnvCfg) -> None:
-        """Run scene resets before placement and variation writes after Lab commits placement."""
-        before = mdp2.Event(mdp2.Term(torch=self.begin, capturable=False))
-        cfg.task = mdp2.compose(mdp2.TaskCfg(events={"arena_episode_start": before}), cfg.task)
-        cfg.reset_step = list(cfg.reset_step)
-        # The first reset binds the live scene before graph capture. Later calls return immediately,
-        # so binding doesn't need to interrupt the CUDA graph on every step.
-        cfg.reset_step.insert(cfg.reset_step.index(ResetStep.EVENTS), Stage(self.bind))
-        if self.variation_terms:
-            cfg.reset_step.insert(
-                cfg.reset_step.index(ResetStep.COMMIT) + 1, Stage(self.apply_variations, capturable=False)
-            )
-
-    def bind(self, env: MDP2RLEnv) -> None:
-        """Resolve sensor and asset names once per live scene, including after a rebuild."""
-        if self.env is not None and self.env() is env:
-            return
-        self.env = weakref.ref(env)
+    def startup(self, ctx: TermContext) -> None:
+        """Start a fresh episode count when Lab creates the environment."""
         self.indices.clear()
         self.finished_samples.clear()
         if self.replay is not None:
             self.replay.reset()
         self.variation_recorder.bind_env(self)
-        self.bound_scene_terms = self._bind_terms(self.scene_terms, env)
-        self.bound_variation_terms = self._bind_terms(self.variation_terms, env)
-
-    @staticmethod
-    def _bind_terms(configs: list[EventTermCfg], env: MDP2RLEnv) -> list[EventTermCfg]:
-        bound = []
-        for config in configs:
-            term = copy(config)
-            term.params = dict(config.params)
-            assert term.mode == "reset", f"Arena scene event {term.func} requires mode {term.mode}"
-            for key, param in term.params.items():
-                if isinstance(param, SceneEntityCfg):
-                    term.params[key] = deepcopy(param)
-                    term.params[key].resolve(env.scene)
-            if isinstance(term.func, type):
-                term.func = term.func(term, weakref.proxy(env))
-            bound.append(term)
-        return bound
 
     def begin(self, mask: torch.Tensor) -> None:
-        """Save the previous samples before reset assigns a new layout to the same environment."""
-        self.ids = mask.nonzero().flatten()
-        worlds = self.ids.tolist()
+        """Advance only the resetting environments, including their replay assignments."""
+        worlds = mask.nonzero().flatten().tolist()
         if not worlds:
             return
+        # The initial reset has no outgoing episode. Later resets can affect just part of the batch.
         previous = [world for world in worlds if world in self.indices]
         for world in previous:
             self.finished_samples[world] = self._samples(world)
@@ -100,13 +99,6 @@ class ArenaResetEvents:
             self.replay.assign_new_episodes(worlds)
         for world in worlds:
             self.indices[world] = self.indices.get(world, -1) + 1
-        for term in self.bound_scene_terms:
-            term.func(self.env(), self.ids, **term.params)
-
-    def apply_variations(self, env: MDP2RLEnv) -> None:
-        if self.ids.numel():
-            for term in self.bound_variation_terms:
-                term.func(env, self.ids, **term.params)
 
     def get_episode_index(self, world: int) -> int:
         return self.indices[world]
@@ -122,7 +114,8 @@ class ArenaResetEvents:
         return row
 
     def episode_samples(self, world: int, episode: int) -> dict:
-        """Read the finished episode, including a final episode that Lab did not replace."""
+        """Read a finished episode's samples even if Lab has already started its replacement."""
+        # An idle environment received no reset, so its last samples are still current.
         if episode == self.indices[world]:
             return self._samples(world)
         assert episode + 1 == self.indices[world]

@@ -119,7 +119,11 @@ def build_and_run(
     output_dir: str | Path,
     video_cfg: VideoRecordingCfg | None = None,
 ) -> ArenaRunResult:
-    """Build and execute one typed Arena run, then return its result stamped with its start and end times."""
+    """Run the same policy rollout for each scene rebuild and collect placement diagnostics.
+
+    Manager-based environments own their episode recorders. For MDP2, Arena attaches
+    those evaluation features to the Lab environment before handing it to rollout_policy().
+    """
     start_timestamp_ns = time.time_ns()
     # TODO(xinjieyao, 2026-11-15): Move the per-rebuild collectors (placement diagnostics and the coming
     # inference usage) behind one interface with before_rollout(), after_rollout() and on_error() hooks, so this
@@ -141,6 +145,7 @@ def build_and_run(
                 viewport_name_prefix=f"viewport-rebuild{rebuild_index}",
             )
             rebuild_cfg = _cfg_for_rebuild(cfg, rebuild_index)
+            # A Lab Gym ID selects MDP2 directly. An Arena-authored scene selects it through env_type.
             uses_mdp2 = (
                 isinstance(rebuild_cfg.environment, LabMDP2EnvironmentCfg)
                 or rebuild_cfg.environment_builder.env_type is EnvType.MDP2
@@ -150,6 +155,7 @@ def build_and_run(
                 env = _build_environment_from_cfg(
                     rebuild_cfg, rebuild_video_cfg, output_dir=output_dir, rebuild_index=rebuild_index
                 )
+                # Resets during rollout can refill the placement pool and replace the build diagnostics.
                 diagnostics = get_placement_diagnostics(env)
                 if diagnostics is not None:
                     placement_diagnostics_per_rebuild.append(diagnostics)
@@ -159,6 +165,7 @@ def build_and_run(
             policy = _build_policy_from_cfg(rebuild_cfg)
             num_steps, num_episodes = _resolve_rollout_limit(rebuild_cfg, policy, num_episodes)
             if uses_mdp2:
+                # Lab needs the rollout budget at construction to allocate its episode records.
                 from isaaclab_arena.mdp2.evaluation import build_evaluation_env
 
                 builder = build_arena_builder_from_run_cfg(rebuild_cfg, rebuild_index)
@@ -223,11 +230,11 @@ def _build_environment_from_cfg(
     output_dir: str | Path,
     rebuild_index: int = 0,
 ) -> gym.Env:
-    """Compile and instantiate a run's environment.
+    """Build a manager-based environment with its dataset recorder configured for this rebuild.
 
     Args:
         cfg: The run whose environment is being built.
-        video_cfg: Video recording options; viewport recording adds a visualizer to the environment.
+        video_cfg: Recording options. Viewport recording adds a visualizer to the environment.
         output_dir: Directory the run's recorded dataset is exported to.
         rebuild_index: Index of the rebuild this environment serves.
     """

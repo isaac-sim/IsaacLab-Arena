@@ -53,7 +53,11 @@ class TaskBase(ABC):
         raise NotImplementedError("Function not implemented yet.")
 
     def get_mdp2_task_cfg(self) -> mdp2.TaskCfg | None:
-        """Return the task's partial MDP2 task config: when the task is done, its terminations, and its metrics.
+        """Define how Lab evaluates task progress, ends episodes and records task metrics.
+
+        The builder adds the embodiment and placement events separately. Declare any
+        task-specific resets here. Use a subtask with ``tracked=True`` to report an event
+        without making it a success requirement. Set ``repeat=True`` to count each occurrence.
 
         Returns:
             The partial task config, or None if the task has no MDP2 version.
@@ -61,10 +65,6 @@ class TaskBase(ABC):
 
     def get_observation_cfg(self) -> Any:
         return None
-
-    def get_mdp2_tracked_events(self) -> dict[str, mdp2.TaskCfg]:
-        """Return named MDP2 milestones or sequences to watch independently of task success."""
-        return {}
 
     def get_tracked_events(self) -> list[TrackedEventCfg]:
         """Return recurring observations that do not affect task success or termination."""

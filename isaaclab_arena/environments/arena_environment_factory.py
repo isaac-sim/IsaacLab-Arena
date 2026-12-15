@@ -25,7 +25,11 @@ class ArenaEnvironmentCfg:
 
 @dataclass
 class LabMDP2EnvironmentCfg(ArenaEnvironmentCfg):
-    """Run a Gym-registered Lab MDP2 environment, optionally qualified with its registration module."""
+    """Select an existing Lab environment with ``type: lab_mdp2`` in an Arena experiment.
+
+    This holds the lookup key. Gym's registration supplies the actual MDP2RLEnvCfg,
+    so the environment needs no Arena factory.
+    """
 
     gym_id: str = ""
     """Gym environment ID, optionally prefixed by the Python module that registers it and a colon."""

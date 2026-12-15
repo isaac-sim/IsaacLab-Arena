@@ -65,7 +65,11 @@ class EpisodeRecorderTerm(ManagerTermBase):
 
 
 class EpisodeRecorderManager(ManagerBase):
-    """Records per-episode data, described by terms. Written out as JSONL on request."""
+    """Collect the summary metrics for one report row per completed episode.
+
+    Manager-based environments can write the whole row here. MDP2 evaluation reads
+    just the metric values and combines them with Lab's own episode record.
+    """
 
     def __init__(self, cfg: object, env) -> None:
         """Initialize the manager and its episode-recording state.
@@ -139,7 +143,11 @@ class EpisodeRecorderManager(ManagerBase):
             self._append_record(record)
 
     def term_values(self, env_id: int, episode: int, *, reserved: dict | None = None) -> dict:
-        """Read the episode metrics before reset, checking for conflicts with existing record fields."""
+        """Read one environment's metrics while the finished episode is still in the scene.
+
+        Manager-based runs can check names against an existing record via ``reserved``.
+        MDP2 runs get Lab's record after reset and check for conflicts when merging these values.
+        """
         values = {}
         for term_name, term_cfg in zip(self._term_names, self._term_cfgs):
             # Term outputs are stored next to the core fields in the same record, so a term named like a

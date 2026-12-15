@@ -3,22 +3,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Gym wrapper that records one mp4 per (env, camera, episode) in ``obs['camera_obs']``.
+"""Stream camera observations to ffmpeg without keeping full episodes in memory.
 
-Each frame is streamed straight to a per-(env, camera) ffmpeg encoder as it arrives, and
-the file is finalised when that episode terminates or truncates, so each
-output file corresponds to exactly one complete episode. Partial episodes cut off by
-``num_steps`` are deleted on ``close()``.
-
-Output filename: ``<name_prefix>-env<N>-<camera_name>-episode-<E>.mp4``
-
-policy_runner.py wraps the env with this alongside ``RecordVideo`` so
-the kit viewport mp4 (third-person scene view) and the embodiment-
-mounted RGB camera mp4s (what the policy actually sees) are written
-together when ``--record_viewport_video --record_camera_video`` is set.
-
-Memory note: This class uses incremental ffmpeg encoding to avoid storing the raw frames in
-memory, which uses substantial amounts of RAM.
+Each camera produces one MP4 per completed episode. Closing the recorder discards
+unfinished clips, including episodes cut short by a step limit.
 """
 
 from __future__ import annotations
@@ -122,17 +110,11 @@ class EpisodeVideoWriter:
 
 
 class CameraObsVideoRecorder(gym.Wrapper):
-    """Record supported modalities as one mp4 per (env, camera, episode) in ``obs['camera_obs']``.
+    """Record batched RGB images from ``obs['camera_obs']`` independently for each environment.
 
-    Cameras are batched as ``[N_envs, H, W, C]``.  Each env is recorded
-    independently; its encoder is finalised when the episode terminates
-    or truncates, producing one file per completed episode:
-    ``<name_prefix>-env<N>-<camera_name>-episode-<E>.mp4``.
-
-    RGB observations are supported.
-
-    A native Lab environment supplies its RGB term names, live episode mask, and current episode index. Its
-    terminal camera observations are available in `extras["final_obs"]` before a replacement episode starts.
+    Each clip is named ``<name_prefix>-env<N>-<camera_name>-episode-<E>.mp4``.
+    Manager-based environments expose the camera names and episode state directly.
+    For MDP2 the evaluation wrapper supplies the names, live mask and episode index callback.
     """
 
     def __init__(
@@ -167,10 +149,10 @@ class CameraObsVideoRecorder(gym.Wrapper):
         if cam_obs:
             n_envs = next(iter(cam_obs.values())).shape[0]
 
-            # step() returns the replacement episode's observation for a reset world.
+            # Never append a reset image to the previous episode. For MDP2 the last frame
+            # is available separately, even if the environment has exhausted its episode budget.
             completed_episode_mask = terminated | truncated
             completed_env_ids = completed_episode_mask.nonzero().flatten().tolist()
-            # Lab supplies the last image before auto-reset. The native episode counter still names that clip.
             final_cameras = {}
             if self._episode_index is not None:
                 final_cameras = extras.get("final_obs", {}).get(CAMERA_OBS_GROUP_KEY, {})
@@ -207,8 +189,8 @@ class CameraObsVideoRecorder(gym.Wrapper):
         )
         episode_writer = self.writers[camera_name][env_idx]
         if episode_writer is None:
-            # The env's counter still names the episode now in progress; it is advanced on reset,
-            # inside env.step.
+            # The outer MDP2 wrapper advances the index after this recorder returns, so even
+            # an episode that ends on its first step gets the correct filename.
             episode_num = (self._episode_index or self.unwrapped.get_episode_index)(env_idx)
             path = os.path.join(
                 self.video_folder,

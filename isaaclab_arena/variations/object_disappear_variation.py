@@ -3,37 +3,31 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Variation that removes an object from the scene with a given probability.
+"""Randomly move an object out of view in each resetting environment.
 
-Typical use is thinning out distractor clutter, so a policy sees a different subset of
-non-task objects from episode to episode.
-
-Each resetting environment draws independently, so parallel envs disagree and an object that was
-gone last episode can be back this one. Coming back relies on something else restoring the pose:
-relation placement, or the object's own pose reset event. An object with neither stays away once
-it has drawn "gone".
-
-Parking is realized in a reset event rather than a spawn pose because relation placement rewrites
-every non-anchor object's pose on reset, and per-object pose events restore their own. Variation
-events are composed after both, so the park is what survives.
+Run this variation after placement so the sampled layout cannot move the object
+back into view. To reappear in a later episode the object needs either relation
+placement or its own pose reset event to restore it.
 """
 
 from __future__ import annotations
 
 import torch
 from dataclasses import field
+from functools import partial
 from typing import TYPE_CHECKING
 
 from isaaclab.managers import EventTermCfg, SceneEntityCfg
 from isaaclab.utils.configclass import configclass
 
-from isaaclab_arena.terms.events import set_object_pose
+from isaaclab_arena.terms.events import set_scene_object_pose
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
+    from isaaclab.scene import InteractiveScene
 
 
 @configclass
@@ -64,11 +58,17 @@ def set_object_poses_with_probability(
     """Reset event that moves the object to ``pose`` in the resetting envs whose draw says so."""
     if env_ids is None or len(env_ids) == 0:
         return
-    env_ids = torch.as_tensor(env_ids, device=env.device).reshape(-1)
-    disappeared = torch.as_tensor(sampler.sample(num_samples=len(env_ids), env_ids=env_ids), device=env.device)
+    _hide_objects(env.scene, asset_cfg.name, pose, sampler, torch.as_tensor(env_ids, device=env.device).reshape(-1))
+
+
+def _hide_objects(
+    scene: InteractiveScene, asset_name: str, pose: Pose, sampler: BernoulliSampler, env_ids: torch.Tensor
+) -> None:
+    """Move only the instances selected by this reset's draw to the configured away pose."""
+    disappeared = torch.as_tensor(sampler.sample(num_samples=len(env_ids), env_ids=env_ids), device=env_ids.device)
     away_env_ids = env_ids[disappeared]
     if len(away_env_ids) > 0:
-        set_object_pose(env, away_env_ids, asset_cfg=asset_cfg, pose=pose)
+        set_scene_object_pose(scene, away_env_ids, asset_name, pose)
 
 
 class ObjectDisappearVariation(RunTimeVariationBase):
@@ -93,6 +93,10 @@ class ObjectDisappearVariation(RunTimeVariationBase):
     ):
         super().__init__(cfg=cfg if cfg is not None else ObjectDisappearVariationCfg(), name=name)
         self.asset_name = asset_name
+
+    def bind_reset(self, scene: InteractiveScene):
+        away = Pose(position_xyz=tuple(self.cfg.away_position_xyz))
+        return partial(_hide_objects, scene, self.asset_name, away, self.sampler)
 
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
         assert self._sampler is not None, f"ObjectDisappearVariation on '{self.asset_name}': sampler not set."

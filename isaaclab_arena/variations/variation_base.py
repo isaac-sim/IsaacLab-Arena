@@ -3,17 +3,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Variation abstract base classes.
+"""Vary an asset at scene construction or at the start of each episode.
 
-A :class:`VariationBase` pairs a target asset with a sampler and a hook that
-realises one tweak to the scene. Variations attach to any
-:class:`~isaaclab_arena.assets.asset.Asset` and start disabled. Concrete
-variations subclass one of two flavors:
-
-* :class:`RunTimeVariationBase` — realised via an event term during simulation
-  (e.g. per-reset randomization).
-* :class:`BuildTimeVariationBase` — sampled once and applied to asset configs
-  before the env cfg is composed (e.g. picking a dome-light HDR).
+Variations start disabled. Build-time variations change an asset config once per
+build, such as choosing a dome-light HDR. Runtime variations can draw a new value
+for each resetting environment, such as the mass of an object.
 """
 
 from __future__ import annotations
@@ -22,13 +16,16 @@ import torch
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from isaaclab.managers import EventTermCfg
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.utils.random import derive_seed
 from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
+
+if TYPE_CHECKING:
+    from isaaclab.scene import InteractiveScene
 
 
 @configclass
@@ -175,16 +172,22 @@ def get_enabled_variations_by_key(variations: dict[str, list[VariationBase]]) ->
 
 
 class RunTimeVariationBase(VariationBase):
-    """Variation realised at run time via an ``EventTermCfg``.
+    """Apply sampled values to the live scene when an episode starts.
 
-    Use when the underlying property can be flipped during simulation (e.g.
-    visual color, initial pose, mass).
+    MDP2 calls bind_reset() at startup. The manager-based builder requests an
+    event term via build_event_cfg(). Both can share the same operation on the scene.
     """
 
-    @abstractmethod
+    def bind_reset(self, scene: InteractiveScene) -> Callable[[torch.Tensor], None]:
+        """Look up live assets once and return a function that takes the resetting environment IDs.
+
+        Draw samples inside the returned function so each new episode gets its own values.
+        """
+        raise NotImplementedError(f"Implement bind_reset() for {type(self).__name__} to use it in MDP2")
+
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
-        """Return the ``(name, cfg)`` event term that realises this variation."""
-        ...
+        """Return the named reset term for a manager-based environment."""
+        raise NotImplementedError(f"Implement build_event_cfg() for {type(self).__name__} to use it with managers")
 
 
 class BuildTimeVariationBase(VariationBase):

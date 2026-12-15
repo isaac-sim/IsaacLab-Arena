@@ -3,7 +3,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Translate Lab's task-tree state into the milestones and recurring events used by Arena reports."""
+"""Translate Lab's task progress into Arena's episode report format.
+
+Lab decides when a milestone is complete. Arena uses those completion steps to
+build the same timelines and per-criterion summaries as a manager-based run.
+"""
 
 from __future__ import annotations
 
@@ -20,6 +24,7 @@ def tasks_with_paths(task: mdp2.TaskCfg, path: str = "") -> Iterator[tuple[str, 
 
 
 def _milestone_paths(task: mdp2.TaskCfg, path: str = "") -> Iterator[str]:
+    """Yield milestones in task order, excluding events tracked independently of success."""
     if task.tracked:
         return
     if task.done is not None and path:
@@ -29,7 +34,12 @@ def _milestone_paths(task: mdp2.TaskCfg, path: str = "") -> Iterator[str]:
 
 
 class MDP2EpisodeProgress:
-    """Read progress from Lab while it still belongs to the finishing episode."""
+    """Map Lab's task paths to Arena criteria, sequences and predicates.
+
+    A path such as ``pick_and_place.object_on_destination`` identifies a predicate
+    in the pick_and_place criterion. Build that mapping once, then collect only
+    the per-episode details that would be lost on reset.
+    """
 
     def __init__(self, lab):
         self.events = [[] for _ in range(lab.num_envs)]
@@ -45,6 +55,7 @@ class MDP2EpisodeProgress:
             criterion = path.split(".", 1)[0]
             parent, _, predicate = path.rpartition(".")
             if parent and tasks[parent].mode is mdp2.TaskMode.SEQUENCE:
+                # When the criterion itself is a sequence, there is no nested sequence name.
                 sequence_name = parent.partition(".")[2] or "default_sequence"
             else:
                 # Sibling milestones in a parallel Lab task can progress independently.
@@ -56,6 +67,8 @@ class MDP2EpisodeProgress:
         self.tracked_once = [path for path, task in tasks_with_paths(lab.cfg.task) if task.tracked and not task.repeat]
 
     def record_occurrences(self, lab, active, done):
+        """Keep the step of each repeat so the report can show more than an event count."""
+        # Lab may already have marked an environment idle on the step of its final event.
         active = active | done
         for path in self.repeated_paths:
             occurred = lab.state.arrays[mdp2.progress_field(path, "occurred")].torch
@@ -68,6 +81,7 @@ class MDP2EpisodeProgress:
         return bool(self.holds) or len(self.criteria) > 1
 
     def terminal_values(self, lab, world: int) -> dict:
+        """Capture partial holds and criterion scores before Lab clears them for the next episode."""
         row = {}
         for path in self.holds:
             row["progress/" + path + "/streak"] = int(
@@ -89,6 +103,8 @@ class MDP2EpisodeProgress:
         streaks = []
         active_predicates = {}
         sequence_indices = {}
+        # Lab records -1 for an unfinished milestone. The first unfinished predicate in
+        # each sequence is the one the report shows as active when the episode ended.
         for path in self.leaves:
             criterion, sequence = self.sequences[path]
             sequence_key = (criterion, sequence)

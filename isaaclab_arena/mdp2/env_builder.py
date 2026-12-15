@@ -3,11 +3,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Build Isaac Lab MDP2 environment configs from Arena environments."""
+"""Build a Lab MDP2RLEnvCfg from Arena's scene, robot and task.
+
+Lab takes the simulation and scene configs directly. Its TaskCfg also describes how
+the robot acts and observes, and how the scene resets between episodes.
+"""
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
@@ -55,10 +58,10 @@ def build_mdp2_env_cfg(
 
 
 def build_mdp2_sim_cfg() -> SimulationCfg:
-    """Build the simulation config of an MDP2 environment: Newton at Arena's physics step, rendering once per step."""
+    """Use Arena's Newton settings and render once per control step."""
     import isaaclab.sim as sim_utils
 
-    from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import ArenaPhysicsCfg
+    from isaaclab_arena.environments.simulation import ArenaPhysicsCfg
 
     return sim_utils.SimulationCfg(dt=ARENA_SIM_DT, render_interval=ARENA_DECIMATION, physics=ArenaPhysicsCfg().newton)
 
@@ -66,7 +69,10 @@ def build_mdp2_sim_cfg() -> SimulationCfg:
 def build_mdp2_task_cfg(
     embodiment: EmbodimentBase, task: TaskBase, placement_sampler: PlacementSampler | RecordedPlacementSampler | None
 ) -> mdp2.TaskCfg:
-    """Combine the embodiment, task and relation placement into one MDP2 task.
+    """Combine robot controls, task progress and optional placement in one Lab task.
+
+    Only the Arena task defines what counts as success. The other parts contribute
+    actions, observations and reset events without adding completion criteria.
 
     Args:
         embodiment: The embodiment, configured for the build.
@@ -79,16 +85,7 @@ def build_mdp2_task_cfg(
     task_part = task.get_mdp2_task_cfg()
     # Without the task's terminations and time limit, episodes would never end.
     assert task_part is not None, f"The task '{type(task).__name__}' has no MDP2 version"
-    tracked = task.get_mdp2_tracked_events()
-    if tracked:
-        assert all(child.tracked for child in tracked.values()), "A tracked event must have tracked=True"
-        assert (
-            task_part.mode is mdp2.TaskMode.TOGETHER
-        ), "Independent events need a parallel root task. Put the success sequence in a named subtask."
-        assert (
-            not tracked.keys() & task_part.subtasks.keys()
-        ), "Tracked events and success subtasks must have distinct names"
-        task_part = replace(task_part, subtasks={**task_part.subtasks, **tracked})
+    # Catch recurring events omitted when porting a manager-based task to MDP2.
     for event in task.get_tracked_events():
         native_event = task_part.subtasks.get(event.name)
         assert (
@@ -122,10 +119,10 @@ def build_embodiment_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
 
 
 def build_placement_task_cfg(placement_sampler: PlacementSampler | RecordedPlacementSampler) -> mdp2.TaskCfg:
-    """Build the partial MDP2 task config of relation placement: a reset event that places each reset world's assets.
+    """Expose Arena's placement sampler as a Lab reset event.
 
     Args:
-        placement_sampler: Supplies each reset world's next live or recorded layout.
+        placement_sampler: Supplies a live or recorded layout for each environment that resets.
     """
     from isaaclab_experimental import mdp2
 

@@ -12,7 +12,11 @@ from scipy.spatial.transform import Rotation
 
 
 def read_robot_root_poses_w(base, env_id: int) -> dict[str, np.ndarray]:
-    """Return the world pose of each commanded asset root, as XYZ then XYZW, indexed by asset name."""
+    """Return root poses in the world frame as XYZ then XYZW, keyed by scene asset name.
+
+    Manager terms identify the commanded assets. On MDP2 we include all articulations
+    so camera poses can be expressed relative to each available robot root.
+    """
     roots = {}
     if hasattr(base, "mdp"):
         asset_names = base.scene.articulations.keys()
