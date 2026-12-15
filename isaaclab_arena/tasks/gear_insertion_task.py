@@ -14,12 +14,15 @@ import isaaclab.envs.mdp as mdp
 from isaaclab.envs.common import ViewerCfg
 from isaaclab.managers import EventTermCfg, SceneEntityCfg, TerminationTermCfg
 from isaaclab.utils.configclass import configclass
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
 from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_base import ObjectBase
 from isaaclab_arena.assets.register import register_task
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
+from isaaclab_arena.mdp2 import task_terms
 from isaaclab_arena.progress_tracking.completion_criteria import CompletionCriteria
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
 from isaaclab_arena.tasks.predicates.spatial import (
@@ -143,11 +146,6 @@ class GearInsertionTask(TaskBase):
         Returns:
             The partial task config.
         """
-        from isaaclab_experimental import mdp2
-        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
-
-        from isaaclab_arena.mdp2 import task_terms
-
         criteria = self.success_criteria
         T_B_T = self.insertion_target.initial_pose_relative_to_parent
         assert T_B_T.rotation_xyzw == (0.0, 0.0, 0.0, 1.0), "The MDP2 task needs a target aligned with its base"

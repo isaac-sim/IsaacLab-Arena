@@ -32,6 +32,8 @@ from isaaclab.sim.spawners.from_files import spawn_from_usd
 from isaaclab.sim.utils import clone
 from isaaclab.utils.assets import ISAACLAB_NUCLEUS_DIR
 from isaaclab.utils.configclass import configclass
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
@@ -49,6 +51,7 @@ from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
 from isaaclab_arena.embodiments.franka.franka import franka_stack_events
 from isaaclab_arena.embodiments.gripper import RobotiqGripper
 from isaaclab_arena.embodiments.robot_on_stand_utils import RobotPrimSpec, StandPrimSpec, compose_on_stand_usd
+from isaaclab_arena.mdp2 import embodiment_terms
 from isaaclab_arena.relations.collision_mode import CollisionMode
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.cameras import ArenaCameraCfg
@@ -256,9 +259,6 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
 
     def get_mdp2_actions(self):
         """Return DROID's MDP2 actions: absolute arm joint position targets and a binary gripper command."""
-        from isaaclab_experimental import mdp2
-        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
-
         # TODO(xinjieyao): Support the differential IK embodiments once MDP2 exposes the articulation's Jacobian as a field.
         assert isinstance(
             self.action_config, DroidAbsoluteJointPositionActionsCfg
@@ -283,11 +283,6 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
 
     def get_mdp2_observations(self):
         """Return DROID's MDP2 observation groups: its policy observations and, with cameras, their images."""
-        from isaaclab_experimental import mdp2
-        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
-
-        from isaaclab_arena.mdp2 import embodiment_terms
-
         robot = mdp2.Entity("robot")
         gripper_base = robot.bodies("base_link")
         open_position, close_position = self.get_gripper_open_close_positions()
@@ -324,10 +319,6 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
 
     def get_mdp2_events(self):
         """Return DROID's MDP2 events: the resets of its joints and joint targets to their defaults."""
-        from isaaclab_experimental import mdp2
-
-        from isaaclab_arena.mdp2 import embodiment_terms
-
         robot = mdp2.Entity("robot")
         return {
             "reset_robot_joints": embodiment_terms.reset_joints_event(robot),

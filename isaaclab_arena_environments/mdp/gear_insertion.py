@@ -9,29 +9,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from isaaclab_experimental.envs import MDP2RLEnvCfg
+from isaaclab_experimental.envs import MDP2RLEnvCfg
 
+if TYPE_CHECKING:
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
 
 
 def gear_insertion_newton_env_cfg_callback(
-    env_cfg: IsaacLabArenaManagerBasedRLEnvCfg,
-) -> IsaacLabArenaManagerBasedRLEnvCfg:
-    """Configure Newton contact dynamics, control rate, and robot friction for gear insertion."""
-    _configure_gear_insertion_newton(env_cfg)
-    env_cfg.events.randomize_franka_joint_state = None
-    return env_cfg
-
-
-def configure_gear_insertion_mdp2_env_cfg(env_cfg: MDP2RLEnvCfg) -> MDP2RLEnvCfg:
-    """Configure Newton contact dynamics, control rate, and robot friction for MDP2 gear insertion."""
-    _configure_gear_insertion_newton(env_cfg)
-    return env_cfg
-
-
-def _configure_gear_insertion_newton(env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg) -> None:
-    """Set the simulation, control rate, and scene settings that both builds of gear insertion share."""
+    env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg,
+) -> IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg:
+    """Configure Newton contact dynamics, control rate, and robot friction on a manager-based or MDP2 gear
+    insertion config."""
     from isaaclab_newton.physics import NewtonCfg
 
     assert isinstance(env_cfg.sim.physics, NewtonCfg), "gear_insertion requires the Newton physics backend"
@@ -60,3 +48,7 @@ def _configure_gear_insertion_newton(env_cfg: IsaacLabArenaManagerBasedRLEnvCfg 
     env_cfg.scene.robot.spawn.physics_material.static_friction = 0.8
     env_cfg.scene.robot.spawn.physics_material.dynamic_friction = 0.8
     env_cfg.scene.robot.spawn.physics_material.torsional_friction = 0.005
+    # MDP2 configs have no manager-based events.
+    if not isinstance(env_cfg, MDP2RLEnvCfg):
+        env_cfg.events.randomize_franka_joint_state = None
+    return env_cfg
