@@ -48,7 +48,9 @@ class ArenaResetEvents:
         before = mdp2.Event(mdp2.Term(torch=self.begin, capturable=False))
         cfg.task = mdp2.compose(mdp2.TaskCfg(events={"arena_episode_start": before}), cfg.task)
         cfg.reset_step = list(cfg.reset_step)
-        cfg.reset_step.insert(cfg.reset_step.index(ResetStep.EVENTS), Stage(self.bind, capturable=False))
+        # The first reset binds the live scene before graph capture. Later calls return immediately,
+        # so binding doesn't need to interrupt the CUDA graph on every step.
+        cfg.reset_step.insert(cfg.reset_step.index(ResetStep.EVENTS), Stage(self.bind))
         if self.variation_terms:
             cfg.reset_step.insert(
                 cfg.reset_step.index(ResetStep.COMMIT) + 1, Stage(self.apply_variations, capturable=False)

@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""MDP2 terms of Arena tasks: success conditions and metrics."""
+"""MDP2 success conditions and metrics for pick and place."""
 
 from __future__ import annotations
 

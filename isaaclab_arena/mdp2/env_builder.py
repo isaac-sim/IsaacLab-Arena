@@ -66,7 +66,7 @@ def build_mdp2_sim_cfg() -> SimulationCfg:
 def build_mdp2_task_cfg(
     embodiment: EmbodimentBase, task: TaskBase, placement_sampler: PlacementSampler | RecordedPlacementSampler | None
 ) -> mdp2.TaskCfg:
-    """Build the MDP2 task config by merging the embodiment's, the task's, and relation placement's parts, in order.
+    """Combine the embodiment, task and relation placement into one MDP2 task.
 
     Args:
         embodiment: The embodiment, configured for the build.
@@ -96,8 +96,13 @@ def build_mdp2_task_cfg(
         ), f"Define an MDP2 tracked event for '{event.name}' to record this Arena event during an MDP2 rollout"
     parts = [embodiment_part, task_part]
     if placement_sampler is not None:
-        # Last, so that it places the assets after the reset events that set their defaults.
-        parts.append(build_placement_task_cfg(placement_sampler))
+        placement = build_placement_task_cfg(placement_sampler)
+        # Keep sampling next to Arena's host-side scene resets when the robot resets independently.
+        # If a task resets objects or placement moves the robot, apply the layout after those defaults.
+        if task_part.events or embodiment in placement_sampler.write_assets:
+            parts.append(placement)
+        else:
+            parts.insert(0, placement)
     return mdp2.compose(*parts)
 
 
