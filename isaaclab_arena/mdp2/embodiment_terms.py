@@ -66,7 +66,7 @@ Gaussian noise of ``mean`` and ``std`` [rad or m], within the soft limits, as ``
 does. Bind ``joint_pos`` and ``joint_pos_target`` as outputs."""
 
 
-def reset_joints_event(robot: mdp2.Entity, joint_names: str = ".*") -> mdp2.Event:
+def reset_joint_pos_vel_to_default_event(robot: mdp2.Entity, joint_names: str = ".*") -> mdp2.Event:
     """Return an event that resets the matching joints of ``robot`` to their default positions and velocities."""
     return mdp2.Event(
         mdp2_mdp.reset_joints,
@@ -81,7 +81,7 @@ def reset_joints_event(robot: mdp2.Entity, joint_names: str = ".*") -> mdp2.Even
     )
 
 
-def reset_joint_targets_event(robot: mdp2.Entity) -> mdp2.Event:
+def reset_joint_targets_to_default_event(robot: mdp2.Entity) -> mdp2.Event:
     """Return an event that sets the joint position targets of ``robot`` to its default joint positions."""
     return mdp2.Event(
         reset_joint_targets,

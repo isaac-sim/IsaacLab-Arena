@@ -322,8 +322,8 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         noise of ``event_config.randomize_franka_joint_state`` on its arm joints, unless that is None."""
         robot = mdp2.Entity("robot")
         events = {
-            "reset_robot_joints": embodiment_terms.reset_joints_event(robot),
-            "reset_robot_joint_targets": embodiment_terms.reset_joint_targets_event(robot),
+            "reset_robot_joints": embodiment_terms.reset_joint_pos_vel_to_default_event(robot),
+            "reset_robot_joint_targets": embodiment_terms.reset_joint_targets_to_default_event(robot),
         }
         joint_noise = self.event_config.randomize_franka_joint_state
         if joint_noise is not None:
