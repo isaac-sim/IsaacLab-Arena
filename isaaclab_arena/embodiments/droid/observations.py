@@ -12,6 +12,9 @@ from isaaclab.managers import SceneEntityCfg
 _DROID_NEWTON_GRIPPER_CLOSE_RAD = 0.461
 """Finger_joint close target for Newton's explicit 6-DOF gripper actuation (no USD mimic)."""
 
+_DROID_PHYSX_GRIPPER_CLOSE_RAD = torch.pi / 4
+"""Finger_joint close target for PhysX."""
+
 
 def arm_joint_pos(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     robot = env.scene[asset_cfg.name]
@@ -38,7 +41,7 @@ def _normalized_gripper_pos(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg, c
 
 def gripper_pos(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """Returns gripper position as 0 for open and 1 for closed."""
-    return _normalized_gripper_pos(env, asset_cfg, torch.pi / 4)
+    return _normalized_gripper_pos(env, asset_cfg, _DROID_PHYSX_GRIPPER_CLOSE_RAD)
 
 
 def newton_gripper_pos(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
