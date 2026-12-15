@@ -358,9 +358,11 @@ def _test_droid_deformable_environment(simulation_app, physics_backend: str) -> 
     assert "keyboard" in env_cfg.teleop_devices.devices
     if physics_backend == "newton":
         assert isinstance(env_cfg.sim.physics, NewtonCfg)
+        assert env_cfg.scene.robot.actuators["gripper"].joint_effort_limit == 1.0
         expected_deformable_props_type = NewtonDeformableBodyPropertiesCfg
     else:
         assert isinstance(env_cfg.sim.physics, OvPhysxCfg)
+        assert env_cfg.scene.robot.actuators["gripper"].joint_effort_limit == 0.18
         expected_deformable_props_type = PhysxDeformableBodyPropertiesCfg
 
     env = builder.make_registered(env_cfg, env_kwargs)

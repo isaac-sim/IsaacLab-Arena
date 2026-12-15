@@ -140,6 +140,9 @@ class DroidDeformablePickAndPlaceEnvironment(ArenaEnvironmentFactory[DroidDeform
         embodiment = self.asset_registry.get_asset_by_name(cfg.embodiment)(
             enable_cameras=cfg.enable_cameras,
         )
+        if pick_object.physics_preset is PhysicsBackend.OVPHYSX:
+            # Match the legacy PhysX pinch load when grasping the deformable object.
+            embodiment.scene_config.robot.actuators["gripper"].joint_effort_limit = 0.18  # N·m
         teleop_device = (
             self.device_registry.get_device_by_name(cfg.teleop_device)() if cfg.teleop_device is not None else None
         )
