@@ -15,13 +15,13 @@ from isaaclab_experimental.mdp2 import Term
 
 from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg, ObjectReference
 from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.utils.math import constant_rows_like
+from isaaclab_arena.utils.math import repeat_per_row
 from isaaclab_arena.utils.pose import Pose
 
 
 def _pose_w_in_frame(T_W_F: torch.Tensor, *, T_F_O: tuple[float, ...]) -> torch.Tensor:
-    t_F_O = constant_rows_like(T_F_O[:3], T_W_F)
-    q_F_O = constant_rows_like(T_F_O[3:], T_W_F)
+    t_F_O = repeat_per_row(T_F_O[:3], T_W_F)
+    q_F_O = repeat_per_row(T_F_O[3:], T_W_F)
     t_W_O, q_W_O = combine_frame_transforms(T_W_F[:, :3], T_W_F[:, 3:7], t_F_O, q_F_O)
     return torch.cat((t_W_O, q_W_O), dim=-1)
 
@@ -31,8 +31,8 @@ pose_w_in_frame = Term(torch=_pose_w_in_frame, shape=("worlds", 7))
 
 
 def _pose_w_in_env(env_origins: torch.Tensor, *, T_E_O: tuple[float, ...]) -> torch.Tensor:
-    t_W_O = env_origins + constant_rows_like(T_E_O[:3], env_origins)
-    return torch.cat((t_W_O, constant_rows_like(T_E_O[3:], env_origins)), dim=-1)
+    t_W_O = env_origins + repeat_per_row(T_E_O[:3], env_origins)
+    return torch.cat((t_W_O, repeat_per_row(T_E_O[3:], env_origins)), dim=-1)
 
 
 pose_w_in_env = Term(torch=_pose_w_in_env, shape=("worlds", 7))

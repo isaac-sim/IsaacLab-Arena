@@ -20,7 +20,7 @@ from isaaclab_arena.tasks.predicates.object_settling import (
     record_object_initial_rest_pose,
 )
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.math import constant_rows_like
+from isaaclab_arena.utils.math import repeat_per_row
 
 if TYPE_CHECKING:
     from isaaclab_arena.embodiments.gripper import Gripper
@@ -205,10 +205,10 @@ def axial_distances_to_target(
     Poses are world-frame ``(x, y, z, qx, qy, qz, qw)`` rows. The subject point is ``subject_offset_xyz`` in the
     subject frame, and the target and axis are in the receiver frame. CUDA graphs can capture the computation.
     """
-    t_W_P = T_W_S[:, :3] + quat_apply(T_W_S[:, 3:7], constant_rows_like(subject_offset_xyz, T_W_S))
+    t_W_P = T_W_S[:, :3] + quat_apply(T_W_S[:, 3:7], repeat_per_row(subject_offset_xyz, T_W_S))
     t_R_P = quat_apply_inverse(T_W_R[:, 3:7], t_W_P - T_W_R[:, :3])
-    t_T_P_in_R = t_R_P - constant_rows_like(target_offset_xyz, t_R_P)
-    axis_R = constant_rows_like(_unit_axis(receiver_axis), t_R_P)
+    t_T_P_in_R = t_R_P - repeat_per_row(target_offset_xyz, t_R_P)
+    axis_R = repeat_per_row(_unit_axis(receiver_axis), t_R_P)
     depth = torch.sum(t_T_P_in_R * axis_R, dim=-1)
     lateral = torch.linalg.vector_norm(t_T_P_in_R - depth[:, None] * axis_R, dim=-1)
     return depth, lateral
@@ -224,8 +224,8 @@ def axis_alignment_cosine(
     """Return the cosine of the angle between a subject axis and a receiver axis, its magnitude if
     ``allow_antiparallel``. Orientations are world-frame ``(qx, qy, qz, qw)`` rows; CUDA graphs can capture it.
     """
-    subject_axis_W = quat_apply(q_W_S, constant_rows_like(_unit_axis(subject_axis), q_W_S))
-    receiver_axis_W = quat_apply(q_W_R, constant_rows_like(_unit_axis(receiver_axis), q_W_R))
+    subject_axis_W = quat_apply(q_W_S, repeat_per_row(_unit_axis(subject_axis), q_W_S))
+    receiver_axis_W = quat_apply(q_W_R, repeat_per_row(_unit_axis(receiver_axis), q_W_R))
     axis_dot = torch.sum(subject_axis_W * receiver_axis_W, dim=-1)
     return torch.abs(axis_dot) if allow_antiparallel else axis_dot
 
