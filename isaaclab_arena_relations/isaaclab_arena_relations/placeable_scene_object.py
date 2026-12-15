@@ -53,6 +53,21 @@ class PlaceableSceneObject(PlaceableAsset, mdp2.SceneObject):
         self.asset_cfg = asset_cfg
         self._bounding_box = bounding_box
 
+    @classmethod
+    def from_scene_object(cls, scene_object: mdp2.SceneObject) -> PlaceableSceneObject:
+        """Return a placeable object with the name and asset config of an MDP2 scene object, such as an
+        ``mdp2.Object``, without its relations or initial pose."""
+        return cls(scene_object.name, scene_object.get_asset_cfg())
+
+    def set_initial_pose_from_asset_cfg(self) -> None:
+        """Set the initial pose, without a reset event, to the position and rotation of the asset config's initial
+        state, as for an anchor whose pose its config gives."""
+        from isaaclab_arena_relations.utils.pose import Pose
+
+        init_state = self.asset_cfg.init_state
+        pose = Pose(position_xyz=tuple(init_state.pos), rotation_xyzw=tuple(init_state.rot))
+        self.set_initial_pose(pose, create_reset_event=False)
+
     def get_asset_cfg(self) -> AssetBaseCfg:
         """Return the scene entity's config, which spawns at the initial pose when one is set."""
         pose = self._get_initial_pose_as_pose()

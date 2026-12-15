@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import copy
 import torch
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_experimental import mdp2
@@ -30,6 +30,7 @@ from isaaclab_arena_relations.runtime.placement_sampler import (
 if TYPE_CHECKING:
     from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena_relations.placement_asset import PlaceableAsset
+    from isaaclab_arena_relations.relations import RelationBase
     from isaaclab_arena_relations.runtime.placement_sampler import PlacementSample, PlacementSampler
 
 LAYOUT_EVENT_NAME = "relation_placement"
@@ -156,7 +157,15 @@ class RelationPlacement:
     world, and the recorded row of each episode's layout.
 
     :meth:`solve` solves the relations of a scene's objects and sets the placed objects' spawn poses, so solve before
-    composing the objects::
+    composing the objects. The objects may be MDP2 scene objects, such as Isaac Lab's ``mdp2.Object``, with their
+    relations given beside them::
+
+        cube = mdp2.Object("cube", RigidObjectCfg(...))
+        table = mdp2.Background("table", AssetBaseCfg(...), ground=ground_cfg)
+        placement = RelationPlacement.solve({table: [IsAnchor()], cube: [On(table)]}, num_envs=4)
+        task_cfg = mdp2.compose(cube, table, robot, task, placement)
+
+    or placeable assets that hold their relations::
 
         mug.add_relation(On(table))
         placement = RelationPlacement.solve([background, table, mug, light], num_envs=4, embodiment=robot)
@@ -183,7 +192,7 @@ class RelationPlacement:
     @classmethod
     def solve(
         cls,
-        objects: Iterable[object],
+        objects: Iterable[object] | Mapping[mdp2.SceneObject, Iterable[RelationBase]],
         num_envs: int,
         embodiment: PlaceableAsset | None = None,
         placer_params: ObjectPlacerParams | None = None,
@@ -192,12 +201,15 @@ class RelationPlacement:
         """Solve the relations of a scene's objects into a pool of layouts that reset worlds draw from.
 
         Objects with spatial relations or an anchor are placed, and the others are obstacles. The embodiment is
-        placed too if it has relations, and its reachability checks layouts when the placer params enable it. Solving
-        sets the placed objects' spawn poses, so call it before the objects' task configs are built, as by
-        ``mdp2.compose``.
+        placed too if it has relations, and its reachability checks layouts when the placer params enable it.
+
+        Solving sets the placed objects' spawn poses, so call it before the objects' task configs are built, as by
+        ``mdp2.compose``. A scene object given with its relations, see :func:`placeable_objects`, gets its spawn pose
+        in the initial state of its ``asset_cfg``.
 
         Args:
-            objects: Every object of the scene.
+            objects: Every object of the scene, as placeable assets with their relations, or as scene objects mapped to
+                their relations, which may refer to the other scene objects. An empty list makes an obstacle.
             num_envs: Number of worlds, which sizes the solver's pool of layouts.
             embodiment: The embodiment, for its relations and reachability, or None.
             placer_params: Solver, pool, and validation settings, or None for the defaults without solver output. Not
@@ -212,7 +224,8 @@ class RelationPlacement:
         from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
         from isaaclab_arena_relations.runtime.relation_solver_interface import prepare_live_relation_placement
 
-        objects = list(objects)
+        scene_objects = list(objects) if isinstance(objects, Mapping) else []
+        objects = placeable_objects(objects) if isinstance(objects, Mapping) else list(objects)
         placed = []
         for obj in objects:
             if isinstance(obj, PlaceableAsset) and (obj.get_spatial_relations() or obj.is_anchor):
@@ -227,7 +240,10 @@ class RelationPlacement:
         placer_params.placement_seed = seed
         placer_params.reachability_config = copy.copy(placer_params.reachability_config)
         placer_params.reachability_config.embodiment = embodiment
-        return cls(prepare_live_relation_placement(placed, num_envs, placer_params, scene_assets=objects))
+        sampler = prepare_live_relation_placement(placed, num_envs, placer_params, scene_assets=objects)
+        if sampler is not None:
+            _seed_scene_object_spawn_poses(scene_objects, objects, sampler.write_assets)
+        return cls(sampler)
 
     def to_task_cfg(self) -> mdp2.TaskCfg:
         """Return the placement's partial MDP2 task config: the reset event ``LAYOUT_EVENT_NAME`` and the recorded
@@ -236,3 +252,62 @@ class RelationPlacement:
         if self.event is None:
             return mdp2.TaskCfg()
         return mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: self.event}, quantities={LAYOUT_ROW: make_layout_row_quantity()})
+
+
+def placeable_objects(relations_by_object: Mapping[mdp2.SceneObject, Iterable[RelationBase]]) -> list[PlaceableAsset]:
+    """Return placeable objects for MDP2 scene objects and their relations, in order, with the same entity names.
+
+    A relation's parent may be one of the scene objects, which it is replaced by. An object with ``IsAnchor`` stays at
+    the pose of its asset config. The given relations do not change.
+
+    Args:
+        relations_by_object: The scene objects, each with its relations. A placeable asset, such as an Arena object, is
+            used itself, and the relations are added to its own.
+
+    Returns:
+        The placeable objects, in the order of the scene objects.
+    """
+    from isaaclab_arena_relations.placeable_scene_object import PlaceableSceneObject
+    from isaaclab_arena_relations.placement_asset import PlaceableAsset
+
+    placeables: dict[int, PlaceableAsset] = {}
+    for scene_object in relations_by_object:
+        if isinstance(scene_object, PlaceableAsset):
+            placeable = scene_object
+        else:
+            placeable = PlaceableSceneObject.from_scene_object(scene_object)
+        placeables[id(scene_object)] = placeable
+    for scene_object, relations in relations_by_object.items():
+        placeable = placeables[id(scene_object)]
+        for relation in relations:
+            parent = getattr(relation, "parent", None)
+            if id(parent) in placeables:
+                relation = copy.copy(relation)
+                relation.parent = placeables[id(parent)]
+            placeable.add_relation(relation)
+        if isinstance(placeable, PlaceableSceneObject) and placeable.is_anchor and placeable.get_initial_pose() is None:
+            placeable.set_initial_pose_from_asset_cfg()
+    return list(placeables.values())
+
+
+def _seed_scene_object_spawn_poses(
+    scene_objects: list[mdp2.SceneObject], placeables: list[PlaceableAsset], write_assets: list[PlaceableAsset]
+) -> None:
+    """Set the asset config of each scene object that placement moves to its placeable's, which spawns at the set
+    pose. On Newton, an object that spawns away from its first layout can fall through its support after a reset
+    moves it there.
+
+    Args:
+        scene_objects: The scene objects given with their relations, in order, or none.
+        placeables: The placeable objects made for them, in the same order.
+        write_assets: The placeables whose poses the reset event writes.
+    """
+    from isaaclab_arena_relations.placeable_scene_object import PlaceableSceneObject
+
+    for scene_object, placeable in zip(scene_objects, placeables):
+        if isinstance(placeable, PlaceableSceneObject) and placeable is not scene_object and placeable in write_assets:
+            assert hasattr(scene_object, "asset_cfg"), (
+                f"Placement moves '{scene_object.name}', but its spawn pose cannot be set: give it an 'asset_cfg', as"
+                " mdp2.Object has, or make it a PlaceableSceneObject"
+            )
+            scene_object.asset_cfg = placeable.get_asset_cfg()
