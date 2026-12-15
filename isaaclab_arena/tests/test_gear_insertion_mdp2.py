@@ -32,6 +32,7 @@ def _make_mdp2_gear_env(episode_budget: int | None = None):
         build_environment_from_cli,
         ensure_environments_registered,
     )
+    from isaaclab_arena_environments.mdp.gear_insertion import configure_gear_insertion_mdp2_env_cfg
 
     ensure_environments_registered()
     factory_type = EnvironmentRegistry().get_component_by_name("gear_insertion")
@@ -50,6 +51,7 @@ def _make_mdp2_gear_env(episode_budget: int | None = None):
         cameras=EmbodimentCamerasCfg(renderer="newton_warp"),
     )
     cfg, _ = ArenaEnvBuilder(arena, builder_cfg).build_env_cfg()
+    cfg = configure_gear_insertion_mdp2_env_cfg(cfg)
     cfg.sim.device = "cuda:0"
     cfg.episode_budget = episode_budget
     return MDP2RLEnv(cfg), arena, args.position_randomization_m

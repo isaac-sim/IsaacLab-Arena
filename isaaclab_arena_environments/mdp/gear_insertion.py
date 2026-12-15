@@ -16,16 +16,23 @@ if TYPE_CHECKING:
 
 
 def gear_insertion_newton_env_cfg_callback(
-    env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg,
-) -> IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg:
-    """Configure Newton contact dynamics, control rate, and robot friction for gear insertion.
+    env_cfg: IsaacLabArenaManagerBasedRLEnvCfg,
+) -> IsaacLabArenaManagerBasedRLEnvCfg:
+    """Configure Newton contact dynamics, control rate, and robot friction for gear insertion."""
+    _configure_gear_insertion_newton(env_cfg)
+    env_cfg.events.randomize_franka_joint_state = None
+    return env_cfg
 
-    Serves both the manager-based and the MDP2 builds, whose configs share the simulation, decimation, and scene
-    settings set here.
-    """
+
+def configure_gear_insertion_mdp2_env_cfg(env_cfg: MDP2RLEnvCfg) -> MDP2RLEnvCfg:
+    """Configure Newton contact dynamics, control rate, and robot friction for MDP2 gear insertion."""
+    _configure_gear_insertion_newton(env_cfg)
+    return env_cfg
+
+
+def _configure_gear_insertion_newton(env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg) -> None:
+    """Set the simulation, control rate, and scene settings that both builds of gear insertion share."""
     from isaaclab_newton.physics import NewtonCfg
-
-    from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
 
     assert isinstance(env_cfg.sim.physics, NewtonCfg), "gear_insertion requires the Newton physics backend"
 
@@ -53,7 +60,3 @@ def gear_insertion_newton_env_cfg_callback(
     env_cfg.scene.robot.spawn.physics_material.static_friction = 0.8
     env_cfg.scene.robot.spawn.physics_material.dynamic_friction = 0.8
     env_cfg.scene.robot.spawn.physics_material.torsional_friction = 0.005
-    if isinstance(env_cfg, IsaacLabArenaManagerBasedRLEnvCfg):
-        # The MDP2 build has no such event: its DROID task config resets the joints to their defaults.
-        env_cfg.events.randomize_franka_joint_state = None
-    return env_cfg
