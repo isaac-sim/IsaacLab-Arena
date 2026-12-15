@@ -22,7 +22,7 @@ from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_base import ObjectBase
 from isaaclab_arena.assets.register import register_task
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
-from isaaclab_arena.mdp2 import task_terms
+from isaaclab_arena.mdp2 import object_reference_terms, task_terms
 from isaaclab_arena.progress_tracking.completion_criteria import CompletionCriteria
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
 from isaaclab_arena.tasks.predicates.spatial import (
@@ -141,21 +141,21 @@ class GearInsertionTask(TaskBase):
         """Return gear insertion's MDP2 task config: the ``insert_gear`` milestone, its terminations, and the gear's
         peak speed."""
         criteria = self.success_criteria
-        T_B_T = self.insertion_target.initial_pose_relative_to_parent
-        assert T_B_T.rotation_xyzw == (0.0, 0.0, 0.0, 1.0), "The MDP2 task needs a target aligned with its base"
         gear = mdp2.Entity(self.held_asset.name)
-        base = mdp2.Entity(self.fixed_asset.name)
         measurement_and_termination_terms = mdp2.TaskCfg(
             quantities={
+                "insertion_target_pose_w": object_reference_terms.object_reference_pose_w_quantity(
+                    self.insertion_target
+                ),
                 "gear_seated": mdp2.Quantity(
                     task_terms.seated_at_target,
                     inputs={
                         "subject_pose_w": gear.root_link_pose_w,
                         "subject_vel_w": gear.root_com_vel_w,
-                        "receiver_pose_w": base.root_link_pose_w,
+                        "receiver_pose_w": mdp2.quantities.insertion_target_pose_w,
                     },
                     params={
-                        "target_offset_xyz": tuple(T_B_T.position_xyz),
+                        "target_offset_xyz": (0.0, 0.0, 0.0),
                         "subject_offset_xyz": tuple(criteria.gear_insertion_offset_xyz),
                         "max_lateral": criteria.xy_threshold,
                         "max_depth_below": criteria.max_depth_below_target_m,

@@ -20,6 +20,7 @@ from isaaclab_arena.tasks.predicates.object_settling import (
     record_object_initial_rest_pose,
 )
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena.utils.math import constant_rows_like
 
 if TYPE_CHECKING:
     from isaaclab_arena.embodiments.gripper import Gripper
@@ -192,15 +193,6 @@ def _unit_axis(axis: tuple[float, float, float]) -> tuple[float, float, float]:
     return tuple(component / norm for component in axis)
 
 
-def _vectors_like(xyz: tuple[float, float, float], reference: torch.Tensor) -> torch.Tensor:
-    """Return ``xyz`` repeated per row of ``reference``, with the dtype and device of ``reference``."""
-    # Filling each component, rather than copying torch.tensor(xyz) from the host, lets CUDA graphs capture this on GPU.
-    vectors = torch.zeros_like(reference[:, :3])
-    for axis, value in enumerate(xyz):
-        vectors[:, axis] = value
-    return vectors
-
-
 def axial_distances_to_target(
     T_W_S: torch.Tensor,
     T_W_R: torch.Tensor,
@@ -213,10 +205,10 @@ def axial_distances_to_target(
     Poses are world-frame ``(x, y, z, qx, qy, qz, qw)`` rows. The subject point is ``subject_offset_xyz`` in the
     subject frame, and the target and axis are in the receiver frame. CUDA graphs can capture the computation.
     """
-    t_W_P = T_W_S[:, :3] + quat_apply(T_W_S[:, 3:7], _vectors_like(subject_offset_xyz, T_W_S))
+    t_W_P = T_W_S[:, :3] + quat_apply(T_W_S[:, 3:7], constant_rows_like(subject_offset_xyz, T_W_S))
     t_R_P = quat_apply_inverse(T_W_R[:, 3:7], t_W_P - T_W_R[:, :3])
-    t_T_P_in_R = t_R_P - _vectors_like(target_offset_xyz, t_R_P)
-    axis_R = _vectors_like(_unit_axis(receiver_axis), t_R_P)
+    t_T_P_in_R = t_R_P - constant_rows_like(target_offset_xyz, t_R_P)
+    axis_R = constant_rows_like(_unit_axis(receiver_axis), t_R_P)
     depth = torch.sum(t_T_P_in_R * axis_R, dim=-1)
     lateral = torch.linalg.vector_norm(t_T_P_in_R - depth[:, None] * axis_R, dim=-1)
     return depth, lateral
@@ -232,8 +224,8 @@ def axis_alignment_cosine(
     """Return the cosine of the angle between a subject axis and a receiver axis, its magnitude if
     ``allow_antiparallel``. Orientations are world-frame ``(qx, qy, qz, qw)`` rows; CUDA graphs can capture it.
     """
-    subject_axis_W = quat_apply(q_W_S, _vectors_like(_unit_axis(subject_axis), q_W_S))
-    receiver_axis_W = quat_apply(q_W_R, _vectors_like(_unit_axis(receiver_axis), q_W_R))
+    subject_axis_W = quat_apply(q_W_S, constant_rows_like(_unit_axis(subject_axis), q_W_S))
+    receiver_axis_W = quat_apply(q_W_R, constant_rows_like(_unit_axis(receiver_axis), q_W_R))
     axis_dot = torch.sum(subject_axis_W * receiver_axis_W, dim=-1)
     return torch.abs(axis_dot) if allow_antiparallel else axis_dot
 
