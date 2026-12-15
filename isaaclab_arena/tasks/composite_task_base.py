@@ -143,6 +143,23 @@ class CompositeTaskBase(TaskBase):
                 terms[f"{name}_subtask_{subtask_index}"] = term_cfg
         return terms
 
+    def get_mdp2_task_cfg(self):
+        """Give Lab one progress tree and one episode budget for all of the subtasks."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.mdp2.task_configs import add_subtask, evaluation_task, set_final_conditions
+
+        task = evaluation_task(self.episode_length_s)
+        if self.subtasks_are_sequential:
+            task.mode = mdp2.TaskMode.SEQUENCE
+        for index, subtask in enumerate(self.subtasks):
+            child = subtask.get_mdp2_task_cfg()
+            assert child is not None, f"Subtask {index} ({type(subtask).__name__}) has no MDP2 version"
+            add_subtask(task, index, child)
+        if self.desired_subtask_success_state is not None:
+            set_final_conditions(task, self.desired_subtask_success_state)
+        return task
+
     def get_termination_cfg(self) -> TaskTerminationCfg:
         """Collect flat subtask criteria sets, ordering, final conditions, failures, and one timeout."""
         success_criteria = []

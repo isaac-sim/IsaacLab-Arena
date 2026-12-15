@@ -118,6 +118,13 @@ class LiftObjectTaskRL(TaskBase):
     def get_events_cfg(self):
         return self.events_cfg
 
+    def get_mdp2_task_cfg(self):
+        """Use the commanded goal for evaluation. Training requires a separate RL integration."""
+        from isaaclab_arena.mdp2.lift import commanded_lift_task
+
+        assert not self.rl_training_mode, "Use the manager environment for lift-object RL training"
+        return commanded_lift_task(self)
+
     def get_termination_cfg(self) -> TaskTerminationCfg:
         object_dropped = TerminationTermCfg(
             func=mdp_isaac_lab.root_height_below_minimum,

@@ -186,7 +186,12 @@ class GR1TableMultiObjectNoCollisionEnvironment(ArenaEnvironmentFactory[GR1Table
             def _enable_periodic_reset(cfg):
                 import isaaclab.envs.mdp as mdp_isaac_lab
                 from isaaclab.managers import TerminationTermCfg
+                from isaaclab_experimental import mdp2
+                from isaaclab_experimental.envs import MDP2RLEnvCfg
 
+                if isinstance(cfg, MDP2RLEnvCfg):
+                    cfg.task.terminations["time_out"] = mdp2.TimeLimit(episode_length_s=episode_length_s)
+                    return cfg
                 cfg.episode_length_s = episode_length_s
                 cfg.terminations.time_out = TerminationTermCfg(func=mdp_isaac_lab.time_out, time_out=True)
                 return cfg

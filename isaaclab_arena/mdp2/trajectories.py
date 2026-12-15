@@ -22,6 +22,7 @@ from isaaclab.utils import configclass
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import mdp
 
+from isaaclab_arena.mdp2.embodiment_terms import offset_joint_position, signed_gripper
 from isaaclab_arena.terms.recorders import EndEffectorPosesRecorderCfg
 from isaaclab_arena.utils.configclass import combine_configclass_instances
 
@@ -47,7 +48,11 @@ class MDP2ActionRecorder(RecorderTerm):
             action = env.cfg.task.actions.get(slot.name)
             if isinstance(action, mdp2.DirectAction):
                 target, subset = action.target, action.subset
-            elif isinstance(action, mdp2.Action) and action.term is mdp.binary_joint_position:
+            elif isinstance(action, mdp2.Action) and action.term in (
+                mdp.binary_joint_position,
+                signed_gripper,
+                offset_joint_position,
+            ):
                 target, subset = action.outputs["joint_pos_target"], action.inputs["joint_ids"]
             else:
                 # Arbitrary Lab terms can write several fields or change them conditionally.
@@ -61,7 +66,7 @@ class MDP2ActionRecorder(RecorderTerm):
                 ids = env.scene[subset.entity].find_joints(list(subset.patterns))[0]
             targets = env.scene_data.data(target.entity, target.field).torch
             self.target_fields.append((targets, ids))
-            if isinstance(action, mdp2.Action):
+            if isinstance(action, mdp2.Action) and action.term is not offset_joint_position:
                 positions = env.scene_data.data(target.entity, "joint_pos").torch
                 self.grippers[slot.name] = (positions, targets, ids, action.params)
 

@@ -10,13 +10,16 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from isaaclab_experimental.envs import MDP2RLEnvCfg
+
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
 
 
 def gear_insertion_newton_env_cfg_callback(
-    env_cfg: IsaacLabArenaManagerBasedRLEnvCfg,
-) -> IsaacLabArenaManagerBasedRLEnvCfg:
-    """Configure Newton contact dynamics for gear insertion."""
+    env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg,
+) -> IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg:
+    """Configure Newton contact dynamics, control rate, and robot friction on a manager-based or MDP2 gear
+    insertion config."""
     from isaaclab_newton.physics import NewtonCfg
 
     assert isinstance(env_cfg.sim.physics, NewtonCfg), "gear_insertion requires the Newton physics backend"
@@ -45,5 +48,4 @@ def gear_insertion_newton_env_cfg_callback(
     env_cfg.scene.robot.spawn.physics_material.static_friction = 0.8
     env_cfg.scene.robot.spawn.physics_material.dynamic_friction = 0.8
     env_cfg.scene.robot.spawn.physics_material.torsional_friction = 0.005
-    env_cfg.events.randomize_franka_joint_state = None
     return env_cfg

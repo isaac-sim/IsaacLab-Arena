@@ -91,12 +91,13 @@ class Background(Object):
             ))
         return event_cfgs
 
-    def get_mdp2_events(self):
-        """Reject shared lights until Lab can deactivate duplicate prims before simulation startup."""
-        assert not (
-            self.shared_light_prim_paths and "{ENV_REGEX_NS}" in self.prim_path
-        ), f"Background '{self.name}' requires shared-light deactivation before startup, which MDP2 lacks"
-        return super().get_mdp2_events()
+    def validate_mdp2_lighting(self, num_envs: int) -> None:
+        """A single environment has no duplicate stage lights to deactivate."""
+        if num_envs > 1 and self.shared_light_prim_paths and "{ENV_REGEX_NS}" in self.prim_path:
+            raise ValueError(
+                f"Background '{self.name}' needs a prestartup hook to deactivate duplicate shared lights. "
+                "Use num_envs=1 for this background with MDP2."
+            )
 
     def _warn_about_lights(self, stage: Usd.Stage) -> None:
         """Print a warning listing the dome and distant lights in the USD that are not in shared_light_prim_paths."""

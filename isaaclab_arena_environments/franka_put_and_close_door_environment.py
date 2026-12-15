@@ -82,7 +82,7 @@ class FrankaPutAndCloseDoorEnvironment(ArenaEnvironmentFactory[FrankaPutAndClose
             )
         )
 
-        if cfg.embodiment == "franka_ik":
+        if cfg.embodiment in ("franka_ik", "franka_joint_pos"):
             # Set Franka arm pose for kitchen setup
             embodiment.set_initial_joint_pose([0.0, -1.309, 0.0, -2.793, 0.0, 3.037, 0.740, 0.04, 0.04])
 

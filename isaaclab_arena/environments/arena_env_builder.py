@@ -662,6 +662,11 @@ class ArenaEnvBuilder:
         assert isinstance(
             env_cfg.sim.physics, NewtonCfg
         ), "The MDP2 configuration changed the physics backend away from Newton."
+        from isaaclab_arena.assets.background import Background
+
+        for asset in self.arena_env.scene.assets.values():
+            if isinstance(asset, Background):
+                asset.validate_mdp2_lighting(env_cfg.scene.num_envs)
         configure_mdp2_cameras(env_cfg.scene)
         self._apply_visualizer_selection(env_cfg)
         self._set_placement_diagnostics(placement_sampler)

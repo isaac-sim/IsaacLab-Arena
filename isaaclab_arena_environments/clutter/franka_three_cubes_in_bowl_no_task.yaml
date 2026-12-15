@@ -4,6 +4,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 env_name: franka_three_cubes_in_bowl_no_task
+cli_override_specs:
+- arg: robot_control
+  target_node_id: robot
 embodiment:
   id: robot
   registry_name: franka_ik

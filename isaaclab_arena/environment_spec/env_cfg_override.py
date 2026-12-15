@@ -25,6 +25,12 @@ def apply_env_cfg_override(
     override: dict[str, Any],
 ) -> EnvCfg:
     """Apply a validated ``env_cfg_override`` mapping in place."""
+    from isaaclab_experimental.envs import MDP2RLEnvCfg
+
+    if isinstance(env_cfg, MDP2RLEnvCfg):
+        from isaaclab_arena.mdp2.env_builder import apply_arena_overrides
+
+        override = apply_arena_overrides(env_cfg, override)
     apply_config_override(
         env_cfg,
         override,

@@ -124,6 +124,15 @@ class DroidTableMultiObjectPlacementEnvironment(ArenaEnvironmentFactory[DroidTab
         episode_length_s = cfg.episode_length_s
 
         def _configure_viewer_and_timeout(env_cfg):
+            from isaaclab_experimental.envs import MDP2RLEnvCfg
+
+            from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
+
+            if isinstance(env_cfg, MDP2RLEnvCfg):
+                settings = {"viewer": {"eye": (1.9, 0.0, 1.6), "lookat": (0.35, 0.0, 0.0)}}
+                if episode_length_s is not None:
+                    settings["episode_length_s"] = episode_length_s
+                return apply_env_cfg_override(env_cfg, settings)
             env_cfg.viewer = ViewerCfg(eye=(1.9, 0.0, 1.6), lookat=(0.35, 0.0, 0.0))
             if episode_length_s is not None:
                 import isaaclab.envs.mdp as mdp_isaac_lab

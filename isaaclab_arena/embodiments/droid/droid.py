@@ -264,6 +264,20 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             return 0.0, _DROID_NEWTON_GRIPPER_CLOSE_RAD
         return 0.0, _DROID_PHYSX_GRIPPER_CLOSE_RAD
 
+    def _joint_actions(self, arm: mdp2.DirectAction):
+        """Both joint controllers use the same binary DROID gripper command."""
+        robot = mdp2.Entity("robot")
+        opened, closed = self.get_gripper_open_close_positions()
+        return {
+            "arm_action": arm,
+            "gripper_action": mdp2.Action(
+                mdp2_mdp.binary_joint_position,
+                inputs={"joint_ids": robot.joints("finger_joint")},
+                outputs={"joint_pos_target": robot.joint_pos_target},
+                params={"open_position": opened, "close_position": closed, "threshold": 0.5, "close_above": True},
+            ),
+        }
+
     def get_mdp2_observations(self):
         """Expose the named joint, gripper and camera inputs expected by existing DROID policies."""
         robot = mdp2.Entity("robot")
@@ -291,14 +305,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
                 inputs={"body_link_pose_w": robot.body_link_pose_w, "body_ids": gripper_base},
             ),
         }
-        observations = {"policy": mdp2.ObservationGroup(terms=policy_terms, concatenate=False)}
-        if self.enable_cameras and self.camera_config is not None:
-            camera_terms = {
-                f"{name}_rgb": mdp2.Observation(embodiment_terms.camera_rgb, inputs={"image": mdp2.Entity(name).rgb})
-                for name in self.camera_config.camera_names()
-            }
-            observations["camera_obs"] = mdp2.ObservationGroup(terms=camera_terms, concatenate=False)
-        return observations
+        return embodiment_terms.policy_observations(self, policy_terms)
 
     def _joint_reset_noise(self) -> tuple[float, float] | None:
         """Return the Gaussian mean and standard deviation in radians, or None to disable noise."""
@@ -428,6 +435,18 @@ class DroidRelativeJointPositionEmbodiment(DroidEmbodimentBase):
         )
         self.action_config = DroidRelativeJointPositionActionsCfg()
 
+    def get_mdp2_actions(self):
+        """Apply the scaled displacement to the current arm position at each physics step."""
+        robot = mdp2.Entity("robot")
+        return self._joint_actions(
+            mdp2.DirectAction(
+                robot.joint_pos_target,
+                subset=robot.joints("panda_joint.*"),
+                scale=self.action_config.arm_action.scale,
+                offset=robot.joint_pos,
+            )
+        )
+
 
 @register_asset
 class DroidAbsoluteJointPositionEmbodiment(DroidEmbodimentBase):
@@ -464,21 +483,7 @@ class DroidAbsoluteJointPositionEmbodiment(DroidEmbodimentBase):
     def get_mdp2_actions(self):
         """Read the seven arm targets first, then close the gripper if the last command exceeds 0.5."""
         robot = mdp2.Entity("robot")
-        open_position, close_position = self.get_gripper_open_close_positions()
-        return {
-            "arm_action": mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints("panda_joint.*")),
-            "gripper_action": mdp2.Action(
-                mdp2_mdp.binary_joint_position,
-                inputs={"joint_ids": robot.joints("finger_joint")},
-                outputs={"joint_pos_target": robot.joint_pos_target},
-                params={
-                    "open_position": open_position,
-                    "close_position": close_position,
-                    "threshold": 0.5,
-                    "close_above": True,
-                },
-            ),
-        }
+        return self._joint_actions(mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints("panda_joint.*")))
 
 
 @configclass

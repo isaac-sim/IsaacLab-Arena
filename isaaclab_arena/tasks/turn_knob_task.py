@@ -46,6 +46,34 @@ class TurnKnobTask(TaskBase):
             else task_description
         )
 
+    def get_mdp2_task_cfg(self):
+        """Use the same angle ranges and off position as the object's turnable affordance."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.mdp2 import joint_terms
+        from isaaclab_arena.mdp2.task_configs import evaluation_task
+
+        knob = self.turnable_object
+        asset = mdp2.Entity(knob.name)
+        task = evaluation_task(
+            self.episode_length_s, turn_knob=mdp2.sequence(is_at_level=mdp2.Milestone(mdp2.quantities.is_at_level))
+        )
+        task.events["reset_knob"] = joint_terms.reset_joint(
+            asset, knob.turnable_joint_name, knob.angle_for_level(self.reset_level), normalized=False
+        )
+        task.quantities["is_at_level"] = mdp2.Quantity(
+            joint_terms.at_level,
+            inputs={"joint_pos": asset.joint_pos},
+            params={
+                "joint_name": knob.turnable_joint_name,
+                "minimum": knob.min_level_angle_rad,
+                "maximum": knob.max_level_angle_rad,
+                "levels": knob.num_levels,
+                "target": -1 if self.target_level is None else int(self.target_level),
+            },
+        )
+        return task
+
     def get_termination_cfg(self) -> TaskTerminationCfg:
         params = {}
         if self.target_level is not None:

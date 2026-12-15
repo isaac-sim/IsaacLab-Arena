@@ -48,6 +48,20 @@ class PlaceUprightTask(TaskBase):
     def get_scene_cfg(self):
         return self.scene_config
 
+    def get_mdp2_task_cfg(self):
+        """Use the asset's own upright axis, which need not be local +Z."""
+        from isaaclab_arena.mdp2.task_configs import object_pose_task
+        from isaaclab_arena.mdp2.task_terms import is_placed_upright
+
+        return object_pose_task(
+            self.episode_length_s,
+            self.placeable_object.name,
+            "place_upright",
+            "is_placed_upright",
+            is_placed_upright,
+            {"axis": self.placeable_object.upright_axis_name, "threshold": self.orientation_threshold},
+        )
+
     def get_termination_cfg(self) -> TaskTerminationCfg:
         params = {}
         if self.orientation_threshold is not None:

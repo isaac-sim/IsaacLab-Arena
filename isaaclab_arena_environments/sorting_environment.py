@@ -56,7 +56,7 @@ class TableTopSortCubesEnvironment(ArenaEnvironmentFactory[TableTopSortCubesEnvi
             )
         )
 
-        if cfg.embodiment == "franka_ik":
+        if cfg.embodiment in ("franka_ik", "franka_joint_pos"):
             embodiment = self.asset_registry.get_asset_by_name(cfg.embodiment)(enable_cameras=cfg.enable_cameras)
             # reset initial pose of embodiment
             embodiment.set_initial_pose(

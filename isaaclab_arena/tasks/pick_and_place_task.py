@@ -208,75 +208,39 @@ class PickAndPlaceTask(TaskBase):
         A fall below the scene limit or a timeout can end the episode early.
         """
         from isaaclab_experimental import mdp2
-        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
         from isaaclab_arena.mdp2 import pick_and_place_terms
-        from isaaclab_arena.tasks.predicates.object_settling import (
-            DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
-            DEFAULT_LINEAR_VELOCITY_THRESHOLD,
-        )
+        from isaaclab_arena.mdp2.object_reference_terms import pose_input
+        from isaaclab_arena.mdp2.task_configs import evaluation_task, object_dropped
 
         assert self.contact_sensor_name is not None, (
-            "The MDP2 pick-and-place task takes the destination's support from a contact sensor, which a deformable"
-            " object does not have"
+            "The MDP2 pick-and-place task requires rigid-object support forces. "
+            "Deformables need a separate geometric support condition."
         )
-        pick_up_object = mdp2.Entity(self.pick_up_object.name)
-        destination = mdp2.Entity(self.destination_location.name)
-        quantities = {
-            "object_is_above_height": mdp2.Quantity(
-                pick_and_place_terms.above_rest_height,
-                inputs={
-                    "root_link_pose_w": pick_up_object.root_link_pose_w,
-                    "root_com_vel_w": pick_up_object.root_com_vel_w,
-                },
-                # Measure lift from the first settled height. The object may spawn above its support.
-                params={
-                    "max_linear_speed": DEFAULT_LINEAR_VELOCITY_THRESHOLD,
-                    "max_angular_speed": DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
-                    "distance": 1e-2,
-                },
-            ),
-            "object_on_destination": mdp2.Quantity(
-                pick_and_place_terms.on_destination,
-                inputs={
-                    "object_pose_w": pick_up_object.root_link_pose_w,
-                    "object_vel_w": pick_up_object.root_com_vel_w,
-                    "destination_pose_w": destination.root_link_pose_w,
-                    "normal_force_matrix_w": mdp2.Entity(self.contact_sensor_name).normal_force_matrix_w,
-                },
-                params={
-                    "force_threshold": self.force_threshold,
-                    "max_linear_speed": self.velocity_threshold,
-                    "support_cone_half_angle_rad": self.support_cone_half_angle_rad,
-                },
-            ),
-            # Record the same metric as the manager-based task without adding a success condition.
-            "object_maximum_displacement": mdp2.Quantity(
-                pick_and_place_terms.maximum_displacement,
-                inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
-                record=True,
-            ),
-        }
-        terminations = {
-            "time_out": mdp2.TimeLimit(episode_length_s=self.episode_length_s),
-            "success": mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done}),
-            "object_dropped": mdp2.Termination(
-                mdp2_mdp.root_height_below_minimum,
-                inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
-                params={"minimum_height": self.background_scene.object_min_z},
-            ),
-        }
-        # pick_and_place is the only required subtask, so completing it sets the parent
-        # progress.done read by the success termination above.
-        return mdp2.compose(
-            mdp2.TaskCfg(quantities=quantities, terminations=terminations),
-            pick_and_place=mdp2.sequence(
-                object_is_above_height=mdp2.Milestone(mdp2.quantities.object_is_above_height),
-                object_on_destination=mdp2.Milestone(
-                    mdp2.quantities.object_on_destination, hold=self.placement_consecutive_steps
-                ),
+        placement = mdp2.sequence(
+            object_is_above_height=mdp2.Milestone(mdp2.quantities.object_is_above_height),
+            object_on_destination=mdp2.Milestone(
+                mdp2.quantities.object_on_destination, hold=self.placement_consecutive_steps
             ),
         )
+        task = evaluation_task(self.episode_length_s, pick_and_place=placement)
+        obj = mdp2.Entity(self.pick_up_object.name)
+        target = pose_input(task.quantities, self.destination_location, "destination_pose_w")
+        task.quantities["object_is_above_height"] = pick_and_place_terms.lift_quantity(obj, distance=1e-2)
+        task.quantities["object_on_destination"] = pick_and_place_terms.placement_quantity(
+            obj,
+            target,
+            self.destination_location.name,
+            self.contact_sensor_name,
+            force_threshold=self.force_threshold,
+            max_linear_speed=self.velocity_threshold,
+            support_cone_half_angle_rad=self.support_cone_half_angle_rad,
+        )
+        task.quantities["object_maximum_displacement"] = mdp2.Quantity(
+            pick_and_place_terms.maximum_displacement, inputs={"root_link_pose_w": obj.root_link_pose_w}, record=True
+        )
+        task.terminations["object_dropped"] = object_dropped(obj, self.background_scene.object_min_z)
+        return task
 
     def get_viewer_cfg(self) -> ViewerCfg:
         return get_viewer_cfg_look_at_object(

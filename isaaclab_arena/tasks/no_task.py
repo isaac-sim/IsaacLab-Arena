@@ -17,6 +17,12 @@ class NoTask(TaskBase):
 
     name = "no_task"
 
+    def get_mdp2_task_cfg(self):
+        """Leave episode bounds to the environment or the rollout step limit."""
+        from isaaclab_experimental import mdp2
+
+        return mdp2.TaskCfg()
+
     def get_scene_cfg(self):
         pass
 

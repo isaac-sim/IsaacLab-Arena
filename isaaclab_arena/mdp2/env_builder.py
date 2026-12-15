@@ -141,6 +141,57 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
     ), "An MDP2 environment needs an embodiment and a task"
 
 
+def apply_arena_overrides(env_cfg: MDP2RLEnvCfg, override: dict[str, Any]) -> dict[str, Any]:
+    """Apply Arena graph settings that live in a different place in Lab's MDP2 config.
+
+    Return the remaining overrides for the usual typed validation. A graph can be
+    reused across runs, so edits here must not change the original mapping.
+    """
+    import copy
+    import warnings
+
+    from isaaclab_experimental import mdp2
+    from isaaclab_newton.physics import NewtonCfg
+
+    from isaaclab_arena.mdp2.task_configs import set_final_conditions
+
+    values = copy.deepcopy(override)
+    task = env_cfg.task
+    if "episode_length_s" in values:
+        seconds = values.pop("episode_length_s")
+        assert seconds > 0, "episode_length_s must be positive"
+        task.terminations["time_out"] = mdp2.TimeLimit(episode_length_s=float(seconds))
+    for name, changes in values.pop("terminations", {}).items():
+        term = task.terminations.get(name)
+        assert isinstance(term, mdp2.Termination), f"Unknown MDP2 termination '{name}'"
+        assert (
+            changes.keys() == {"params"} and changes["params"].keys() <= term.params.keys()
+        ), f"Expected existing parameters for termination '{name}'"
+        term.params.update(changes["params"])
+    if "task_progress" in values:
+        progress = values.pop("task_progress")
+        assert progress.keys() == {"desired_subtask_success_state"}, f"Unsupported MDP2 progress settings: {progress}"
+        set_final_conditions(task, progress["desired_subtask_success_state"])
+    if "viewer" in values:
+        view = values.pop("viewer")
+        assert view.keys() <= {"eye", "lookat"}, f"Unsupported MDP2 viewer settings: {view}"
+        configs = env_cfg.sim.visualizer_cfgs
+        for cfg in configs if isinstance(configs, list) else [configs]:
+            for field, xyz in view.items():
+                assert len(xyz) == 3, f"viewer.{field} requires three coordinates"
+                setattr(cfg, field, tuple(xyz))
+    # Some shared scene YAMLs set PhysX iteration limits. Newton has a different
+    # solver, so leave its settings intact and make the skipped fields visible.
+    physics = values.get("sim", {}).get("physics", {})
+    if isinstance(env_cfg.sim.physics, NewtonCfg):
+        skipped = physics.keys() & {"max_position_iteration_count", "max_velocity_iteration_count"}
+        if skipped:
+            warnings.warn(f"Newton ignores PhysX solver settings {sorted(skipped)}", stacklevel=2)
+            for key in skipped:
+                physics.pop(key)
+    return values
+
+
 def configure_mdp2_cameras(scene_cfg: Any) -> None:
     """Validate all cameras after scene overrides and convert Arena light intensity for Newton Warp."""
     from isaaclab.sensors import CameraCfg
