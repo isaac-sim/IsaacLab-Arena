@@ -193,7 +193,8 @@ def _unit_axis(axis: tuple[float, float, float]) -> tuple[float, float, float]:
 
 
 def _vectors_like(xyz: tuple[float, float, float], reference: torch.Tensor) -> torch.Tensor:
-    """Return ``xyz`` repeated per row of ``reference``, filled on its device rather than copied from the host."""
+    """Return ``xyz`` repeated per row of ``reference``, with the dtype and device of ``reference``."""
+    # Filling each component, rather than copying torch.tensor(xyz) from the host, lets CUDA graphs capture this on GPU.
     vectors = torch.zeros_like(reference[:, :3])
     for axis, value in enumerate(xyz):
         vectors[:, axis] = value
