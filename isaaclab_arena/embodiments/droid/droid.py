@@ -324,28 +324,13 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
     def get_mdp2_events(self):
         """Return DROID's MDP2 events: the resets of its joints and joint targets to their defaults."""
         from isaaclab_experimental import mdp2
-        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
         from isaaclab_arena.mdp2 import embodiment_terms
 
         robot = mdp2.Entity("robot")
         return {
-            "reset_robot_joints": mdp2.Event(
-                mdp2_mdp.reset_joints,
-                inputs={
-                    "default_joint_pos": robot.default_joint_pos,
-                    "default_joint_vel": robot.default_joint_vel,
-                    "soft_joint_pos_limits": robot.soft_joint_pos_limits,
-                    "soft_joint_vel_limits": robot.soft_joint_vel_limits,
-                    "joint_ids": robot.joints(".*"),
-                },
-                outputs={"joint_pos": robot.joint_pos, "joint_vel": robot.joint_vel},
-            ),
-            "reset_robot_joint_targets": mdp2.Event(
-                embodiment_terms.reset_joint_targets,
-                inputs={"default_joint_pos": robot.default_joint_pos},
-                outputs={"joint_pos_target": robot.joint_pos_target},
-            ),
+            "reset_robot_joints": embodiment_terms.reset_joints_event(robot),
+            "reset_robot_joint_targets": embodiment_terms.reset_joint_targets_event(robot),
         }
 
 
