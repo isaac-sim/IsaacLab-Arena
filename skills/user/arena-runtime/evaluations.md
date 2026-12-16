@@ -68,13 +68,3 @@ Known failure modes:
 
 - Continues with static checks and reports them in place of the build and reset.
 - Runs `uv sync` or `./docker/run_docker.sh` on its own.
-
-## Scenario 5: Keyboard Teleoperation
-
-Query: "Run gear insertion with keyboard teleop from my native Arena checkout."
-
-Expected behavior:
-
-- Uses `isaaclab teleop run`, selects `gear_insertion`, and passes the Arena registration callback.
-- Opens the Kit viewer with the keyboard and standalone CloudXR profile. For a launch request, checks
-  that Isaac Capture attached the keyboard and teleoperation activated.

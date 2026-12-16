@@ -144,8 +144,7 @@ Use ``train_multigpu`` to launch one training process per visible GPU:
      --task lift_object \
      --rl_training_mode \
      --num_envs 4096 \
-     --max_iterations 2000 \
-     --num_gpus gpu
+     --max_iterations 2000
 
 
 Expected Results

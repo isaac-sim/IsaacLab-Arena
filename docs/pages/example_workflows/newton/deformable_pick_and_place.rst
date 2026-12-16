@@ -31,9 +31,7 @@ Task Overview
 Prerequisites
 -------------
 
-Complete the :doc:`Arena installation <../../quickstart/installation>` and start your Arena
-runtime. Run these commands from the repository root in the activated native environment or
-inside the Base Docker container (``/workspaces/isaaclab_arena``).
+:runtime_setup_tabs:
 
 Preview the Environment
 -----------------------

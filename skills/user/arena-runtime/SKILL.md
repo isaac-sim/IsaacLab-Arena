@@ -62,20 +62,6 @@ Native commands set the Lightwheel endpoint for each invocation, as the examples
 | RL training and playback | Use `train`, `train_multigpu`, or `play` with `--rl_library rsl_rl`, the task, and its callback. Use the [training guide](../../../docs/pages/example_workflows/reinforcement_learning/step_2_policy_training.rst) and [playback guide](../../../docs/pages/example_workflows/reinforcement_learning/step_3_evaluation.rst) for the checkpoint and environment flags. |
 | Python scripts and modules | Use `-p <script.py>` for Arena's Experiment Runner and Lab's Mimic scripts, or `-p -m pytest` for tests. |
 
-For keyboard or SpaceMouse input, use `--cloudxr_env standalone` with `teleop run` and `teleop record`.
-This launches keyboard control from an activated host shell or the Arena container.
-
-```bash
-env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.lightwheel.net \
-  isaaclab teleop run \
-  --task gear_insertion \
-  --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
-  --teleop_device keyboard --device cuda:0 --viz kit --cloudxr_env standalone
-```
-
-Isaac Capture starts a local OpenXR session for keyboard and SpaceMouse input. For headset
-teleoperation, use the CloudXR profile in the [XR walkthrough](../../../docs/pages/example_workflows/locomanipulation/step_2_teleoperation.rst).
-
 - When a guide shows `python <script.py>` in an activated shell, use the selected Lab launcher's
   `-p <script.py>` form in non-interactive commands.
 - In Docker, wrap shell syntax such as pipelines or redirection in `bash -c '<command>'`.

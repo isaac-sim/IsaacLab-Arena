@@ -57,15 +57,7 @@ Unplug and reconnect the SpaceMouse, then log out and back in.
 Open the Arena Runtime
 ^^^^^^^^^^^^^^^^^^^^^^
 
-For a native install, run ``source .venv/bin/activate`` from the repository root in this terminal.
-For Docker, start the container from the repository root on the host:
-
-.. code-block:: bash
-
-   ./docker/run_docker.sh
-
-Run the remaining commands from the repository root in the activated native
-environment or inside the Docker container (``/workspaces/isaaclab_arena``).
+:runtime_setup_tabs:
 
 Create a directory for your demonstrations:
 
