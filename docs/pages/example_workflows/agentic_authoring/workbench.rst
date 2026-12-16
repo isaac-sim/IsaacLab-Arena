@@ -75,6 +75,9 @@ object physics and checks for task success without invoking a robot policy.
    :playsinline:
    :caption: Complete all four workbench cleanup subtasks.
 
+See the :doc:`Workbench Cleanup Catalog <../workbench_catalog>` for VLM policy
+evaluation results.
+
 Step 2: Authoring a New Workbench Environment
 ---------------------------------------------
 
