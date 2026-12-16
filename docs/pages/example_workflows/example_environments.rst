@@ -34,7 +34,7 @@ Kitchen benchmark environment graph YAMLs live under
 ``isaaclab_arena_environments/kitchen_bench/``. They define DROID manipulation
 tasks across Lightwheel RoboCasa and Replicator kitchen layouts.
 
-See :doc:`kitchen_bench_catalog` for all 67 environment specs, their Pi
+See :doc:`kitchen_bench_catalog` for the environment specs, their Pi
 policy executions, and a command that runs one of the specs.
 
 Python Environment Catalog
