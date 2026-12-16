@@ -36,6 +36,9 @@ def _robotiq_jaw_gap_m(driver_position: torch.Tensor) -> torch.Tensor:
 class Gripper(Protocol):
     """Gripper state exposed to embodiment-agnostic tasks."""
 
+    finger_prim_paths: tuple[str, ...]
+    """Scene prim paths of the finger bodies that touch a grasped object."""
+
     def get_position_w(self, world: ArenaWorld) -> torch.Tensor:
         """Return the gripper position in world frame with shape ``(num_envs, 3)``."""
         ...
@@ -84,6 +87,12 @@ class PandaGripper(ParallelJawGripper):
     right_finger_joint_name: str = "panda_finger_joint2"
     """Joint measuring the right finger's distance from the centerline."""
 
+    finger_prim_paths: tuple[str, ...] = (
+        "{ENV_REGEX_NS}/Robot/panda_leftfinger",
+        "{ENV_REGEX_NS}/Robot/panda_rightfinger",
+    )
+    """Scene prim paths of the finger bodies that touch a grasped object."""
+
     frame_transformer_name: str = "ee_frame"
     """Scene key of the gripper frame transformer."""
 
@@ -127,6 +136,12 @@ class RobotiqGripper(ParallelJawGripper):
 
     body_point_offset_xyz: tuple[float, float, float] = (0.0, 0.0, 0.0)
     """Gripper point offset in the configured body frame; requires body_name."""
+
+    finger_prim_paths: tuple[str, ...] = (
+        "{ENV_REGEX_NS}/Robot/Gripper/Robotiq_2F_85/left_inner_finger",
+        "{ENV_REGEX_NS}/Robot/Gripper/Robotiq_2F_85/right_inner_finger",
+    )
+    """Scene prim paths of the finger bodies that carry the finger pads."""
 
     frame_transformer_name: str = "ee_frame"
     """Scene key of the Robotiq frame transformer."""

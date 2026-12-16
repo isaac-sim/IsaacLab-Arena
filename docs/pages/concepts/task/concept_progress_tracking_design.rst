@@ -26,7 +26,8 @@ Arena comes with an existing collection of predicates under ``isaaclab_arena.tas
 * ``object_is_above_height`` — an object is above a fixed height or its first resting height in the episode.
 * ``object_moving`` — an object exceeds a linear velocity threshold.
 * ``objects_in_proximity`` — two objects are within configured axis-aligned distances.
-* ``object_on_destination`` — destination-footprint, upward-support, and velocity checks for a placement goal.
+* ``object_on_destination`` — destination-footprint, upward-support, and velocity checks for a placement goal,
+  plus an optional check that no gripper finger touches the object.
 
 .. note::
 
@@ -100,6 +101,7 @@ Add ``CompletionCriteria`` entries to ``TaskTerminationCfg.success``. Provide ex
                                force_threshold=self.force_threshold,
                                velocity_threshold=self.velocity_threshold,
                                support_cone_half_angle_rad=self.support_cone_half_angle_rad,
+                               gripper_contact_sensor_cfg=self.gripper_contact_sensor_cfg,
                            ),
                            required_steps=self.placement_consecutive_steps,
                        ),
@@ -160,7 +162,8 @@ with ``(cfg, env)``; ``ManagerTermBase`` inheritance is not required.
 
 ``PickAndPlaceTask`` defaults to ``placement_consecutive_steps=1``. Set it to a larger positive
 integer, such as ``10``, to require placement, support, and low speed to hold together for that
-many consecutive control steps.
+many consecutive control steps. When the embodiment has a gripper model and the object is rigid,
+``PickAndPlaceTask`` also requires that no finger touches the object during those steps.
 
 Use a dictionary to track several sequences independently. This example requires any two
 objects to be lifted and placed. Each entry, such as ``can_lifted``, is a configured callable:
