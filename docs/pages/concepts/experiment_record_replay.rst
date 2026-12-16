@@ -212,12 +212,19 @@ When the runs recorded no placement, the command cannot check the layouts and
 prints a note below the table.
 
 Repeat ``--treatment`` to compare several runs with the same baseline. Each
-row of the printed table gives the number of starts, both success rates and
-their difference, the starts where only one run succeeded, and an exact McNemar
-p-value: the chance that those starts split at least this unevenly if both runs
-succeed equally often. With five or fewer such starts, the p-value cannot fall
-below 0.05. Each p-value covers one comparison: the more treatments you
-compare, the more likely one of them falls below 0.05 by chance.
+row of the printed table gives the number of starts, both success rates, their
+difference with a 95% confidence interval, the starts where only one run
+succeeded, and an exact McNemar p-value: the chance that those starts split at
+least this unevenly if both runs succeed equally often. With five or fewer such
+starts, the p-value cannot fall below 0.05. Each p-value covers one
+comparison: the more treatments you compare, the more likely one of them falls
+below 0.05 by chance.
+
+A large p-value does not show that the runs succeed equally often. Read the
+interval for how large a difference the comparison leaves possible. For
+example, 32 starts where both runs succeed on 20, only the baseline on 2, only
+the treatment on 7 and neither on 3 give a difference of +0.156 with p = 0.18,
+and an interval from -0.034 to +0.336.
 
 The test counts every row as a separate start. A file that repeats starts, such
 as one recorded with ``resolve_on_reset`` off and few environments, where each

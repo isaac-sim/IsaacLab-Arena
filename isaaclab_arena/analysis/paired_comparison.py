@@ -18,6 +18,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+import math
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -71,6 +72,50 @@ class PairedSuccessComparison:
     def success_rate_difference(self) -> float:
         """Treatment minus baseline success rate."""
         return (self.num_only_treatment_succeeded - self.num_only_baseline_succeeded) / self.num_starts
+
+    @property
+    def success_rate_difference_interval(self) -> tuple[float, float]:
+        """95% confidence interval for the treatment minus baseline success rate, as (low, high).
+
+        Newcombe's hybrid score interval for paired outcomes (method 10 of Newcombe, Statistics in Medicine, 1998).
+        """
+        num_starts = self.num_starts
+        num_baseline_successes = self.num_both_succeeded + self.num_only_baseline_succeeded
+        num_treatment_successes = self.num_both_succeeded + self.num_only_treatment_succeeded
+        baseline_rate = self.baseline_success_rate
+        treatment_rate = self.treatment_success_rate
+        baseline_low, baseline_high = _wilson_interval(num_baseline_successes, num_starts)
+        treatment_low, treatment_high = _wilson_interval(num_treatment_successes, num_starts)
+
+        # Correlation of the two runs' outcomes across starts. Newcombe shrinks a positive cross-product
+        # difference by half the number of starts, and the correlation is zero when either run's outcome
+        # does not vary.
+        cross_product_difference = (
+            self.num_both_succeeded * self.num_neither_succeeded
+            - self.num_only_baseline_succeeded * self.num_only_treatment_succeeded
+        )
+        if cross_product_difference > 0:
+            cross_product_difference = max(cross_product_difference - num_starts / 2, 0.0)
+        marginal_product = (
+            num_baseline_successes
+            * (num_starts - num_baseline_successes)
+            * num_treatment_successes
+            * (num_starts - num_treatment_successes)
+        )
+        correlation = cross_product_difference / math.sqrt(marginal_product) if marginal_product > 0 else 0.0
+
+        difference = self.success_rate_difference
+        treatment_below = treatment_rate - treatment_low
+        treatment_above = treatment_high - treatment_rate
+        baseline_below = baseline_rate - baseline_low
+        baseline_above = baseline_high - baseline_rate
+        lower_margin = math.sqrt(
+            treatment_below**2 - 2 * correlation * treatment_below * baseline_above + baseline_above**2
+        )
+        upper_margin = math.sqrt(
+            treatment_above**2 - 2 * correlation * treatment_above * baseline_below + baseline_below**2
+        )
+        return difference - lower_margin, difference + upper_margin
 
     @property
     def mcnemar_p_value(self) -> float:
@@ -151,6 +196,12 @@ def compare_paired_success(
     )
 
 
+def _wilson_interval(num_successes: int, num_trials: int) -> tuple[float, float]:
+    """95% Wilson score interval for a success rate, as (low, high)."""
+    interval = binomtest(num_successes, num_trials).proportion_ci(0.95, method="wilson")
+    return float(interval.low), float(interval.high)
+
+
 def _name_and_path(argument: str) -> tuple[str, str]:
     """Split a ``NAME=PATH`` argument into the run name and its episode-results path."""
     name, separator, path = argument.partition("=")
@@ -184,6 +235,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "Baseline rate",
         "Treatment rate",
         "Difference",
+        "Difference 95% interval",
         "Only baseline",
         "Only treatment",
         "McNemar p",
@@ -197,6 +249,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             f"{comparison.baseline_success_rate:.3f}",
             f"{comparison.treatment_success_rate:.3f}",
             f"{comparison.success_rate_difference:+.3f}",
+            "[{:+.3f}, {:+.3f}]".format(*comparison.success_rate_difference_interval),
             comparison.num_only_baseline_succeeded,
             comparison.num_only_treatment_succeeded,
             f"{comparison.mcnemar_p_value:.3g}",

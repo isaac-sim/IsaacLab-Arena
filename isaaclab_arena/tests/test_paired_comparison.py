@@ -6,6 +6,7 @@
 """Test the paired comparison of runs that replayed the same recorded file, without Isaac Sim."""
 
 import json
+import math
 
 import pytest
 
@@ -89,6 +90,35 @@ def test_mcnemar_p_value_is_exact(num_only_baseline, num_only_treatment, expecte
     assert comparison.mcnemar_p_value == pytest.approx(expected_p_value)
 
 
+_Z_95 = 1.959963984540054
+"""Two-sided 95% quantile of the standard normal distribution."""
+
+
+@pytest.mark.parametrize(
+    "cells, expected_interval",
+    [
+        # Both runs succeed at all 10 starts: each Wilson interval is [10 / (10 + z^2), 1] and the runs do not
+        # vary, so the interval is plus or minus z^2 / (10 + z^2).
+        ((10, 0, 0, 0), (-(_Z_95**2) / (10 + _Z_95**2), _Z_95**2 / (10 + _Z_95**2))),
+        # The runs disagree at every start: both rates are 16/32 with correlation -1, so the interval is plus or
+        # minus the full width of the Wilson interval for 16 of 32.
+        (
+            (0, 16, 16, 0),
+            (
+                -2 * _Z_95 * math.sqrt(0.25 / 32 + _Z_95**2 / (4 * 32**2)) / (1 + _Z_95**2 / 32),
+                2 * _Z_95 * math.sqrt(0.25 / 32 + _Z_95**2 / (4 * 32**2)) / (1 + _Z_95**2 / 32),
+            ),
+        ),
+        # Positively correlated runs, where method 10 shrinks the correlation (20 * 3 - 2 * 7 > 32 / 2). The values
+        # come from a separate implementation of the method.
+        ((20, 2, 7, 3), (-0.03409, 0.33619)),
+    ],
+)
+def test_success_rate_difference_interval_matches_newcombe(cells, expected_interval):
+    comparison = PairedSuccessComparison(*cells)
+    assert comparison.success_rate_difference_interval == pytest.approx(expected_interval, abs=1e-4)
+
+
 def test_runs_must_replay_the_same_starts():
     three_starts = episodes_by_start(_episode_records([True] * 3, finish_order=[0, 1, 2]), "three")
     two_starts = episodes_by_start(_episode_records([True] * 3, finish_order=[0, 1]), "two")
@@ -106,6 +136,15 @@ def test_runs_that_started_from_different_layouts_are_rejected():
     treatment = episodes_by_start(treatment_records, "treatment")
     with pytest.raises(AssertionError, match="different layouts at start 1"):
         compare_paired_success(baseline, treatment)
+
+    # A run that recorded no layout cannot be paired with one that did, whichever is the baseline.
+    without_layouts = episodes_by_start(
+        _episode_records([True, False], finish_order=[0, 1], with_layouts=False), "without"
+    )
+    with pytest.raises(AssertionError, match="different layouts at start 0"):
+        compare_paired_success(without_layouts, baseline)
+    with pytest.raises(AssertionError, match="different layouts at start 0"):
+        compare_paired_success(baseline, without_layouts)
 
 
 def test_runs_with_different_seeds_are_rejected():
@@ -160,7 +199,7 @@ def test_command_line_prints_one_row_per_treatment(tmp_path, capsys, with_layout
     assert "Baseline: pi05" in output
     rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in output.splitlines() if line[:1] == "|"]
     assert rows[1:] == [
-        ["gr00t", "4", "0.500", "1.000", "+0.500", "0", "2", "0.5"],
-        ["zero_action", "4", "0.500", "0.000", "-0.500", "2", "0", "0.5"],
+        ["gr00t", "4", "0.500", "1.000", "+0.500", "[-0.102, +0.850]", "0", "2", "0.5"],
+        ["zero_action", "4", "0.500", "0.000", "-0.500", "[-0.850, +0.102]", "2", "0", "0.5"],
     ]
     assert ("recorded no placement" in output) == (not with_layouts)
