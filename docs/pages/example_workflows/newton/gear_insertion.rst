@@ -122,7 +122,6 @@ Choose the tab for your input device.
            --viz kit \
            --teleop_device keyboard \
            --cloudxr_env standalone \
-           --enable_cameras \
            --num_demos 1 \
            --num_success_steps 1 \
            --no-reset_sim_buffer_each_episode \
@@ -141,7 +140,6 @@ Choose the tab for your input device.
            --viz kit \
            --teleop_device spacemouse \
            --cloudxr_env standalone \
-           --enable_cameras \
            --num_demos 1 \
            --num_success_steps 1 \
            --no-reset_sim_buffer_each_episode \
@@ -167,7 +165,6 @@ The script exits after saving ``--num_demos`` successful demonstrations. Increas
 
 The recording options used here are:
 
-* ``--enable_cameras`` includes DROID camera observations in the saved demonstration.
 * ``--num_demos 1``: collect one successful demonstration.
 * ``--num_success_steps 1``: save as soon as the environment reports success. The task's own
   checks still require the gear to remain seated and settled before reporting success.
