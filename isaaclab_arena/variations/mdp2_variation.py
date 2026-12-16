@@ -19,7 +19,6 @@ from typing import Any
 
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
-from isaaclab_experimental.mdp2.rng import uniform
 
 from isaaclab_arena.utils.random import derive_seed
 
@@ -50,13 +49,6 @@ def variation_seed(seed: int, key: str) -> int:
     return derive_seed(seed, key) & _UINT32
 
 
-def _hash32(x: torch.Tensor) -> torch.Tensor:
-    """Warp's PCG hash, ``rand_pcg``, of ``uint32`` values held in ``int64``."""
-    b = (x * 747796405 + 2891336453) & _UINT32
-    c = (((b >> ((b >> 28) + 4)) ^ b) * 277803737) & _UINT32
-    return (c >> 22) ^ c
-
-
 def start_episodes(mask: torch.Tensor, started: torch.Tensor) -> torch.Tensor:
     """Return, per world, the index of the episode that a masked world starts, in the order that episodes start, and
     add the started episodes to the count ``started``.
@@ -67,15 +59,6 @@ def start_episodes(mask: torch.Tensor, started: torch.Tensor) -> torch.Tensor:
     index = started.long() + torch.cumsum(mask.long(), dim=0) - 1
     started.copy_((started + mask.sum()) % _EPISODE_PERIOD)
     return index
-
-
-def episode_uniform(
-    index: torch.Tensor, seed: int, low: float, high: float, shape: tuple[int, ...] = ()
-) -> torch.Tensor:
-    """Draw uniform samples of shape ``(num_worlds, *shape)`` in ``[low, high)`` from the streams that ``seed`` and
-    each world's episode ``index`` key, so that an episode draws the same samples whichever world runs it."""
-
-    return uniform(_hash32((seed + _hash32(index & _UINT32)) & _UINT32), low, high, shape)
 
 
 def recorded_state(event: str, state: str) -> mdp2.Quantity:

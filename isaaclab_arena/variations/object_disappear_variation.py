@@ -32,7 +32,8 @@ from isaaclab_experimental.mdp2 import State, Term
 from isaaclab_arena.terms.events import set_object_pose
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation, episode_uniform, recorded_state, start_episodes
+from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state, start_episodes
+from isaaclab_arena.variations.sampler_base import SamplerBase
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
@@ -114,10 +115,6 @@ class ObjectDisappearVariation(RunTimeVariationBase):
         )
 
     def get_mdp2_variation(self, seed: int) -> MDP2Variation:
-        assert isinstance(self.cfg.sampler_cfg, BernoulliSamplerCfg), (
-            f"ObjectDisappearVariation on '{self.asset_name}' runs in MDP2 environments with a BernoulliSamplerCfg"
-            f" only; got {self.cfg.sampler_cfg}."
-        )
         assert len(self.cfg.away_position_xyz) == 3, "away_position_xyz must hold three values"
         event = f"{self.asset_name}_{self.name}"
         park = Term(
@@ -130,7 +127,7 @@ class ObjectDisappearVariation(RunTimeVariationBase):
             inputs={"env_origins": mdp2.Entity("scene").env_origins},
             outputs={"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w},
             params={
-                "probability": float(self.cfg.sampler_cfg.probability),
+                "sampler": self.sampler,
                 "away_position_xyz": tuple(map(float, self.cfg.away_position_xyz)),
                 "seed": seed,
             },
@@ -146,13 +143,13 @@ def _park_object_in_mdp2(
     value: torch.Tensor,
     started: torch.Tensor,
     *,
-    probability: float,
+    sampler: SamplerBase,
     away_position_xyz: tuple[float, float, float],
     seed: int,
 ) -> None:
-    """MDP2 reset event: move the object, at rest, to ``away_position_xyz`` in its world's frame in the episodes that
-    draw true, with ``probability``, and keep the draw, 1 or 0, as the state ``value``."""
-    drawn = (episode_uniform(start_episodes(mask, started), seed, 0.0, 1.0) < probability).float()
+    """MDP2 reset event: move the object, at rest, to ``away_position_xyz`` in its world's frame in the episodes whose
+    draw from ``sampler`` is 1, and keep the draw, 1 or 0, as the state ``value``."""
+    drawn = sampler.sample_for_episodes(start_episodes(mask, started), seed)
     value.copy_(torch.where(mask, drawn, value))
     away = (mask & (value > 0.5))[:, None]
     # The away position in each world's frame, unrotated: element by element, so that no host data is copied while a
