@@ -15,6 +15,7 @@ from isaaclab_arena.environments.arena_env_builder_cfg import (
     ArenaEnvBuilderCfg,
     CameraResolutionMode,
     EmbodimentCamerasCfg,
+    EnvType,
 )
 from isaaclab_arena.evaluation.policy_runner_cli import add_policy_runner_arguments
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
@@ -159,6 +160,30 @@ def test_builder_configuration_rejects_unknown_camera_renderers(camera_renderer)
         EmbodimentCamerasCfg(renderer=camera_renderer)
 
 
+@pytest.mark.parametrize("env_type", ["manager_based", "mdp2"])
+def test_builder_configuration_accepts_env_type_strings(env_type):
+    """Convert plain value strings into the EnvType enum, as done for the camera renderer."""
+    assert ArenaEnvBuilderCfg(env_type=env_type).env_type is EnvType(env_type)
+
+
+def test_builder_configuration_defaults_to_manager_based_environments():
+    """Keep building manager-based environments unless a caller opts into MDP2."""
+    assert ArenaEnvBuilderCfg().env_type is EnvType.MANAGER_BASED
+
+
+@pytest.mark.parametrize("env_type", ["", "mdp", "MDP2", "manager"])
+def test_builder_configuration_rejects_unknown_env_types(env_type):
+    """Reject anything other than the two EnvType values."""
+    with pytest.raises(ValueError):
+        ArenaEnvBuilderCfg(env_type=env_type)
+
+
+def test_builder_configuration_rejects_mdp2_mimic_environments():
+    """Keep mimic environments manager-based."""
+    with pytest.raises(AssertionError, match="Mimic environments are manager-based"):
+        ArenaEnvBuilderCfg(env_type="mdp2", mimic=True)
+
+
 def _test_builder_applies_camera_resolution_mode(simulation_app):
     # ArenaEnvBuilder imports Isaac Sim modules, so it is imported after the SimulationApp starts.
     from isaaclab_arena.environments import arena_env_builder
@@ -256,22 +281,20 @@ def _test_builder_applies_camera_renderer(simulation_app):
             embodiment=SimpleNamespace(camera_config=FakeCameraRig()), default_physics_backend=default_physics_backend
         )
 
-    # Isaac RTX, the default, renders with either physics backend.
-    for physics_backend in PhysicsBackend:
-        environment = arena_environment(physics_backend)
-        ArenaEnvBuilder(environment, ArenaEnvBuilderCfg())._apply_camera_renderer()
-        assert environment.embodiment.camera_config.renderers == [CameraRenderer.ISAAC_RTX]
-
-    newton_warp_cfg = ArenaEnvBuilderCfg(cameras=EmbodimentCamerasCfg(renderer="newton_warp"))
-    newton_environment = arena_environment(PhysicsBackend.NEWTON)
-    ArenaEnvBuilder(newton_environment, newton_warp_cfg)._apply_camera_renderer()
-    assert newton_environment.embodiment.camera_config.renderers == [CameraRenderer.NEWTON_WARP]
-
-    with pytest.raises(AssertionError, match="requires the Newton physics backend"):
-        ArenaEnvBuilder(arena_environment(PhysicsBackend.PHYSX), newton_warp_cfg)._apply_camera_renderer()
+    # Isaac RTX, the default, and Newton Warp render with either physics backend.
+    for camera_renderer in CameraRenderer:
+        for physics_backend in PhysicsBackend:
+            environment = arena_environment(physics_backend)
+            builder_cfg = (
+                ArenaEnvBuilderCfg()
+                if camera_renderer is CameraRenderer.ISAAC_RTX
+                else ArenaEnvBuilderCfg(cameras=EmbodimentCamerasCfg(renderer=camera_renderer.value))
+            )
+            ArenaEnvBuilder(environment, builder_cfg)._apply_camera_renderer()
+            assert environment.embodiment.camera_config.renderers == [camera_renderer]
     return True
 
 
 def test_builder_applies_camera_renderer():
-    """Pass the selected renderer to the embodiment camera rig, and reject Newton Warp without Newton physics."""
+    """Pass the selected renderer to the embodiment camera rig, with either physics backend."""
     assert run_function_with_persistent_simulation_app(_test_builder_applies_camera_renderer)

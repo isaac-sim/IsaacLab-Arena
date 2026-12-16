@@ -21,11 +21,6 @@ Isaac Lab Arena uses the following constants to access those assets:
   (``ovstorage://isaac/Isaac/IsaacLab``). Access to this directory is restricted to NVIDIA employees. Those assets have not yet been reviewed by the legal team -- use in production at your own risk.
   Prior to each major release, the staging assets will be uploaded to the production bucket after being cleared by the legal team.
 
-.. note::
-
-   In Isaac Lab 3.0-alpha, ``ISAACLAB_NUCLEUS_DIR`` currently points to the *staging* S3 bucket rather than the production bucket.
-   See the `Isaac Lab staging-bucket configuration <https://github.com/isaac-sim/IsaacLab/blob/55df2c34390ba94b22d41879514c5485c5115462/apps/isaaclab.python.kit#L309>`__.
-
 Adding assets
 -------------
 
@@ -34,7 +29,7 @@ Before uploading, authenticate with the Storage API by following :doc:`private_o
 For immediate access to new uploads, use ``ARENA_STAGING_STORAGE_DIR`` from
 ``isaaclab_arena.assets.nucleus``. It points to the internal Storage API location
 ``ovstorage://isaac/Isaac/IsaacLab`` and requires internal access.
-Append ``/Arena/assets/...`` to build an asset path. ``ARENA_NUCLEUS_DIR`` uses the
+Append ``/Arena/assets/...`` to build an asset path. ``ISAACLAB_NUCLEUS_DIR`` uses the
 public S3 mirror, where uploads become available after synchronization.
 
 To add your own assets to Isaac Lab Arena's *staging* S3 bucket, you can follow the following steps:

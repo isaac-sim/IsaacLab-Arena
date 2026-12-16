@@ -2,3 +2,5 @@
 # All rights reserved.
 #
 # SPDX-License-Identifier: Apache-2.0
+
+"""Build Arena environments as Isaac Lab MDP2 environments, whose steps replay as CUDA graphs."""

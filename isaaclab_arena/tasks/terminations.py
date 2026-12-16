@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import torch
 from enum import Enum
@@ -16,6 +17,8 @@ from isaaclab.managers import SceneEntityCfg, TerminationTermCfg
 
 if TYPE_CHECKING:
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env import IsaacLabArenaManagerBasedRLEnv
+
+_logger = logging.getLogger(__name__)
 
 
 class SuccessMode(str, Enum):
@@ -44,6 +47,36 @@ def task_success_from_progress(env: IsaacLabArenaManagerBasedRLEnv) -> torch.Ten
     tracker = env.progress_tracker
     assert tracker is not None, "Task progress is not configured."
     return tracker.is_complete()
+
+
+def rows_with_non_finite_values(states: list[torch.Tensor]) -> torch.Tensor:
+    """Return True for each row where any of the per-row ``states`` has a NaN or infinite value."""
+    return ~torch.isfinite(torch.cat(states, dim=-1)).all(dim=-1)
+
+
+def robot_state_non_finite(env: ManagerBasedRLEnv, asset_names: list[str]) -> torch.Tensor:
+    """Return True for each environment where any of the articulations has a NaN or infinite joint or root state.
+
+    Args:
+        env: The RL environment instance.
+        asset_names: Scene keys of the articulations to check.
+
+    Returns:
+        A boolean tensor of shape (num_envs,).
+    """
+    states = []
+    for asset_name in asset_names:
+        data = env.scene[asset_name].data
+        states.extend([data.joint_pos.torch, data.joint_vel.torch, data.root_pose_w.torch])
+    non_finite = rows_with_non_finite_values(states)
+    if non_finite.any():
+        env_ids = non_finite.nonzero().flatten().tolist()
+        _logger.warning(
+            "Robot state became NaN or infinite in envs %s at step %d; ending their episodes as failures.",
+            env_ids,
+            env.common_step_counter,
+        )
+    return non_finite
 
 
 def check_success(

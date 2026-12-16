@@ -100,7 +100,7 @@ with SimulationAppContext(get_isaaclab_arena_cli_parser().parse_args([])):
     sys.argv = ["external_environment_interop_test", "--task", "my_package_franka_table", "--object", "cracker_box"]
     remaining_args = environment_registration_callback()
 
-    assert remaining_args == [], remaining_args
+    assert remaining_args == ["--task", "my_package_franka_table"], remaining_args
     print("GYM_TASK=" + gym.spec("my_package_franka_table").id)
 """
 

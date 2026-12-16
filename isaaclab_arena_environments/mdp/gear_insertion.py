@@ -39,6 +39,9 @@ def gear_insertion_newton_env_cfg_callback(
     env_cfg.sim.physics.solver_cfg.nconmax = 512
     env_cfg.sim.physics.collision_cfg = None
     env_cfg.scene.env_spacing = 1.5
+    # The five passive Robotiq joints share the effort of a single motor. At
+    # 1 Nm the pads lose the gear hub during the lift on MuJoCo Warp 4.1.
+    env_cfg.scene.robot.actuators["gripper"].joint_effort_limit = 2.5
     env_cfg.scene.robot.spawn.physics_material.static_friction = 0.8
     env_cfg.scene.robot.spawn.physics_material.dynamic_friction = 0.8
     env_cfg.scene.robot.spawn.physics_material.torsional_friction = 0.005

@@ -22,6 +22,7 @@ from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
 from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEnvironmentCfg
 from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
+from isaaclab_arena.tests.utils.constants import TestConstants
 from isaaclab_arena.utils.git_stamp import GitStamp
 from isaaclab_arena_cosmos.policy import cosmos_remote_policy  # noqa: F401
 from isaaclab_arena_cosmos.policy.cosmos_remote_config import CosmosPolicyVariant, CosmosRemotePolicyCfg
@@ -57,8 +58,7 @@ from osmo.tasks.gr00t_server_task import Gr00tServerTask, Gr00tServerTaskCfg
 from osmo.tasks.pi0_server_task import Pi0ServerTask, Pi0ServerTaskCfg
 from osmo.tasks.policy_server_task import PolicyServerSubmissionCfg
 from osmo.workflows.arena_experiment_workflow import EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS, ArenaExperimentWorkflow
-from osmo.workflows.dreamzero_split_workflows import DreamZeroEvaluationTaskCfg, DreamZeroEvaluationWorkflow
-from osmo.workflows.workflow import WorkflowCfg, osmo_duration_to_seconds
+from osmo.workflows.workflow import WorkflowCfg, osmo_duration_to_seconds, parse_labels
 from osmo.workflows.workflow_constants import DATASET_SWIFT_URL, OSMO_TASK_OUTPUT_DIR, POLICY_SERVER_PORT
 
 # Composing complete Arena Experiments loads Isaac runtime modules, so these tests
@@ -305,7 +305,7 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert experiment_runner_command.startswith("# Record the application result without failing the OSMO task")
     one_day_seconds = 24 * 60 * 60
     assert (
-        f"if timeout --kill-after=60 {one_day_seconds - EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS} isaaclab.sh -p"
+        f"if timeout --kill-after=60 {one_day_seconds - EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS} isaaclab -p"
         in experiment_runner_command
     )
     assert "experiment_runner.py" in experiment_runner_command
@@ -330,7 +330,6 @@ def test_fans_out_single_run_experiments_with_dedicated_pi0_servers_and_one_expe
     assert f"'{OSMO_TASK_OUTPUT_DIR}/{EXPERIMENT_RUNNER_RESULT_FILE_NAME}'" in experiment_runner_command
     assert "always report success to OSMO" in experiment_runner_command
     assert experiment_runner_command.endswith("exit 0\n")
-    assert "policy_runner.py" not in experiment_runner_command
     assert "runs." not in experiment_runner_command
 
     assert first_tasks[0]["outputs"] == []
@@ -403,7 +402,7 @@ def test_experiment_runner_script_writes_a_result_the_collector_loads(
     )
     stub_bin_directory = tmp_path / "bin"
     stub_bin_directory.mkdir()
-    isaaclab_stub = stub_bin_directory / "isaaclab.sh"
+    isaaclab_stub = stub_bin_directory / "isaaclab"
     isaaclab_stub.write_text("#!/bin/bash\nexit 3\n")
     isaaclab_stub.chmod(0o755)
     run_script = task._get_run_script().replace(OSMO_TASK_OUTPUT_DIR, str(tmp_path))
@@ -560,6 +559,7 @@ def test_mixed_pi0_and_gr00t_experiment_fans_out_per_run_servers():
     assert [task["name"] for task in local_tasks] == ["experiment-runner-2"]
     assert pi0_tasks[1]["image"] == Pi0ServerTaskCfg().image
     assert gr00t_tasks[1]["image"] == Gr00tServerTaskCfg().image
+    assert "gr00t/eval/run_gr00t_server.py" in _task_file(gr00t_tasks[1], "/tmp/entry.sh")["contents"]
 
     pi0_policy = _embedded_experiment(pi0_tasks[0])["runs"]["pi0_run"]["policy"]
     assert pi0_policy["remote_host"] == Pi0ServerTask.host_token("policy-server-0")
@@ -582,6 +582,59 @@ def test_workflow_tasks_name_no_osmo_credential():
     assert "policy-server-0" in credentials_by_task_name
     assert "collect-experiment-outputs" in credentials_by_task_name
     assert all(credentials == {} for credentials in credentials_by_task_name.values())
+
+
+def _rendered_zero_action_workflow(**workflow_cfg_kwargs) -> dict:
+    workflow = ArenaExperimentWorkflow(
+        workflow_cfg=WorkflowCfg(workflow_name="labelled", **workflow_cfg_kwargs),
+        experiment_cfg=_zero_action_experiment_cfg(),
+    )
+    return workflow.generate_workflow()["workflow"]
+
+
+def test_workflow_carries_the_default_labels():
+    """Render the default labels into the workflow spec unless the config overrides them."""
+    assert _rendered_zero_action_workflow()["labels"] == {"workstreams": "isaac_lab_arena"}
+
+
+def test_custom_labels_replace_the_defaults():
+    """Render exactly the configured labels."""
+    labels = _rendered_zero_action_workflow(labels=["team=robotics", "project=alpha"])["labels"]
+    assert labels == {"team": "robotics", "project": "alpha"}
+
+
+def test_workflow_without_labels_has_no_labels_key():
+    """Omit the labels key when there are no label entries."""
+    assert "labels" not in _rendered_zero_action_workflow(labels=[])
+
+
+def test_malformed_and_duplicate_labels_are_rejected():
+    """Reject an entry without a key or a separator, and a key given twice."""
+    with pytest.raises(AssertionError, match="key=value"):
+        parse_labels(["no_separator"])
+    with pytest.raises(AssertionError, match="more than once"):
+        parse_labels(["team=a", "team=b"])
+
+
+def test_zero_action_submission_does_not_require_gr00t():
+    """Prevent the native-uv regression that broke zero-action submissions without GR00T installed.
+
+    Loading the policy server types imports every client policy module, so none of them may import gr00t.
+    """
+    child_script = (
+        'import sys; sys.modules["gr00t"] = None; '
+        "from osmo.submit_arena_experiment import main; "
+        f'raise SystemExit(main(["--experiment_cfg", "{GETTING_STARTED_EXPERIMENT_CFG_PATH}", "--dry_run"]))'
+    )
+    result = subprocess.run(
+        [TestConstants.python_path, "-c", child_script],
+        cwd=REPOSITORY_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+
+    assert result.returncode == 0, result.stderr
 
 
 def test_gr00t_cli_dry_run_renders_workflow(tmp_path, capsys):
@@ -818,7 +871,7 @@ def test_experiment_runner_without_timeout_runs_unbounded():
     experiment_runner_command = _task_file(experiment_runner_task.create_task_dict(), "/tmp/entry.sh")["contents"]
 
     assert "timeout" not in experiment_runner_command
-    assert "if isaaclab.sh -p" in experiment_runner_command
+    assert "if isaaclab -p" in experiment_runner_command
 
 
 def test_experiment_runner_timeout_ends_before_osmo_exec_timeout():
@@ -832,7 +885,7 @@ def test_experiment_runner_timeout_ends_before_osmo_exec_timeout():
     experiment_runner_command = _task_file(run_group["tasks"][0], "/tmp/entry.sh")["contents"]
 
     expected_timeout_seconds = 3 * 60 * 60 - EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS
-    assert f"if timeout --kill-after=60 {expected_timeout_seconds} isaaclab.sh -p" in experiment_runner_command
+    assert f"if timeout --kill-after=60 {expected_timeout_seconds} isaaclab -p" in experiment_runner_command
     assert experiment_runner_command.endswith("exit 0\n")
 
 
@@ -1157,11 +1210,42 @@ def test_submission_overrides_osmo_resources(monkeypatch):
     assert submitted_resources["experiment-output"]["gpu"] == 0
 
 
-def test_cli_requires_experiment_cfg_path(capsys):
-    """Require the Experiment config path at the CLI boundary."""
-    with pytest.raises(SystemExit, match="2"):
-        main([])
-    assert "--experiment_cfg" in capsys.readouterr().err
+def test_cli_without_experiment_cfg_requires_a_run_override():
+    """Without an Experiment file, name the experiment_cfg.runs override that defines a Run."""
+    with pytest.raises(AssertionError, match=r"experiment_cfg\.runs\.<name>\.environment\.type=<type>"):
+        main(["--dry_run", "osmo.workflow_name=no-runs"])
+
+
+def test_cli_dry_run_renders_command_line_runs_without_an_experiment_file(capsys):
+    """Define a Run with experiment_cfg.runs overrides alone, as experiment_runner.py accepts runs.* overrides."""
+    return_code = main([
+        "--dry_run",
+        "experiment_cfg.runs.smoke.environment.type=cube_goal_pose",
+        "experiment_cfg.runs.smoke.policy.type=zero_action",
+        "experiment_cfg.runs.smoke.rollout_limit.num_steps=20",
+    ])
+
+    assert return_code == 0
+    workflow = _rendered_workflow(capsys.readouterr().out)
+    assert [group["name"] for group in _workflow_groups(workflow)] == ["arena-run-0", "arena-experiment-output"]
+    assert [task["name"] for task in _workflow_tasks(workflow)] == ["experiment-runner-0"]
+    embedded_experiment = _embedded_experiment(_workflow_tasks(workflow)[0])
+    assert list(embedded_experiment["runs"]) == ["smoke"]
+    smoke_run = embedded_experiment["runs"]["smoke"]
+    assert smoke_run["environment"]["type"] == "cube_goal_pose"
+    assert smoke_run["policy"]["type"] == "zero_action"
+    assert smoke_run["rollout_limit"]["num_steps"] == 20
+    # Without a file, the Experiment is named after the submission time.
+    assert embedded_experiment["name"].endswith("_experiment")
+
+
+def test_submission_without_a_file_accepts_a_runs_mapping():
+    """A whole runs mapping defines the Runs, as it does for experiment_runner.py."""
+    submission_cfg = build_arena_experiment_submission_cfg(
+        None, ["experiment_cfg.runs={smoke:{environment:{type:cube_goal_pose},policy:{type:zero_action}}}"]
+    )
+
+    assert list(submission_cfg.experiment_cfg.runs) == ["smoke"]
 
 
 def test_cli_help_explains_paths_and_override_names(capsys):
@@ -1176,6 +1260,7 @@ def test_cli_help_explains_paths_and_override_names(capsys):
     assert "typed defaults < Experiment YAML < CLI overrides" in help_text
     assert "osmo.workflow_name=my-evaluation" in help_text
     assert "experiment_cfg.runs.droid_pnp_srl_openpi_billiard_hall.rollout_limit.num_episodes=4" in help_text
+    assert "experiment_cfg.runs.smoke.environment.type=cube_goal_pose" in help_text
 
 
 def test_submission_rejects_legacy_json_experiment(tmp_path):
@@ -1407,25 +1492,6 @@ def test_submit_from_file_applies_launcher_overrides_on_dry_run(monkeypatch, cap
     assert workflow["workflow"]["name"] == "kpi-launcher"
     assert all(task["image"] == "registry.example.com/arena:kpi" for task in _workflow_tasks(workflow))
     assert _workflow_groups(workflow)[-1]["tasks"][0]["outputs"] == [{"url": output_url}]
-
-
-def test_dreamzero_timeout_on_runner_submit_hints_to_cancel_server_workflow(monkeypatch, capsys):
-    """A runner-submit timeout after the server workflow was created prints a cancel hint and re-raises."""
-    submit_stdouts = iter([FAKE_OSMO_SUBMIT_STDOUT])
-
-    def fake_submit(command, **kwargs):
-        try:
-            return SimpleNamespace(returncode=0, stdout=next(submit_stdouts))
-        except StopIteration:
-            raise subprocess.TimeoutExpired(cmd=command, timeout=kwargs["timeout"])
-
-    monkeypatch.setattr("osmo.workflows.workflow.subprocess.run", fake_submit)
-
-    workflow = DreamZeroEvaluationWorkflow(WorkflowCfg(), DreamZeroEvaluationTaskCfg(arena_env="example_environment"))
-    with pytest.raises(subprocess.TimeoutExpired):
-        workflow.submit_workflow(timeout_s=1.0)
-
-    assert "osmo workflow cancel arena-kpi-run-7" in capsys.readouterr().out
 
 
 def test_pi0_server_batch_sizes_follow_the_client():

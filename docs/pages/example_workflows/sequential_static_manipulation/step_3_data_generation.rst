@@ -54,7 +54,7 @@ To start the annotation process run the following command:
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/annotate_demos.py \
+   isaaclab -p submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/annotate_demos.py \
      --viz kit \
      --device cpu \
      --input_file $DATASET_DIR/ranch_bottle_into_fridge_recorded.hdf5 \
@@ -111,7 +111,7 @@ Generate the dataset:
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/generate_dataset.py \
+   isaaclab -p submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/generate_dataset.py \
      --device cpu \
      --generation_num_trials 100 \
      --num_envs 10 \
@@ -147,7 +147,7 @@ To do so, run the following command:
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/tools/replay_demos.py \
+   isaaclab teleop replay \
      --viz kit \
      --device cpu \
      --enable_cameras \

@@ -33,6 +33,8 @@ object_references:
     min_level_angle_deg: 30.0
     max_level_angle_deg: 150.0
     num_levels: 5
+    # Both knobs need friction, or bumping the appliance spins them freely.
+    add_passive_actuators_joint_names: knob_(temp|time)_joint
 relations:
 - kind: is_anchor
   subject: floor
@@ -46,7 +48,7 @@ relations:
   reference: oven_temperature_knob
   params:
     side: negative_x
-    distance_m: 0.45
+    distance_m: 0.7
 - kind: rotate_around_solution
   subject: droid
   params:

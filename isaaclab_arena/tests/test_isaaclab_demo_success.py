@@ -49,16 +49,16 @@ def _test_external_success(simulation_app, mode):
     success_cfg = TerminationTermCfg(func=task_success_from_progress)
     if mode == "native":
         termination_cfg = {"success": success_cfg}
+        recorder_cfg = RecorderManagerBaseCfg(dataset_export_mode=DatasetExportMode.EXPORT_NONE)
+        recorder_cfg.success_observer = RecorderTermCfg(class_type=SuccessObserver)
     elif mode == "record":
         termination_cfg = {"success": TerminationTermCfg(func=lambda env: torch.zeros(2, dtype=torch.bool))}
+        recorder_cfg = RecorderManagerBaseCfg(dataset_export_mode=DatasetExportMode.EXPORT_NONE)
+        recorder_cfg.success_observer = RecorderTermCfg(class_type=SuccessObserver)
     else:
         termination_cfg = {}
+        recorder_cfg = {"disabled_recorder": None} if mode == "replay_disabled_recorder" else {}
     is_replay = mode in ("replay", "replay_disabled_recorder")
-    recorder_cfg = {} if is_replay else RecorderManagerBaseCfg(dataset_export_mode=DatasetExportMode.EXPORT_NONE)
-    if mode == "replay_disabled_recorder":
-        recorder_cfg["disabled_recorder"] = None
-    if not is_replay:
-        recorder_cfg.success_observer = RecorderTermCfg(class_type=SuccessObserver)
     env = IsaacLabArenaManagerBasedRLEnv.__new__(IsaacLabArenaManagerBasedRLEnv)
     env.cfg = SimpleNamespace(
         scene=SimpleNamespace(num_envs=2),
@@ -104,8 +104,7 @@ def _test_external_success(simulation_app, mode):
         env.load_managers()
     recorder = env.recorder_manager
     assert env.progress_tracker is not None
-    assert "post_step_hook" in recorder.active_terms
-    assert env.cfg.recorders.dataset_export_mode == DatasetExportMode.EXPORT_NONE
+    assert recorder.active_terms == ([] if is_replay else ["success_observer"])
     assert not success_cfg.func(env, **success_cfg.params).any(), "A query before stepping must not advance progress"
     assert not predicate_calls
 

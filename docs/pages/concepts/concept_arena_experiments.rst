@@ -183,8 +183,8 @@ Run an Experiment without a file
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Overrides change the Experiment the same way editing its YAML file would. Without
-``--experiment_config``, they start from an empty Experiment. OSMO submission always needs a file.
-This command runs one Run named ``quick``:
+``--experiment_config``, they start from an empty Experiment. This command runs one Run named
+``quick``:
 
 .. code-block:: bash
 
@@ -196,6 +196,9 @@ This command runs one Run named ``quick``:
 
 The Experiment is named ``<timestamp>_experiment``, for example
 ``2026-11-27_14-42-54_experiment``, unless you pass ``name=<name>``.
+
+``python -m osmo.submit_arena_experiment`` accepts the same overrides without ``--experiment_cfg``,
+each prefixed with ``experiment_cfg.``.
 
 Override rules
 ~~~~~~~~~~~~~~

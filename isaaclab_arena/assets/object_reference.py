@@ -20,6 +20,7 @@ from isaaclab_arena.affordances.turnable import Turnable
 from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_base import ObjectBase, RootedObjectBase
 from isaaclab_arena.assets.object_type import ObjectType
+from isaaclab_arena.assets.object_utils import get_passive_joint_actuators
 from isaaclab_arena.relations.relations import IsAnchor, RelationBase
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.pose import Pose
@@ -449,8 +450,21 @@ class TurnableObjectReference(ArticulationObjectReference, Turnable):
         min_level_angle_deg: float,
         max_level_angle_deg: float,
         num_levels: int,
+        add_passive_actuators_joint_names: str | None = None,
         **kwargs,
     ):
+        """Refer to an articulation whose turnable joint is read as discrete levels.
+
+        Args:
+            turnable_joint_name: Name of the revolute joint read as the control.
+            min_level_angle_deg: Joint angle in degrees of the first level.
+            max_level_angle_deg: Joint angle in degrees of the last level.
+            num_levels: Number of discrete levels.
+            add_passive_actuators_joint_names: Joint name or regular expression whose joints get an undriven,
+                frictional actuator, so that contacts with the articulation do not spin them freely. None adds no
+                actuators.
+            **kwargs: ArticulationObjectReference arguments.
+        """
         super().__init__(
             turnable_joint_name=turnable_joint_name,
             min_level_angle_deg=min_level_angle_deg,
@@ -458,6 +472,9 @@ class TurnableObjectReference(ArticulationObjectReference, Turnable):
             num_levels=num_levels,
             **kwargs,
         )
+        if add_passive_actuators_joint_names is not None:
+            assert isinstance(self.object_cfg, ArticulationCfg)
+            self.object_cfg.actuators = get_passive_joint_actuators(add_passive_actuators_joint_names)
 
 
 def _get_prim_path_in_referenced_usd(stage: Usd.Stage, prim_path: str) -> str:

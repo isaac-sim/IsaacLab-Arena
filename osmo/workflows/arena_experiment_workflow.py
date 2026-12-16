@@ -31,8 +31,6 @@ EXPERIMENT_RUNNER_TIMEOUT_MARGIN_SECONDS = 30 * 60
 class ArenaExperimentWorkflow(Workflow):
     """Run every Arena Experiment Run in its own OSMO group, co-scheduling each Run's server."""
 
-    constructs_groups_directly = True
-    task_cfg_type = ExperimentRunnerTaskCfg
     experiment_output_resource_name = "experiment-output"
 
     def __init__(
@@ -52,17 +50,15 @@ class ArenaExperimentWorkflow(Workflow):
                 name, for example ``pi0_remote``. Policies left out use their server's defaults.
         """
         assert isinstance(experiment_cfg, ArenaExperimentCfg)
+        super().__init__(workflow_cfg=workflow_cfg)
         self.experiment_cfg = deepcopy(experiment_cfg)
+        self.task_cfg = task_cfg or ExperimentRunnerTaskCfg()
         self.policy_servers = dict(policy_servers or {})
         policy_names_with_servers = sorted(ServerTaskRegistry().get_server_types_by_policy_name())
         policy_names_without_servers = sorted(set(self.policy_servers) - set(policy_names_with_servers))
         assert not policy_names_without_servers, (
             f"policy_servers names policies without a policy server: {policy_names_without_servers}."
             f" Policies with a policy server: {policy_names_with_servers}"
-        )
-        super().__init__(
-            workflow_cfg=workflow_cfg,
-            task_cfg=task_cfg or ExperimentRunnerTaskCfg(),
         )
 
     def _get_group_dicts(self) -> list[dict[str, Any]]:

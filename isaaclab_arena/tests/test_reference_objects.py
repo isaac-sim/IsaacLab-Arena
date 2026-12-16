@@ -202,7 +202,19 @@ def _write_scaled_drawer_articulation(
         physics_variants.SetVariantSelection("none")
     else:
         UsdPhysics.RigidBodyAPI.Apply(drawer.GetPrim())
-    collider = UsdGeom.Cube.Define(stage, cabinet_path + "/Drawer/Collider")
+    collider = UsdGeom.Mesh.Define(stage, cabinet_path + "/Drawer/Collider")
+    collider.CreatePointsAttr([
+        (-0.2, -0.1, -0.05),
+        (0.4, -0.1, -0.05),
+        (0.4, 0.1, -0.05),
+        (-0.2, 0.1, -0.05),
+        (-0.2, -0.1, 0.05),
+        (0.4, -0.1, 0.05),
+        (0.4, 0.1, 0.05),
+        (-0.2, 0.1, 0.05),
+    ])
+    collider.CreateFaceVertexCountsAttr([4] * 6)
+    collider.CreateFaceVertexIndicesAttr([0, 3, 2, 1, 4, 5, 6, 7, 0, 1, 5, 4, 1, 2, 6, 5, 2, 3, 7, 6, 3, 0, 4, 7])
     collider.CreateExtentAttr([Gf.Vec3f(-0.2, -0.1, -0.05), Gf.Vec3f(0.4, 0.1, 0.05)])
     if collider_scale != 1.0:
         collider.AddScaleOp().Set(Gf.Vec3f(collider_scale))
@@ -479,6 +491,12 @@ def _test_articulation_reference_graph_construction(
     for name, value in affordance_params.items():
         if name.endswith("_joint_name"):
             assert getattr(reference, name) == value
+    if "add_passive_actuators_joint_names" in affordance_params:
+        [actuator] = reference.object_cfg.actuators.values()
+        assert actuator.joint_names_expr == [affordance_params["add_passive_actuators_joint_names"]]
+        assert actuator.stiffness == 0.0 and actuator.friction > 0.0
+    else:
+        assert reference.object_cfg.actuators == {}
     return True
 
 
@@ -496,6 +514,16 @@ def _test_articulation_reference_graph_construction(
                 "min_level_angle_deg": 10.0,
                 "max_level_angle_deg": 90.0,
                 "num_levels": 3,
+            },
+        ),
+        (
+            "TurnableObjectReference",
+            {
+                "turnable_joint_name": "drawer_joint",
+                "min_level_angle_deg": 10.0,
+                "max_level_angle_deg": 90.0,
+                "num_levels": 3,
+                "add_passive_actuators_joint_names": "drawer_.*",
             },
         ),
     ],

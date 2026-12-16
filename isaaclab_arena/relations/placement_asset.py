@@ -160,6 +160,10 @@ class PlaceableAsset(Asset, ABC):
         """Return whether the asset owns a root-pose reset event."""
         return self._pose_event_cfg is not None
 
+    def get_pose_reset_event_cfg(self) -> EventTermCfg | None:
+        """Return the asset-owned root-pose reset event, or None if the asset has none."""
+        return self._pose_event_cfg
+
     def clear_pose_reset_event(self) -> None:
         """Remove the asset-owned root-pose reset event."""
         self._pose_event_cfg = None

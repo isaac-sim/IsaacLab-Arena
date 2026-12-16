@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from isaaclab_arena.evaluation.arena_experiment_config_loader import build_arena_experiment_cfg
 from isaaclab_arena.evaluation.experiment_runner_cli import parse_experiment_runner_args
 from isaaclab_arena.hydra.untyped_experiment import read_untyped_experiment
+from isaaclab_arena.utils.git_stamp import GitStamp
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
 from isaaclab_arena.video.video_recording import assert_viz_allows_viewport_recording, timestamped_run_dir
 from isaaclab_arena_benchmarking.benchmarks.registry import export_kpis
@@ -94,6 +95,7 @@ def _write_arena_experiment_result(
     experiment_cfg: ArenaExperimentCfg,
     run_results: list[ArenaRunResult],
     experiment_output_directory: Path,
+    git_stamp: GitStamp,
 ) -> ArenaExperimentResult:
     """Combine every Run's metadata and episode results into one Experiment JSON file and return the result."""
     from isaaclab_arena.evaluation.arena_experiment_result import ArenaExperimentResult, build_arena_run_result_metadata
@@ -114,7 +116,7 @@ def _write_arena_experiment_result(
         for run_name, run_cfg in experiment_cfg.runs.items()
     }
     experiment_result = ArenaExperimentResult.from_run_outputs(
-        experiment_output_directory, run_metadata_by_name, experiment_name=experiment_cfg.name
+        experiment_output_directory, run_metadata_by_name, git_stamp, experiment_name=experiment_cfg.name
     )
     experiment_result.write()
     return experiment_result
@@ -177,11 +179,15 @@ def main():
         from isaaclab_arena.visualization.report import build_report, serve_until_ctrl_c
 
         experiment_cfg = build_arena_experiment_cfg(untyped_experiment, device=args_cli.device)
-        for run_name in experiment_cfg.runs:
+        for run_name, run in experiment_cfg.runs.items():
             ArenaExperimentResult.assert_run_name_is_safe_path_component(run_name)
+            if args_cli.visualizer is not None:
+                run.environment_builder.visualizer = args_cli.visualizer
         _assert_camera_support_enabled(experiment_cfg, args_cli.enable_cameras)
 
         print(build_runs_info_table(experiment_cfg.runs.values(), []))
+        git_stamp = GitStamp.detect()
+        print(f"[INFO] Arena commit: {git_stamp.git_sha} (branch: {git_stamp.git_branch})")
 
         if args_cli.record_viewport_video:
             print(f"[INFO] Video recording enabled. Videos will be saved to: {experiment_output_directory}")
@@ -194,7 +200,9 @@ def main():
             continue_on_error=args_cli.continue_on_error,
         )
 
-        experiment_result = _write_arena_experiment_result(experiment_cfg, run_results, experiment_output_directory)
+        experiment_result = _write_arena_experiment_result(
+            experiment_cfg, run_results, experiment_output_directory, git_stamp
+        )
         print(build_runs_info_table(experiment_cfg.runs.values(), run_results, experiment_result))
         variation_table = build_categorical_variation_table(experiment_result)
         if variation_table.rows:

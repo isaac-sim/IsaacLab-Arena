@@ -45,9 +45,9 @@ def assert_viz_allows_viewport_recording(visualizers: list[str] | None) -> None:
     """Fail before Isaac Sim starts when ``--viz none`` leaves viewport recording no visualizer to record from.
 
     Args:
-        visualizers: The parsed ``--viz`` value: ``[]`` for ``--viz none``, or ``None`` when ``--viz`` is omitted.
+        visualizers: The parsed ``--viz`` selection, or ``None`` when the option is omitted.
     """
-    assert visualizers != [], (
+    assert visualizers not in ([], ["none"]), (
         "--record_viewport_video records from a visualizer, but --viz none disables all visualizers. "
         f"{_VIEWPORT_VISUALIZER_HINT}"
     )
@@ -63,14 +63,16 @@ def add_viewport_visualizer(env_cfg) -> None:
     Args:
         env_cfg: Environment config whose ``sim.visualizer_cfgs`` may be set in place.
     """
-    from isaaclab.app.settings_manager import get_settings_manager
-    from isaaclab_visualizers.kit import KitVisualizerCfg
+    from isaaclab.visualizers import VisualizerCfg
+    from isaaclab_visualizers.kit import KitBackendCfg
 
-    # With --viz, the simulation keeps a configured visualizer of a requested type, so a headless Kit config
-    # would turn the window of --viz kit headless.
-    if get_settings_manager().get("/isaaclab/visualizer/explicit") or env_cfg.sim.visualizer_cfgs:
+    views = env_cfg.sim.visualizer_cfgs or []
+    views = views if isinstance(views, list) else [views]
+    if any(view.backend for view in views):
         return
-    env_cfg.sim.visualizer_cfgs = [KitVisualizerCfg(headless=True)]
+    # A declaration with no backend still carries the task's camera and window settings.
+    view = views[0] if views else VisualizerCfg()
+    env_cfg.sim.visualizer_cfgs = [view.replace(backend=KitBackendCfg(), headless=True)]
 
 
 def _add_viewport_video_recorder(env, video_cfg: VideoRecordingCfg, video_length: int) -> None:
@@ -88,8 +90,8 @@ def _add_viewport_video_recorder(env, video_cfg: VideoRecordingCfg, video_length
     #    only log the error.
     visualizers = unwrapped_env.sim.visualizers
     assert any(hasattr(visualizer, "render_rgb_array") for visualizer in visualizers), (
-        "--record_viewport_video found no visualizer that can capture frames"
-        f" (active: {[visualizer.cfg.visualizer_type for visualizer in visualizers]}). {_VIEWPORT_VISUALIZER_HINT}"
+        "--record_viewport_video found no visualizer that can capture frames (active:"
+        f" {[visualizer.cfg.backend.visualizer_type for visualizer in visualizers]}). {_VIEWPORT_VISUALIZER_HINT}"
     )
     # 2. Record one clip as long as the rollout. Isaac Lab's --video declares its recorders on the environment
     #    config instead, but the rollout length is known only after the environment and policy exist. Validate

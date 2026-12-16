@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from isaaclab.assets import ArticulationCfg, RigidObjectCfg
 from isaaclab.envs import ManagerBasedRLMimicEnv
-from isaaclab.managers import EventTermCfg
+from isaaclab.managers import EventTermCfg, TerminationTermCfg
 
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.gripper import Gripper
@@ -20,12 +20,14 @@ from isaaclab_arena.relations.collision_mode import CollisionMode
 from isaaclab_arena.relations.placement_asset import PlaceableAsset
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.cameras import ArenaCameraCfg, make_camera_observation_cfg
-from isaaclab_arena.utils.configclass import combine_configclass_instances
+from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 
 if TYPE_CHECKING:
     import trimesh
+
+    from isaaclab_experimental import mdp2
 
 
 @dataclass(frozen=True)
@@ -260,6 +262,42 @@ class EmbodimentBase(PlaceableAsset):
         # Merge the pose reset last so it runs after joint/root resets in ``event_config``.
         return combine_configclass_instances("EventsCfg", self.event_config, pose_reset_cfg)
 
+    def get_mdp2_actions(self) -> dict[str, mdp2.Action | mdp2.DirectAction] | None:
+        """Return the embodiment's MDP2 actions by name, or None if the embodiment has no MDP2 version."""
+
+    def get_mdp2_observations(self) -> dict[str, mdp2.ObservationGroup]:
+        """Return the embodiment's MDP2 observation groups by name; none by default."""
+        return {}
+
+    def get_mdp2_events(self) -> dict[str, mdp2.Event]:
+        """Return the embodiment's MDP2 events by name, such as the resets of its joints; none by default."""
+        return {}
+
+    def get_mdp2_terminations(self) -> dict[str, mdp2.Termination]:
+        """Return the embodiment's MDP2 terminations: one per articulation, ending episodes where its state is not finite.
+
+        They match ``robot_state_non_finite`` of ``get_termination_cfg()``.
+        """
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.mdp2.termination_terms import articulation_state_non_finite
+
+        if self.scene_config is None:
+            return {}
+        terminations = {}
+        for name, cfg in vars(self.scene_config).items():
+            if isinstance(cfg, ArticulationCfg):
+                articulation = mdp2.Entity(name)
+                terminations[f"{name}_state_non_finite"] = mdp2.Termination(
+                    articulation_state_non_finite,
+                    inputs={
+                        "joint_pos": articulation.joint_pos,
+                        "joint_vel": articulation.joint_vel,
+                        "root_link_pose_w": articulation.root_link_pose_w,
+                    },
+                )
+        return terminations
+
     def get_mimic_env(self) -> ManagerBasedRLMimicEnv:
         return self.mimic_env
 
@@ -311,6 +349,23 @@ class EmbodimentBase(PlaceableAsset):
             for frame_transformer_name in self.get_ee_frame_transformer_names()
         }
         return make_trajectory_recorder_terms_cfg(asset_name_by_frame_transformer)
+
+    def get_termination_cfg(self) -> Any:
+        """Return the embodiment's termination terms as a configclass instance, or None if it has none."""
+        from isaaclab_arena.tasks.terminations import robot_state_non_finite
+
+        if self.scene_config is None:
+            return None
+        articulation_names = [name for name, cfg in vars(self.scene_config).items() if isinstance(cfg, ArticulationCfg)]
+        if not articulation_names:
+            return None
+        robot_state_non_finite_term = TerminationTermCfg(
+            func=robot_state_non_finite, params={"asset_names": articulation_names}
+        )
+        return make_configclass(
+            "EmbodimentTerminationsCfg",
+            [("robot_state_non_finite", TerminationTermCfg, robot_state_non_finite_term)],
+        )()
 
     def get_scene_key(self) -> str:
         """Return the embodiment's Isaac Lab scene key."""

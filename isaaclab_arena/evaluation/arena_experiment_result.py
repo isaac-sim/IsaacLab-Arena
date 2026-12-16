@@ -192,7 +192,7 @@ class ArenaExperimentResult:
         cls,
         experiment_output_directory: str | Path,
         run_metadata_by_name: Mapping[str, Mapping[str, Any]],
-        git_stamp: GitStamp | None = None,
+        git_stamp: GitStamp,
         *,
         experiment_name: str,
     ) -> ArenaExperimentResult:
@@ -201,7 +201,7 @@ class ArenaExperimentResult:
         Args:
             experiment_output_directory: Experiment output root containing one directory per Run.
             run_metadata_by_name: Environment, policy variant, final status, start time, and end time for each declared Run.
-            git_stamp: Arena git commit and branch; read from the environment when omitted.
+            git_stamp: Arena git commit and branch the Experiment ran with.
             experiment_name: Name of the Experiment, a non-empty single-line string.
 
         Returns:
@@ -216,7 +216,7 @@ class ArenaExperimentResult:
         return cls(
             experiment_output_directory,
             experiment_name,
-            git_stamp if git_stamp is not None else GitStamp.from_environment(),
+            git_stamp,
             runs,
         )
 

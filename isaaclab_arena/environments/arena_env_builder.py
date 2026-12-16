@@ -9,14 +9,13 @@ import datetime
 import gymnasium as gym
 from typing import TYPE_CHECKING, Any
 
-from isaaclab.devices.device_base import DeviceCfg, DevicesCfg
-from isaaclab.envs import ManagerBasedRLMimicEnv, ViewerCfg
+from isaaclab.devices.device_base import DevicesCfg
+from isaaclab.envs import ManagerBasedRLMimicEnv
 from isaaclab.envs.manager_based_env import ManagerBasedEnv
 from isaaclab.envs.mdp import time_out
 from isaaclab.managers import EventTermCfg, TerminationTermCfg
 from isaaclab.managers.recorder_manager import RecorderManagerBaseCfg
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.visualizers import VisualizerCfg
 from isaaclab_newton.physics import NewtonCfg
 from isaaclab_physx.physics import PhysxCfg
 from isaaclab_tasks.utils import parse_env_cfg
@@ -26,7 +25,7 @@ import isaaclab_arena_curobo  # noqa: F401
 from isaaclab_arena.assets.registries import DeviceRegistry, PolicyRegistry
 from isaaclab_arena.embodiments.no_embodiment import NoEmbodiment
 from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
-from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode
+from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode, EnvType
 from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
 from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
     ArenaPhysicsCfg,
@@ -58,9 +57,8 @@ from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 from isaaclab_arena.tasks.terminations import task_success_from_progress
 from isaaclab_arena.terms.events import ResetBackgroundPhysics
 from isaaclab_arena.terms.recorders import ArenaEnvRecorderManagerCfg
-from isaaclab_arena.utils.camera_renderer import CameraRenderer
 from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
-from isaaclab_arena.utils.isaaclab_utils.warp_patch import install_empty_cpu_warp_to_torch_patch
+from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
 from isaaclab_arena.utils.multiprocess import get_local_rank
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations import variations_hydra, variations_printing
@@ -70,32 +68,18 @@ from isaaclab_arena.variations.variation_recorder import VariationRecorder
 from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
 
 if TYPE_CHECKING:
+    from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
+
+    from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.policy.policy_base import PolicyCfg
-
-
-# TODO: peterd, 2026-09-16: Remove this once Arena migrates off ViewCfg and into KitVisualizerCfg.
-def _configure_arena_visualizer_defaults(env_cfg: IsaacLabArenaManagerBasedRLEnvCfg) -> None:
-    """Preserve Arena's native scene background and migrate its legacy task camera configuration.
-
-    Compatibility layer to enable Arena's legacy ViewerCfg to work with Lab's default_visualizer_cfg.
-    This can be removed once Arena migrates off ViewCfg and into KitVisualizerCfg.
-    """
-    from isaaclab.envs.common import _apply_deprecated_viewer_cfg
-
-    if env_cfg.sim.default_visualizer_cfg is None:
-        _apply_deprecated_viewer_cfg(env_cfg)
-    visualizer_cfg = env_cfg.sim.default_visualizer_cfg
-    if visualizer_cfg is None:
-        visualizer_cfg = VisualizerCfg(background_color=None)
-    elif visualizer_cfg.background_color == VisualizerCfg().background_color:
-        visualizer_cfg.background_color = None
-    env_cfg.sim.default_visualizer_cfg = visualizer_cfg
-    # Avoid a second deprecated conversion when ManagerBasedRLEnv initializes.
-    env_cfg.viewer = ViewerCfg()
+    from isaaclab_arena.tasks.task_base import TaskBase
 
 
 class ArenaEnvBuilder:
-    """Build Isaac Lab configurations and registered environments from an Arena environment."""
+    """Build Isaac Lab configurations and registered environments from an Arena environment.
+
+    ``cfg.env_type`` selects a manager-based environment or an experimental Isaac Lab MDP2 environment.
+    """
 
     def __init__(
         self,
@@ -154,17 +138,6 @@ class ArenaEnvBuilder:
 
     def _apply_camera_renderer(self) -> None:
         """Select the renderer of the embodiment camera rig as ``cfg.cameras.renderer`` asks."""
-        if self.cfg.cameras.renderer is CameraRenderer.NEWTON_WARP:
-            # Isaac Lab also pairs Newton Warp with PhysX, but in Arena that leaves cameras on robot links at their
-            # start pose. Fixed cameras, such as the DROID external cameras, render correctly.
-            # TODO(xyao, 2026-11-25): Allow PhysX once Arena pins an Isaac Lab release with #8780, which refreshes
-            # the pose of link-mounted cameras under PhysX (release/3.1.0 has it; the current pin e3f7d9ff1f does not).
-            # Then delete test_physx_mounted_newton_warp_camera_still_misses_motion in test_camera_renderer.py.
-            assert self.resolved_physics_backend is PhysicsBackend.NEWTON, (
-                "cameras.renderer 'newton_warp' requires the Newton physics backend, but this build uses"
-                f" '{self.resolved_physics_backend}'. With PhysX, Newton Warp leaves cameras on robot links at their"
-                " start pose."
-            )
         embodiment = self.arena_env.embodiment
         if embodiment is not None and embodiment.camera_config is not None:
             # Set the default too: the rig belongs to the environment, which a later build may reuse.
@@ -362,17 +335,20 @@ class ArenaEnvBuilder:
         fields = [(name, EpisodeRecorderTermCfg, term_cfg) for name, term_cfg in terms.items()]
         return make_configclass("EpisodeRecorderManagerCfg", fields)()
 
-    def build_env_cfg(self) -> tuple[IsaacLabArenaManagerBasedRLEnvCfg, dict[str, Any]]:
+    def build_env_cfg(self) -> tuple[IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg, dict[str, Any]]:
         """Build the environment configuration and constructor arguments without registering it.
 
         Applies variation overrides and build-time variations, prepares relation placement,
         and combines scene, embodiment, and task settings. Updates the components of ``arena_env`` in place.
+        ``cfg.env_type`` selects a manager-based or an MDP2 config; an MDP2 environment takes no constructor arguments.
 
         Returns:
             An (env_cfg, env_kwargs) tuple, with constructor arguments to forward to gym.make.
         """
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
+        if self.cfg.env_type is EnvType.MDP2:
+            return self._build_mdp2_env_cfg(), {}
         # Apply Hydra variation overrides. Needs to happen before build-time variations are applied.
         variations = self.get_variations_with_overrides()
 
@@ -404,21 +380,7 @@ class ArenaEnvBuilder:
         resolved_physics_backend = self.resolved_physics_backend
 
         # Constructing the environment by combining inputs from the scene, embodiment, and task.
-        embodiment = self.arena_env.embodiment or NoEmbodiment()
-        embodiment.configure_physics_backend(resolved_physics_backend)
-        # Fit the cameras and select their renderer before embodiment.get_scene_cfg() and the observation cfgs read
-        # their dimensions.
-        self._apply_camera_resolution_mode()
-        self._apply_camera_renderer()
-        task = self.arena_env.task or NoTask()
-        task.configure_for_embodiment(embodiment)
-        scene_cfg = combine_configclass_instances(
-            "SceneCfg",
-            self.interactive_scene_cfg,
-            self.arena_env.scene.get_scene_cfg(),
-            embodiment.get_scene_cfg(),
-            task.get_scene_cfg(),
-        )
+        embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
         observation_cfg = combine_configclass_instances(
             "ObservationCfg",
             self.arena_env.scene.get_observation_cfg(),
@@ -465,7 +427,11 @@ class ArenaEnvBuilder:
             placement_event_cfg,
             variations_event_cfg,
         )
-        termination_cfg = self._build_termination_manager_cfg(task_termination_cfg)
+        termination_cfg = combine_configclass_instances(
+            "TerminationsCfg",
+            self._build_termination_manager_cfg(task_termination_cfg),
+            embodiment.get_termination_cfg(),
+        )
         task_progress_cfg = None
         tracked_events = task.get_tracked_events()
         assert not tracked_events or task_termination_cfg.success, "Tracked events require task success criteria."
@@ -485,8 +451,8 @@ class ArenaEnvBuilder:
             device_cfg = device_registry.get_teleop_device_cfg(self.arena_env.teleop_device, self.arena_env.embodiment)
             if isinstance(device_cfg, IsaacTeleopCfg):
                 isaac_teleop_cfg = device_cfg
-            elif isinstance(device_cfg, DeviceCfg):
-                teleop_devices_cfg = DevicesCfg(devices={self.arena_env.teleop_device.name: device_cfg})
+            # Lab looks up an explicitly named device here, including Isaac Capture devices.
+            teleop_devices_cfg = DevicesCfg(devices={self.arena_env.teleop_device.name: device_cfg})
         # Base has to be specified explicitly to avoid type errors and not lose inheritance.
         recorder_manager_cfg = combine_configclass_instances(
             "RecorderManagerCfg",
@@ -617,19 +583,83 @@ class ArenaEnvBuilder:
             assert isinstance(
                 env_cfg.sim.physics, NewtonCfg
             ), "Environment configuration changed the physics backend away from Newton."
+        # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance, including
+        # the cameras that the environment callback adds.
+        configure_arena_newton_warp_renderer(env_cfg.scene)
+        self._apply_visualizer_selection(env_cfg)
 
         env_kwargs: dict[str, Any] = {
             "variation_recorder": variation_recorder,
             "variation_replay_scheduler": variation_replay_scheduler,
         }
+        self._set_placement_diagnostics(placement_sampler)
+        return env_cfg, env_kwargs
+
+    def _configure_components_and_build_scene_cfg(self) -> tuple[EmbodimentBase, TaskBase, Any]:
+        """Configure the embodiment and task for this build and return them with the merged scene config.
+
+        Returns:
+            An (embodiment, task, scene_cfg) tuple; a missing embodiment or task is replaced by its no-op version.
+        """
+        embodiment = self.arena_env.embodiment or NoEmbodiment()
+        embodiment.configure_physics_backend(self.resolved_physics_backend)
+        # Fit the cameras and select their renderer before embodiment.get_scene_cfg() and the observation cfgs read
+        # their dimensions.
+        self._apply_camera_resolution_mode()
+        self._apply_camera_renderer()
+        task = self.arena_env.task or NoTask()
+        task.configure_for_embodiment(embodiment)
+        scene_cfg = combine_configclass_instances(
+            "SceneCfg",
+            self.interactive_scene_cfg,
+            self.arena_env.scene.get_scene_cfg(),
+            embodiment.get_scene_cfg(),
+            task.get_scene_cfg(),
+        )
+        return embodiment, task, scene_cfg
+
+    def _build_mdp2_env_cfg(self) -> MDP2RLEnvCfg:
+        """Build the Isaac Lab MDP2 environment config of the Arena environment."""
+        # MDP2 is experimental, so its module loads only for MDP2 builds.
+        from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg
+
+        assert_mdp2_buildable(self)
+        placement_sampler = self._prepare_relation_placement(None)
+        embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
+        env_cfg = build_mdp2_env_cfg(
+            self.arena_env.scene,
+            embodiment,
+            task,
+            scene_cfg,
+            placement_sampler,
+            self.cfg.seed,
+            self.arena_env.env_cfg_callback,
+        )
+        self._apply_visualizer_selection(env_cfg)
+        self._set_placement_diagnostics(placement_sampler)
+        return env_cfg
+
+    def _apply_visualizer_selection(self, env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg) -> None:
+        """Apply the visualizers selected by ``cfg.visualizer`` to the environment config, if any are selected."""
+        if self.cfg.visualizer is None:
+            return
+        # Arena starts Kit before building the scene. Apply the launcher's viewer
+        # selection to the actual environment configuration as well.
+        from isaaclab.app import validate_launch
+
+        validate_launch(env_cfg, {"visualizer": self.cfg.visualizer, "require_kit": True})
+
+    def _set_placement_diagnostics(self, placement_sampler: PlacementSampler | RecordedPlacementSampler | None) -> None:
+        """Record how live relation placement filled its pool, once the build has succeeded."""
         # Only live placement solves a pool. The sampler is a RecordedPlacementSampler when the build replays recorded
         # layouts, and None when it solves no relations; neither has diagnostics.
         if isinstance(placement_sampler, PlacementSampler):
             self.placement_diagnostics = placement_sampler.placement_pool.last_fill_diagnostics
-        return env_cfg, env_kwargs
 
     def get_entry_point(self) -> str | type[ManagerBasedRLMimicEnv]:
         """Return the entry point of the environment."""
+        if self.cfg.env_type is EnvType.MDP2:
+            return "isaaclab_experimental.envs:MDP2RLEnv"
         if self.cfg.mimic:
             embodiment = self.arena_env.embodiment
             assert embodiment is not None and not isinstance(
@@ -641,9 +671,9 @@ class ArenaEnvBuilder:
 
     def build_registered(
         self,
-        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg = None,
+        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg = None,
         env_kwargs: dict[str, Any] | None = None,
-    ) -> tuple[str, IsaacLabArenaManagerBasedRLEnvCfg, dict[str, Any]]:
+    ) -> tuple[str, IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg, dict[str, Any]]:
         """Build env cfg and register the env with gym. Stop short of env.make().
 
         The default operation is to call with no arguments, in which case the env_cfg is built from the
@@ -659,14 +689,12 @@ class ArenaEnvBuilder:
         Returns:
             A ``(name, cfg, env_kwargs)`` tuple.
         """
-        install_empty_cpu_warp_to_torch_patch()
         apply_arena_global_settings()
         name = self.arena_env.name
         if env_cfg is None:
             env_cfg, env_kwargs = self.build_env_cfg()
         elif env_kwargs is None:
             env_kwargs = {}
-        _configure_arena_visualizer_defaults(env_cfg)
         self.arena_env.scene.validate_simulation_cfg(env_cfg.sim)
         entry_point = self.get_entry_point()
         # The registered factory retains runtime objects for Gym-only callers.
@@ -682,8 +710,10 @@ class ArenaEnvBuilder:
         kwargs = {
             "env_cfg_entry_point": env_cfg,
         }
-        if env_cfg.demo_recorder_config is not None:
-            kwargs["demo_recorder_cfg_entry_point"] = env_cfg.demo_recorder_config
+        # MDP2 configs have no demo recorder.
+        demo_recorder_config = getattr(env_cfg, "demo_recorder_config", None)
+        if demo_recorder_config is not None:
+            kwargs["demo_recorder_cfg_entry_point"] = demo_recorder_config
         if self.arena_env.rl_framework_entry_point is not None:
             kwargs[self.arena_env.rl_framework_entry_point] = self.arena_env.rl_policy_cfg
         gym.register(
@@ -702,10 +732,10 @@ class ArenaEnvBuilder:
 
     def make_registered(
         self,
-        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg = None,
+        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg = None,
         env_kwargs: dict[str, Any] | None = None,
         render_mode: str | None = None,
-    ) -> ManagerBasedEnv:
+    ) -> ManagerBasedEnv | MDP2RLEnv:
         """Build env cfg, register the env with gym, and make the env.
 
         The default operation is to call with no arguments, in which case the env_cfg is built from the
@@ -724,10 +754,10 @@ class ArenaEnvBuilder:
 
     def make_registered_and_return_cfg(
         self,
-        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg = None,
+        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg = None,
         env_kwargs: dict[str, Any] | None = None,
         render_mode: str | None = None,
-    ) -> tuple[ManagerBasedEnv, IsaacLabArenaManagerBasedRLEnvCfg]:
+    ) -> tuple[ManagerBasedEnv | MDP2RLEnv, IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg]:
         """Build env cfg, register the env with gym, and make the env.
 
         The default operation is to call with no arguments, in which case the env_cfg is built from the

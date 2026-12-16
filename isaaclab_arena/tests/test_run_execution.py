@@ -10,7 +10,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
@@ -35,7 +35,8 @@ from isaaclab_arena.relations.placement_diagnostics import (
     PlacementDiagnostics,
 )
 from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError
-from isaaclab_arena.relations.runtime.placement_events import PLACEMENT_RESET_EVENT_NAME
+from isaaclab_arena.relations.runtime.placement_events import PLACEMENT_RESET_EVENT_NAME, PlacementSamplerHandle
+from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
 from isaaclab_arena.utils.timer import Timer
 from isaaclab_arena.variations import variations_hydra
 from isaaclab_arena.video.video_recording import VideoRecordingCfg
@@ -78,8 +79,9 @@ class _EventManager:
     def get_term_cfg(self, term_name):
         if term_name != PLACEMENT_RESET_EVENT_NAME or self.placement_diagnostics is None:
             raise ValueError(f"Event term '{term_name}' not found.")
-        pool = SimpleNamespace(last_fill_diagnostics=self.placement_diagnostics)
-        return SimpleNamespace(params={"placement_sampler": SimpleNamespace(pool=pool)})
+        sampler = MagicMock(spec=PlacementSampler)
+        sampler.placement_pool = SimpleNamespace(last_fill_diagnostics=self.placement_diagnostics)
+        return SimpleNamespace(params={"placement_sampler": PlacementSamplerHandle(sampler)})
 
 
 def _environment(placement_diagnostics=None):
@@ -668,16 +670,12 @@ def test_build_environment_tolerates_an_environment_without_recorders(monkeypatc
 def test_build_environment_adds_a_visualizer_only_to_record_the_viewport(
     monkeypatch, tmp_path, video_cfg, expected_visualizers
 ):
-    import isaaclab.app.settings_manager as settings_manager
-
-    # Stand in for a launch without --viz, whatever app this pytest process started.
-    monkeypatch.setattr(settings_manager, "get_settings_manager", lambda: SimpleNamespace(get=lambda path: None))
     builder = _builder(monkeypatch, None)
 
     run_execution._build_environment_from_cfg(_run(), video_cfg, output_dir=tmp_path)
 
     visualizer_cfgs = builder.made_with.env_cfg.sim.visualizer_cfgs
-    assert [(cfg.visualizer_type, cfg.headless) for cfg in visualizer_cfgs] == expected_visualizers
+    assert [(cfg.backend.visualizer_type, cfg.headless) for cfg in visualizer_cfgs] == expected_visualizers
 
 
 def test_execute_experiment_writes_one_timings_file_per_run(monkeypatch, tmp_path):

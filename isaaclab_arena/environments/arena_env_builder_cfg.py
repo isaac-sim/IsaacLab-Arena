@@ -45,7 +45,7 @@ class EmbodimentCamerasCfg:
     """Which renderer draws the embodiment cameras.
 
     ``ISAAC_RTX`` renders through Kit. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
-    cameras and the Newton physics backend: with PhysX, cameras on robot links stay at their start pose.
+    cameras with the same intrinsics in every environment.
     """
 
     def __post_init__(self) -> None:
@@ -55,6 +55,23 @@ class EmbodimentCamerasCfg:
         assert (
             self.resolution_scale == 1.0 or self.resolution_mode == CameraResolutionMode.POLICY_DEFAULT
         ), "cameras.resolution_scale only applies when cameras.resolution_mode is POLICY_DEFAULT"
+
+
+class EnvType(str, Enum):
+    """Which kind of Isaac Lab environment the builder builds."""
+
+    MANAGER_BASED = "manager_based"
+    """A manager-based environment, whose managers compute the MDP's terms in Python on every step."""
+
+    MDP2 = "mdp2"
+    """An Isaac Lab MDP2 environment, ``MDP2RLEnv``, whose step replays as CUDA graphs.
+
+    Experimental: the embodiment and the task must declare MDP2 terms, and Arena builds it on Newton only, although
+    Isaac Lab also runs MDP2 on OvPhysX.
+    """
+
+    def __str__(self) -> str:
+        return self.value
 
 
 # TODO(cvolk, 2026-07-06): [typed-config-migration] Replace this flat legacy-CLI-shaped configuration with
@@ -72,6 +89,11 @@ class ArenaEnvBuilderCfg:
     resolve_on_reset: bool | None = None
     disable_fabric: bool = False
     mimic: bool = False
+    env_type: EnvType = EnvType.MANAGER_BASED
+    """Which kind of Isaac Lab environment to build: manager-based, or an experimental MDP2 environment.
+
+    The policy runner and Experiment Runs support manager-based environments only.
+    """
     presets: PhysicsBackend | None = None
     device: str = "cuda:0"
     language_instruction: str | None = None
@@ -88,6 +110,12 @@ class ArenaEnvBuilderCfg:
     cameras: EmbodimentCamerasCfg = field(default_factory=EmbodimentCamerasCfg)
     """Image size and renderer of the embodiment cameras."""
 
+    visualizer: list[str] | None = None
+    """Isaac Lab visualizers selected with --viz, or None to use the environment's declarations."""
+
+    visualizer: list[str] | None = None
+    """Isaac Lab visualizers selected with --viz, or None to use the environment's declarations."""
+
     env_cfg_override: dict[str, Any] = field(default_factory=dict)
     """Validated Isaac Lab config overrides applied after the environment's existing callback.
     An empty mapping leaves the environment config unchanged and supports Hydra's dictionary merging."""
@@ -96,3 +124,5 @@ class ArenaEnvBuilderCfg:
         assert self.num_envs > 0, "num_envs must be greater than zero"
         if self.presets is not None:
             self.presets = PhysicsBackend(self.presets)
+        self.env_type = EnvType(self.env_type)
+        assert not (self.mimic and self.env_type is EnvType.MDP2), "Mimic environments are manager-based, not MDP2"

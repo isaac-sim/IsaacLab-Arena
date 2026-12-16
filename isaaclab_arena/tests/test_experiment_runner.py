@@ -228,6 +228,7 @@ def test_written_experiment_result_has_integer_end_timestamp_for_every_run(monke
     from isaaclab_arena.evaluation.arena_run import ArenaRunResult
     from isaaclab_arena.evaluation.experiment_runner import _write_arena_experiment_result
     from isaaclab_arena.evaluation.run_status import RunStatus
+    from isaaclab_arena.utils.git_stamp import GitStamp
 
     monkeypatch.setattr(
         arena_experiment_result,
@@ -256,7 +257,9 @@ def test_written_experiment_result_has_integer_end_timestamp_for_every_run(monke
     ]
     (tmp_path / "passing").mkdir()
 
-    experiment_result = _write_arena_experiment_result(experiment_cfg, run_results, tmp_path)
+    experiment_result = _write_arena_experiment_result(
+        experiment_cfg, run_results, tmp_path, GitStamp(git_sha="abc1234", git_branch="main")
+    )
 
     assert experiment_result.to_dict()["experiment_name"] == "pnp_benchmark"
     runs = experiment_result.to_dict()["runs"]
