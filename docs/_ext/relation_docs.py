@@ -21,18 +21,18 @@ _sections_by_class: dict[type, list[str]] = {}
 """Validation and Restrictions lines cut from each class docstring, until its ``__init__`` docstring arrives."""
 
 
-def _get_relation_names_by_class() -> dict[type, list[str]]:
-    """Return the named relation classes in the documented snapshot with their canonical YAML names."""
+def _get_named_relation_classes() -> set[type]:
+    """Return the relation classes in the documented snapshot that have a YAML name."""
     # Imported here, not at module level: Sphinx loads this extension before conf.py's setup()
     # puts the documented checkout first on sys.path.
     from isaaclab_arena.relations import relations
 
     # Registry enumeration loads every asset, including older embodiments incompatible with the build's Lab version.
-    names_by_class: dict[type, list[str]] = {}
+    named_relation_classes = set()
     for _, relation_cls in inspect.getmembers(relations, inspect.isclass):
         if issubclass(relation_cls, relations.RelationBase) and getattr(relation_cls, "name", None):
-            names_by_class[relation_cls] = [relation_cls.name]
-    return names_by_class
+            named_relation_classes.add(relation_cls)
+    return named_relation_classes
 
 
 def _check_docstring(app: Sphinx, relation_cls: type, class_lines: list[str]) -> None:
@@ -60,8 +60,7 @@ def process_relation_docstring(app: Sphinx, what: str, name: str, obj: Any, opti
     Runs on ``autodoc-process-docstring`` after napoleon. With ``autoclass_content = "both"`` the event fires
     for the class docstring and then the ``__init__`` docstring, both with the class as ``obj``.
     """
-    names = _get_relation_names_by_class().get(obj) if what == "class" else None
-    if names is None or not lines:
+    if what != "class" or not lines or obj not in _get_named_relation_classes():
         return
     if lines[0] != inspect.getdoc(obj).split("\n", 1)[0]:
         sections = _sections_by_class.pop(obj, [])
@@ -70,8 +69,7 @@ def process_relation_docstring(app: Sphinx, what: str, name: str, obj: Any, opti
         lines.extend(sections)
         return
     _check_docstring(app, obj, lines)
-    kind, *aliases = names
-    text = f"**YAML kind:** ``{kind}``" + "".join(f", or ``{alias}``" for alias in aliases)
+    text = f"**YAML kind:** ``{obj.name}``"
     summary_end = lines.index("") + 1 if "" in lines else len(lines)
     lines[summary_end:summary_end] = [text, ""]
     # Without an __init__ docstring there are no parameters, so the sections stay in place.
@@ -87,7 +85,7 @@ def check_all_relations_documented(app: Sphinx, env: BuildEnvironment) -> None:
     documented_names = env.get_domain("py").objects
     if not any(name.startswith("isaaclab_arena.relations.relations.") for name in documented_names):
         return
-    for relation_cls in _get_relation_names_by_class():
+    for relation_cls in _get_named_relation_classes():
         if f"{relation_cls.__module__}.{relation_cls.__qualname__}" not in documented_names:
             logger.warning("Relation %s is not documented with autoclass.", relation_cls.__name__)
 
