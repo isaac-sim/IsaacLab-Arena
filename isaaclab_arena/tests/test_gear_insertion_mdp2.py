@@ -16,6 +16,7 @@ BUDGET = 3
 GEAR_NAME = "gear_insertion_medium_gear"
 BASE_NAME = "gear_insertion_base"
 CAMERA_NAMES = ("external_camera", "external_camera_2", "wrist_camera")
+GRAVITY = 9.81  # m/s^2
 
 
 def _make_mdp2_gear_env(episode_budget: int | None = None):
@@ -103,10 +104,28 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
         actions[:, :7] = robot.data.default_joint_pos.torch[:, :7]
         actions[:, 7] = 1.0
         env.step(actions)
-        _, _, terminated, truncated, _ = env.step(actions)
+        obs, _, terminated, truncated, _ = env.step(actions)
         assert not (terminated | truncated).any()
+        # The gripper command set the finger joint's target to the closed position, and the finger is closing.
+        _, close_position = arena.embodiment.get_gripper_open_close_positions()
+        finger_ids, _ = robot.find_joints("finger_joint")
+        assert torch.allclose(
+            robot.data.joint_pos_target.torch[:, finger_ids], torch.tensor(close_position, device=env.device)
+        )
+        # gripper_pos goes from 0 when open to 1 when closed; two steps close the finger about halfway.
+        assert (obs["policy"]["gripper_pos"] > policy["gripper_pos"] + 0.25).all()
         # The step, cameras included, replays as CUDA graphs, with relation placement on the host between the two.
         assert env.is_captured and env.num_graphs == 2
+
+        # Let the gear of world 0 fall freely beside the table for three steps, which gives its episode a known peak speed.
+        step_dt = env.cfg.sim.dt * env.cfg.decimation
+        free_fall_steps = 3
+        pose = gear.data.root_link_pose_w.torch.clone()
+        pose[0, :3] = origins[0] + torch.tensor([0.5, -0.7, 1.0], device=env.device)
+        gear.write_root_pose_to_sim_index(root_pose=pose)
+        gear.write_root_velocity_to_sim_index(root_velocity=torch.zeros(NUM_ENVS, 6, device=env.device))
+        for _ in range(free_fall_steps):
+            env.step(actions)
 
         # Seat the gear of world 0 on its peg; the gear of world 1 stays on the table.
         t_B_T = torch.tensor(
@@ -134,7 +153,7 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
         assert records["progress/insert_gear"].tolist() == records["length"].tolist()
         assert records["termination/success"].tolist() == [1.0]
         # The peak speed is recorded per episode, as manager-based episode results hold object_peak_speed.
-        assert (records["object_peak_speed"] >= 0.0).all()
+        assert records["object_peak_speed"].tolist() == pytest.approx([GRAVITY * free_fall_steps * step_dt], rel=0.05)
 
         # Drop both gears below the background's minimum height, beside the table and clear of the robot's stand:
         # the budget of three is then spent.
@@ -152,6 +171,9 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
         assert records["termination/gear_dropped"].tolist() == [0.0, 1.0, 1.0]
         assert records["progress/task"].tolist()[1:] == [-1.0, -1.0]  # Dropped, never done
         assert records["progress/insert_gear"].tolist()[1:] == [-1.0, -1.0]
+        # Each world's peak restarted with its episode: both dropped gears fell for one step from rest, so world 0's
+        # second episode no longer holds its first episode's peak, and world 1 never held world 0's.
+        assert records["object_peak_speed"].tolist()[1:] == pytest.approx([GRAVITY * step_dt] * 2, rel=0.05)
         drop()
         _, _, terminated, truncated, _ = env.step(actions)
         assert not (terminated | truncated).any() and env.episodes_completed == BUDGET
