@@ -176,9 +176,9 @@ def test_cable_asset_config():
 
     cable.clear_pose_reset_event()
     cable.set_initial_pose(initial_pose, create_reset_event=False)
-    assert not cable.get_event_cfgs()
+    assert not cable.get_event_cfgs() and not cable.get_mdp2_events()
     cable.set_initial_pose(initial_pose)
-    assert cable.get_event_cfgs()
+    assert cable.get_event_cfgs() and "test_cable" in cable.get_mdp2_events()
 
     with pytest.raises(NotImplementedError, match="relation-based placement"):
         cable.add_relation(IsAnchor())

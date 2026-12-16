@@ -5,14 +5,15 @@
 
 """Reset assets whose state is independent of Arena's placement sampler.
 
-Root poses can be written directly to Lab's batched tensors. Variations that need
-live assets bind to the scene once at startup.
+Root poses can be written directly to Lab's batched tensors. Operations that need a
+live asset, such as restoring cable segments, bind to the scene once at startup.
 """
 
 from __future__ import annotations
 
 import torch
 from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING
 
 from isaaclab.utils.math import quat_from_euler_xyz
@@ -20,11 +21,14 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import TermContext
 from isaaclab_experimental.mdp2.rng import uniform
 
+from isaaclab_arena.terms.events import BackgroundPhysics, reset_cable_segments, reset_deformable_nodes
 from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 from isaaclab_arena.utils.velocity import Velocity
 
 if TYPE_CHECKING:
     from isaaclab.scene import InteractiveScene
+
+    from isaaclab_arena.scene.scene import Scene
 
 
 def root_pose_event(name: str, pose: Pose | PosePerEnv | PoseRange, velocity: Velocity | None) -> mdp2.Event:
@@ -109,3 +113,29 @@ def scene_reset_event(
                 apply(env_ids)
 
     return mdp2.Event(mdp2.Term(init=init, torch=reset, capturable=False), commit=commit)
+
+
+def background_physics_event(scene: Scene) -> mdp2.Event:
+    """Restore physics roots embedded in the background that no scene object owns."""
+    prim_paths = scene.get_background_physics_prim_paths()
+    physics_paths = scene.get_background_physics_paths()
+    referenced_paths = scene.get_background_physics_referenced_paths()
+
+    def bind(live_scene: InteractiveScene):
+        background = BackgroundPhysics(prim_paths, physics_paths, referenced_paths)
+        return partial(background.restore, live_scene)
+
+    return scene_reset_event(bind)
+
+
+def cable_reset_event(name: str) -> mdp2.Event:
+    """Reset the cable's segments together."""
+    return scene_reset_event(lambda scene: partial(reset_cable_segments, scene[name]))
+
+
+def deformable_reset_event(name: str, pose: Pose | PosePerEnv, velocity: Velocity | None) -> mdp2.Event:
+    """Restore the nodal state of a deformable at its configured pose."""
+    poses = pose.poses if isinstance(pose, PosePerEnv) else pose
+    return scene_reset_event(
+        lambda scene: partial(reset_deformable_nodes, scene, asset_name=name, pose=poses, velocity=velocity)
+    )

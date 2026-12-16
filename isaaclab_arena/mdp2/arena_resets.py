@@ -34,13 +34,11 @@ def add_arena_reset_events(
     The incoming task already contains the robot resets and any placement event.
     Preserve the previous episode's samples before placement or variations draw new ones.
     """
-    from isaaclab_arena.mdp2.scene_events import scene_reset_event
+    from isaaclab_arena.mdp2.scene_events import background_physics_event, scene_reset_event
 
-    # A background can have all of its moving parts managed by scene objects.
-    # Only unclaimed physics roots need a separate reset.
-    for name, paths in scene.get_background_physics_paths().items():
-        assert not paths, f"MDP2 cannot reset nested physics in background '{name}'"
     before = {}
+    if scene.get_background_physics_paths():
+        before["reset_background_physics"] = background_physics_event(scene)
     for asset in scene.assets.values():
         for name, event in asset.get_mdp2_events().items():
             assert name not in before, f"Duplicate MDP2 scene event '{name}'"
