@@ -264,6 +264,30 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             return 0.0, _DROID_NEWTON_GRIPPER_CLOSE_RAD
         return 0.0, _DROID_PHYSX_GRIPPER_CLOSE_RAD
 
+    def get_mdp2_actions(self):
+        """Read the seven arm targets first, then close the gripper if the last command exceeds 0.5."""
+        # TODO(xinjieyao): Support the differential IK embodiments once MDP2 exposes the articulation's Jacobian as a field.
+        assert isinstance(
+            self.action_config, DroidAbsoluteJointPositionActionsCfg
+        ), f"MDP2 has no action term for the actions of '{self.name}'; use the droid_abs_joint_pos embodiment"
+        robot = mdp2.Entity("robot")
+        open_position, close_position = self.get_gripper_open_close_positions()
+        return {
+            "arm_action": mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints("panda_joint.*")),
+            "gripper_action": mdp2.Action(
+                mdp2_mdp.binary_joint_position,
+                inputs={"joint_ids": robot.joints("finger_joint")},
+                outputs={"joint_pos_target": robot.joint_pos_target},
+                params={
+                    "open_position": open_position,
+                    "close_position": close_position,
+                    # As BinaryJointPositionZeroToOneAction: close above 0.5.
+                    "threshold": 0.5,
+                    "close_above": True,
+                },
+            ),
+        }
+
     def get_mdp2_observations(self):
         """Expose the named joint, gripper and camera inputs expected by existing DROID policies."""
         robot = mdp2.Entity("robot")
@@ -335,7 +359,6 @@ class DroidDifferentialIKEmbodiment(DroidEmbodimentBase):
     spawn, gripper, and IK overrides before the env is built.
     """
 
-    # TODO(xinjieyao): Support MDP2 actions once it exposes the articulation's Jacobian as a field.
     registry_name = "droid_differential_ik"
 
     use_relative_ik_mode: bool = True
@@ -460,25 +483,6 @@ class DroidAbsoluteJointPositionEmbodiment(DroidEmbodimentBase):
             collision_mode=collision_mode,
         )
         self.action_config = DroidAbsoluteJointPositionActionsCfg()
-
-    def get_mdp2_actions(self):
-        """Read the seven arm targets first, then close the gripper if the last command exceeds 0.5."""
-        robot = mdp2.Entity("robot")
-        open_position, close_position = self.get_gripper_open_close_positions()
-        return {
-            "arm_action": mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints("panda_joint.*")),
-            "gripper_action": mdp2.Action(
-                mdp2_mdp.binary_joint_position,
-                inputs={"joint_ids": robot.joints("finger_joint")},
-                outputs={"joint_pos_target": robot.joint_pos_target},
-                params={
-                    "open_position": open_position,
-                    "close_position": close_position,
-                    "threshold": 0.5,
-                    "close_above": True,
-                },
-            ),
-        }
 
 
 @configclass

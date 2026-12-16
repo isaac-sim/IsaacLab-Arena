@@ -491,6 +491,12 @@ def _test_articulation_reference_graph_construction(
     for name, value in affordance_params.items():
         if name.endswith("_joint_name"):
             assert getattr(reference, name) == value
+    if "add_passive_actuators_joint_names" in affordance_params:
+        [actuator] = reference.object_cfg.actuators.values()
+        assert actuator.joint_names_expr == [affordance_params["add_passive_actuators_joint_names"]]
+        assert actuator.stiffness == 0.0 and actuator.friction > 0.0
+    else:
+        assert reference.object_cfg.actuators == {}
     return True
 
 
@@ -508,6 +514,16 @@ def _test_articulation_reference_graph_construction(
                 "min_level_angle_deg": 10.0,
                 "max_level_angle_deg": 90.0,
                 "num_levels": 3,
+            },
+        ),
+        (
+            "TurnableObjectReference",
+            {
+                "turnable_joint_name": "drawer_joint",
+                "min_level_angle_deg": 10.0,
+                "max_level_angle_deg": 90.0,
+                "num_levels": 3,
+                "add_passive_actuators_joint_names": "drawer_.*",
             },
         ),
     ],

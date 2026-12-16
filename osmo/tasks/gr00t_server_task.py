@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""GR00T inference-server task for OSMO eval workflows, used by the GR00T policy-runner task."""
+"""GR00T inference-server task for OSMO Experiment workflows."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -31,7 +31,7 @@ class Gr00tServerTaskCfg(TaskCfg):
 
 @register_server_task
 class Gr00tServerTask(PolicyServerTask):
-    """OSMO task that serves a GR00T policy for an eval/policy-runner task to connect to."""
+    """OSMO task that serves a GR00T policy for an Experiment Runner task to connect to."""
 
     policy_type = Gr00tRemoteClosedloopPolicy
     task_cfg_type = Gr00tServerTaskCfg

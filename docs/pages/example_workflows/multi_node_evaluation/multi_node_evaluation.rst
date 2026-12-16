@@ -124,6 +124,8 @@ The Cosmos build downloads its checkpoints with your Hugging Face token. Accept 
 Pass each image at submission with the override in its comment, for example
 ``policy_servers.pi0_remote.image=<registry>/isaaclab_arena:openpi_server``. ``--list_overrides`` prints the
 default images. This repository has no build script for the GR00T server image.
+An environment from an :ref:`Arena plugin <arena-plugins>` must be installed both in the Arena
+image and on the machine you submit from.
 
 **Registry credential:** If your registry requires a login, store a credential so that OSMO can pull the images.
 For NGC:
@@ -167,8 +169,10 @@ Submit an Experiment
 --------------------
 
 Submit an Experiment with the ``osmo.submit_arena_experiment`` module. Run the commands on this
-page from the root of the Arena repository. Point ``--experiment_cfg`` at an Experiment YAML file.
-The command uses an experiment file included in the Arena repository.
+page from the root of the Arena repository. Point ``--experiment_cfg`` at an Experiment YAML file,
+or leave it out and define the Runs with ``experiment_cfg.runs.<name>.*`` overrides, as shown in
+:ref:`experiment-without-file`. The command below uses an experiment file included in the Arena
+repository.
 
 .. code-block:: bash
 

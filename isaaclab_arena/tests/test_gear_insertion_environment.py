@@ -125,6 +125,8 @@ def _test_gear_insertion_episode_completion(simulation_app):
 
     with _gear_environment() as (env, arena, _):
         base = env.unwrapped
+        # Gear insertion turns off DROID's joint noise, so episodes start from the approach pose.
+        assert base.cfg.events.randomize_franka_joint_state is None
         with torch.inference_mode():
             env.reset()
             # Seat one gear while leaving the other at its randomized source position.

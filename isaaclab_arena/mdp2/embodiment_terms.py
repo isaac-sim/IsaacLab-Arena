@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Expose robot and camera observations and reset joint state through Lab MDP2 terms."""
+"""MDP2 terms and events of Arena embodiments: end-effector and camera observations, and joint resets."""
 
 from __future__ import annotations
 
@@ -17,16 +17,17 @@ from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 end_effector_pos_w = Term(
     torch=lambda body_link_pose_w, body_ids: body_link_pose_w[:, body_ids][:, 0, :3], shape=("worlds", 3)
 )
-"""World position in metres of the single body selected as the end effector."""
+"""Position of the body of ``body_ids`` (one body) in the world frame [m], like the DROID ``ee_pos`` observation."""
 
 end_effector_quat_w = Term(
     torch=lambda body_link_pose_w, body_ids: body_link_pose_w[:, body_ids][:, 0, 3:7], shape=("worlds", 4)
 )
-"""World orientation of the selected end-effector body as an XYZW quaternion."""
+"""Orientation ``(x, y, z, w)`` of the body of ``body_ids`` (one body) in the world frame, like ``ee_quat``."""
 
 
 camera_rgb = Term(torch=lambda image: image, shape=("worlds", "height", "width", "rgb_channels"), dtype=wp.uint8)
-"""Keep each camera's raw uint8 RGB image in a separate named observation."""
+"""A camera's ``rgb`` image as it renders, ``uint8`` of shape ``(height, width, 3)``, bound as ``image=camera.rgb``, as
+manager-based camera observations give it. It goes in a group that is not concatenated."""
 
 
 def _reset_joint_targets(mask: torch.Tensor, default_joint_pos: torch.Tensor, joint_pos_target: torch.Tensor) -> None:
@@ -34,7 +35,8 @@ def _reset_joint_targets(mask: torch.Tensor, default_joint_pos: torch.Tensor, jo
 
 
 reset_joint_targets = Term(torch=_reset_joint_targets)
-"""Clear the previous episode's actuator targets when the joints return to their defaults."""
+"""Set the joint position targets of the reset worlds to the default joint positions, as
+``reset_scene_to_default(reset_joint_targets=True)`` does. Bind ``joint_pos_target`` as an output."""
 
 
 def _randomize_joints_by_gaussian_offset(
@@ -60,10 +62,9 @@ def _randomize_joints_by_gaussian_offset(
 
 
 randomize_joints_by_gaussian_offset = Term(torch=_randomize_joints_by_gaussian_offset, random=True)
-"""Apply a Gaussian offset to the selected joints and their targets, respecting soft joint limits.
-
-The mean and standard deviation use radians for revolute joints and metres for prismatic joints.
-"""
+"""Set the positions and position targets of the ``joint_ids`` joints of the reset worlds to their defaults plus
+Gaussian noise of ``mean`` and ``std`` [rad or m], within the soft limits, as ``randomize_joint_by_gaussian_offset``
+does. Bind ``joint_pos`` and ``joint_pos_target`` as outputs."""
 
 
 def reset_joint_pos_vel_to_default_event(robot: mdp2.Entity, joint_names: str = ".*") -> mdp2.Event:

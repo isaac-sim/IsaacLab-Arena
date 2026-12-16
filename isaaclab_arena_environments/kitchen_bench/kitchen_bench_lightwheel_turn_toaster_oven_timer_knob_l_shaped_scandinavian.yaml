@@ -33,6 +33,8 @@ object_references:
     min_level_angle_deg: 30.0
     max_level_angle_deg: 150.0
     num_levels: 5
+    # Both knobs need friction, or bumping the appliance spins them freely.
+    add_passive_actuators_joint_names: knob_(temp|time)_joint
 # Sample within alignment bands instead of pulling each layout to a single offset.
 relations:
 - kind: is_anchor

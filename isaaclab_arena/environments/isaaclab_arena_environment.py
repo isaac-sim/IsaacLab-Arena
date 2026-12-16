@@ -34,8 +34,9 @@ class IsaacLabArenaEnvironment:
         task: TaskBase | None = None,
         teleop_device: TeleopDeviceBase | None = None,
         env_cfg_callback: (
-            Callable[[IsaacLabArenaManagerBasedRLEnvCfg], IsaacLabArenaManagerBasedRLEnvCfg]
-            | Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg]
+            Callable[
+                [IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg], IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg
+            ]
             | None
         ) = None,
         rl_framework_entry_point: str | None = None,
@@ -53,7 +54,7 @@ class IsaacLabArenaEnvironment:
             teleop_device: The teleop device to use in the environment.
             env_cfg_callback: A callback that tunes the environment configuration after the
                 resolved physics backend is materialized. It must not change the backend type.
-                The callback must accept the environment type selected for the build.
+                Manager-based and MDP2 builds both call it, each with its own config type.
             rl_framework_entry_point: Gym kwargs key under which the RL policy config is
                 registered. This is an IsaacLab convention: each supported RL framework has a
                 fixed key that its training scripts look up via ``load_cfg_from_registry``.
