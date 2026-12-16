@@ -9,9 +9,10 @@ description: |
     * Isaac Sim (kit cache RTX shaders and the PhysX mesh cooking cache)
     * Warp kernel cache
     * Lightwheel SDK asset cache
+    * OVPhysX cooked colliders and OVRTX shaders (separate GPU- and driver-specific archive)
 
 
-  Caching behavior depends on the type of CI run:
+  Kit, Warp and Lightwheel caching behavior depends on the type of CI run:
 
                   RESTORED      SAVED
     PREMERGE:        yes         no
@@ -24,22 +25,37 @@ description: |
 inputs:
   cache-name:
     description: |
-      Name of the cache. Use one name per job type. The jobs run different tests, so
+      Name of the Kit, Warp and Lightwheel archive. Omit for OV-only runs. Use one name per job type. The jobs run different tests, so
       each warms different shaders, meshes and kernels. A restore picks the newest cache
       with the same name, so jobs sharing a name would restore whichever job saved last.
-    required: true
+    required: false
+
+outputs:
+  ov-paths:
+    description: Cache directories used by the installed backends.
+    value: ${{ steps.config.outputs.paths }}
+  ov-key:
+    description: Key for saving the files after the simulation tests populate them.
+    value: ${{ steps.restore.outputs.cache-primary-key }}
+  ov-needs-save:
+    description: Whether this run can seed a missing cache.
+    value: >-
+      ${{ !steps.restore.outputs.cache-matched-key &&
+          (github.ref == 'refs/heads/main' || github.event.pull_request.head.repo.full_name == github.repository) }}
 
 runs:
   using: composite
   steps:
     - id: read_isaac_sim_version
       name: Read Isaac Sim version
+      if: inputs.cache-name != ''
       shell: bash
       run: echo "isaac_sim_version=$(cat /isaac-sim/VERSION)" >> "${GITHUB_OUTPUT}"
 
     # The directories to cache.
     - id: cache_paths
       name: Define cache paths
+      if: inputs.cache-name != ''
       shell: bash
       run: |
         {
@@ -57,7 +73,7 @@ runs:
     # PREMERGE: Restore the newest cache id
     - id: restore_caches
       name: Restore caches
-      if: github.ref != 'refs/heads/main'
+      if: inputs.cache-name != '' && github.ref != 'refs/heads/main'
       uses: actions/cache/restore@v4 # Only restore. no save
       with:
         path: ${{ steps.cache_paths.outputs.paths }}
@@ -68,7 +84,7 @@ runs:
     # POSTMERGE/NIGHTLY: Restore and save cache
     - id: restore_and_save_caches
       name: Restore caches and save them at the end of the job
-      if: github.ref == 'refs/heads/main'
+      if: inputs.cache-name != '' && github.ref == 'refs/heads/main'
       uses: actions/cache@v4 # Default: restore and saves
       with:
         path: ${{ steps.cache_paths.outputs.paths }}
@@ -78,9 +94,42 @@ runs:
         restore-keys: ${{ github.event_name != 'schedule' && format('ci-caches-{0}-{1}-', steps.read_isaac_sim_version.outputs.isaac_sim_version, inputs.cache-name) || '' }}
 
     - name: Print restored cache
+      if: inputs.cache-name != ''
       shell: bash
       env:
         MATCHED_KEY: ${{ steps.restore_caches.outputs.cache-matched-key || steps.restore_and_save_caches.outputs.cache-matched-key }}
       run: |
         echo "Caches restored from: ${MATCHED_KEY:-nothing (cache miss or nightly run)}"
         du -sh /isaac-sim/kit/cache ~/.cache/warp ~/.cache/lightwheel_sdk/* 2>/dev/null || true
+
+    - name: Identify backend versions, GPU, driver and cache paths
+      id: config
+      shell: bash
+      run: |
+        gpu_driver=$(nvidia-smi --id=0 --query-gpu=pci.device_id,driver_version --format=csv,noheader)
+        echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+        uv run --no-sync python - "$gpu_driver" <<'PY' >> "$GITHUB_OUTPUT"
+        import os
+        import sys
+        from importlib.metadata import version
+        from pathlib import Path
+
+        from isaaclab_ov.physics.ovphysx_manager_cfg import DEFAULT_COOKED_COLLIDER_CACHE_DIR
+
+        colliders = Path(DEFAULT_COOKED_COLLIDER_CACHE_DIR)
+        shaders = colliders.with_name("arena-ovrtx-shaders")
+        with open(os.environ["GITHUB_ENV"], "a") as job_env:
+            print(f"OVRTX_SHADER_CACHE_PATH={shaders}", file=job_env)
+        gpu, driver = (field.strip() for field in sys.argv[1].split(","))
+        print(f"prefix=ov-backends-{version('ovphysx')}-{version('ovrtx')}-{gpu}-{driver}-")
+        print("paths<<EOF", colliders, shaders, "EOF", sep="\n")
+        PY
+
+    - name: Restore cooked colliders and compiled shaders
+      id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.config.outputs.paths }}
+        # Docker and uv share one snapshot per cold start. Nightlies refresh it daily.
+        key: ${{ steps.config.outputs.prefix }}${{ github.event_name == 'schedule' && steps.config.outputs.day || github.sha }}
+        restore-keys: ${{ github.event_name != 'schedule' && steps.config.outputs.prefix || '' }}
