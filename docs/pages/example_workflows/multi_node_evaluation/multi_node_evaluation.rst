@@ -320,15 +320,17 @@ Each Run writes its own ``episode_results_rebuild0.jsonl`` under
 ``<PATH_TO_DOWNLOAD_FOLDER>/<run_name>/``. Replace ``banana_in_bowl_pi0`` with the Run
 you want to analyze.
 
-For our experiment, the posterior marginals in the sensitivity analysis report look like this. The
-current report also draws each factor's success rate per bin below its posterior:
+The figure below is a historical example. It comes from a run whose wrist-camera offsets stayed
+within ±5 mm, not the ±50 mm set in this experiment file, and it shows only the posterior marginals.
+The current report also draws each factor's success rate per bin below its posterior:
 
 .. figure:: ../../../images/multinode_sensitivty_results_pi0_100_episodes.png
    :width: 100%
    :alt: Sensitivity analysis report for camera extrinsics variations
    :align: center
 
-   Sensitivity analysis report for camera extrinsics variations for the ``pi0.5`` policy on the ``banana_in_bowl`` task.
+   Historical example: posterior marginals for camera extrinsics variations for the ``pi0.5`` policy on
+   the ``banana_in_bowl`` task, from a run with offsets within ±5 mm.
 
 .. note::
 
