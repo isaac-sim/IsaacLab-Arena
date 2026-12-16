@@ -321,8 +321,7 @@ Each Run writes its own ``episode_results_rebuild0.jsonl`` under
 you want to analyze.
 
 The figure below is a historical example. It comes from a run whose wrist-camera offsets stayed
-within ±5 mm, not the ±50 mm set in this experiment file, and it shows only the posterior marginals.
-The current report also draws each factor's success rate per bin below its posterior:
+within ±5 mm, not the ±50 mm set in this experiment file:
 
 .. figure:: ../../../images/multinode_sensitivty_results_pi0_100_episodes.png
    :width: 100%

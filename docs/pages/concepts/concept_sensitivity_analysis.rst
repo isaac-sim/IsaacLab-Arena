@@ -5,10 +5,9 @@ The sensitivity-analysis toolbox answers a single question about a policy:
 *which environment conditions drive success?* Given the per-episode results of an
 evaluation sweep — where factors such as lighting, object mass, or camera pose were
 varied — it fits a posterior over those factors conditioned on the outcome (e.g. success
-rate) and renders one figure summarising which factor values are associated with success. The
-figure also shows each factor's success rate, counted directly in bins of that factor. Given several
-Runs, such as two policies evaluated on the same sweep, it draws them on the same axes so their
-sensitivities can be compared.
+rate) and renders one figure summarising which factor values are associated with success. Given
+several Runs, such as two policies evaluated on the same sweep, it draws them on the same axes so
+their sensitivities can be compared.
 
 Two distinct ideas are at work. *Joint* means all factors are modelled together rather than
 one at a time, which is what captures interactions and confounds (see the next section).
@@ -36,11 +35,6 @@ The per-factor rate is a projection of the joint posterior — derivable from it
 other way around. The toolbox therefore always fits the joint — via simulation-based
 inference (MNPE or NPE) — and reads the per-factor marginals from it.
 
-The report draws one marginal per factor, which averages over the other factors just as a
-per-factor rate does; the joint samples returned by ``SensitivityAnalyzer.sample_posterior``
-keep the interactions. Under each marginal, the report also draws the factor's success rate,
-counted directly from the episodes, so every curve can be checked against the episodes behind it.
-
 How it works
 ------------
 
@@ -58,8 +52,7 @@ neural posterior estimators. The flow is:
    — sbi's terms for the factor values (``theta``) and the per-episode outcomes (``x``) — and
    samples the joint posterior conditioned on a chosen observation (by default, success).
 4. **Report.** A probability density curve for each continuous factor and a probability bar
-   chart for each categorical factor. Below each one, the factor's success rate per bin, with
-   95% Wilson intervals. Several Runs are drawn on the same axes, one color per Run.
+   chart for each categorical factor. Several Runs are drawn on the same axes, one color per Run.
 
 Input
 -----
@@ -125,8 +118,7 @@ each row); it defaults to ``success``. Pass ``--observation`` to set the value p
 since outcomes are binary, use ``1`` for success or ``0`` for failure; it defaults to ``1``
 (success). ``--factors`` restricts the analysis to a subset of the recorded variations (by
 their ``variations``-block names; a vector variation keeps all its components); by default
-every recorded variation is analyzed. ``--num_bins`` sets the number of equal-width bins for each
-continuous factor's success rate; it defaults to ``5``.
+every recorded variation is analyzed.
 
 Trying it on synthetic data
 ---------------------------
@@ -152,15 +144,15 @@ Reading the output
 
 .. figure:: ../../images/sensitivity_synthetic_continuous_marginals.png
    :width: 100%
-   :alt: Posterior marginals and success rates for light intensity, object mass, and camera distance
+   :alt: Posterior marginals for light intensity, object mass, and camera distance conditioned on success
    :align: center
 
-   Posterior marginals and success rates from the continuous synthetic dataset.
+   Posterior marginals from the continuous synthetic dataset.
 
-In the top row, each blue curve is the posterior density for one factor *conditioned on success*. The
-dashed grey line is the uniform prior used to draw that factor. Where the posterior rises above the
-prior, those values are more common in the success-conditioned samples than in the original sweep.
-The dotted lines bound the 5–95% interval, which contains the central 90% of the posterior samples.
+Each blue curve is the posterior density for one factor *conditioned on success*. The dashed grey
+line is the uniform prior used to draw that factor. Where the posterior rises above the prior,
+those values are more common in the success-conditioned samples than in the original sweep. The
+dotted lines bound the 5–95% interval, which contains the central 90% of the posterior samples.
 
 Compare each curve with the prior in its own panel. Absolute density heights are not comparable
 between panels because each factor has different units and a different range.
@@ -173,18 +165,6 @@ The three panels recover the relationships planted in the synthetic simulator:
   range, so successful episodes favor lighter objects.
 * **Camera distance:** Density shifts toward shorter distances and peaks around 0.55, so successful
   episodes favor a closer camera.
-
-The bottom row splits each factor's range into five bins of equal width and shows the success rate
-of the episodes in each bin, labelled with its successes and episodes, with a 95% Wilson interval.
-The dashed line is the overall success rate, and the light horizontal bars span the bins. The rates
-show the same relationships: success rises from 17% to 84% across the light range, falls from 66% to
-31% across the mass range, and falls from 65% to 31% across the camera-distance range.
-
-When a factor has no effect, its bins scatter around the overall rate, and in a report with many
-bins some intervals miss it by chance. End bins whose intervals do not overlap are evidence of a
-rise or fall across the range; a single bin that misses the overall rate is only a lead. This rule
-does not check for a peak in the middle of the range. A categorical factor's choices have no order,
-so compare its choices with each other instead.
 
 These curves validate the analysis against known synthetic relationships. For evaluation data,
 read the same shapes as associations with success within the sampled sweep, not as proof that a
@@ -209,38 +189,31 @@ names after the Run:
      --output eval/sensitivity_comparison.png
 
 Each Run's posterior is fitted on its own episodes, as in a single-Run report, and each Run is drawn
-in its own color on the same axes, up to six Runs. Each continuous factor is split into the same bins
-for every Run, over the range the Runs cover together, so their success rates line up bin by bin.
-Points are labelled with their counts when the report draws one or two Runs.
+in its own color on the same axes, up to six Runs. The title gives each Run's number of episodes
+that match the observation, for example how many succeeded.
 
 Compare Runs that swept the same factors over the same ranges and choices. The report stops if the
 Runs vary different factors. ``--factors`` selects the ones they share, but a factor left out still
-varied in a Run's episodes, and its effect is averaged into every bin. A Run with a narrower range
-or fewer choices has a higher prior, so its curve or bars sit higher even when the factor has no
-effect.
+varied in a Run's episodes and still affected its outcomes. A Run with a narrower range or fewer
+choices has a higher prior, so its curve or bars sit higher even when the factor has no effect.
 
 .. figure:: ../../images/sensitivity_synthetic_compare.png
    :width: 100%
-   :alt: Posterior marginals and success rates of two synthetic Runs on shared axes
+   :alt: Posterior marginals of two synthetic Runs on shared axes
    :align: center
 
    Two synthetic Runs that differ only in how light affects success.
 
-Read the two rows differently when comparing Runs:
+Each Run's posterior is normalised on its own, so its curve shows which factor values that Run's
+successes favored, not which Run succeeded more often; the counts in the title give that. Each
+curve also averages over the other factors, so a Run's curve for one factor reflects how the other
+factors affected that Run.
 
-* **Posterior curves compare shapes.** Each Run's posterior is normalised on its own, so its curve
-  shows which factor values that Run's successes favored, not which Run succeeded more often.
-* **Success rates compare levels.** The rates and their intervals compare the Runs bin by bin.
-  Each bin averages over the other factors, so a Run's rates for one factor also reflect how the
-  other factors affected that Run.
-
-In the figure, light raises the first Run's success from 17% to 84% across the range. The second
-Run's light bins stay between 45% and 58% around its overall rate of 51%. Two of them miss the
-overall rate, one above and one below, but the end bins' intervals overlap, so by the rule above
-light shows no effect. Both Runs were given the same mass and camera-distance effects, yet the
-second Run's camera-distance rates fall further, from 77% to 27% against 65% to 31%. In the first
-Run, light's effect is averaged into every camera-distance bin, which flattens its rates. To draw
-this figure yourself, run ``python -m isaaclab_arena.tests.sensitivity_synthetic --kind compare``.
+In the figure, the first Run's light curve rises toward bright light, while the second Run's stays
+near its prior except at the edges of the range. Both Runs were given the same mass and
+camera-distance effects. Their curves fall in the same direction, but the second Run's are steeper:
+in the first Run, light's effect is averaged into them and flattens them. To draw this figure
+yourself, run ``python -m isaaclab_arena.tests.sensitivity_synthetic --kind compare``.
 
 Current scope
 -------------
@@ -256,13 +229,10 @@ Current scope
   no real effect comes out flat only if it was sampled flat, otherwise its posterior tracks the
   sampling frequency. The analyzer warns when a categorical is sampled unevenly, but the clean
   fix is to balance the draws in the sweep.
-- Each bin's Wilson interval assumes independent episodes. It is too narrow when episodes share an
-  object layout (``--no-resolve_on_reset``), or when one file combines results from several builds
-  or from runs repeated with the same seed.
 - The posterior is an estimate. On synthetic episodes whose success did not depend on a factor,
   the estimated marginal still rose in the middle of the range. The drawn curve also drops at both
-  edges of the range, partly from the estimate and partly from the smoothing that draws it. Check a
-  peak or an edge drop against the success rates below it.
+  edges of the range, partly from the estimate and partly from the smoothing that draws it. A peak
+  or an edge drop is not by itself a finding.
 - The estimators run on CPU and do not require Isaac Sim, so a report can be generated
   anywhere the evaluation JSONL is available.
 - Every row in one ``episode_results.jsonl`` must come from the same policy, task, and embodiment.
