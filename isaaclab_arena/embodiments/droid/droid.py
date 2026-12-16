@@ -500,6 +500,10 @@ class BinaryJointPositionZeroToOneActionCfg(BinaryJointPositionActionCfg):
     class_type = BinaryJointPositionZeroToOneAction
 
 
+# TODO(qianl, 2026-12-15): After MDP2 migration, verify DROID buffers arm and gripper targets until write_data_to_sim().
+# Switching from Kit to OVPhysX/OVRTX (#1905) raised action application time from 3.33 to 7.84 ms/control step on
+# bowl-in-bin and from 3.29 to 7.01 on open microwave. Skipping 16 immediate writes while keeping the final
+# submission saved about 4 ms/control step on both tasks.
 _DROID_DEFAULT_GRIPPER_ACTION_CFG = BinaryJointPositionZeroToOneActionCfg(
     asset_name="robot",
     joint_names=["finger_joint"],

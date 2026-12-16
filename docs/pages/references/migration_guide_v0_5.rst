@@ -55,8 +55,6 @@ In an Experiment Run:
        resolution_mode: POLICY_DEFAULT
        renderer: NEWTON_WARP
 
-The ``--camera_renderer`` flag of the argparse scripts is unchanged.
-
 New options
 ^^^^^^^^^^^
 
@@ -64,6 +62,30 @@ New options
 ``resolution_mode: POLICY_DEFAULT`` it multiplies the policy's image size, so the cameras render more
 pixels than the policy reads and the policy downsamples them. A scale other than ``1.0`` is rejected with
 ``EMBODIMENT_DEFAULT``.
+
+
+Physics, rendering, and teleoperation
+-------------------------------------
+
+Arena now runs OVPhysX and OVRTX outside Kit. Existing ``--presets physx`` and
+``--camera_renderer isaac_rtx`` commands select these backends. You can also use
+``--presets ovphysx`` and ``--camera_renderer ovrtx``. The Environment Runner now supports
+``--presets newton`` as well.
+
+* **Viewport and video.** Use ``--viz newton`` for OpenGL or ``--viz newton_rtx`` for an OVRTX
+  viewport with either physics backend. Without ``--viz``, ``--record_viewport_video`` starts a
+  headless Newton viewer. Use ``--viz none`` for camera-only recording.
+* **Headset teleoperation.** Install the :ref:`OVXR packages <arena-ovxr-runtime>` and add
+  ``--ovxr`` to ``isaaclab teleop run`` or ``isaaclab teleop record`` for OVPhysX and OVRTX.
+* **Fixture friction.** OVPhysX ignores the legacy USD ``physxJoint:jointFriction`` coefficient.
+  Arena applies calibrated viscous friction to the library microwave and selected kitchen fixtures
+  on OVPhysX only. For custom articulation references, set ``joint_viscous_friction`` by joint name
+  in N·m·s/rad for revolute joints or N·s/m for prismatic joints.
+* **DROID gripper.** The OVPhysX deformable pick-and-place example sets ``joint_effort_limit`` to
+  0.18 N·m to reproduce the previous pinch force. Other OVPhysX DROID tasks keep the motor limit
+  from the robot USD.
+
+See :doc:`../concepts/environment/physics_backend_selection` for backend and viewer combinations.
 
 
 Isaac Lab launcher

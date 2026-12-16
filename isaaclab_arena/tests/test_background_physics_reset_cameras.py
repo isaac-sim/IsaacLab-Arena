@@ -27,15 +27,19 @@ def _test_replicator_online_visual_physics_with_rtx(_) -> bool:
         env.reset()
         reset_term = env.unwrapped.event_manager.get_term_cfg("reset_background_physics").func
         banana = next(reset.asset for reset in reset_term._rigid_resets if "Banana" in reset.asset.cfg.prim_path)
+        # Advance the data timestamp to read back from OVPhysX after each write or reset.
+        banana.update(env.unwrapped.physics_dt)
         initial_pose = banana.data.root_pose_w.torch.clone()
         assert initial_pose.shape == (1, 7)
         moved_pose = initial_pose.clone()
         moved_pose[:, 0] += 1.0
         banana.write_root_pose_to_sim_index(root_pose=moved_pose)
         banana.write_root_velocity_to_sim_index(root_velocity=torch.ones_like(banana.data.root_vel_w.torch))
+        banana.update(env.unwrapped.physics_dt)
         assert torch.allclose(banana.data.root_pose_w.torch, moved_pose, atol=1.0e-5)
 
         env.reset()
+        banana.update(env.unwrapped.physics_dt)
         assert torch.allclose(banana.data.root_pose_w.torch, initial_pose, atol=1.0e-5)
         assert torch.count_nonzero(banana.data.root_vel_w.torch) == 0
     finally:

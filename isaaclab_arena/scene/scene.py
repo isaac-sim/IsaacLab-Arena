@@ -17,11 +17,14 @@ from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.assets.background import Background
 from isaaclab_arena.assets.cable import Cable
 from isaaclab_arena.assets.object import Object
+from isaaclab_arena.assets.object_base import ObjectBase
 from isaaclab_arena.assets.object_reference import ObjectReference
 from isaaclab_arena.assets.object_set import RigidObjectSet
 from isaaclab_arena.assets.object_type import ObjectType
+from isaaclab_arena.assets.object_utils import apply_ovphysx_joint_friction
 from isaaclab_arena.relations.placement_asset import PlaceableAsset
 from isaaclab_arena.utils.configclass import make_configclass
+from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.utils.phyx_utils import add_contact_report
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.variation_base import VariationBase
@@ -73,7 +76,7 @@ class Scene:
         for asset in sorted_assets:
             self.add_asset(asset)
 
-    def get_scene_cfg(self) -> Any:
+    def get_scene_cfg(self, physics_backend: PhysicsBackend = PhysicsBackend.OVPHYSX) -> Any:
         """Returns a configclass containing all the scene elements."""
         # Combine the configs into a configclass.
         fields: list[tuple[str, type, AssetCfg]] = []
@@ -84,6 +87,14 @@ class Scene:
         referenced_paths_by_background: dict[Background, dict[str, ObjectType]] = {}
         for asset in self.assets.values():
             asset_cfg_name, asset_cfg = asset.get_object_cfg()
+            if (
+                physics_backend is PhysicsBackend.OVPHYSX
+                and isinstance(asset, ObjectBase)
+                and asset.joint_viscous_friction
+            ):
+                assert isinstance(asset_cfg, ArticulationCfg)
+                asset_cfg = asset_cfg.copy()
+                apply_ovphysx_joint_friction(asset_cfg, asset.joint_viscous_friction)
             fields.append((asset_cfg_name, type(asset_cfg), asset_cfg))
             if isinstance(asset, Background):
                 backgrounds.append(asset)

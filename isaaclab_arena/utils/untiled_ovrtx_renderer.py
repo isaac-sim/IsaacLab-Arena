@@ -11,4 +11,6 @@ class UntiledOVRTXRenderer(OVRTXRenderer):
 
     def __init__(self, cfg, *, sim):
         super().__init__(cfg, sim=sim)
+        # TODO(qianl, 2026-12-15): Use a per-camera limit once Lab exposes it so tiled and untiled
+        # cameras can share one OVRTX engine.
         self._max_envs_per_render_product = 1

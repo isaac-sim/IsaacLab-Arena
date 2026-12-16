@@ -463,12 +463,16 @@ def _test_articulation_reference_graph_construction(
     from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.environment_spec.arena_env_graph_conversion_utils import _instantiate_object_reference
     from isaaclab_arena.environment_spec.arena_env_graph_types import ObjectReferenceSpec
+    from isaaclab_arena.scene.scene import Scene
+    from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
     usd_path = tmp_path / "articulation_reference.usda"
     joint_type = "revolute" if "turnable_joint_name" in affordance_params else "prismatic"
     _write_scaled_drawer_articulation(usd_path, joint_type)
     workbench = Object(name="workbench", usd_path=str(usd_path), object_type=ObjectType.BASE)
+
     params = dict(affordance_params)
+    params["joint_viscous_friction"] = {"drawer_joint": 0.03}
     if joint_positions is not None:
         params["initial_joint_positions"] = dict(joint_positions)
     spec = ObjectReferenceSpec(
@@ -491,12 +495,18 @@ def _test_articulation_reference_graph_construction(
     for name, value in affordance_params.items():
         if name.endswith("_joint_name"):
             assert getattr(reference, name) == value
+    scene = Scene(assets=[workbench, reference])
+    [calibrated] = scene.get_scene_cfg(PhysicsBackend.OVPHYSX).cabinet.actuators.values()
+    assert calibrated.viscous_friction == {"drawer_joint": 0.03}
+    newton_actuators = scene.get_scene_cfg(PhysicsBackend.NEWTON).cabinet.actuators
     if "add_passive_actuators_joint_names" in affordance_params:
+        assert calibrated.friction > 0.0
+        assert newton_actuators["passive_joint"].viscous_friction is None
         [actuator] = reference.object_cfg.actuators.values()
         assert actuator.joint_names_expr == [affordance_params["add_passive_actuators_joint_names"]]
         assert actuator.stiffness == 0.0 and actuator.friction > 0.0
     else:
-        assert reference.object_cfg.actuators == {}
+        assert newton_actuators == reference.object_cfg.actuators == {}
     return True
 
 

@@ -28,7 +28,6 @@ from isaaclab_arena.assets.object_utils import (
     RIGID_BODY_PROPS_MEDIUM_PRECISION,
     get_joint_drive_props,
     get_passive_joint_actuators,
-    get_viscous_joint_actuator,
 )
 from isaaclab_arena.assets.physics_config import ColliderDisabledCfg
 from isaaclab_arena.assets.register import register_asset
@@ -157,7 +156,8 @@ class Microwave(LibraryObject, Openable):
 
     # Openable affordance parameters
     openable_joint_name = "microjoint"
-    asset_cfg_addon = {"actuators": {"door": get_viscous_joint_actuator({openable_joint_name: 0.0003})}}
+    # TODO(qianl, 2026-12-15): Remove this calibration when Microwave039 authors viscous friction in USD.
+    joint_viscous_friction = {openable_joint_name: 0.0003}
     openable_threshold = 0.5  # Bistate threshold (open > threshold, closed <= threshold)
 
     def __init__(self, name: str | None = None, prim_path: str | None = None, initial_pose: Pose | None = None):

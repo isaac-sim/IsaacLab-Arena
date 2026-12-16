@@ -73,6 +73,7 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
         renderer = cameras[0]._renderer
         assert isinstance(renderer, UntiledOVRTXRenderer)
         assert all(camera._renderer is renderer for camera in cameras)
+        assert all(camera._render_data.num_envs_per_render_product == 1 for camera in cameras)
         with patch.object(renderer, "render_batch", wraps=renderer.render_batch) as render_batch:
             for _ in range(2):
                 render_batch.reset_mock()

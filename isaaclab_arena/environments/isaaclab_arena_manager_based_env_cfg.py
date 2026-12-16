@@ -107,14 +107,10 @@ class ArenaPhysicsCfg(PresetCfg):
     for dexterous manipulation, with larger contact and constraint buffers.
     """
 
-    # TODO(qianl, 2026-12-15): After MDP2 migration, verify DROID stages arm and gripper targets in Lab's buffers
-    # until write_data_to_sim(). With Kit -> OVPhysX/OVRTX (#1905) raised action application from 3.33 to 7.84 ms/control
-    # step on bowl-in-bin and 3.29 to 7.01 ms on open microwave.
-    # Bypassing 16 immediate OVPhysX target writes saved ~4 ms/step on both tasks while retaining final submission.
-    # TODO(qianl, 2026-12-15): After MDP2 migration, follow up in Lab on reading RIGID_BODY_ACCELERATION on demand.
-    # Bowl-in-bin scene updates rose from 6.66 to 18.84 ms/control step in the same comparison. Finite differencing
-    # required 40 velocity reads (5 objects x 8 substeps). Bypassing it saved 7.44 ms/step. Check acceleration
-    # against Kit at contacts and immediately after reset before switching to the native binding.
+    # TODO(qianl, 2026-12-15): After MDP2 migration, check Lab's on-demand RIGID_BODY_ACCELERATION against Kit at
+    # contacts and immediately after reset. Switching to OVPhysX/OVRTX (#1905) raised bowl-in-bin scene update time
+    # from 6.66 to 18.84 ms/control step. Bypassing finite differencing saved 40 velocity reads per control step
+    # (5 objects x 8 substeps) and 7.44 ms/control step.
     physx = OvPhysxCfg()
     ovphysx = physx
     newton = NewtonCfg(

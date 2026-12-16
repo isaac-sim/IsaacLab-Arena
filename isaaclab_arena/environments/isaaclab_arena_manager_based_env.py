@@ -17,7 +17,7 @@ from isaaclab_arena.progress_tracking.progress_tracker import ProgressTracker
 from isaaclab_arena.recording.arena_recorder_manager import ArenaRecorderManager, env_ids_to_tensor
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderManager
 from isaaclab_arena.tasks.predicates.object_settling import ObjectInitialRestPoseRecorder
-from isaaclab_arena.utils.cameras import batch_ovrtx_camera_observations
+from isaaclab_arena.utils.cameras import batch_ovrtx_camera_observations, set_newton_viewer_origin
 from isaaclab_arena.variations.variation_recorder import VariationRecorder
 
 if TYPE_CHECKING:
@@ -66,6 +66,7 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
         self._active_episode_mask = torch.zeros(cfg.scene.num_envs, dtype=torch.bool, device=cfg.sim.device)
         self._reset_env_ids = torch.empty(0, dtype=torch.long, device=cfg.sim.device)
         super().__init__(cfg=cfg, render_mode=render_mode, **kwargs)
+        set_newton_viewer_origin(cfg.viewer, self.sim.visualizers, self.scene.env_origins)
 
     @property
     def arena_world(self) -> ArenaWorld:

@@ -72,14 +72,14 @@ def set_camera(eye, target, env_index=None):
         target: Point the camera looks at, in the same frame as eye.
         env_index: Env whose origin eye and target are relative to.
     """
-    from isaaclab_isaacsim.renderers.kit_viewport_utils import set_kit_renderer_camera_view
+    env = find_arena_env()
 
     eye_W, target_W = list(eye), list(target)
     if env_index is not None:
-        t_W_E = find_arena_env().scene.env_origins[env_index].tolist()
+        t_W_E = env.scene.env_origins[env_index].tolist()
         eye_W = [eye_coordinate + origin for eye_coordinate, origin in zip(eye, t_W_E)]
         target_W = [target_coordinate + origin for target_coordinate, origin in zip(target, t_W_E)]
-    set_kit_renderer_camera_view(eye=eye_W, target=target_W, camera_prim_path="/OmniverseKit_Persp")
+    env.sim.set_camera_view(eye_W, target_W)
 
 
 def print_scene_state(env_index=0):
