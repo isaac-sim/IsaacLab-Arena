@@ -191,15 +191,8 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
         # The peak speed is recorded per episode, as manager-based episode results hold object_peak_speed.
         assert records["object_peak_speed"].tolist() == pytest.approx([GRAVITY * free_fall_steps * step_dt], rel=0.05)
 
-        # Drop both gears below the background's minimum height, beside the table and clear of the robot's stand:
-        # the budget of three is then spent.
-        def drop() -> None:
-            pose = gear.data.root_link_pose_w.torch.clone()
-            pose[:, :3] = origins + torch.tensor([0.5, -0.7, -0.3], device=env.device)
-            gear.write_root_pose_to_sim_index(root_pose=pose)
-            gear.write_root_velocity_to_sim_index(root_velocity=torch.zeros(NUM_ENVS, 6, device=env.device))
-
-        drop()
+        # Dropping both gears spends the remaining episode budget.
+        _drop_gears(env)
         _, _, terminated, _, _ = env.step(actions)
         assert terminated.tolist() == [True, True] and env.episodes_completed == BUDGET
         records = env.episode_records()
@@ -210,7 +203,7 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
         # Each world's peak restarted with its episode: both dropped gears fell for one step from rest, so world 0's
         # second episode no longer holds its first episode's peak, and world 1 never held world 0's.
         assert records["object_peak_speed"].tolist()[1:] == pytest.approx([GRAVITY * step_dt] * 2, rel=0.05)
-        drop()
+        _drop_gears(env)
         _, _, terminated, truncated, _ = env.step(actions)
         assert not (terminated | truncated).any() and env.episodes_completed == BUDGET
     finally:
@@ -228,42 +221,53 @@ def _hold_actions(env):
     return actions
 
 
-def _drop_gears(env) -> None:
-    """Put every gear below the background's minimum height, beside the table and clear of the robot's stand, so that
-    its episode ends as a drop at the next step."""
+def _drop_gears(env, env_ids: list[int] | None = None) -> None:
+    """Drop the gears in the selected worlds (all by default) below the background's minimum height."""
     import torch
 
+    if env_ids is None:
+        env_ids = list(range(env.num_envs))
     gear = env.scene[GEAR_NAME]
-    pose = gear.data.root_link_pose_w.torch.clone()
-    pose[:, :3] = env.scene.env_origins + torch.tensor([0.5, -0.7, -0.3], device=env.device)
-    gear.write_root_pose_to_sim_index(root_pose=pose)
-    gear.write_root_velocity_to_sim_index(root_velocity=torch.zeros(env.num_envs, 6, device=env.device))
+    T_W_G = gear.data.root_link_pose_w.torch[env_ids]
+    T_W_G[:, :3] = env.scene.env_origins[env_ids] + torch.tensor([0.5, -0.7, -0.3], device=env.device)
+    gear.write_root_pose_to_sim_index(root_pose=T_W_G, env_ids=env_ids)
+    gear.write_root_velocity_to_sim_index(
+        root_velocity=torch.zeros(len(env_ids), 6, device=env.device), env_ids=env_ids
+    )
 
 
-def _episode_starts(env) -> list[dict]:
-    """Return, per world, what its episode started with: the gear's mass, and the masses of the MuJoCo Warp model's
-    bodies in the world, the base position in the world's frame, and the wrist camera's pose on its parent body."""
+def _variation_snapshots(env) -> list[dict]:
+    """Snapshot each world's gear and solver masses, disappearance draw, base position and local camera pose."""
     import warp as wp
     from isaaclab.sim import SimulationContext
+    from isaaclab_experimental import mdp2
 
     origins = env.scene.env_origins
     masses = env.scene[GEAR_NAME].data.body_mass.torch[:, 0].tolist()
     solver_masses = wp.to_torch(SimulationContext.instance().backend_manager.backend.solver.mjw_model.body_mass)
     solver_masses = solver_masses.expand(env.num_envs, -1).tolist()
+    disappear = env.state.arrays[mdp2.term_state(f"events.{DISAPPEAR_COLUMN}", "value")].torch.tolist()
     bases = (env.scene[BASE_NAME].data.root_link_pose_w.torch[:, :3] - origins).tolist()
     t_P_C, q_P_C = (pose.torch.tolist() for pose in env.scene["wrist_camera"]._view.get_local_poses())
     return [
-        {"mass": mass, "solver_masses": solver, "base": t_E_B, "camera": (t, q)}
-        for mass, solver, t_E_B, t, q in zip(masses, solver_masses, bases, t_P_C, q_P_C)
+        {
+            "mass": masses[i],
+            "solver_masses": solver_masses[i],
+            "disappear": disappear[i],
+            "base": bases[i],
+            "camera": (t_P_C[i], q_P_C[i]),
+        }
+        for i in range(env.num_envs)
     ]
 
 
-def _test_mdp2_gear_insertion_variations(simulation_app) -> bool:
+def _test_mdp2_gear_insertion_variations(simulation_app, partial_reset: bool) -> bool:
     import torch
 
     from isaaclab.utils.math import quat_apply
 
-    budget = 2 * NUM_ENVS
+    first_drops = [1] if partial_reset else [0, 1]
+    budget = NUM_ENVS + len(first_drops)
     env, arena, _ = _make_mdp2_gear_env(
         episode_budget=budget, hydra_overrides=VARIATION_OVERRIDES + CAMERA_VARIATION_OVERRIDES
     )
@@ -275,17 +279,29 @@ def _test_mdp2_gear_insertion_variations(simulation_app) -> bool:
         assert env.cfg.scene.light.spawn.intensity == pytest.approx(dome_intensity)
 
         env.reset()
-        starts = [_episode_starts(env)]
+        starts = _variation_snapshots(env)
         actions = _hold_actions(env)
-        # The first step captures the graph, so that the resets below, and the variation events in them, replay it.
+        # The first step loads kernels and the second captures the graphs. Trigger resets only on replay.
+        for _ in range(2):
+            _, _, terminated, truncated, _ = env.step(actions)
+            assert not (terminated | truncated).any()
+        assert env.is_captured
+        _drop_gears(env, first_drops)
         _, _, terminated, truncated, _ = env.step(actions)
-        assert not (terminated | truncated).any()
-        for episode in (1, 2):
-            _drop_gears(env)
-            _, _, terminated, _, _ = env.step(actions)
-            assert terminated.all()
-            if episode < 2:  # The worlds restart only while the budget lasts.
-                starts.append(_episode_starts(env))
+        assert terminated.tolist() == [not partial_reset, True] and not truncated.any()
+        current = _variation_snapshots(env)
+        if partial_reset:
+            # World 0 continues its original episode while world 1 starts episode 2.
+            for key in ("mass", "solver_masses", "disappear", "camera"):
+                assert current[0][key] == starts[0][key], key
+            assert (current[0]["base"][0] > 900) == bool(starts[0]["disappear"])
+            assert current[1]["mass"] != starts[1]["mass"]
+            assert current[1]["camera"] != starts[1]["camera"]
+        starts.extend(current[world] for world in first_drops)
+
+        _drop_gears(env)
+        _, _, terminated, _, _ = env.step(actions)
+        assert terminated.all()
         assert env.episodes_completed == budget
         # The variation events replay inside the step's graphs, after relation placement runs on the host between them.
         assert env.is_captured and env.num_graphs == 2
@@ -293,18 +309,20 @@ def _test_mdp2_gear_insertion_variations(simulation_app) -> bool:
     finally:
         env.close()
 
-    # The worlds ended their episodes together, so the records are in world order within each episode.
-    assert records["world"].tolist() == [0.0, 1.0] * 2
+    # Records follow completion order, while snapshots follow episode start order.
+    assert records["world"].tolist() == first_drops + [0, 1]
+    episodes = records["episode_number"].tolist()
+    assert episodes == ([1, 0, 2] if partial_reset else [0, 1, 2, 3])
     mounts, disappeared = [], set()
-    for row in range(budget):
-        start = starts[row // NUM_ENVS][row % NUM_ENVS]
+    for row, episode in enumerate(episodes):
+        start = starts[int(episode)]
         # The gear started with the mass that its record holds, in the asset and in the solver.
         mass = records[MASS_COLUMN][row].item()
         assert 0.01 <= mass < 0.05 and start["mass"] == pytest.approx(mass, abs=1e-7)
         assert any(solver_mass == pytest.approx(mass, abs=1e-7) for solver_mass in start["solver_masses"])
         # A disappeared base waits at the variation's away position, which float32 resolves to about 1e-4 m.
         disappear = records[DISAPPEAR_COLUMN][row].item()
-        assert disappear in (0.0, 1.0)
+        assert disappear in (0.0, 1.0) and disappear == start["disappear"]
         disappeared.add(disappear)
         if disappear:
             assert start["base"] == pytest.approx([1000.0, 0.0, 0.0], abs=1e-3)
@@ -412,7 +430,6 @@ def _test_mdp2_disappearance_without_placement(simulation_app) -> bool:
 
 def _test_mdp2_mass_preserves_joint_noise(simulation_app) -> bool:
     """Enabling mass variation preserves the arm's random reset after just one world finishes."""
-    import torch
 
     def reset_arm(overrides: list[str]) -> list[float]:
         env, _, _ = _make_mdp2_gear_env(
@@ -424,9 +441,7 @@ def _test_mdp2_mass_preserves_joint_noise(simulation_app) -> bool:
             gear = env.scene[GEAR_NAME]
             initial = gear.data.body_mass.torch[:, 0].tolist()
             env.step(actions)
-            T_W_G = gear.data.root_link_pose_w.torch.clone()
-            T_W_G[1, :3] = env.scene.env_origins[1] + torch.tensor([0.5, -0.7, -0.3], device=env.device)
-            gear.write_root_pose_to_sim_index(root_pose=T_W_G)
+            _drop_gears(env, [1])
             _, _, terminated, _, _ = env.step(actions)
             assert terminated.tolist() == [False, True]
             joints = env.scene["robot"].data.joint_pos.torch[1, :7].tolist()
@@ -491,8 +506,11 @@ def test_mdp2_gear_insertion_episodes():
 
 @pytest.mark.with_newton
 @pytest.mark.with_cameras
-def test_mdp2_gear_insertion_variations():
-    assert run_function_with_persistent_simulation_app(_test_mdp2_gear_insertion_variations, enable_cameras=True)
+@pytest.mark.parametrize("partial_reset", [False, True], ids=["full_reset", "partial_reset"])
+def test_mdp2_gear_insertion_variations(partial_reset):
+    assert run_function_with_persistent_simulation_app(
+        _test_mdp2_gear_insertion_variations, enable_cameras=True, partial_reset=partial_reset
+    )
 
 
 @pytest.mark.with_newton
