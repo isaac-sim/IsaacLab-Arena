@@ -30,10 +30,12 @@ def close_policy(policy: PolicyBase | None) -> None:
 
 
 def close_environment(env: gym.Env | None) -> None:
-    """Tear down and close an instantiated environment."""
+    """Close an environment before resetting the simulation context and USD stage."""
     if env is None:
         return
     try:
+        # Lab closes scene-owned callbacks before releasing physics and rendering backends.
+        # Global teardown must not destroy those resources before env.close() can release them.
         env.close()
     finally:
         try:

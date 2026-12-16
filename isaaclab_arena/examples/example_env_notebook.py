@@ -23,7 +23,6 @@ args_parser = get_isaaclab_arena_environments_cli_parser()
 
 # GR1 Open Microwave
 args_cli = args_parser.parse_args([
-    # Add "--viz", "newton" here to open the viewport.
     "gr1_open_microwave",
     "--object",
     "cracker_box",

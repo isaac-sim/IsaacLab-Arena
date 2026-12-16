@@ -128,7 +128,7 @@ class Scene:
     def get_observation_cfg(self) -> Any:
         return self.observation_cfg
 
-    def get_events_cfg(self, physics_backend: PhysicsBackend = PhysicsBackend.OVPHYSX) -> Any:
+    def get_events_cfg(self, physics_backend: PhysicsBackend) -> Any:
         # Combine the configs into a configclass.
         fields: list[tuple[str, type, EventTermCfg]] = []
         for asset in self.assets.values():

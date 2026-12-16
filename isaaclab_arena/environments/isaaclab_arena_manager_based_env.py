@@ -212,6 +212,10 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
         if self._episode_limit is not None and self._started_episode_count >= self._episode_limit:
             self.cfg.num_rerenders_on_reset = 0
         try:
+            # TODO(qianl, 2026-12-15): After MDP2 migration, check Lab's on-demand RIGID_BODY_ACCELERATION for scene
+            # rigid bodies against Kit at contacts and immediately after reset. With OVPhysX/OVRTX (#1905),
+            # bowl-in-bin scene updates rose from 6.66 to 18.84 ms/control step. Bypassing finite differencing saved
+            # 40 velocity reads per control step (5 objects x 8 substeps) and 7.44 ms/control step.
             observations, rewards, terminated, truncated, extras = super().step(action)
         finally:
             self.cfg.num_rerenders_on_reset = num_rerenders_on_reset

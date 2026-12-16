@@ -91,10 +91,6 @@ Sync the environment and activate it:
 wheels at the versions pinned by the committed lockfile. The ``dev`` extra
 installs optional development tools, such as Jupyter, debugpy, and the Rerun SDK.
 
-Arena's default physics and camera backends are OVPhysX and OVRTX. The standard install includes
-Isaac Sim for Kit tools such as review GUI thumbnails. See the
-:doc:`backend and viewer guide <../concepts/environment/physics_backend_selection>` for GUI options.
-
 Accept the Isaac Sim EULA for non-interactive launches and set the Lightwheel
 asset endpoint to match Arena's Docker image and native uv CI. Run these exports
 in each shell before launching Arena or running its tests.
@@ -139,16 +135,11 @@ see :doc:`arena_env`.
 
 .. _arena-ovxr-runtime:
 
-Optional OVXR headset support
------------------------------
+OVXR headset support
+---------------------
 
-For headset teleoperation with OVPhysX and OVRTX, install the OVXR packages in the activated
-Arena environment. These versions match the pinned Isaac Lab 3.1 lockfile for Linux x86-64.
-
-.. code-block:: bash
-
-    uv pip install --index https://pypi.nvidia.com \
-      "isaaccapture[ovxr]==1.7.135" "ovxr==0.2.0.1794933073"
+The standard native installation and Docker image include OVXR headset support with OVPhysX
+or Newton physics and OVRTX rendering.
 
 Use ``isaaclab teleop run --ovxr`` or ``isaaclab teleop record --ovxr`` for a one-environment
 headset session. The headset client controls playback and reset. See the

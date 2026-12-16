@@ -66,7 +66,7 @@ def _test_arena_preserves_scene_authored_visualizer_background(simulation_app):
     _apply_deprecated_viewer_cfg(cfg)
     assert view.eye == (3.0, -3.0, 2.0)
     assert view.background_color == (0.1, 0.2, 0.3)
-    kit = Mock(cfg=view)
+    kit = Mock(cfg=VisualizerCfg(backend=KitBackendCfg(), eye=cfg.viewer.eye, lookat=cfg.viewer.lookat))
     set_newton_viewer_origin(cfg.viewer, [kit], origins)
     kit.set_camera_view.assert_not_called()
     return True

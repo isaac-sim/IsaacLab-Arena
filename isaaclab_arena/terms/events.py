@@ -33,6 +33,9 @@ def set_fixture_joint_viscous_friction(
     articulation = env.scene[asset_name]
     for joint_name, value in joint_viscous_friction.items():
         assert math.isfinite(value) and value >= 0, f"Invalid viscous friction for {asset_name}.{joint_name}: {value}"
+        assert (
+            joint_name in articulation.joint_names
+        ), f"{asset_name} has no joint '{joint_name}'; joints: {articulation.joint_names}"
         joint_id = articulation.joint_names.index(joint_name)
         articulation.write_joint_viscous_friction_coefficient_to_sim_index(
             joint_viscous_friction_coeff=float(value), joint_ids=[joint_id], env_ids=env_ids

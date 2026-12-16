@@ -30,8 +30,6 @@ Step 1: Start Arena Teleop
 
 #. :runtime_setup_tabs:
 
-#. Install the :ref:`OVXR headset packages <arena-ovxr-runtime>` in the active runtime.
-
 #. Run Isaac Lab's teleop script with Arena's environment registration callback. The script
    launches the CloudXR runtime automatically:
 

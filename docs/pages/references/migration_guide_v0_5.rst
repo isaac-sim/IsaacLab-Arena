@@ -75,7 +75,16 @@ Arena now runs OVPhysX and OVRTX outside Kit. Existing ``--presets physx`` and
 * **Viewport and video.** Use ``--viz newton`` for OpenGL or ``--viz newton_rtx`` for an OVRTX
   viewport with either physics backend. Without ``--viz``, ``--record_viewport_video`` starts a
   headless Newton viewer. Use ``--viz none`` for camera-only recording.
-* **Headset teleoperation.** Install the :ref:`OVXR packages <arena-ovxr-runtime>` and add
+* **Camera batching and tiling.** Arena refreshes observed OVRTX cameras in a batch before computing
+  full observations. Untiled cameras use one render product per environment to preserve individual
+  lens calibration. Tiled and untiled cameras currently use separate renderer instances. Camera
+  count, tiling, and batching affect throughput, so remeasure rendering performance after migration.
+* **Texture color space.** OVRTX images can differ from Kit's RTX images. For example, Kit treated
+  16-bit, multichannel PNG textures with automatic color space as linear, while OVRTX applied an
+  sRGB-to-linear conversion. This changes texture brightness. Set an explicit texture color space
+  matching the source encoding when authoring assets, and revalidate image-based policies and visual
+  baselines after switching renderers.
+* **Headset teleoperation.** The standard install includes :ref:`OVXR support <arena-ovxr-runtime>`. Add
   ``--ovxr`` to ``isaaclab teleop run`` or ``isaaclab teleop record`` for OVPhysX and OVRTX.
 * **Fixture friction.** OVPhysX ignores the legacy USD ``physxJoint:jointFriction`` coefficient.
   Arena applies calibrated viscous friction to the library microwave and selected kitchen fixtures

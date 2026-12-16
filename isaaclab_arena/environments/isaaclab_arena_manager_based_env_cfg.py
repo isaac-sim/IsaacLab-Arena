@@ -108,12 +108,7 @@ class ArenaPhysicsCfg(PresetCfg):
     for dexterous manipulation, with larger contact and constraint buffers.
     """
 
-    # TODO(qianl, 2026-12-15): After MDP2 migration, check Lab's on-demand RIGID_BODY_ACCELERATION against Kit at
-    # contacts and immediately after reset. Switching to OVPhysX/OVRTX (#1905) raised bowl-in-bin scene update time
-    # from 6.66 to 18.84 ms/control step. Bypassing finite differencing saved 40 velocity reads per control step
-    # (5 objects x 8 substeps) and 7.44 ms/control step.
     physx = OvPhysxCfg()
-    ovphysx = physx
     newton = NewtonCfg(
         solver_cfg=MJWarpSolverCfg(
             class_type=NewtonArenaMJWarpSolver,

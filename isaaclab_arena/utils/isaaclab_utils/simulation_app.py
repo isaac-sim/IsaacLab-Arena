@@ -89,38 +89,18 @@ def get_app_launcher(args: argparse.Namespace) -> AppLauncher | SimpleNamespace:
 
 
 def teardown_simulation_app(suppress_exceptions: bool = False, make_new_stage: bool = True) -> None:
-    """
-    Tear down the SimulationApp and start a fresh USD stage preparing for the next content.
-    Useful for loading new content into the SimulationApp without restarting the app.
+    """Release the simulation context and USD stage without restarting the application.
 
     Args:
-        suppress_exceptions: Whether to suppress exceptions. If True, the exception will be caught and the execution will continue. If False, the exception will be propagated.
-        make_new_stage: Whether to make a new USD stage. If True, a new USD stage will be created. If False, close the stage without opening a replacement.
+        suppress_exceptions: Whether to continue cleanup after an error instead of propagating it.
+        make_new_stage: Whether to create a fresh USD stage after closing the current one.
     """
-    if suppress_exceptions:
-        # silently caught exceptions and continue the execution.
-        error_manager = suppress(Exception)
-    else:
-        # Do nothing and let the exception to be raised.
-        error_manager = nullcontext()
-
+    error_manager = suppress(Exception) if suppress_exceptions else nullcontext()
     with error_manager:
-        # Local import to avoid loading Isaac/Kit unless needed.
         from isaaclab.sim import SimulationContext
 
-        sim = None
-        with error_manager:
-            sim = SimulationContext.instance()
-
-        # Stop the simulation app
-        if sim is not None:
-            with error_manager:
-                # Some versions gate shutdown on this flag.
-                sim._disable_app_control_on_stop_handle = True  # noqa: SLF001 (intentional private attr)
-            with error_manager:
-                sim.stop()
-            with error_manager:
-                sim.clear_instance()
+        # Lab stops simulation and releases physics, renderers, and the stage in dependency order.
+        SimulationContext.clear_instance()
 
     with error_manager:
         from isaaclab.sim.utils import close_stage, create_new_stage, get_current_stage

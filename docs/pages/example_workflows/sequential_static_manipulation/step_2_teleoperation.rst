@@ -53,8 +53,6 @@ Step 1: Start Recording
 
 #. :runtime_setup_tabs:
 
-#. Install the :ref:`OVXR headset packages <arena-ovxr-runtime>` in the active runtime.
-
 #. Run the recording script. It launches the CloudXR runtime automatically:
 
    .. code-block:: bash

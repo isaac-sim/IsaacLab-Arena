@@ -21,6 +21,8 @@ from isaaclab_arena_environments.cli import (
 def environment_registration_callback() -> list[str]:
     """This function is for use with Isaac Lab scripts to register an IsaacLab Arena environment.
 
+    Registration prepares standalone USD schemas; the Lab workflow launches the runtime from the registered config.
+
     This function is passed to an Isaac Lab script as an external callback function. Example:
 
     isaaclab train
