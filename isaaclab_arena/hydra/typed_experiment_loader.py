@@ -239,9 +239,10 @@ def _check_graph_environment_cfg(environment_cfg: LegacyGraphEnvironmentCfg) -> 
         graph_spec_values = load_env_graph_spec_dict(env_spec_path)
     except (OSError, yaml.YAMLError) as exc:
         raise ValueError(f"Could not load graph-spec YAML '{env_spec_path}': {exc}") from exc
-    assert (
-        "runs" not in graph_spec_values
-    ), f"'{env_spec_path}' is an Experiment file, not a graph spec. Pass an Experiment file with --experiment_config"
+    assert "runs" not in graph_spec_values, (
+        f"'{env_spec_path}' is an Experiment file, not a graph spec. A Run's environment.type takes a registered"
+        " environment name or the path of a graph-spec YAML."
+    )
     graph_spec = ArenaEnvGraphSpec.from_dict(graph_spec_values)
 
     override_args = [override.arg for override in graph_spec.cli_override_specs or []]
