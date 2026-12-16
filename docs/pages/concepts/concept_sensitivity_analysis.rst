@@ -23,10 +23,15 @@ posterior.
 
 The success rate is counted directly from the episodes, with a 95% Wilson interval for each bin.
 It needs no model. When a factor has no effect, its bins scatter around the overall success rate,
-and an interval can still miss that rate by chance: with three factors of five bins each and no
-effect, about one report in three shows such a bin. Read whether a factor matters from the success
-rates. End bins whose intervals do not overlap are evidence of a rise or fall across the range; a
-single bin that misses the overall rate is only a lead.
+and an interval can still miss that rate by chance: with three factors of five bins each, no
+effect and 100 or more episodes, about one report in three shows such a bin. With fewer episodes,
+the chance depends on the success rate. Read whether a factor matters from the success rates. For a
+continuous factor, end bins whose intervals do not overlap are evidence of a rise or fall across
+the range; a single bin that misses the overall rate is only a lead. A categorical factor's choices
+are ordered by name, so its end bins mean nothing. Compare its choices with each other instead: two
+choices whose intervals do not overlap are evidence that they differ, but the more choices there
+are, the more often a pair separates by chance. With 11 choices of 30 or more episodes each and no
+effect, up to about one report in six shows such a pair.
 
 Both rows average over the other factors. When the sweep draws the factors independently and
 uniformly, a posterior marginal divided by the prior equals the factor's success-rate curve divided
