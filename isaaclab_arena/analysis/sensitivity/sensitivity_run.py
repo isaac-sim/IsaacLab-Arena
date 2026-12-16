@@ -12,12 +12,11 @@ from dataclasses import dataclass
 
 from isaaclab_arena.analysis.sensitivity.analyzer import SensitivityAnalyzer
 from isaaclab_arena.analysis.sensitivity.dataset import SensitivityDataset
-from isaaclab_arena.analysis.sensitivity.success_rates import DEFAULT_NUM_BINS, SuccessRates, success_rates_by_factor
 
 
 @dataclass(frozen=True)
 class SensitivityRun:
-    """One Run's episodes, with its posterior samples and success rates at one observation."""
+    """One Run's episodes, with its posterior samples at one observation."""
 
     label: str
     """Name of the Run, shown in the report's legends."""
@@ -28,28 +27,23 @@ class SensitivityRun:
     posterior_samples: torch.Tensor
     """(num_samples, num_factors) draws of the Run's posterior, laid out like the dataset's theta."""
 
-    success_rates: SuccessRates
-    """Success counts of the Run's episodes. Each continuous factor uses the same bins in every Run
-    analyzed together."""
+    def num_observed_episodes(self, observation: torch.Tensor) -> int:
+        """Number of the Run's episodes whose outcomes all equal observation."""
+        return int(torch.all(self.dataset.x == observation.to(self.dataset.x), dim=1).sum())
 
 
 def analyze_runs(
-    datasets_by_run: dict[str, SensitivityDataset],
-    observation: torch.Tensor,
-    num_bins: int = DEFAULT_NUM_BINS,
-    seed: int | None = 0,
+    datasets_by_run: dict[str, SensitivityDataset], observation: torch.Tensor, seed: int | None = 0
 ) -> list[SensitivityRun]:
-    """Count each Run's success rates and fit its posterior, all conditioned on one observation.
+    """Fit each Run's posterior and sample it, conditioned on one observation.
 
-    Each Run's posterior is fitted on its own episodes. The Runs must vary the same factors. Each
-    continuous factor is split into the same bins for every Run, over the range the Runs cover
-    together. Every Run is counted before the first fit, so invalid outcomes fail before any
-    slow training.
+    Each Run's posterior is fitted on its own episodes. The Runs must vary the same factors and
+    record binary (0/1) outcomes, and observation needs a 0 or 1 for each outcome. These are checked
+    before the first fit, so invalid input fails before any slow training.
 
     Args:
         datasets_by_run: Each Run's episodes, keyed by the Run's label, in report order.
-        observation: The outcome vector to condition on and to count as success.
-        num_bins: Number of equal-width bins for each continuous factor.
+        observation: The outcome vector to condition on.
         seed: Seed for torch's global RNG, set again before each Run's fit so that every fit
             starts from the same state. Pass None to leave the RNG untouched.
 
@@ -57,11 +51,17 @@ def analyze_runs(
         One SensitivityRun per Run, in the order of datasets_by_run.
     """
     assert_runs_share_factors(datasets_by_run)
-    factor_ranges = shared_factor_ranges(list(datasets_by_run.values()))
-    success_rates_by_run = {
-        label: success_rates_by_factor(dataset, observation, num_bins, factor_ranges)
-        for label, dataset in datasets_by_run.items()
-    }
+    first_dataset = next(iter(datasets_by_run.values()))
+    assert tuple(observation.shape) == (
+        len(first_dataset.outcome_names),
+    ), f"observation needs one value per outcome {first_dataset.outcome_names}; got shape {tuple(observation.shape)}"
+    assert set(observation.tolist()).issubset(
+        {0.0, 1.0}
+    ), f"observation needs a 0 or 1 for each outcome, as outcomes are binary; got {observation.tolist()}"
+    for label, dataset in datasets_by_run.items():
+        assert set(dataset.x.flatten().tolist()).issubset(
+            {0.0, 1.0}
+        ), f"Run {label!r} has outcomes other than 0 and 1; the analysis needs binary outcomes."
 
     runs = []
     for label, dataset in datasets_by_run.items():
@@ -70,7 +70,7 @@ def analyze_runs(
         analyzer = SensitivityAnalyzer(dataset)
         analyzer.fit()
         posterior_samples = analyzer.sample_posterior(observation)
-        runs.append(SensitivityRun(label, dataset, posterior_samples, success_rates_by_run[label]))
+        runs.append(SensitivityRun(label, dataset, posterior_samples))
     return runs
 
 

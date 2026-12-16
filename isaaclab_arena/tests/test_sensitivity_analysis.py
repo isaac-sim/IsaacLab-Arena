@@ -9,9 +9,8 @@ Each test fits a SensitivityAnalyzer on a dataset whose factor→outcome relatio
 planted by the synthetic module (brighter / lighter / closer / cube / oak raise success),
 then asserts the posterior conditioned on success recovers them. The data is built in
 memory, so these run on CPU without Isaac Sim. They cover both estimator paths: MNPE for a
-mixed schema, NPE for a continuous-only one (3-D theta). The success-rate tests count bins on small
-hand-built datasets, where the expected counts can be read off directly. The Run tests check that a
-report compares several Runs on shared axes and in shared bins.
+mixed schema, NPE for a continuous-only one (3-D theta). The Run tests check that a report
+compares several Runs on shared axes.
 """
 
 from __future__ import annotations
@@ -35,7 +34,6 @@ from isaaclab_arena.analysis.sensitivity.sensitivity_run import (
     shared_factor_choices,
     shared_factor_ranges,
 )
-from isaaclab_arena.analysis.sensitivity.success_rates import SuccessCount, success_rates_by_factor
 from isaaclab_arena.tests.sensitivity_synthetic import (
     CAMERA_DISTANCE,
     LIGHT,
@@ -317,112 +315,22 @@ def test_from_episode_results_rejects_non_numeric_outcome(tmp_path):
         dataset_from_episode_results(jsonl, outcome_names=["success"])
 
 
-def _bin_counts(bins) -> list[tuple[int, int]]:
-    """(successes, episodes) of each bin, in order."""
-    return [(factor_bin.count.num_successes, factor_bin.count.num_episodes) for factor_bin in bins]
-
-
-def _one_factor_dataset(values: list[float], success: list[float]) -> SensitivityDataset:
-    """A dataset with one continuous factor "value" and one binary success outcome."""
-    factors = [FactorSpec("value", "continuous", range=(min(values), max(values)))]
-    theta = torch.tensor(values, dtype=torch.float32).unsqueeze(1)
-    return SensitivityDataset(factors, theta, torch.tensor(success, dtype=torch.float32).unsqueeze(1))
-
-
-def test_wilson_interval_matches_hand_computed_values():
-    """The 95% Wilson interval matches the closed-form score interval, including at zero successes."""
-    assert SuccessCount(num_successes=7, num_episodes=10).wilson_interval() == pytest.approx((0.3968, 0.8922), abs=1e-4)
-    assert SuccessCount(num_successes=0, num_episodes=10).wilson_interval() == pytest.approx((0.0, 0.2775), abs=1e-4)
-
-
-def test_success_rates_split_the_range_into_equal_width_bins_and_count_categorical_choices():
-    """A continuous range is split into equal-width bins, shared when a range is given; each choice gets a bin."""
-    factors = [
-        FactorSpec("offset", "continuous", range=(0.0, 10.0)),
-        FactorSpec("hdr", "categorical", choices=["day", "night"]),
-    ]
-    # Columns: offset, hdr code (0 = day, 1 = night). The offsets 4 and 8 sit on bin edges, and the
-    # rows are not sorted by offset.
-    theta = torch.tensor(
-        [[10, 0], [0, 1], [4, 0], [1, 1], [9.9, 0], [2.5, 1], [7, 0], [3.9, 1], [8, 0], [5.5, 1]], dtype=torch.float32
-    )
-    success = torch.tensor([[0], [1], [1], [1], [0], [1], [1], [0], [0], [0]], dtype=torch.float32)
-    dataset = SensitivityDataset(factors, theta, success)
-
-    rates = success_rates_by_factor(dataset, dataset.default_observation(), num_bins=5)
-
-    assert (rates.overall.num_successes, rates.overall.num_episodes) == (5, 10)
-    offset_bins = rates.bins_by_factor["offset"]
-    assert [factor_bin.value_range for factor_bin in offset_bins] == [(0, 2), (2, 4), (4, 6), (6, 8), (8, 10)]
-    assert [factor_bin.position for factor_bin in offset_bins] == pytest.approx([0.5, 3.2, 4.75, 7.0, 9.3])
-    assert _bin_counts(offset_bins) == [(2, 2), (1, 2), (1, 2), (1, 1), (0, 3)]
-    hdr_bins = rates.bins_by_factor["hdr"]
-    assert [factor_bin.position for factor_bin in hdr_bins] == [0.0, 1.0]
-    assert _bin_counts(hdr_bins) == [(2, 5), (3, 5)]
-
-    # Counting failures instead flips every count.
-    failure_rates = success_rates_by_factor(dataset, torch.zeros(1), num_bins=5)
-    assert _bin_counts(failure_rates.bins_by_factor["offset"]) == [(0, 2), (1, 2), (1, 2), (0, 1), (3, 3)]
-
-    # A wider range, as shared with another dataset, gives wider bins and leaves out the empty ones.
-    shared_rates = success_rates_by_factor(
-        dataset, dataset.default_observation(), num_bins=5, factor_ranges={"offset": (0.0, 20.0)}
-    )
-    shared_bins = shared_rates.bins_by_factor["offset"]
-    assert [factor_bin.value_range for factor_bin in shared_bins] == [(0, 4), (4, 8), (8, 12)]
-    assert _bin_counts(shared_bins) == [(3, 4), (2, 3), (0, 3)]
-
-
-def test_success_rates_give_evenly_spaced_values_a_bin_each():
-    """Evenly spaced values, no more of them than bins, each get their own bin, even rare ones."""
-    dataset = _one_factor_dataset([1.0, 2.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0], [1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0])
-    bins = success_rates_by_factor(dataset, dataset.default_observation(), num_bins=3).bins_by_factor["value"]
-    assert [factor_bin.position for factor_bin in bins] == pytest.approx([1.0, 2.0, 3.0])
-    assert _bin_counts(bins) == [(1, 1), (0, 1), (2, 6)]
-
-
-def test_success_rates_put_grid_values_on_an_edge_in_the_bin_above():
-    """Values drawn on a grid whose points fall on bin edges go to the bin above, on both sides of zero."""
-    grid = np.linspace(-0.05, 0.05, 11)
-    dataset = _one_factor_dataset(grid.tolist(), [1.0] * len(grid))
-    bins = success_rates_by_factor(dataset, dataset.default_observation()).bins_by_factor["value"]
-    # Bins of width 0.02 starting at -0.05: [-0.05, -0.04], [-0.03, -0.02], [-0.01, 0.0], [0.01, 0.02], [0.03, 0.05].
-    assert [factor_bin.count.num_episodes for factor_bin in bins] == [2, 2, 2, 2, 3]
-    assert [factor_bin.position for factor_bin in bins] == pytest.approx([-0.045, -0.025, -0.005, 0.015, 0.04])
-
-
-def test_success_rates_require_every_outcome_to_match_the_observation():
-    """With several outcomes, an episode counts only when all match; the observation needs one 0/1 per outcome."""
+def test_analyze_runs_needs_binary_outcomes_and_a_0_or_1_observation():
+    """An episode matches when every outcome equals the observation, which needs one 0/1 per outcome."""
     factors = [FactorSpec("value", "continuous", range=(0.0, 3.0))]
     theta = torch.tensor([[0.0], [1.0], [2.0], [3.0]])
     outcomes = torch.tensor([[1.0, 0.0], [1.0, 1.0], [0.0, 0.0], [1.0, 0.0]])
     dataset = SensitivityDataset(factors, theta, outcomes, outcome_names=("success", "collision"))
 
-    rates = success_rates_by_factor(dataset, torch.tensor([1.0, 0.0]))
-
-    assert (rates.overall.num_successes, rates.overall.num_episodes) == (2, 4)
+    assert SensitivityRun("run", dataset, theta).num_observed_episodes(torch.tensor([1.0, 0.0])) == 2
+    # Each of these fails before the slow fit starts.
     with pytest.raises(AssertionError, match="one value per outcome"):
-        success_rates_by_factor(dataset, torch.ones(1))
+        analyze_runs({"run": dataset}, torch.ones(1))
     with pytest.raises(AssertionError, match="a 0 or 1 for each outcome"):
-        success_rates_by_factor(dataset, torch.tensor([0.5, 0.0]))
-
-
-def test_success_rates_follow_planted_effects():
-    """On synthetic data, the end bins of each planted continuous effect have disjoint intervals."""
-    dataset = make_continuous_dataset(seed=0)
-
-    rates = success_rates_by_factor(dataset, dataset.default_observation())
-
-    def end_intervals(factor_name: str) -> tuple[tuple[float, float], tuple[float, float]]:
-        bins = rates.bins_by_factor[factor_name]
-        return bins[0].count.wilson_interval(), bins[-1].count.wilson_interval()
-
-    # Brighter light raises success; a heavier object and a farther camera lower it.
-    low_light, high_light = end_intervals("light_intensity")
-    assert low_light[1] < high_light[0]
-    for factor_name in ("object_mass", "camera_distance"):
-        low_value, high_value = end_intervals(factor_name)
-        assert high_value[1] < low_value[0]
+        analyze_runs({"run": dataset}, torch.tensor([0.5, 0.0]))
+    continuous_outcome = SensitivityDataset(factors, theta, torch.tensor([[0.2], [1.0], [0.0], [1.0]]))
+    with pytest.raises(AssertionError, match="outcomes other than 0 and 1"):
+        analyze_runs({"run": continuous_outcome}, torch.ones(1))
 
 
 def _without_choice(dataset: SensitivityDataset, factor_name: str, removed_choice: str) -> SensitivityDataset:
@@ -446,21 +354,12 @@ def _without_choice(dataset: SensitivityDataset, factor_name: str, removed_choic
 
 
 def _stand_in_runs(datasets_by_run: dict[str, SensitivityDataset]) -> list[SensitivityRun]:
-    """Runs whose recorded factor values stand in for posterior samples, counted in shared bins."""
-    factor_ranges = shared_factor_ranges(list(datasets_by_run.values()))
-    return [
-        SensitivityRun(
-            label,
-            dataset,
-            dataset.theta,
-            success_rates_by_factor(dataset, dataset.default_observation(), factor_ranges=factor_ranges),
-        )
-        for label, dataset in datasets_by_run.items()
-    ]
+    """Runs whose recorded factor values stand in for posterior samples."""
+    return [SensitivityRun(label, dataset, dataset.theta) for label, dataset in datasets_by_run.items()]
 
 
 def test_plot_marginals_draws_every_run_on_shared_axes(tmp_path):
-    """Each factor's panels draw every Run in its own color, and categorical choices line up by name."""
+    """Each factor's panel draws every Run in its own color, and categorical choices line up by name."""
     import matplotlib.pyplot as plt
 
     first = make_mixed_dataset(seed=0, num_episodes=200)
@@ -472,37 +371,22 @@ def test_plot_marginals_draws_every_run_on_shared_axes(tmp_path):
     figure = plot_marginals(runs, first.default_observation(), output_path=str(output_path))
 
     assert output_path.is_file()
-    posterior_axes = {ax.get_xlabel(): ax for ax in figure.axes if ax.get_ylabel().startswith("posterior")}
-    rate_axes = {ax.get_xlabel(): ax for ax in figure.axes if ax.get_ylabel().startswith("rate of")}
-    assert set(posterior_axes) == set(rate_axes) == {factor.name for factor in first.factors}
-    for factor_name, rate_ax in rate_axes.items():
-        posterior_ax = posterior_axes[factor_name]
-        assert rate_ax.get_xlim() == posterior_ax.get_xlim()
-        assert [label for label in posterior_ax.get_legend_handles_labels()[1] if label in ("first", "second")] == [
-            "first",
-            "second",
-        ]
-        # One dashed overall line and one set of Wilson bars per Run, in Run order.
-        overall_lines = [line for line in rate_ax.lines if line.get_linestyle() == "--"]
-        assert [line.get_ydata()[0] for line in overall_lines] == pytest.approx(
-            [run.success_rates.overall.rate for run in runs]
-        )
-        assert len(rate_ax.containers) == len(runs)
-        for run, error_bars in zip(runs, rate_ax.containers):
-            bins = run.success_rates.bins_by_factor[factor_name]
-            assert error_bars.lines[0].get_ydata() == pytest.approx([factor_bin.count.rate for factor_bin in bins])
-            bar_ends = sorted(tuple(segment[:, 1]) for segment in error_bars.lines[2][0].get_segments())
-            expected_ends = sorted(factor_bin.count.wilson_interval() for factor_bin in bins)
-            assert bar_ends == [pytest.approx(ends) for ends in expected_ends]
-            if factor_name == "light_intensity":
-                assert error_bars.lines[0].get_xdata() == pytest.approx([factor_bin.position for factor_bin in bins])
+    axes_by_factor = {ax.get_xlabel(): ax for ax in figure.axes if ax.get_xlabel()}
+    assert set(axes_by_factor) == {factor.name for factor in first.factors}
+    for ax in axes_by_factor.values():
+        run_labels = [label for label in ax.get_legend_handles_labels()[1] if label in ("first", "second")]
+        assert run_labels == ["first", "second"]
+    # The title counts each Run's successful episodes.
+    first_count = f"first: {int(first.x.sum())}/{first.num_episodes} episodes"
+    second_count = f"second: {int(second.x.sum())}/{second.num_episodes} episodes"
+    assert figure.get_suptitle() == f"Posterior marginals — {first_count}, {second_count} with success=1"
 
-    # Both Runs' points sit at their choice's position among all choices, side by side.
-    object_type_ax = rate_axes["object_type"]
+    # Both Runs' bars sit at their choice's position among all choices, side by side.
+    object_type_ax = axes_by_factor["object_type"]
     assert [label.get_text() for label in object_type_ax.get_xticklabels()] == ["cube", "can", "mug"]
-    first_points, second_points = (error_bars.lines[0].get_xdata() for error_bars in object_type_ax.containers)
-    assert first_points == pytest.approx([-0.2, 0.8, 1.8])
-    assert second_points == pytest.approx([0.2, 2.2])
+    first_bars, second_bars = object_type_ax.containers
+    assert [bar.get_x() + bar.get_width() / 2 for bar in first_bars] == pytest.approx([-0.2, 0.8, 1.8])
+    assert [bar.get_x() + bar.get_width() / 2 for bar in second_bars] == pytest.approx([0.2, 2.2])
     plt.close(figure)
 
 
@@ -543,28 +427,20 @@ def test_shared_factor_ranges_and_choices_cover_every_run():
     assert shared_factor_choices([first, second]) == {"hdr": ["b", "a", "c"]}
 
 
-def test_analyze_runs_fits_each_run_and_counts_it_in_shared_bins():
-    """Each Run gets its own posterior, unchanged by the other Runs, and both Runs' bins have the same edges."""
+def test_analyze_runs_fits_each_run_on_its_own_episodes():
+    """Each Run gets its own posterior, which is the same when the Run is fitted alone."""
     datasets_by_run = {
         "light_sensitive": make_continuous_dataset(seed=0, num_episodes=300),
         "light_insensitive": make_continuous_dataset(seed=1, num_episodes=300, light_weight=0.0),
     }
     observation = torch.ones(1)
 
-    runs = analyze_runs(datasets_by_run, observation, num_bins=4)
+    runs = analyze_runs(datasets_by_run, observation)
 
     assert [run.label for run in runs] == ["light_sensitive", "light_insensitive"]
     for run in runs:
         assert run.dataset is datasets_by_run[run.label]
         assert tuple(run.posterior_samples.shape) == (_NUM_SAMPLES, 3)
-    for factor in runs[0].dataset.factors:
-        edges = [
-            [factor_bin.value_range for factor_bin in run.success_rates.bins_by_factor[factor.name]] for run in runs
-        ]
-        assert len(edges[0]) == 4
-        assert edges[0] == edges[1]
-
-    # The second Run's posterior is the same when it is fitted alone.
     (insensitive_alone,) = analyze_runs({"light_insensitive": datasets_by_run["light_insensitive"]}, observation)
     assert torch.equal(insensitive_alone.posterior_samples, runs[1].posterior_samples)
 
