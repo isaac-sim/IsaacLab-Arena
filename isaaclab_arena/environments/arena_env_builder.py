@@ -384,7 +384,7 @@ class ArenaEnvBuilder:
         scene_cfg = combine_configclass_instances(
             "SceneCfg",
             self.interactive_scene_cfg,
-            self.arena_env.scene.get_scene_cfg(resolved_physics_backend),
+            self.arena_env.scene.get_scene_cfg(),
             embodiment.get_scene_cfg(),
             task.get_scene_cfg(),
         )
@@ -429,7 +429,7 @@ class ArenaEnvBuilder:
             "EventsCfg",
             background_physics_events_cfg,
             embodiment.get_events_cfg(),
-            self.arena_env.scene.get_events_cfg(),
+            self.arena_env.scene.get_events_cfg(resolved_physics_backend),
             task.get_events_cfg(),
             placement_event_cfg,
             variations_event_cfg,

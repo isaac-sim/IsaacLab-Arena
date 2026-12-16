@@ -82,7 +82,9 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
                 assert [id(data) for data in render_batch.call_args.args[0]] == [
                     id(cam._render_data) for cam in cameras
                 ]
-                env.unwrapped.observation_manager.compute()
+                with patch.object(cameras[0], "update", wraps=cameras[0].update) as update:
+                    env.unwrapped.observation_manager.compute()
+                    update.assert_not_called()
                 render_batch.assert_called_once()
         for name in rig.camera_names():
             image = observations["camera_obs"][f"{name}_rgb"]
