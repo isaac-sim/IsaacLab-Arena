@@ -15,7 +15,7 @@ from isaaclab_experimental.envs import MDP2RLEnvCfg
 
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation, variation_seed
+from isaaclab_arena.variations.mdp2_variation import MDP2Variation
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBase, get_enabled_variations_by_key
 
 if TYPE_CHECKING:
@@ -58,10 +58,17 @@ def build_mdp2_env_cfg(
     from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
 
     _assert_scene_resets_supported(scene)
+    runtime_variations = [
+        variation.get_mdp2_variation()
+        for variation in enabled_variations.values()
+        if isinstance(variation, RunTimeVariationBase)
+    ]
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
-        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, enabled_variations, seed),
+        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, runtime_variations),
+        # Restart each random term's stream by episode start order, independent of the world running it.
+        episode_streams=bool(runtime_variations),
         decimation=ARENA_DECIMATION,
         seed=seed,
     )
@@ -87,8 +94,7 @@ def build_mdp2_task_cfg(
     embodiment: EmbodimentBase,
     task: TaskBase,
     placement_sampler: PlacementSampler | None,
-    enabled_variations: dict[str, VariationBase],
-    seed: int | None,
+    runtime_variations: list[MDP2Variation],
 ) -> mdp2.TaskCfg:
     """Build the MDP2 task config by merging the parts of the embodiment, task, relation placement, and variations.
 
@@ -96,8 +102,7 @@ def build_mdp2_task_cfg(
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         placement_sampler: The live placement sampler, or None when no relations place objects.
-        enabled_variations: The enabled variations, by key.
-        seed: The environment seed, which seeds the variations' draws.
+        runtime_variations: Reset events and recorded quantities for enabled run-time variations.
     """
 
     embodiment_part = build_embodiment_task_cfg(embodiment)
@@ -109,7 +114,7 @@ def build_mdp2_task_cfg(
         # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler))
     # Variations reset after placement, since a variation can move an object that placement placed.
-    for mdp2_variation in _get_mdp2_variations(enabled_variations, seed).values():
+    for mdp2_variation in runtime_variations:
         parts.append(build_variation_task_cfg(mdp2_variation))
     task_cfg = mdp2.compose(*parts)
     _assert_terms_capturable(task_cfg)
@@ -181,20 +186,6 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
         or builder.cfg.recorder_dataset_export_dir_path is not None
     ), "MDP2 builds do not record trajectories or datasets yet"
     assert builder.cfg.language_instruction is None, "MDP2 configs have no task description to set"
-
-
-def _get_mdp2_variations(enabled_variations: dict[str, VariationBase], seed: int | None) -> dict[str, MDP2Variation]:
-    """Return the MDP2 versions of the enabled run-time variations, by key.
-
-    Args:
-        enabled_variations: The enabled variations, by key. Build-time variations have no MDP2 version.
-        seed: The environment's seed. Each variation's draws are seeded by it and the variation's key.
-    """
-    mdp2_variations = {}
-    for key, variation in enabled_variations.items():
-        if isinstance(variation, RunTimeVariationBase):
-            mdp2_variations[key] = variation.get_mdp2_variation(seed=variation_seed(seed, key))
-    return mdp2_variations
 
 
 def _assert_scene_resets_supported(scene: Scene) -> None:

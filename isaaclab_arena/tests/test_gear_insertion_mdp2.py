@@ -347,6 +347,33 @@ def _test_mdp2_gear_insertion_variation_draws_do_not_depend_on_num_envs(simulati
     return True
 
 
+def _test_mdp2_variation_episode_streams(simulation_app) -> bool:
+    """Reseeding and selecting an episode number must restart the variation streams, even past 2**24."""
+    env, _, _ = _make_mdp2_gear_env(episode_budget=NUM_ENVS, hydra_overrides=VARIATION_OVERRIDES, enable_cameras=False)
+    try:
+
+        def record(seed: int, first: int) -> dict:
+            env.reset(seed=seed, options={"episode_number": first})
+            _drop_gears(env)
+            env.step(_hold_actions(env))
+            records = env.episode_records()
+            assert records["episode_number"].tolist() == list(range(first, first + NUM_ENVS))
+            # The next reset reuses the record buffers.
+            return {key: records[key].tolist() for key in (MASS_COLUMN, DISAPPEAR_COLUMN)}
+
+        first = 2**24 - 1
+        samples = record(42, first)
+        assert record(43, first)[MASS_COLUMN] != samples[MASS_COLUMN]
+        assert record(42, first) == samples
+        shifted = record(42, first + 1)
+        for key in samples:
+            assert shifted[key][0] == samples[key][1]
+        assert shifted[MASS_COLUMN][0] != record(42, 0)[MASS_COLUMN][0]
+    finally:
+        env.close()
+    return True
+
+
 def _test_mdp2_gear_insertion_seated_thresholds(simulation_app) -> bool:
     import torch
 
@@ -401,6 +428,11 @@ def test_mdp2_gear_insertion_variation_draws_do_not_depend_on_num_envs():
     assert run_function_with_persistent_simulation_app(
         _test_mdp2_gear_insertion_variation_draws_do_not_depend_on_num_envs
     )
+
+
+@pytest.mark.with_newton
+def test_mdp2_variation_episode_streams():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_variation_episode_streams)
 
 
 def test_mdp2_gear_insertion_seated_thresholds():

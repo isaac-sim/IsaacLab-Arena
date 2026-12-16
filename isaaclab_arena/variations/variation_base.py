@@ -205,17 +205,14 @@ class RunTimeVariationBase(VariationBase):
         assert (
             type(self).get_mdp2_variation is not RunTimeVariationBase.get_mdp2_variation
         ), f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet: it has no get_mdp2_variation()."
-        assert type(self.sampler).sample_for_episodes is not SamplerBase.sample_for_episodes, (
+        assert type(self.sampler).sample_from_mdp2_rng is not SamplerBase.sample_from_mdp2_rng, (
             f"{type(self).__name__} '{self.name}' cannot run in MDP2 environments with a {type(self.sampler).__name__},"
-            " which does not draw per episode yet."
+            " which does not support MDP2 random streams."
         )
 
-    def get_mdp2_variation(self, seed: int) -> MDP2Variation:
+    def get_mdp2_variation(self) -> MDP2Variation:
         """Return this variation in MDP2: a reset event that draws its value for every episode and applies it, and
         recorded quantities that hold the value in the record of every episode.
-
-        Args:
-            seed: Seed of the draws, derived from the environment's seed and the variation's key.
 
         Returns:
             The variation's reset event, its name, and its recorded quantities.

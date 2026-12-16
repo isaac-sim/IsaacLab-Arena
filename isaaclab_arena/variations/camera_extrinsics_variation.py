@@ -29,7 +29,7 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import State, Term, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state, start_episodes
+from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
@@ -101,7 +101,7 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
         )
         return event_name, event_cfg
 
-    def get_mdp2_variation(self, seed: int) -> MDP2Variation:
+    def get_mdp2_variation(self) -> MDP2Variation:
         assert isinstance(self.sampler, ContinuousSampler) and tuple(self.sampler.shape_per_sample) == (3,), (
             f"CameraExtrinsicsVariation on '{self.camera_name}' draws a three-axis offset per episode; got"
             f" {type(self.sampler).__name__} with another shape."
@@ -110,11 +110,11 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
         offset_camera = Term(
             torch=_offset_camera_in_mdp2,
             init=_init_camera_offset_in_mdp2,
+            random=True,
             state={
                 "value_x": State(persistent=True),
                 "value_y": State(persistent=True),
                 "value_z": State(persistent=True),
-                "started": State((1,), persistent=True),
                 "nominal_pos": State(("worlds", 3), persistent=True),
                 "nominal_quat": State(("worlds", 4), persistent=True),
             },
@@ -124,7 +124,6 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
             params={
                 "camera_name": self.camera_name,
                 "sampler": self.sampler,
-                "seed": seed,
             },
         )
         quantities = {f"{event}_{axis}": recorded_state(event, f"value_{axis}") for axis in "xyz"}
@@ -142,16 +141,15 @@ def _offset_camera_in_mdp2(
     value_x: torch.Tensor,
     value_y: torch.Tensor,
     value_z: torch.Tensor,
-    started: torch.Tensor,
+    rng: torch.Tensor,
     nominal_pos: torch.Tensor,
     nominal_quat: torch.Tensor,
     *,
     sampler: ContinuousSampler,
-    seed: int,
 ) -> None:
     """MDP2 reset event: move the camera from its nominal mount by an offset in its ROS optical frame [m], which
     ``sampler`` draws per episode, and keep it as the states ``value_x``, ``value_y``, and ``value_z``."""
-    offsets = sampler.sample_for_episodes(start_episodes(mask, started), seed)
+    offsets = sampler.sample_from_mdp2_rng(rng)
     t_C_Cnew = []
     for axis, value in enumerate((value_x, value_y, value_z)):
         value.copy_(torch.where(mask, offsets[:, axis], value))

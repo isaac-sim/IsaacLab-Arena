@@ -22,7 +22,7 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import State, Term, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state, start_episodes
+from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state
 from isaaclab_arena.variations.uniform_sampler import UniformSampler, UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
@@ -87,7 +87,7 @@ class ObjectMassVariation(RunTimeVariationBase):
         )
         return event_name, event_cfg
 
-    def get_mdp2_variation(self, seed: int) -> MDP2Variation:
+    def get_mdp2_variation(self) -> MDP2Variation:
         sampler = self.sampler
         assert isinstance(sampler, ContinuousSampler) and tuple(sampler.shape_per_sample) == (1,), (
             f"ObjectMassVariation on '{self.asset_name}' draws one mass per episode; got {type(sampler).__name__}"
@@ -102,9 +102,9 @@ class ObjectMassVariation(RunTimeVariationBase):
         set_mass = Term(
             torch=_set_object_mass_in_mdp2,
             init=_init_object_mass_in_mdp2,
+            random=True,
             state={
                 "value": State(persistent=True),
-                "started": State((1,), persistent=True),
                 "mass": State(("worlds", "body_ids"), persistent=True),
                 "inertia": State(("worlds", "body_ids", 9), persistent=True),
             },
@@ -117,7 +117,6 @@ class ObjectMassVariation(RunTimeVariationBase):
             outputs={"asset": entity},
             params={
                 "sampler": sampler,
-                "seed": seed,
                 "recompute_inertia": self.cfg.recompute_inertia,
             },
         )
@@ -128,16 +127,15 @@ def _set_object_mass_in_mdp2(
     mask: torch.Tensor,
     asset: Any,
     value: torch.Tensor,
-    started: torch.Tensor,
+    rng: torch.Tensor,
     mass: torch.Tensor,
     inertia: torch.Tensor,
     *,
     sampler: ContinuousSampler,
-    seed: int,
     recompute_inertia: bool,
 ) -> None:
     """MDP2 reset event: set the mass [kg] of every body of ``asset``, which ``sampler`` draws per episode, and keep it as the state ``value``; with ``recompute_inertia``, scale the inertias with it."""
-    drawn = sampler.sample_for_episodes(start_episodes(mask, started), seed)[:, 0]
+    drawn = sampler.sample_from_mdp2_rng(rng)[:, 0]
     value.copy_(torch.where(mask, drawn, value))
     # The mask setters take every world and body, and write the masked worlds without reading the mask on the host, so
     # that a graph can capture them. They also tell the solver that the masses changed, which every replay repeats.

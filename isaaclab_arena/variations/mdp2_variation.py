@@ -3,24 +3,15 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""What the MDP2 versions of Arena's variations share: their result, and draws that depend on the episode.
-
-A run-time variation's MDP2 version is a reset event that draws a value for every episode, applies it, and keeps it in
-a quantity that the record of every episode holds. As in manager-based environments, an episode's draws depend on the
-variation's seed and on the episode's index in the order that episodes start, not on the world that runs it: the k-th
-episode draws the same values whatever the number of worlds.
-"""
+"""Reset events and recorded quantities for Arena variations in MDP2."""
 
 from __future__ import annotations
 
-import torch
 from dataclasses import dataclass
 from typing import Any
 
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
-
-from isaaclab_arena.utils.random import derive_seed
 
 
 @dataclass(frozen=True)
@@ -35,30 +26,6 @@ class MDP2Variation:
 
     quantities: dict[str, mdp2.Quantity]
     """Recorded quantities by name, which is also their record column, that hold the value of every episode."""
-
-
-_UINT32 = 0xFFFFFFFF
-
-_EPISODE_PERIOD = 1 << 24
-"""Started episodes after which their count starts over: float32 state holds counts below it exactly."""
-
-
-def variation_seed(seed: int, key: str) -> int:
-    """Return the seed of a variation's draws, derived from the environment's seed and the variation's
-    ``<asset_name>.<variation_name>`` key, as manager-based environments seed each variation's generator."""
-    return derive_seed(seed, key) & _UINT32
-
-
-def start_episodes(mask: torch.Tensor, started: torch.Tensor) -> torch.Tensor:
-    """Return, per world, the index of the episode that a masked world starts, in the order that episodes start, and
-    add the started episodes to the count ``started``.
-
-    As in manager-based environments, the episodes that start at the same step take their indices in world order, so
-    that an episode's index does not depend on the number of worlds.
-    """
-    index = started.long() + torch.cumsum(mask.long(), dim=0) - 1
-    started.copy_((started + mask.sum()) % _EPISODE_PERIOD)
-    return index
 
 
 def recorded_state(event: str, state: str) -> mdp2.Quantity:

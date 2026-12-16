@@ -13,7 +13,6 @@ from typing import Any
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler, ContinuousSamplerCfg
-from isaaclab_arena.variations.sampler_base import episode_uniform
 
 
 @configclass
@@ -65,8 +64,10 @@ class UniformSampler(ContinuousSampler):
             (values >= low) & (values <= high)
         ), f"Uniform samples must be within the configured bounds: low={self.low.tolist()}, high={self.high.tolist()}."
 
-    def sample_for_episodes(self, episode_index: torch.Tensor, seed: int) -> torch.Tensor:
-        samples = episode_uniform(episode_index, seed, 0.0, 1.0, shape=tuple(self.shape_per_sample))
+    def sample_from_mdp2_rng(self, rng: torch.Tensor) -> torch.Tensor:
+        from isaaclab_experimental import mdp2
+
+        samples = mdp2.uniform(rng, 0.0, 1.0, shape=tuple(self.shape_per_sample))
         per_world = samples.view(samples.shape[0], -1)
         # Element by element with host floats, so that no host tensor is copied while a CUDA graph captures the draw.
         for i, (low, high) in enumerate(zip(self.low.flatten().tolist(), self.high.flatten().tolist())):
