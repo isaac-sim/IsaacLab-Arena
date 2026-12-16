@@ -22,6 +22,7 @@ import websockets.exceptions
 import websockets.sync.client as ws_sync
 
 from isaaclab_arena.assets.register import register_policy
+from isaaclab_arena.policy.idle_envs import idle_env_ids
 from isaaclab_arena.policy.policy_base import PolicyBase
 from isaaclab_arena_dreamzero.policy.dreamzero_remote_config import MAX_RECONNECT_ATTEMPTS, DreamZeroRemotePolicyConfig
 
@@ -153,6 +154,9 @@ class DreamZeroRemotePolicy(PolicyBase[DreamZeroRemotePolicyConfig]):
 
     The server is stateful: it maintains a temporal observation history per session
     UUID. Each parallel environment gets its own UUID so their histories do not mix.
+    Envs that finished their last episode and got no replacement (see
+    ``idle_env_ids``) drop their session and fetch nothing until they are reset;
+    the env holds their robots.
     """
 
     name = "dreamzero_remote"
@@ -174,6 +178,8 @@ class DreamZeroRemotePolicy(PolicyBase[DreamZeroRemotePolicyConfig]):
         self._cached_action_chunks: list[np.ndarray | None] | None = None
         self._next_chunk_steps: list[int] | None = None
         self._session_ids: list[str | None] | None = None
+        self.idle_steps: list[int] | None = None
+        """Steps each env held its pose instead of requesting a chunk after its last episode ended."""
 
         self._ws: ws_sync.ClientConnection | None = None
         uri = f"ws://{config.remote_host}:{config.remote_port}"
@@ -237,8 +243,21 @@ class DreamZeroRemotePolicy(PolicyBase[DreamZeroRemotePolicyConfig]):
         num_envs = env.unwrapped.num_envs
         self._maybe_init_per_env_state(num_envs)
 
+        # Envs that finished their last episode get no more chunks. The env holds their robots and discards
+        # their actions, so their rows repeat the last action the env processed.
+        idle_ids = set(idle_env_ids(env))
+        last_actions = None
+        if idle_ids:
+            last_actions = env.unwrapped.action_manager.action.cpu().numpy()
+            # Drop the idle envs' cached chunks and release their server sessions.
+            self.reset(env_ids=torch.tensor(sorted(idle_ids)))
+
         actions = []
         for env_id in range(num_envs):
+            if env_id in idle_ids:
+                self.idle_steps[env_id] += 1
+                actions.append(last_actions[env_id])
+                continue
             chunk_exhausted = (
                 self._cached_action_chunks[env_id] is None
                 or self._next_chunk_steps[env_id] >= self.config.open_loop_horizon
@@ -274,12 +293,18 @@ class DreamZeroRemotePolicy(PolicyBase[DreamZeroRemotePolicyConfig]):
             if self._ws is not None:
                 self._ws.close()
         self._ws = None
+        if self.idle_steps is not None and sum(self.idle_steps) > 0:
+            print(
+                f"[{type(self).__name__}] {sum(self.idle_steps)} env-steps held without inference after the"
+                " envs' last episode ended"
+            )
 
     def _maybe_init_per_env_state(self, num_envs: int) -> None:
         if self._cached_action_chunks is None:
             self._cached_action_chunks = [None] * num_envs
             self._next_chunk_steps = [0] * num_envs
             self._session_ids = [None] * num_envs
+            self.idle_steps = [0] * num_envs
             return
         assert len(self._cached_action_chunks) == num_envs, (
             f"DreamZeroRemotePolicy num_envs changed from {len(self._cached_action_chunks)}"
