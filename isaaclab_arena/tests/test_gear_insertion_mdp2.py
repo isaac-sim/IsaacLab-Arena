@@ -74,9 +74,7 @@ def _make_mdp2_gear_env(
     args.hdr = None
     arena = build_environment_from_cli(factory_type, args)
     if enable_joint_noise:
-        from isaaclab_arena.embodiments.droid.droid import DroidEventCfg
-
-        arena.embodiment.event_config.randomize_franka_joint_state = DroidEventCfg().randomize_franka_joint_state
+        arena.embodiment.arm_joint_noise_std = 0.02
     # MDP2 captures the physics in CUDA graphs, which Isaac RTX cameras cannot take part in.
     builder_cfg = ArenaEnvBuilderCfg(
         env_type="mdp2",
@@ -445,7 +443,10 @@ def _test_mdp2_mass_preserves_joint_noise(simulation_app) -> bool:
             _drop_gears(env, [1])
             _, _, terminated, _, _ = env.step(actions)
             assert terminated.tolist() == [False, True]
-            joints = env.scene["robot"].data.joint_pos.torch[1, :7].tolist()
+            robot = env.scene["robot"].data
+            joints = robot.joint_pos.torch[1, :7].tolist()
+            assert joints != robot.default_joint_pos.torch[1, :7].tolist()
+            assert robot.joint_pos.torch[1, 7:].tolist() == robot.default_joint_pos.torch[1, 7:].tolist()
             if overrides:
                 current = gear.data.body_mass.torch[:, 0].tolist()
                 assert current[0] == initial[0] and current[1] != initial[1]

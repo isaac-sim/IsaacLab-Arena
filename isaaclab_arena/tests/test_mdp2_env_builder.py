@@ -97,3 +97,32 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
 def test_assert_terms_capturable():
     # Isaac Lab's MDP2 module loads USD, which must not be imported before the SimulationApp starts.
     assert run_function_with_persistent_simulation_app(_test_assert_terms_capturable)
+
+
+def _test_mdp2_episode_terminations(simulation_app) -> bool:
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.mdp2.env_builder import build_mdp2_task_cfg
+
+    embodiment = SimpleNamespace(get_mdp2_task_cfg=mdp2.TaskCfg)
+
+    def build(part):
+        task = SimpleNamespace(get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5)
+        return build_mdp2_task_cfg(embodiment, task, placement_sampler=None, runtime_variations=[])
+
+    timeout_only = build(mdp2.TaskCfg())
+    assert timeout_only.terminations == {"time_out": mdp2.TimeLimit(episode_length_s=12.5)}
+    tracked = mdp2.Milestone(mdp2.quantities.drop, tracked=True)
+    assert "success" not in build(mdp2.compose(drop=tracked)).terminations
+    goal = mdp2.Milestone(mdp2.quantities.seated)
+    for part in (goal, mdp2.compose(insert=goal, drop=tracked)):
+        terms = build(part).terminations
+        assert terms["success"].inputs == {"value": mdp2.progress.done}
+        assert terms["time_out"].episode_length_s == 12.5
+    with pytest.raises(ValueError, match="terminations.time_out"):
+        build(timeout_only)
+    return True
+
+
+def test_mdp2_episode_terminations():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_episode_terminations)

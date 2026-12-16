@@ -173,10 +173,16 @@ def _test_newton_droid_actuation_survives_episode_reset(simulation_app) -> bool:
         }
         gripper_ids, gripper_names = robot.find_joints(list(mimic_signs), preserve_order=True)
         assert len(gripper_ids) == 6
+        arm_ids, _ = robot.find_joints("panda_joint.*")
         signs = torch.tensor([mimic_signs[name] for name in gripper_names], device=base_env.device)
         with torch.inference_mode():
             for _ in range(2):
                 env.reset()
+                # Arm noise must leave all six Robotiq joints at their defaults.
+                joint_pos = robot.data.joint_pos.torch
+                defaults = robot.data.default_joint_pos.torch
+                torch.testing.assert_close(joint_pos[:, gripper_ids], defaults[:, gripper_ids])
+                assert not torch.allclose(joint_pos[:, arm_ids], defaults[:, arm_ids])
                 for command, targets in (
                     (0.0, gripper_cfg.open_command_expr),
                     (1.0, gripper_cfg.close_command_expr),
@@ -228,6 +234,7 @@ def _test_newton_droid_embodiment_config_contract(simulation_app) -> bool:
     assert embodiment.action_config.arm_action.controller.ik_method == "dls"
 
     embodiment.configure_physics_backend(PhysicsBackend.NEWTON)
+    assert embodiment.get_mdp2_task_cfg() is None
     gripper_action = embodiment.action_config.gripper_action
     assert isinstance(gripper_action, BinaryJointPositionZeroToOneActionCfg)
     assert embodiment.action_config.arm_action.body_name == "base_link"
@@ -274,3 +281,26 @@ def _test_droid_ik_mode_survives_backend_configuration(simulation_app) -> bool:
 
 def test_droid_ik_mode_survives_backend_configuration():
     assert run_function_with_persistent_simulation_app(_test_droid_ik_mode_survives_backend_configuration)
+
+
+def _test_droid_arm_joint_noise_setting(simulation_app) -> bool:
+    """Both builders read the same arm noise setting independently."""
+    from isaaclab_arena.embodiments.droid.droid import DroidAbsoluteJointPositionEmbodiment
+    from isaaclab_arena.utils.physics_backend import PhysicsBackend
+
+    droid = DroidAbsoluteJointPositionEmbodiment()
+    droid.configure_physics_backend(PhysicsBackend.NEWTON)
+    droid.arm_joint_noise_std = 0.037
+    mdp2_reset = droid.get_mdp2_task_cfg().events["randomize_robot_joints"]
+    manager_reset = droid.get_events_cfg().randomize_franka_joint_state
+    assert mdp2_reset.params["std"] == manager_reset.params["std"] == 0.037
+
+    droid.arm_joint_noise_std = 0.0
+    assert droid.get_events_cfg().randomize_franka_joint_state is None
+    assert "randomize_robot_joints" not in droid.get_mdp2_task_cfg().events
+    return True
+
+
+@pytest.mark.with_newton
+def test_droid_arm_joint_noise_setting():
+    assert run_function_with_persistent_simulation_app(_test_droid_arm_joint_noise_setting)
