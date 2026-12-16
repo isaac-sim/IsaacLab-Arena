@@ -17,7 +17,7 @@ from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.physics_spawner import deactivate_physics_scenes
 from isaaclab_arena.assets.sources.base import UsdSource
-from isaaclab_arena.terms.events import deactivate_lights_outside_first_env
+from isaaclab_arena.terms.events import share_background_lights
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import get_stage_wide_light_paths_relative_to_default_prim
 from isaaclab_arena.utils.usd.prim_tree import load_usd_physics_roots
@@ -46,7 +46,7 @@ class Background(Object):
     ):
         # Whether to de-instance and reset physics nested in the USD.
         self.reset_nested_physics = reset_nested_physics
-        # Whole-stage lights, such as dome and distant lights, relative to the background root; only env 0 keeps them.
+        # Whole-stage lights, such as dome and distant lights, relative to the background root, shared by all environments.
         self.shared_light_prim_paths = list(shared_light_prim_paths or [])
         # Height, in the background root's frame, of a ground plane spawned once for all environments, or None.
         self.ground_plane_z = ground_plane_z
@@ -87,7 +87,11 @@ class Background(Object):
         if self.shared_light_prim_paths and "{ENV_REGEX_NS}" in self.prim_path:
             event_cfgs.append((
                 f"{self.name}_shared_lights",
-                _get_shared_lights_event_cfg(self.prim_path, self.shared_light_prim_paths),
+                EventTermCfg(
+                    func=share_background_lights,
+                    mode="prestartup",
+                    params={"background_name": self.name, "light_paths": self.shared_light_prim_paths},
+                ),
             ))
         return event_cfgs
 
@@ -137,24 +141,6 @@ class Background(Object):
 
     def get_viewer_cfg(self) -> ViewerCfg | None:
         """Return a custom viewer camera framing for this background, or None to auto-frame."""
-
-
-def _get_shared_lights_event_cfg(background_prim_path: str, shared_light_prim_paths: list[str]) -> EventTermCfg:
-    """Return a prestartup event that deactivates a background's shared lights outside environment 0.
-
-    Args:
-        background_prim_path: Background prim path containing ``{ENV_REGEX_NS}``.
-        shared_light_prim_paths: Light paths relative to the background root.
-
-    Returns:
-        The event config.
-    """
-    light_prim_paths = [f"{background_prim_path}/{path}" for path in shared_light_prim_paths]
-    return EventTermCfg(
-        func=deactivate_lights_outside_first_env,
-        mode="prestartup",
-        params={"light_prim_paths": light_prim_paths},
-    )
 
 
 def _deinstance_nested_physics(prim: Usd.Prim) -> None:
