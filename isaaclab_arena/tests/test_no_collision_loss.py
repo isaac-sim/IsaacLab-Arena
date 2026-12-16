@@ -93,6 +93,31 @@ def test_solver_uses_rotated_bbox_for_collision():
     assert loss_rotated > 0.0
 
 
+def test_solver_rotates_supplied_anchor_bounds():
+    """Supplying an anchor's own bounds gives the same collision loss as omitting them."""
+    quarter = math.sqrt(0.5)
+    anchor = DummyObject(
+        name="anchor",
+        bounding_box=AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(1.0, 2.0, 0.1)),
+    )
+    anchor.set_initial_pose(Pose(position_xyz=(0.0, 0.0, 0.0), rotation_xyzw=(0.0, 0.0, quarter, quarter)))
+    anchor.add_relation(IsAnchor())
+    cube = DummyObject(
+        name="cube",
+        bounding_box=AxisAlignedBoundingBox(min_point=(-0.03, -0.03, -0.03), max_point=(0.03, 0.03, 0.03)),
+    )
+    # The cube is inside the rotated anchor, whose world X range is [-2, 0], and outside its unrotated bounds.
+    initial = [{anchor: (0.0, 0.0, 0.0), cube: (-1.0, 0.5, 0.05)}]
+    solver = RelationSolver(params=RelationSolverParams(max_iters=0, verbose=False, clearance_m=0.0))
+
+    solver.solve([anchor, cube], initial)
+    loss_default = solver.last_loss_per_env.clone()
+    solver.solve([anchor, cube], initial, env_bboxes={anchor: anchor.get_bounding_box()})
+
+    assert loss_default.item() > 0.0
+    assert torch.allclose(solver.last_loss_per_env, loss_default)
+
+
 def _single_pair_no_overlap_loss(
     slope: float,
     clearance_m: float,

@@ -114,11 +114,19 @@ class RelationSolverState:
         # Anchors and background collision objects are fixed, so their world bounding boxes are
         # constant during the solve. Cache them once instead of recomputing every gradient step.
         self._fixed_obstacle_world_bboxes: dict[PlaceableAsset | CollisionObject, AxisAlignedBoundingBox] = {
-            obj: obj.get_world_bounding_box().to(self._device)
-            for obj in (*self._anchor_objects, *self._collision_objects)
+            obj: self._build_fixed_obstacle_world_bbox(obj) for obj in (*self._anchor_objects, *self._collision_objects)
         }
 
         self._build_collision_bboxes(collision_bboxes)
+
+    def _build_fixed_obstacle_world_bbox(self, obj: PlaceableAsset | CollisionObject) -> AxisAlignedBoundingBox:
+        """Return the world bounding box of an anchor or collision object.
+
+        An anchor uses its supplied per-row bounds, so a RigidObjectSet anchor keeps each row's own member.
+        """
+        if obj in self._anchor_objects:
+            return obj.get_world_bounding_box(self.get_bbox(obj))
+        return obj.get_world_bounding_box().to(self._device)
 
     def _build_collision_bboxes(self, collision_bboxes: dict[PlaceableAsset, BoundingBox] | None) -> None:
         """Store movable-object collision bounds, defaulting omitted entries to get_bbox, and precompute geometry."""
@@ -228,14 +236,17 @@ class RelationSolverState:
         return self._optimizable_positions[:, opt_idx, :]
 
     def get_fixed_obstacle_world_bbox(self, obj: PlaceableAsset | CollisionObject) -> AxisAlignedBoundingBox:
-        """Return the cached constant world bounding box for an anchor or collision object."""
+        """Return the cached world bounding box, shape (1, 3) or (B, 3), for an anchor or collision object."""
         assert (
             obj in self._fixed_obstacle_world_bboxes
         ), f"'{obj.name}' is not a fixed obstacle (anchor or collision object) tracked by this state."
         return self._fixed_obstacle_world_bboxes[obj]
 
     def get_bbox(self, obj: PlaceableAsset) -> AxisAlignedBoundingBox:
-        """Return the local bounding box for obj, moved to the state's device."""
+        """Return the local bounding box for obj, moved to the state's device.
+
+        An anchor's box is the one supplied or default get_bounding_box(), before its fixed rotation.
+        """
         if self._env_bboxes is not None and obj in self._env_bboxes:
             return self._env_bboxes[obj].to(self._device)
         return obj.get_bounding_box().to(self._device)

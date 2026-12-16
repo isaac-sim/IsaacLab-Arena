@@ -180,13 +180,18 @@ class PlaceableAsset(Asset, ABC):
         pose = self.get_initial_pose()
         return pose.rotation_xyzw if isinstance(pose, Pose) else (0.0, 0.0, 0.0, 1.0)
 
-    def get_world_bounding_box(self) -> AxisAlignedBoundingBox:
+    def get_world_bounding_box(self, bounding_box: AxisAlignedBoundingBox | None = None) -> AxisAlignedBoundingBox:
         """Return environment-aligned bounds at the fixed root position.
 
         The bounding-box rotation must be a quarter-turn about Z.
         Unset, ranged, and per-environment poses leave the root-relative bounds unchanged.
+
+        Args:
+            bounding_box: Root-relative bounds before the fixed rotation, such as per-environment bounds.
+                Defaults to get_bounding_box().
         """
-        bounding_box = self.get_bounding_box()
+        if bounding_box is None:
+            bounding_box = self.get_bounding_box()
         initial_pose = self.get_initial_pose()
         if not isinstance(initial_pose, Pose):
             return bounding_box
