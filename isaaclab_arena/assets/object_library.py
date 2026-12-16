@@ -1397,6 +1397,10 @@ class ComputerMouseHot3DRobolab(LibraryObject):
     registry_name = "computer_mouse_hot3d_robolab"
     tags = ["object", "graspable", "robolab"]
     usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/objects/hot3d/computer_mouse.usd"
+    # The decomposed collider can launch the mouse off the desk at reset under OVPhysX.
+    spawn_cfg_addon = {
+        "mesh_collision_props": sim_utils.UsdPhysicsMeshCollisionCfg(mesh_approximation_name="convexHull"),
+    }
 
 
 @register_asset
