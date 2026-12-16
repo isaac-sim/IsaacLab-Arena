@@ -32,7 +32,6 @@ def _make_mdp2_gear_env(episode_budget: int | None = None):
         build_environment_from_cli,
         ensure_environments_registered,
     )
-    from isaaclab_arena_environments.mdp.gear_insertion import gear_insertion_newton_env_cfg_callback
 
     ensure_environments_registered()
     factory_type = EnvironmentRegistry().get_component_by_name("gear_insertion")
@@ -51,7 +50,9 @@ def _make_mdp2_gear_env(episode_budget: int | None = None):
         cameras=EmbodimentCamerasCfg(renderer="newton_warp"),
     )
     cfg, _ = ArenaEnvBuilder(arena, builder_cfg).build_env_cfg()
-    cfg = gear_insertion_newton_env_cfg_callback(cfg)
+    # The builder applies the environment callback, which tunes gear insertion's Newton physics and control rate.
+    assert cfg.decimation == 2 and cfg.sim.physics.num_substeps == 16
+    assert "robot_state_non_finite" in cfg.task.terminations
     cfg.sim.device = "cuda:0"
     cfg.episode_budget = episode_budget
     return MDP2RLEnv(cfg), arena, args.position_randomization_m
