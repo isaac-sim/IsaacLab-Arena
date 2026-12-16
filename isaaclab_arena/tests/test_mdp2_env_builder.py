@@ -3,15 +3,13 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import torch
 from types import SimpleNamespace
 
 import pytest
-from isaaclab_experimental import mdp2
 
 from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
-from isaaclab_arena.mdp2.env_builder import _assert_terms_capturable, assert_mdp2_buildable
-from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
+from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable
+from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
 
@@ -65,42 +63,45 @@ def test_assert_mdp2_buildable_rejects_unsupported_environments():
         assert_mdp2_buildable(builder)
 
 
-def _zeros(value: torch.Tensor) -> torch.Tensor:
-    return torch.zeros_like(value)
+def _test_assert_terms_capturable(simulation_app) -> bool:
+    import torch
 
+    from isaaclab_experimental import mdp2
 
-_CAPTURABLE = mdp2.Term(torch=_zeros)
-_NOT_CAPTURABLE = mdp2.Term(torch=_zeros, capturable=False)
+    from isaaclab_arena.mdp2.env_builder import _assert_terms_capturable
+    from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
 
+    def zeros(value: torch.Tensor) -> torch.Tensor:
+        return torch.zeros_like(value)
 
-def _quantity(term: mdp2.Term) -> mdp2.Quantity:
-    return mdp2.Quantity(term, inputs={"value": mdp2.Entity("robot").joint_pos})
+    capturable = mdp2.Term(torch=zeros)
+    not_capturable = mdp2.Term(torch=zeros, capturable=False)
 
+    def quantity(term: mdp2.Term) -> mdp2.Quantity:
+        return mdp2.Quantity(term, inputs={"value": mdp2.Entity("robot").joint_pos})
 
-def test_assert_terms_capturable_accepts_capturable_terms_and_the_layout_event():
-    task_cfg = mdp2.TaskCfg(
-        quantities={"zeros": _quantity(_CAPTURABLE), "removed": None},
-        terminations={"time_out": mdp2.TimeLimit(episode_length_s=1.0)},
-        events={LAYOUT_EVENT_NAME: mdp2.Event(_NOT_CAPTURABLE)},
+    # Capturable terms pass, and so does relation placement's event, the one term allowed to run on the host.
+    _assert_terms_capturable(
+        mdp2.TaskCfg(
+            quantities={"zeros": quantity(capturable), "removed": None},
+            terminations={"time_out": mdp2.TimeLimit(episode_length_s=1.0)},
+            events={LAYOUT_EVENT_NAME: mdp2.Event(not_capturable)},
+        )
     )
-    _assert_terms_capturable(task_cfg)
+    rejected_task_cfgs = [
+        mdp2.TaskCfg(quantities={"host_zeros": quantity(not_capturable)}),
+        mdp2.TaskCfg(events={"host_event": mdp2.Event(not_capturable)}),
+        mdp2.TaskCfg(observations={"policy": {"host_zeros": mdp2.Observation(not_capturable)}}),
+        mdp2.TaskCfg(subtasks={"lift": mdp2.TaskCfg(quantities={"host_zeros": quantity(not_capturable)})}),
+        # The exception covers the layout event only, not other terms with its name.
+        mdp2.TaskCfg(quantities={LAYOUT_EVENT_NAME: quantity(not_capturable)}),
+    ]
+    for task_cfg in rejected_task_cfgs:
+        with pytest.raises(AssertionError, match="on the host"):
+            _assert_terms_capturable(task_cfg)
+    return True
 
 
-@pytest.mark.parametrize(
-    "task_cfg",
-    [
-        mdp2.TaskCfg(quantities={"host_zeros": _quantity(_NOT_CAPTURABLE)}),
-        mdp2.TaskCfg(events={"host_event": mdp2.Event(_NOT_CAPTURABLE)}),
-        mdp2.TaskCfg(observations={"policy": {"host_zeros": mdp2.Observation(_NOT_CAPTURABLE)}}),
-        mdp2.TaskCfg(subtasks={"lift": mdp2.TaskCfg(quantities={"host_zeros": _quantity(_NOT_CAPTURABLE)})}),
-    ],
-)
-def test_assert_terms_capturable_rejects_terms_that_run_on_the_host(task_cfg):
-    with pytest.raises(AssertionError, match="on the host"):
-        _assert_terms_capturable(task_cfg)
-
-
-def test_assert_terms_capturable_rejects_a_host_quantity_named_like_the_layout_event():
-    task_cfg = mdp2.TaskCfg(quantities={LAYOUT_EVENT_NAME: _quantity(_NOT_CAPTURABLE)})
-    with pytest.raises(AssertionError, match="on the host"):
-        _assert_terms_capturable(task_cfg)
+def test_assert_terms_capturable():
+    # Isaac Lab's MDP2 module loads USD, which must not be imported before the SimulationApp starts.
+    assert run_function_with_persistent_simulation_app(_test_assert_terms_capturable)
