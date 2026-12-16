@@ -5,9 +5,7 @@
 
 import pytest
 
-from isaaclab_arena.tests.utils.constants import TestConstants
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
-from isaaclab_arena.tests.utils.subprocess import run_subprocess
 
 HEADLESS = True
 ENABLE_CAMERAS = True
@@ -191,19 +189,6 @@ def _test_camera_intrinsics_variation_renders_independently_per_env(simulation_a
     return True
 
 
-def _run_camera_intrinsics_test(test_function):
-    """Run an intrinsics check in a disposable simulation process."""
-    from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
-    from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
-
-    args_cli = get_isaaclab_arena_cli_parser().parse_args([])
-    args_cli.enable_cameras = ENABLE_CAMERAS
-    if not HEADLESS:
-        args_cli.visualizer = ["newton"]
-    with SimulationAppContext(args_cli) as simulation_app_context:
-        assert test_function(simulation_app_context.app_launcher.app)
-
-
 @pytest.mark.with_cameras
 def test_disabled_camera_intrinsics_variation_not_in_events_cfg():
     assert run_function_with_persistent_simulation_app(
@@ -241,26 +226,18 @@ def test_enabled_camera_intrinsics_variation_uses_ovrtx():
 
 
 @pytest.mark.with_cameras
-@pytest.mark.with_subprocess
 def test_camera_intrinsics_variation_realized_at_runtime():
-    # Lab 3.0 does not fully release the untiled RTX/Replicator resources used by this test
-    # when its USD stage is replaced. Keep that state out of the remaining camera tests.
-    run_subprocess([TestConstants.python_path, __file__])
+    assert run_function_with_persistent_simulation_app(
+        _test_camera_intrinsics_variation_realized_at_runtime,
+        headless=HEADLESS,
+        enable_cameras=ENABLE_CAMERAS,
+    )
 
 
 @pytest.mark.with_cameras
-@pytest.mark.with_subprocess
 def test_camera_intrinsics_variation_renders_independently_per_env():
-    run_subprocess([
-        TestConstants.python_path,
-        "-c",
-        (
-            "from isaaclab_arena.tests.test_camera_intrinsics_variation import "
-            "_run_camera_intrinsics_test, _test_camera_intrinsics_variation_renders_independently_per_env; "
-            "_run_camera_intrinsics_test(_test_camera_intrinsics_variation_renders_independently_per_env)"
-        ),
-    ])
-
-
-if __name__ == "__main__":
-    _run_camera_intrinsics_test(_test_camera_intrinsics_variation_realized_at_runtime)
+    assert run_function_with_persistent_simulation_app(
+        _test_camera_intrinsics_variation_renders_independently_per_env,
+        headless=HEADLESS,
+        enable_cameras=ENABLE_CAMERAS,
+    )

@@ -20,7 +20,7 @@ from isaaclab_arena.affordances.turnable import Turnable
 from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_base import ObjectBase, RootedObjectBase
 from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.assets.object_utils import get_passive_joint_actuators, get_viscous_joint_actuator
+from isaaclab_arena.assets.object_utils import get_passive_joint_actuators
 from isaaclab_arena.relations.relations import IsAnchor, RelationBase
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.pose import Pose
@@ -416,13 +416,13 @@ class ArticulationObjectReference(ObjectReference):
         Args:
             initial_joint_positions: Joint names or Isaac Lab regex patterns mapped to positions.
                 None preserves Isaac Lab's defaults; an empty dict leaves all joints unspecified.
-            joint_viscous_friction: Measured viscous friction by joint name, in N·m·s/rad or N·s/m.
+            joint_viscous_friction: OVPhysX viscous friction by joint name, in N·m·s/rad or N·s/m.
             **kwargs: ObjectReference arguments other than object_type, which is always ARTICULATION.
         """
         super().__init__(object_type=ObjectType.ARTICULATION, **kwargs)
         assert isinstance(self.object_cfg, ArticulationCfg)
-        if joint_viscous_friction:
-            self.object_cfg.actuators["fixture_joints"] = get_viscous_joint_actuator(joint_viscous_friction)
+        # TODO(qianl, 2026-12-15): Remove the fixture overrides when the USD assets author viscous friction.
+        self.joint_viscous_friction = dict(joint_viscous_friction) if joint_viscous_friction else None
         if initial_joint_positions is not None:
             self.object_cfg.init_state.joint_pos = dict(initial_joint_positions)
 
@@ -482,7 +482,7 @@ class TurnableObjectReference(ArticulationObjectReference, Turnable):
         )
         if add_passive_actuators_joint_names is not None:
             assert isinstance(self.object_cfg, ArticulationCfg)
-            self.object_cfg.actuators = get_passive_joint_actuators(add_passive_actuators_joint_names)
+            self.object_cfg.actuators.update(get_passive_joint_actuators(add_passive_actuators_joint_names))
 
 
 def _get_prim_path_in_referenced_usd(stage: Usd.Stage, prim_path: str) -> str:

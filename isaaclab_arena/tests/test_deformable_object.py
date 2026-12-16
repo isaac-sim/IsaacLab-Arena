@@ -13,15 +13,12 @@ from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
 def _make_soft_cube(physics_backend: PhysicsBackend, initial_pose=None):
     import isaaclab.sim as sim_utils
+    from isaaclab.sim import PhysxDeformableBodyMaterialCfg, PhysxDeformableBodyPropertiesCfg
+    from isaaclab_isaacsim.sim.schemas import PhysxCollisionCfg
     from isaaclab_newton.sim.schemas import NewtonDeformableBodyPropertiesCfg
     from isaaclab_newton.sim.spawners.materials import NewtonDeformableBodyMaterialCfg
 
     from isaaclab_arena.assets.deformable_object import DeformableObject
-    from isaaclab_arena.utils.isaaclab_utils.physx_schema_configs import (
-        PhysxCollisionCfg,
-        PhysxDeformableBodyMaterialCfg,
-        PhysxDeformableBodyPropertiesCfg,
-    )
 
     if physics_backend is PhysicsBackend.PHYSX:
         deformable_props = PhysxDeformableBodyPropertiesCfg()
@@ -44,13 +41,10 @@ def _make_soft_cube(physics_backend: PhysicsBackend, initial_pose=None):
 
 
 def _test_backend_specific_deformable_config(simulation_app) -> bool:
+    from isaaclab.sim import PhysxDeformableBodyMaterialCfg, PhysxDeformableBodyPropertiesCfg
     from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 
     from isaaclab_arena.assets.deformable_object import DeformableObject
-    from isaaclab_arena.utils.isaaclab_utils.physx_schema_configs import (
-        PhysxDeformableBodyMaterialCfg,
-        PhysxDeformableBodyPropertiesCfg,
-    )
     from isaaclab_arena.utils.pose import Pose, PoseRange
 
     pose = Pose(position_xyz=(0.1, -0.2, 0.3), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))
@@ -322,13 +316,13 @@ def _test_droid_deformable_environment(simulation_app, physics_backend: str) -> 
     import sys
     import torch
 
+    from isaaclab.sim import PhysxDeformableBodyPropertiesCfg
     from isaaclab_newton.physics import NewtonCfg
     from isaaclab_newton.sim.schemas import NewtonDeformableBodyPropertiesCfg
     from isaaclab_ov.physics import OvPhysxCfg
 
     from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
     from isaaclab_arena.tasks.predicates.object_settling import get_object_initial_rest_state
-    from isaaclab_arena.utils.isaaclab_utils.physx_schema_configs import PhysxDeformableBodyPropertiesCfg
     from isaaclab_arena_environments.cli import get_arena_builder_from_cli, get_isaaclab_arena_environments_cli_parser
 
     cli_args = [

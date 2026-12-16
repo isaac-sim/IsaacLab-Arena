@@ -162,6 +162,7 @@ def _test_droid_diff_ik_physx_preset_keeps_default_spawn(simulation_app) -> bool
     env_cfg = _build_env_cfg(presets="physx", embodiment=DroidDifferentialIKEmbodiment())
     assert isinstance(env_cfg.sim.physics, OvPhysxCfg)
     assert env_cfg.scene.robot.spawn.func is not spawn_newton_droid
+    assert env_cfg.scene.robot.actuators["gripper"].joint_effort_limit is None
     return True
 
 

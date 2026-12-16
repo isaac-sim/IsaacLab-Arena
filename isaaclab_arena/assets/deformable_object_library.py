@@ -11,8 +11,16 @@ import copy
 from typing import Any
 
 import isaaclab.sim as sim_utils
+from isaaclab.sim import (
+    PhysxDeformableBodyMaterialCfg,
+    PhysxDeformableBodyPropertiesCfg,
+    PhysxSurfaceDeformableBodyMaterialCfg,
+)
 from isaaclab.sim.spawners.spawner_cfg import DeformableObjectSpawnerCfg
 from isaaclab.utils.assets import ISAACLAB_NUCLEUS_DIR
+
+# TODO(qianl, 2026-12-15): Import from isaaclab_ov.sim.schemas once the Lab pin includes IsaacLab #9437.
+from isaaclab_isaacsim.sim.schemas import PhysxCollisionCfg
 from isaaclab_newton.sim.schemas import NewtonDeformableBodyPropertiesCfg
 from isaaclab_newton.sim.spawners.materials import (
     NewtonDeformableBodyMaterialCfg,
@@ -21,12 +29,6 @@ from isaaclab_newton.sim.spawners.materials import (
 
 from isaaclab_arena.assets.deformable_object import DeformableObject
 from isaaclab_arena.assets.register import register_asset
-from isaaclab_arena.utils.isaaclab_utils.physx_schema_configs import (
-    PhysxCollisionCfg,
-    PhysxDeformableBodyMaterialCfg,
-    PhysxDeformableBodyPropertiesCfg,
-    PhysxSurfaceDeformableBodyMaterialCfg,
-)
 from isaaclab_arena.utils.pose import Pose, PosePerEnv
 
 _DEFORMABLE_CUBE_TETMESH_USD_PATH = (

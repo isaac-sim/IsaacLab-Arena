@@ -4,9 +4,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import numpy as np
+import torch
+from unittest.mock import Mock
 
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
-from isaaclab_arena.utils.cameras import get_viewer_cfg_look_at_object
+from isaaclab_arena.utils.cameras import get_viewer_cfg_look_at_object, set_newton_viewer_origin
 from isaaclab_arena.utils.pose import Pose, PosePerEnv
 
 
@@ -23,6 +25,7 @@ def test_get_viewer_cfg_look_at_object_pose_per_env():
     """Relation-placed objects store PosePerEnv; viewer cfg uses env 0."""
     obj = _StubLookatObject(PosePerEnv(poses=[Pose(position_xyz=(1.0, 2.0, 3.0))]))
     viewer_cfg = get_viewer_cfg_look_at_object(obj, offset=np.array([-1.0, -1.0, 1.0]))
+    assert viewer_cfg.origin_type == "env" and viewer_cfg.env_index == 0
     assert viewer_cfg.lookat == (1.0, 2.0, 3.0)
     assert viewer_cfg.eye == (0.0, 1.0, 4.0)
 
@@ -50,12 +53,20 @@ def _test_arena_preserves_scene_authored_visualizer_background(simulation_app):
     assert view.backend.visualizer_type == "newton"
     assert view.window.size == (640, 480)
 
+    origins = torch.tensor([[15, -15, 0], [15, 15, 0], [-15, -15, 0], [-15, 15, 0]])
+    newton = Mock(cfg=view)
+    set_newton_viewer_origin(cfg.viewer, [newton], origins)
+    newton.set_camera_view.assert_called_once_with((-14.0, -17.0, 3.0), (-14.9, -14.8, 0.3))
+
     view = VisualizerCfg(backend=KitBackendCfg(), eye=(3.0, -3.0, 2.0), background_color=(0.1, 0.2, 0.3))
     cfg.sim.visualizer_cfgs = [view]
     add_viewport_visualizer(cfg)
     _apply_deprecated_viewer_cfg(cfg)
     assert view.eye == (3.0, -3.0, 2.0)
     assert view.background_color == (0.1, 0.2, 0.3)
+    kit = Mock(cfg=view)
+    set_newton_viewer_origin(cfg.viewer, [kit], origins)
+    kit.set_camera_view.assert_not_called()
     return True
 
 

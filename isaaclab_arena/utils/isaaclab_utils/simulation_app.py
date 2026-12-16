@@ -62,12 +62,23 @@ class _StandaloneSimulationApp:
 
 
 def get_app_launcher(args: argparse.Namespace) -> AppLauncher | SimpleNamespace:
-    """Prepare the standalone runtime, or start Kit for an explicit Kit visualizer or experience."""
+    """Start Kit for Kit-specific launch options and use the standalone runtime otherwise."""
     import time
 
     t0 = time.monotonic()
     visualizers = getattr(args, "visualizer", None) or ()
-    if "kit" in visualizers or getattr(args, "experience", None) or getattr(args, "require_kit", False):
+    # Match Lab's launcher precedence. An explicit --livestream 0 overrides LIVESTREAM.
+    livestream = getattr(args, "livestream", -1)
+    if livestream is None or livestream < 0:
+        livestream = int(os.environ.get("LIVESTREAM", 0))
+    xr = getattr(args, "xr", False) or os.environ.get("XR") == "1"
+    if (
+        livestream
+        or xr
+        or "kit" in visualizers
+        or getattr(args, "experience", None)
+        or getattr(args, "require_kit", False)
+    ):
         app_launcher = AppLauncher(vars(args).copy())
     else:
         app_launcher = SimpleNamespace(app=_StandaloneSimulationApp())

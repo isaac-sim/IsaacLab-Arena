@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from isaaclab.assets import DeformableObjectCfg
 from isaaclab.envs import ManagerBasedEnv
 from isaaclab.managers import EventTermCfg, SceneEntityCfg
+from isaaclab.sim import PhysxDeformableBodyPropertiesCfg
 from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.sim.spawners.meshes.meshes_cfg import MeshCuboidCfg, MeshRectangleCfg
 from isaaclab.sim.spawners.spawner_cfg import DeformableObjectSpawnerCfg
@@ -22,7 +23,6 @@ from isaaclab_arena.assets.object_base import ObjectBase
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.terms.events import set_deformable_object_pose, set_deformable_object_pose_per_env
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.isaaclab_utils.physx_schema_configs import PhysxDeformableBodyPropertiesCfg
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 from isaaclab_arena.utils.usd.helpers import compute_local_bounding_box_from_usd

@@ -20,6 +20,7 @@ from isaaclab.scene import InteractiveScene
 from isaaclab.sensors import Camera, CameraCfg, SensorBase
 from isaaclab.utils.images import is_depth_like, is_normals_like, is_rgb_like
 from isaaclab.utils.string import ResolvableString
+from isaaclab.visualizers import BaseVisualizer
 
 from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
@@ -182,9 +183,10 @@ def batch_ovrtx_camera_observations(manager: ObservationManager, scene: Interact
 
     def compute_with_camera_batch(update_history: bool = False):
         # Scene updates already advanced the sensor clocks during physics substeps.
-        SensorBase._process_batch(camera_batch)
+        SensorBase.update_batch(camera_batch, 0.0)
         return compute(update_history=update_history)
 
+    # TODO(qianl, 2026-12-15): Remove this wrapper when Lab's ObservationManager batches observed cameras.
     manager.compute = compute_with_camera_batch
 
 
@@ -297,6 +299,21 @@ def _resolve_lookat_pose(lookat_object: Asset) -> Pose | None:
     if isinstance(initial_pose, PoseRange):
         return initial_pose.get_midpoint()
     return initial_pose
+
+
+def set_newton_viewer_origin(viewer: ViewerCfg, visualizers: list[BaseVisualizer], env_origins: torch.Tensor) -> None:
+    """Place the task's environment-relative view in world coordinates for Newton viewports."""
+    if viewer.origin_type != "env":
+        return
+    for visualizer in visualizers:
+        cfg = visualizer.cfg
+        if cfg.backend.visualizer_type != "newton":
+            continue
+        # Lab forwards the task view only when the visualizer has no explicit camera pose.
+        if cfg.eye != tuple(viewer.eye) or cfg.lookat != tuple(viewer.lookat):
+            continue
+        t_W_E = env_origins[viewer.env_index].cpu().numpy()
+        visualizer.set_camera_view(tuple(t_W_E + viewer.eye), tuple(t_W_E + viewer.lookat))
 
 
 def get_viewer_cfg_look_at_object(lookat_object: Asset, offset: np.ndarray) -> ViewerCfg:
