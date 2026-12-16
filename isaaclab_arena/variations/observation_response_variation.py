@@ -16,9 +16,8 @@ clamping via ``ObservationTermCfg.clip`` when needed.
 
 from __future__ import annotations
 
-import math
 import torch
-from dataclasses import field
+from dataclasses import MISSING, field
 from typing import TYPE_CHECKING, Any
 
 from isaaclab.managers import EventTermCfg, ManagerTermBase, ObservationGroupCfg, ObservationTermCfg
@@ -55,28 +54,6 @@ def _validate_response_param_tensor(samples: torch.Tensor, *, context: str) -> N
     assert torch.all(samples[:, 2] >= 0.0), (
         f"{context} noise_std must be non-negative; min={float(samples[:, 2].min())}."
     )
-
-
-def _validate_sampler_bounds_cfg(sampler_cfg: Any) -> None:
-    """Eagerly validate configured sampler bounds when ``low`` and ``high`` are declared."""
-    low = getattr(sampler_cfg, "low", None)
-    high = getattr(sampler_cfg, "high", None)
-    if low is None or high is None:
-        return
-    assert len(low) == OBSERVATION_RESPONSE_DIM and len(high) == OBSERVATION_RESPONSE_DIM, (
-        f"ObservationResponseVariation sampler bounds must have length {OBSERVATION_RESPONSE_DIM}; "
-        f"got len(low)={len(low)}, len(high)={len(high)}."
-    )
-    for idx, (lo, hi) in enumerate(zip(low, high)):
-        assert math.isfinite(lo) and math.isfinite(hi), (
-            f"ObservationResponseVariation bound[{idx}] must be finite; got [{lo}, {hi}]."
-        )
-        assert lo <= hi, f"ObservationResponseVariation bound[{idx}] has low > high: [{lo}, {hi}]."
-    assert low[0] >= 0.0, f"ObservationResponseVariation gain_scale low must be >= 0; got {low[0]}."
-    assert 0.0 <= low[1] and high[1] <= 1.0, (
-        f"ObservationResponseVariation dropout_prob bounds must lie in [0, 1]; got [{low[1]}, {high[1]}]."
-    )
-    assert low[2] >= 0.0, f"ObservationResponseVariation noise_std low must be >= 0; got {low[2]}."
 
 
 def _get_obs_group_and_term(
@@ -166,9 +143,7 @@ class ObservationResponseNoiseModel(NoiseModel):
         super().__init__(noise_model_cfg, num_envs, device)
         self._params = torch.zeros((num_envs, OBSERVATION_RESPONSE_DIM), device=self._device, dtype=torch.float32)
         self._params[:, 0] = 1.0
-        self._generator: torch.Generator | None = None
-        if noise_model_cfg.seed is not None:
-            self._generator = torch.Generator(device=self._device).manual_seed(int(noise_model_cfg.seed))
+        self._generator = torch.Generator(device=self._device).manual_seed(int(noise_model_cfg.seed))
 
     @property
     def params(self) -> torch.Tensor:
@@ -185,7 +160,6 @@ class ObservationResponseNoiseModel(NoiseModel):
             f"Expected observation response samples of shape ({len(idx)}, {OBSERVATION_RESPONSE_DIM}); "
             f"got {tuple(values.shape)}."
         )
-        _validate_response_param_tensor(values, context="ObservationResponseNoiseModel")
         self._params[idx] = values
 
     def __call__(self, data: torch.Tensor) -> torch.Tensor:
@@ -203,8 +177,8 @@ class ObservationResponseNoiseModelCfg(NoiseModelCfg):
     noise_cfg: NoiseCfg | None = None
     """Unused base field; :class:`ObservationResponseNoiseModel` overrides ``__call__`` directly."""
 
-    seed: int | None = None
-    """Optional seed for an isolated per-term generator driving noise and element dropout draws."""
+    seed: int = MISSING
+    """Seed for an isolated per-term generator driving noise and element dropout draws."""
 
 
 @configclass
@@ -229,6 +203,11 @@ class ObservationResponseVariation(RunTimeVariationBase):
     activate pre-existing noise on sibling terms). At each reset, samples
     ``(gain_scale, dropout_prob, noise_std, baseline_offset)`` per resetting environment and
     updates that noise model directly.
+
+    Under :mod:`~isaaclab_arena.variations.recorded_variation_replay`, each replayed episode
+    reproduces its four recorded response parameters; per-step noise and dropout draws follow
+    the build's per-term seed stream and will differ if an episode runs on a different env
+    slot or step offset.
 
     Args:
         observations_cfg: Observations configclass (or mapping) owning the target group.
@@ -258,23 +237,19 @@ class ObservationResponseVariation(RunTimeVariationBase):
         super().__init__(cfg=resolved_cfg, name=resolved_name)
 
     def apply_cfg(self, cfg: VariationBaseCfg) -> None:
-        """Apply ``cfg`` and eagerly validate sampler shape and bounds."""
+        """Apply ``cfg`` and check that every value between the sampler bounds is a valid response parameter."""
         assert isinstance(cfg, ObservationResponseVariationCfg), (
             f"ObservationResponseVariation expects ObservationResponseVariationCfg; got {type(cfg).__name__}."
         )
-        _validate_sampler_bounds_cfg(cfg.sampler_cfg)
         super().apply_cfg(cfg)
         assert tuple(self._sampler.shape_per_sample) == (OBSERVATION_RESPONSE_DIM,), (
             f"ObservationResponseVariation expects sampler shape_per_sample ({OBSERVATION_RESPONSE_DIM},); "
             f"got {tuple(self._sampler.shape_per_sample)}."
         )
-
-    def validate_replay_samples(self, samples: list[Any]) -> None:
-        """Validate recorded replay samples for both sampler schema and parameter bounds."""
-        super().validate_replay_samples(samples)
-        if samples:
-            tensor = torch.as_tensor(samples, dtype=torch.float32)
-            _validate_response_param_tensor(tensor, context=f"ObservationResponseVariation('{self.name}') replay")
+        sampler_bounds = torch.tensor([cfg.sampler_cfg.low, cfg.sampler_cfg.high], dtype=torch.float32)
+        _validate_response_param_tensor(
+            sampler_bounds, context=f"ObservationResponseVariation('{self.name}') sampler bounds"
+        )
 
     def configure_at_build_time(self, seed: int, variation_key: str, rebuild_index: int = 0) -> None:
         """Derive isolated sampler and noise-model seeds and attach the observation noise model."""
@@ -283,6 +258,7 @@ class ObservationResponseVariation(RunTimeVariationBase):
 
     def _prepare_at_build_time(self) -> None:
         """Attach a seeded ``ObservationResponseNoiseModelCfg`` to the target observation term."""
+        assert self._noise_seed is not None, "ObservationResponseVariation: _noise_seed must be derived first."
         group_cfg, term_cfg = _get_obs_group_and_term(self._observations_cfg, self.group_name, self.term_name)
         assert term_cfg.noise is None, (
             f"Observation term '{self.group_name}.{self.term_name}' already has a noise configuration "

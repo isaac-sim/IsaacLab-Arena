@@ -17,6 +17,7 @@ from isaaclab_arena.variations.observation_response_variation import (
     OBSERVATION_RESPONSE_DIM,
     ApplyObservationResponseFromSampler,
     ObservationResponseNoiseModel,
+    ObservationResponseNoiseModelCfg,
     ObservationResponseVariation,
     ObservationResponseVariationCfg,
     apply_observation_response,
@@ -101,8 +102,11 @@ def test_observation_response_variation_end_to_end_and_config_validate() -> None
     variation = ObservationResponseVariation(obs_cfg, group_name="tactile", term_name="right", cfg=cfg)
     variation.configure_at_build_time(seed=42, variation_key="robot.observation_response_tactile_right")
 
-    # Verify configclass validate() succeeds (same pre-manager check run by ManagerBasedEnv.__init__).
+    # Verify configclass validate() succeeds (same pre-manager check run by ManagerBasedEnv.__init__),
+    # and rejects an unseeded ObservationResponseNoiseModelCfg.
     validate(obs_cfg)
+    with pytest.raises(TypeError):
+        validate(ObservationResponseNoiseModelCfg())
 
     assert obs_cfg.tactile.enable_corruption is True
     event_name, event_cfg = variation.build_event_cfg()
