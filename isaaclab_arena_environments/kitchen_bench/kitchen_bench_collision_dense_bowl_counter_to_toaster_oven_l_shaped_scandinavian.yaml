@@ -99,4 +99,5 @@ task:
       destination_object: rack
       background_scene: kitchen
       placement_consecutive_steps: 15
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_collision_dense_bowl_counter_to_toaster_oven_l_shaped_scandinavian

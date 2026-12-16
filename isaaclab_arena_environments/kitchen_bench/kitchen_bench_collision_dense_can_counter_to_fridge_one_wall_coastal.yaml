@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_collision_dense_can_counter_to_fridge_one_wall_coastal
 tags:
 - pick_and_place

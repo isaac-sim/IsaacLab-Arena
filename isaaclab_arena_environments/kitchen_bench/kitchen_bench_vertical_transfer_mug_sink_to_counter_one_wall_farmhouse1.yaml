@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_vertical_transfer_mug_sink_to_counter_one_wall_farmhouse1
 tags:
 - pick_and_place

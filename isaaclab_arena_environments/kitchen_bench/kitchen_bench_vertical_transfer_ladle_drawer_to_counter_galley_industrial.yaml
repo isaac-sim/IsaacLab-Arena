@@ -119,4 +119,5 @@ env_cfg_override:
     - 0.65
     - -4.32
     - 0.8
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_vertical_transfer_ladle_drawer_to_counter_galley_industrial
