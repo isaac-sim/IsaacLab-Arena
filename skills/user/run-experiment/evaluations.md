@@ -51,6 +51,7 @@ Expected behavior:
 Known failure modes:
 
 - Applies the environment count to every Run through `shared`.
+- Passes `--num_envs 8` instead of the override.
 - Deletes an existing output directory or mixes exact and timestamped output options.
 - Silently treats a nonempty requested exact directory as an output base without agreement.
 - Confuses one Run with one simulated environment.
@@ -175,3 +176,22 @@ Known failure modes:
 
 - Absorbs installation or pytest into the Experiment workflow.
 - Uses a zero-action Experiment as a substitute for the requested regression phase.
+
+## Scenario 11: Translate A Policy Runner Command
+
+Query: "Run `policy_runner.py --policy_type zero_action --num_steps 50 kitchen_pick_and_place
+--object mustard_bottle`."
+
+Expected behavior:
+
+- Runs the same rollout as a command-line Run with `experiment_runner.py`:
+  `runs.<name>.environment.type=kitchen_pick_and_place`,
+  `runs.<name>.environment.object=mustard_bottle`, `runs.<name>.policy.type=zero_action`, and
+  `runs.<name>.rollout_limit.num_steps=50`.
+- Verifies the Run status and artifacts like any other Experiment.
+
+Known failure modes:
+
+- Runs `policy_runner.py`.
+- Passes `--policy_type`, `--num_steps`, or the positional environment name to
+  `experiment_runner.py`, or drops `--object`.

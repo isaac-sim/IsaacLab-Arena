@@ -38,9 +38,9 @@ starts one program process for each.
 To the runners, VABAR's ``GapRemotePolicy`` (see
 `gap_remote_policy.py <https://github.com/BerkeleyAutomation/VABAR/blob/main/isaaclab_arena/isaaclab_arena_gap/src/isaaclab_arena_gap/gap_remote_policy.py>`__)
 is still a ``PolicyBase``. ``get_action(env, obs)`` exchanges one step with the program, and
-``reset(env_ids)`` restarts the program for those environments. The policy runner, the Experiment
-Runner, metrics, and OSMO workflows need no changes, so code policies are evaluated on the same
-tasks and variations as VLAs and agents.
+``reset(env_ids)`` restarts the program for those environments. The Experiment Runner, metrics,
+and OSMO workflows need no changes, so code policies are evaluated on the same tasks and variations
+as VLAs and agents.
 
 
 Next steps

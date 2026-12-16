@@ -29,8 +29,9 @@ def _configure_newton_deformable_physics(
 
     physics_cfg = env_cfg.sim.physics
     assert isinstance(physics_cfg, NewtonCfg), (
-        "Newton deformable pick objects need the Newton backend. Omit --presets, or use a PhysX asset such as "
-        "--pick_object deformable_cube_physx."
+        "Newton deformable pick objects need the Newton backend. Leave the physics preset unset (--presets, or "
+        "environment_builder.presets in a Run), or use a PhysX asset such as deformable_cube_physx (--pick_object, "
+        "or environment.pick_object in a Run)."
     )
     # Inflate only the plate collider to avoid cube face penetration at the thin rim.
     env_cfg.scene.plate.spawn.collision_props = [NewtonCollisionCfg(contact_margin=0.002)]
