@@ -80,8 +80,9 @@ def success_rates_by_factor(dataset: SensitivityDataset, observation: torch.Tens
 
     An episode is a success when every outcome equals observation. A categorical factor gets one bin
     per observed choice. A continuous factor's episodes are sorted by value and split into num_bins
-    bins of about equal size, keeping episodes with the same value in one bin. A continuous factor
-    that took no more than num_bins distinct values gets one bin per value.
+    bins of about equal size, keeping episodes with the same value in one bin, so a value that many
+    episodes share can leave fewer and unequal bins. A continuous factor that took no more than
+    num_bins distinct values gets one bin per value.
 
     Args:
         dataset: The episodes to count. Outcomes must be binary (0/1).
@@ -122,10 +123,13 @@ def _continuous_episode_groups(values: np.ndarray, num_bins: int) -> list[np.nda
     distinct_values = np.unique(values)
     if len(distinct_values) <= num_bins:
         return [np.flatnonzero(values == value) for value in distinct_values]
-    # Bin each episode by the rank of the first episode with its value, so equal values share a bin
-    # and the result does not depend on the order of the episodes.
-    first_rank = np.searchsorted(np.sort(values), values, side="left")
-    bin_index = first_rank * num_bins // len(values)
+    # Bin each episode by the middle rank of the episodes with its value, so equal values share a bin,
+    # a value that many episodes share sits in the bin of its middle rank rather than its lowest, and
+    # the result does not depend on the order of the episodes.
+    sorted_values = np.sort(values)
+    first_rank = np.searchsorted(sorted_values, values, side="left")
+    last_rank = np.searchsorted(sorted_values, values, side="right") - 1
+    bin_index = (first_rank + last_rank) * num_bins // (2 * len(values))
     return [np.flatnonzero(bin_index == index) for index in np.unique(bin_index)]
 
 

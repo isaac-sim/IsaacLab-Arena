@@ -130,9 +130,11 @@ its successes and episodes. Its vertical bar is a 95% Wilson interval, and the l
 spans the offsets in the bin. The grey dashed line is the overall success rate.
 
 When an axis has no effect, its bins scatter around the overall rate. Each interval nominally misses
-the true rate 5% of the time. Even when no axis has an effect, about one report in three shows a bin
-that excludes the line by chance. Treat a single bin that excludes the line as a lead. End bins whose
-intervals do not overlap, or a result that holds up in a larger sweep, are stronger evidence.
+the true rate 5% of the time. With 100 or more episodes and no effect on any axis, about one report in
+three still shows a bin that excludes the line by chance. With fewer episodes the chance depends on
+the overall rate: for the 10-episode sample above, with 7 successes, it is 70%. Treat a single bin
+that excludes the line as a lead. End bins whose intervals do not overlap, or a result that holds up
+in a larger sweep, are stronger evidence.
 
 Read effects from the success rates first. The posterior curve is a model estimate, drawn with
 smoothing. Even when a factor has no effect, the estimate can rise in the middle of the range, and

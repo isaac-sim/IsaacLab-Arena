@@ -369,8 +369,14 @@ def test_success_rates_keep_equal_values_in_one_bin():
     for order in (range(len(values)), reordered):
         dataset = _one_factor_dataset([values[i] for i in order], [success[i] for i in order])
         bins = success_rates_by_factor(dataset, dataset.default_observation(), num_bins=5).bins_by_factor["value"]
-        assert [factor_bin.value_range for factor_bin in bins] == [(1, 2), (3, 3), (4, 4), (5, 5), (6, 6)]
-        assert _bin_counts(bins) == [(2, 6), (1, 3), (1, 3), (1, 3), (1, 3)]
+        assert [factor_bin.value_range for factor_bin in bins] == [(1, 1), (2, 3), (4, 4), (5, 5), (6, 6)]
+        assert _bin_counts(bins) == [(1, 3), (2, 6), (1, 3), (1, 3), (1, 3)]
+
+    # A value that most episodes share keeps its own bin instead of absorbing the smaller values.
+    dataset = _one_factor_dataset([1.0, 2.0, 3.0, 4.0, 5.0] + [6.0] * 95, [1.0] * 5 + [0.0] * 95)
+    bins = success_rates_by_factor(dataset, dataset.default_observation(), num_bins=5).bins_by_factor["value"]
+    assert [factor_bin.value_range for factor_bin in bins] == [(1, 5), (6, 6)]
+    assert _bin_counts(bins) == [(5, 5), (0, 95)]
 
 
 def test_success_rates_require_every_outcome_to_match_the_observation():
