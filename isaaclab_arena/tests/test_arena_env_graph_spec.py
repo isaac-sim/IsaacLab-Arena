@@ -740,3 +740,17 @@ def test_graph_spec_leaves_shipped_envs_out_of_the_debug_view():
     ]
 
     assert not asking_for_the_view, f"debug_visualize must stay off in shipped envs: {asking_for_the_view}"
+
+
+def test_every_named_relation_is_registered():
+    import isaaclab_arena.relations.relations as relations_module
+    from isaaclab_arena.relations.relations import RelationBase
+
+    registry = ObjectRelationLibraryRegistry()
+    for relation_class in vars(relations_module).values():
+        if (
+            isinstance(relation_class, type)
+            and issubclass(relation_class, RelationBase)
+            and "name" in vars(relation_class)
+        ):
+            assert registry.get_object_relation_by_name(relation_class.name) is relation_class, relation_class.name

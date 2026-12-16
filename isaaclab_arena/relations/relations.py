@@ -10,13 +10,12 @@ from collections.abc import Sequence
 from enum import Enum
 from typing import TYPE_CHECKING, TypeVar
 
-from isaaclab_arena.assets.register import register_object_relation
-from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry
 from isaaclab_arena.relations.axis import Axis
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, quaternion_to_90_deg_z_quarters
+from isaaclab_arena.utils.quaternion import quat_from_euler_xyz
 
 if TYPE_CHECKING:
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 RelationT = TypeVar("RelationT", bound="RelationBase")
 
@@ -45,7 +44,7 @@ class RelationBase:
     in its relations list.
     """
 
-    def validate_placement_configuration(self, subject: PlaceableAsset, objects: set[PlaceableAsset]) -> None:
+    def validate_placement_configuration(self, subject: PlaceableObject, objects: set[PlaceableObject]) -> None:
         """Validate this relation for placement among the participating objects."""
 
 
@@ -70,7 +69,7 @@ class Relation(RelationBase):
         """Return whether the relation constrains a single object."""
         return False
 
-    def __init__(self, parent: PlaceableAsset, relation_loss_weight: float = 1.0):
+    def __init__(self, parent: PlaceableObject, relation_loss_weight: float = 1.0):
         """
         Args:
             parent: The parent asset in the relationship.
@@ -80,7 +79,6 @@ class Relation(RelationBase):
         self.relation_loss_weight = relation_loss_weight
 
 
-@register_object_relation
 class FaceTo(RelationBase):
     """Relates an object's local +X heading to a target object's world-XY direction.
 
@@ -98,7 +96,7 @@ class FaceTo(RelationBase):
 
     name = "face_to"
 
-    def __init__(self, parent: PlaceableAsset):
+    def __init__(self, parent: PlaceableObject):
         """
         Args:
             parent: Target object that defines the facing direction.
@@ -110,7 +108,7 @@ class FaceTo(RelationBase):
         """Return whether the relation constrains a single object."""
         return False
 
-    def validate_placement_configuration(self, subject: PlaceableAsset, objects: set[PlaceableAsset]) -> None:
+    def validate_placement_configuration(self, subject: PlaceableObject, objects: set[PlaceableObject]) -> None:
         """Validate the facing relation for its subject and target."""
         face_to_count = sum(isinstance(relation, FaceTo) for relation in subject.get_relations())
         assert face_to_count == 1, f"Object '{subject.name}' has more than one FaceTo relation."
@@ -122,7 +120,6 @@ class FaceTo(RelationBase):
         ), f"Object '{subject.name}' cannot combine FaceTo with RotateAroundSolution."
 
 
-@register_object_relation
 class AlignWith(Relation):
     """Align bounding-box centres along one world axis, within a band, leaving other axes unconstrained.
 
@@ -139,7 +136,7 @@ class AlignWith(Relation):
 
     def __init__(
         self,
-        parent: PlaceableAsset,
+        parent: PlaceableObject,
         axis: Axis | str,
         offset_m: float = 0.0,
         tolerance_m: float = 0.02,
@@ -161,14 +158,13 @@ class AlignWith(Relation):
         self.offset_m = offset_m
         self.tolerance_m = tolerance_m
 
-    def validate_placement_configuration(self, subject: PlaceableAsset, objects: set[PlaceableAsset]) -> None:
+    def validate_placement_configuration(self, subject: PlaceableObject, objects: set[PlaceableObject]) -> None:
         """Require a movable subject and a distinct reference that participates in placement."""
         assert self.parent is not subject, "AlignWith requires a different reference asset"
         assert not subject.is_anchor, f"Anchor object '{subject.name}' cannot have an AlignWith relation"
         assert self.parent in objects, f"AlignWith reference '{self.parent.name}' must participate in placement"
 
 
-@register_object_relation
 class NextTo(Relation):
     """Indicates that an object should be placed next to a parent object, on a specified side.
 
@@ -186,7 +182,7 @@ class NextTo(Relation):
 
     def __init__(
         self,
-        parent: PlaceableAsset,
+        parent: PlaceableObject,
         side: Side | str,
         relation_loss_weight: float = 1.0,
         distance_m: float = 0.05,
@@ -221,7 +217,6 @@ class NextTo(Relation):
         self.tolerance_m = tolerance_m
 
 
-@register_object_relation
 class On(Relation):
     """Indicates that an object should be placed on top of a parent object.
 
@@ -243,7 +238,7 @@ class On(Relation):
 
     def __init__(
         self,
-        parent: PlaceableAsset,
+        parent: PlaceableObject,
         relation_loss_weight: float = 1.0,
         clearance_m: float = 0.01,
         edge_margin_m: float = DEFAULT_ON_EDGE_MARGIN_M,
@@ -273,7 +268,6 @@ class On(Relation):
         return support_top - tolerance_m < bottom <= support_top + self.clearance_m + tolerance_m
 
 
-@register_object_relation
 class ClutterOn(On):
     """Indicates that an object should be dropped on top of a parent object.
 
@@ -296,7 +290,7 @@ class ClutterOn(On):
 
     def __init__(
         self,
-        parent: PlaceableAsset,
+        parent: PlaceableObject,
         spread: float = 0.2,
         clearance_m: float = 0.01,
         gap_m: float = 0.03,
@@ -345,7 +339,7 @@ class ClutterOn(On):
         minimum_bottom = support_top + max(0.0, self.clearance_m - CLUTTER_RELEASE_HEIGHT_TOLERANCE_M)
         return bottom >= minimum_bottom
 
-    def validate_placement_configuration(self, subject: PlaceableAsset, objects: set[PlaceableAsset]) -> None:
+    def validate_placement_configuration(self, subject: PlaceableObject, objects: set[PlaceableObject]) -> None:
         """Require a participating support and preserve validated release poses."""
         assert self.parent in objects, "ClutterOn support must participate in placement"
         assert get_relation(self.parent, ClutterOn) is None, "Nested ClutterOn supports are unsupported"
@@ -364,7 +358,6 @@ class ClutterOn(On):
                     raise ValueError(f"ClutterOn support '{support.name}': {error}") from error
 
 
-@register_object_relation
 class NotNextTo(Relation):
     """Forbids placing the child next to the parent on the given side.
 
@@ -383,7 +376,7 @@ class NotNextTo(Relation):
 
     def __init__(
         self,
-        parent: PlaceableAsset,
+        parent: PlaceableObject,
         relation_loss_weight: float = 1.0,
         side: Side | str = Side.POSITIVE_X,
         tolerance_m: float = 1e-2,
@@ -402,7 +395,6 @@ class NotNextTo(Relation):
         self.tolerance_m = tolerance_m
 
 
-@register_object_relation
 class IsAnchor(RelationBase):
     """Indicates that this object is an anchor (unmovable) for relation solving.
 
@@ -428,7 +420,6 @@ class IsAnchor(RelationBase):
         return True
 
 
-@register_object_relation
 class RequiresReachability(RelationBase):
     """Indicates that the robot must be able to reach this object.
 
@@ -447,7 +438,6 @@ class RequiresReachability(RelationBase):
         return True
 
 
-@register_object_relation
 class RotateAroundSolution(RelationBase):
     """Specifies an explicit rotation to apply on top of the solver solution.
 
@@ -492,8 +482,6 @@ class RotateAroundSolution(RelationBase):
         """
         import torch
 
-        from isaaclab.utils.math import quat_from_euler_xyz
-
         roll = torch.tensor(self.roll_rad)
         pitch = torch.tensor(self.pitch_rad)
         yaw = torch.tensor(self.yaw_rad)
@@ -501,7 +489,6 @@ class RotateAroundSolution(RelationBase):
         return tuple(quat.tolist())
 
 
-@register_object_relation
 class AtPosition(UnaryRelation):
     """Constrains object to specific world coordinates.
 
@@ -541,7 +528,6 @@ class AtPosition(UnaryRelation):
         self.relation_loss_weight = relation_loss_weight
 
 
-@register_object_relation
 class PositionLimitsBox(UnaryRelation):
     """Constrains an object's position to an axis-aligned box in world coordinates.
 
@@ -581,14 +567,10 @@ class PositionLimitsBox(UnaryRelation):
         self.relation_loss_weight = relation_loss_weight
 
 
-# Keep the original Python and YAML names as aliases for box limits.
+# Keep the original Python name as an alias for box limits.
 PositionLimits = PositionLimitsBox
-_relation_registry = ObjectRelationLibraryRegistry()
-if not _relation_registry.is_registered("position_limits", ensure_loaded=False):
-    _relation_registry.register(PositionLimitsBox, "position_limits")
 
 
-@register_object_relation
 class PositionLimitsCylindrical(UnaryRelation):
     """Constrains an object's world-XY radius around a fixed center.
 
@@ -634,7 +616,7 @@ class PositionLimitsCylindrical(UnaryRelation):
         self.relation_loss_weight = relation_loss_weight
 
 
-def get_anchor_objects(objects: list[PlaceableAsset]) -> list[PlaceableAsset]:
+def get_anchor_objects(objects: list[PlaceableObject]) -> list[PlaceableObject]:
     """Get all anchor objects from a list of objects.
 
     Anchor objects are marked with IsAnchor() relation and serve as
@@ -649,6 +631,6 @@ def get_anchor_objects(objects: list[PlaceableAsset]) -> list[PlaceableAsset]:
     return [obj for obj in objects if any(isinstance(r, IsAnchor) for r in obj.get_relations())]
 
 
-def get_relation(obj: PlaceableAsset, relation_type: type[RelationT]) -> RelationT | None:
+def get_relation(obj: PlaceableObject, relation_type: type[RelationT]) -> RelationT | None:
     """Return obj's first relation of the given type, or None if it has none."""
     return next((relation for relation in obj.get_relations() if isinstance(relation, relation_type)), None)

@@ -35,12 +35,12 @@ if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
     from isaaclab_arena.relations.optimization.losses.mesh_pair_cache import MeshPairCache
     from isaaclab_arena.relations.optimization.losses.no_overlap_bbox import NoOverlapPairCache
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, BoundingBox
 
 
 class RelationSolver:
-    """Differentiable solver for 3D spatial relations of IsaacLab Arena Objects.
+    """Differentiable solver for 3D spatial relations between objects.
 
     Uses the Strategy pattern for loss computation: each Relation type has a
     corresponding RelationLossStrategy that handles the actual loss calculation.
@@ -64,7 +64,7 @@ class RelationSolver:
         self._last_position_history: list = []
         self._last_loss_per_env: torch.Tensor | None = None
         self._last_no_overlap_pair_count: int = 0
-        self._mesh_orientations: list[dict[PlaceableAsset, float]] | None = None
+        self._mesh_orientations: list[dict[PlaceableObject, float]] | None = None
         self._warned_no_mesh: set[str] = set()
         self._mesh_manager: WarpMeshAndSphereCache | None = None
         self._mesh_cache: MeshPairCache | None = None
@@ -184,7 +184,7 @@ class RelationSolver:
         self,
         state: RelationSolverState,
         bboxes_include_yaw: bool = False,
-        orientations: list[dict[PlaceableAsset, float]] | None = None,
+        orientations: list[dict[PlaceableObject, float]] | None = None,
     ) -> None:
         """Prepare the mesh and box pair routing that no-overlap losses on state use.
 
@@ -224,7 +224,7 @@ class RelationSolver:
 
     def solve_candidates(
         self,
-        objects: list[PlaceableAsset],
+        objects: list[PlaceableObject],
         batch: PlacementCandidateBatch,
         collision_objects: list[CollisionObject],
     ) -> None:
@@ -248,14 +248,14 @@ class RelationSolver:
 
     def solve(
         self,
-        objects: list[PlaceableAsset],
-        initial_positions: list[dict[PlaceableAsset, tuple[float, float, float]]],
-        env_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox] | None = None,
+        objects: list[PlaceableObject],
+        initial_positions: list[dict[PlaceableObject, tuple[float, float, float]]],
+        env_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox] | None = None,
         env_bboxes_include_yaw: bool = False,
-        orientations: list[dict[PlaceableAsset, float]] | None = None,
+        orientations: list[dict[PlaceableObject, float]] | None = None,
         collision_objects: list[CollisionObject] | None = None,
-        collision_bboxes: dict[PlaceableAsset, BoundingBox] | None = None,
-    ) -> list[dict[PlaceableAsset, tuple[float, float, float]]]:
+        collision_bboxes: dict[PlaceableObject, BoundingBox] | None = None,
+    ) -> list[dict[PlaceableObject, tuple[float, float, float]]]:
         """Solve for optimal positions of all objects.
 
         Args:
@@ -416,7 +416,7 @@ class RelationSolver:
         """Position snapshots from the most recent solve() call."""
         return self._last_position_history
 
-    def debug_losses(self, objects: list[PlaceableAsset]) -> None:
+    def debug_losses(self, objects: list[PlaceableObject]) -> None:
         """Print detailed loss breakdown for all relations using final positions.
 
         Call this after solve() to inspect why objects may not be correctly positioned.
@@ -441,13 +441,13 @@ class RelationSolver:
 
 
 def _get_collision_bboxes_with_defaults(
-    objects: list[PlaceableAsset],
+    objects: list[PlaceableObject],
     num_candidates: int,
-    env_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox] | None,
+    env_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox] | None,
     env_bboxes_include_yaw: bool,
-    orientations: list[dict[PlaceableAsset, float]] | None,
-    collision_bboxes: dict[PlaceableAsset, BoundingBox] | None,
-) -> dict[PlaceableAsset, BoundingBox]:
+    orientations: list[dict[PlaceableObject, float]] | None,
+    collision_bboxes: dict[PlaceableObject, BoundingBox] | None,
+) -> dict[PlaceableObject, BoundingBox]:
     """Return collision_bboxes extended with oriented env_bboxes or object bounds for omitted movable objects."""
     collision_bboxes_with_defaults = dict(collision_bboxes or {})
     base_bounds = {}
@@ -472,7 +472,7 @@ def _get_collision_bboxes_with_defaults(
 
 
 def _print_relation_debug(
-    obj: PlaceableAsset,
+    obj: PlaceableObject,
     relation: Relation,
     child_pos: torch.Tensor,
     parent_pos: torch.Tensor,
@@ -518,7 +518,7 @@ def _print_relation_debug(
 
 
 def _print_unary_relation_debug(
-    obj: PlaceableAsset,
+    obj: PlaceableObject,
     relation: RelationBase,
     child_pos: torch.Tensor,
     loss: torch.Tensor,

@@ -15,11 +15,10 @@ from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
 from isaaclab_arena.relations.placement_diagnostics import PlacementDiagnostics
 from isaaclab_arena.relations.placement_result import PlacementResult
 from isaaclab_arena.utils.random import derive_seed, get_rngs
-from isaaclab_arena.utils.timer import Timer
 
 if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 
 class PlacementPoolFillError(RuntimeError):
@@ -86,7 +85,7 @@ class PooledObjectPlacer:
 
     def __init__(
         self,
-        objects: list[PlaceableAsset],
+        objects: list[PlaceableObject],
         placer_params: ObjectPlacerParams,
         pool_size: int = 100,
         num_envs: int | None = None,
@@ -110,6 +109,8 @@ class PooledObjectPlacer:
         self._allow_best_loss_fallbacks = placer_params.allow_best_loss_fallbacks
         self._base_placement_seed = placer_params.placement_seed
         self._num_seeded_solves = 0
+        # Per-env (min, max) corners of each object with variants at the first solve; stored layouts assume them.
+        self._first_variant_corners: dict[PlaceableObject, tuple[torch.Tensor, torch.Tensor]] | None = None
         # Per-env sampling RNG keyed by (placement_seed, env_id): env i's draws are reproducible
         # and independent of other envs.
         self._env_rngs = get_rngs(self._num_envs, placer_params.placement_seed)
@@ -173,7 +174,7 @@ class PooledObjectPlacer:
 
             batch_size = max_missing * self._num_envs
             allow_fallback = self._allow_best_loss_fallbacks and batch_idx == max_solve_batches - 1
-            with Timer("placement"):
+            with self._placer.params.time_section("placement"):
                 ranked_results_per_env, layouts_per_env = self._solve_env_ranked_layouts(batch_size)
             self._last_fill_diagnostics.batches.append(self._placer.last_batch_validation_diagnostics)
             self._store_env_matched_results(
@@ -210,8 +211,27 @@ class PooledObjectPlacer:
                 results_per_env=layouts_per_env,
                 collision_objects=self._collision_objects,
             )
+        self._check_variant_geometry_unchanged()
 
         return ranked_results_per_env, layouts_per_env
+
+    def _check_variant_geometry_unchanged(self) -> None:
+        """Assert that every object with variants keeps the per-env geometry it had at the pool's first solve."""
+        variant_objects = [obj for obj in self._objects if obj.has_variants]
+        corners = {}
+        for obj in variant_objects:
+            bbox = obj.get_bounding_box_per_env(self._num_envs)
+            corners[obj] = (bbox.min_point.clone(), bbox.max_point.clone())
+        if self._first_variant_corners is None:
+            self._first_variant_corners = corners
+            return
+        for obj, (min_point, max_point) in corners.items():
+            first_min_point, first_max_point = self._first_variant_corners[obj]
+            assert torch.equal(min_point, first_min_point) and torch.equal(max_point, first_max_point), (
+                f"Object '{obj.name}' changed its per-environment geometry between placement pool solves, which"
+                " invalidates layouts already in the pool. assign_variants must keep the first assignment for the"
+                " same num_envs."
+            )
 
     def _store_env_matched_results(
         self,
@@ -351,7 +371,7 @@ class PooledObjectPlacer:
     # ------------------------------------------------------------------
 
     @property
-    def objects(self) -> list[PlaceableAsset]:
+    def objects(self) -> list[PlaceableObject]:
         """All objects (including anchors) participating in relation solving."""
         return self._objects
 

@@ -5,7 +5,10 @@
 from __future__ import annotations
 
 import torch
+import trimesh
+from collections.abc import Sequence
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Any
 
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg, RigidObjectCfg
@@ -25,9 +28,28 @@ from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry, get_geome
 from isaaclab_arena.relations.relations import RelationBase
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.pose import Pose
-from isaaclab_arena.utils.usd.helpers import has_light, open_stage
+from isaaclab_arena.utils.usd.helpers import extract_trimesh_from_usd, has_light, open_stage
 from isaaclab_arena.utils.usd.rigid_bodies import read_asset_rigid_body_paths
 from isaaclab_arena.variations.rigid_asset_selection_variation import RigidAssetSelectionVariation
+
+
+@dataclass(frozen=True)
+class UsdCollisionMeshSource:
+    """Collision mesh made of every UsdGeom.Mesh prim in one USD file at one scale."""
+
+    usd_path: str
+    """Path of the USD file."""
+
+    scale: tuple[float, float, float]
+    """Scale the mesh is extracted at."""
+
+    def load_mesh(self, excluded_prim_paths: Sequence[str]) -> trimesh.Trimesh | None:
+        """Load the mesh without the given prim subtrees.
+
+        Args:
+            excluded_prim_paths: USD prim paths whose subtrees the mesh leaves out.
+        """
+        return extract_trimesh_from_usd(self.usd_path, self.scale, excluded_prim_paths=excluded_prim_paths)
 
 
 class Object(RootedObjectBase):
@@ -128,6 +150,25 @@ class Object(RootedObjectBase):
         if self.bounding_box is not None:
             return self.bounding_box
         return self._get_spawn_cfg_geometry(self.object_cfg.spawn).get_bounding_box()
+
+    def get_collision_mesh_source(self) -> UsdCollisionMeshSource | None:
+        """Return the USD file and scale of an object spawned from one USD file, else None.
+
+        A None spawn scale keeps the authored root scale, which mesh extraction keeps for an identity scale.
+        """
+        from isaaclab.sim import MultiUsdFileCfg
+
+        spawn_cfg = self.object_cfg.spawn
+        if not isinstance(spawn_cfg, UsdFileCfg) or isinstance(spawn_cfg, MultiUsdFileCfg):
+            return None
+        # TODO(cvolk, 2026.10.12): For a tuple scale, Isaac Lab replaces the USD's authored root scale,
+        # but extract_trimesh_from_usd() multiplies the scale onto it. For assets with an authored root
+        # scale, the mesh therefore differs in size from the spawned object and from its bounds. This
+        # predates spawn-based meshes. None and (1, 1, 1) also share one cache key here, although they
+        # spawn different sizes for such assets. Fix by extracting meshes in SpawnCfgGeometry with
+        # Isaac Lab's spawn scale rule and keeping None separate in the mesh and Warp cache keys.
+        scale = tuple(spawn_cfg.scale) if spawn_cfg.scale is not None else (1.0, 1.0, 1.0)
+        return UsdCollisionMeshSource(usd_path=spawn_cfg.usd_path, scale=scale)
 
     def get_corners(self, pos: torch.Tensor) -> torch.Tensor:
         return self.get_bounding_box().get_corners_at(pos)

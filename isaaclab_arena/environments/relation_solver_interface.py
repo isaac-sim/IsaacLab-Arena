@@ -25,6 +25,7 @@ from isaaclab_arena.relations.runtime.placement_sampler import (
     validate_root_reset_for_placement_replay,
 )
 from isaaclab_arena.utils.pose import Pose, PosePerEnv
+from isaaclab_arena.utils.timer import Timer
 
 if TYPE_CHECKING:
     from isaaclab.managers import EventTermCfg
@@ -73,6 +74,7 @@ def prepare_live_relation_placement(
         placer_params = copy.copy(placer_params)
 
     placer_params.apply_positions_to_objects = False
+    placer_params.section_timer = Timer
     # Note(xinjieyao, 2026-07-23): The build-time IK-reachability check reads the embodiment only while its validator is built (during the
     # pool construction below). Copy the config so the live embodiment can be dropped afterwards without
     # mutating the caller.

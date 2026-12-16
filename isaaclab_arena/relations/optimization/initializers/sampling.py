@@ -13,10 +13,10 @@ from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.pose import Pose
 
 if TYPE_CHECKING:
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 
-def get_initial_pose_or_assert_fail(obj: PlaceableAsset) -> Pose:
+def get_initial_pose_or_assert_fail(obj: PlaceableObject) -> Pose:
     """Return obj's initial pose, asserting it is a fixed pose rather than a distribution."""
     initial_pose = obj.get_initial_pose()
     assert isinstance(
@@ -26,7 +26,7 @@ def get_initial_pose_or_assert_fail(obj: PlaceableAsset) -> Pose:
 
 
 def get_world_bbox_at_initial_pose(
-    obj: PlaceableAsset, asset_to_bbox: dict[PlaceableAsset, AxisAlignedBoundingBox]
+    obj: PlaceableObject, asset_to_bbox: dict[PlaceableObject, AxisAlignedBoundingBox]
 ) -> AxisAlignedBoundingBox:
     """Return obj's local bbox translated to its fixed initial pose."""
     return asset_to_bbox[obj].translated(get_initial_pose_or_assert_fail(obj).position_xyz)
@@ -45,9 +45,9 @@ def sample_uniform_or_midpoint(low: float, high: float, generator: torch.Generat
 
 
 def get_child_bbox_given_parent_position(
-    obj: PlaceableAsset,
+    obj: PlaceableObject,
     parent_world_bbox: AxisAlignedBoundingBox,
-    asset_to_bbox: dict[PlaceableAsset, AxisAlignedBoundingBox],
+    asset_to_bbox: dict[PlaceableObject, AxisAlignedBoundingBox],
 ) -> AxisAlignedBoundingBox:
     """Return the positions at which obj sits on parent_world_bbox, as a box.
 

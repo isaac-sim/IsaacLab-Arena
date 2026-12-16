@@ -19,7 +19,7 @@ from isaaclab_arena.relations.relations import On, get_relation
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
 if TYPE_CHECKING:
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 
 class AnchorInitializer(PlacementInitializerBase):
@@ -32,18 +32,18 @@ class AnchorInitializer(PlacementInitializerBase):
 
     def generate_initial_positions(
         self,
-        objects: list[PlaceableAsset],
-        anchor_objects: set[PlaceableAsset],
-        asset_to_bbox: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        objects: list[PlaceableObject],
+        anchor_objects: set[PlaceableObject],
+        asset_to_bbox: dict[PlaceableObject, AxisAlignedBoundingBox],
         generator: torch.Generator | None = None,
-    ) -> dict[PlaceableAsset, tuple[float, float, float]]:
+    ) -> dict[PlaceableObject, tuple[float, float, float]]:
         # Getting the first anchor's bounding box, which will act as a fallback.
         first_anchor = next(obj for obj in objects if obj in anchor_objects)
         first_anchor_bbox = get_world_bbox_at_initial_pose(first_anchor, asset_to_bbox)
         center = first_anchor_bbox.center[0]
         first_anchor_center = (float(center[0]), float(center[1]), float(center[2]))
 
-        positions: dict[PlaceableAsset, tuple[float, float, float]] = {}
+        positions: dict[PlaceableObject, tuple[float, float, float]] = {}
         for obj in objects:
             if obj in anchor_objects:
                 positions[obj] = get_initial_pose_or_assert_fail(obj).position_xyz
@@ -57,17 +57,17 @@ class AnchorInitializer(PlacementInitializerBase):
 
     @staticmethod
     def _get_first_anchor_bbox_above(
-        obj: PlaceableAsset,
-        anchor_objects: set[PlaceableAsset],
+        obj: PlaceableObject,
+        anchor_objects: set[PlaceableObject],
         fallback_bbox: AxisAlignedBoundingBox,
-        asset_to_bbox: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        asset_to_bbox: dict[PlaceableObject, AxisAlignedBoundingBox],
     ) -> AxisAlignedBoundingBox:
         """Return the world bbox of the nearest anchor above obj in its ``On`` chain.
 
         Walks up the chain of ``On`` parents until it reaches an anchor. Chains that end without
         an anchor, and chains that loop, fall back to fallback_bbox.
         """
-        visited: set[PlaceableAsset] = set()
+        visited: set[PlaceableObject] = set()
         parent = get_relation(obj, On).parent
         while parent is not None and parent not in visited:
             if parent in anchor_objects:

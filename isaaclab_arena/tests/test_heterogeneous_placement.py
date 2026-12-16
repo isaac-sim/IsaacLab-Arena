@@ -13,10 +13,7 @@ import torch
 
 import pytest
 
-from isaaclab_arena.relations.geometry.bounding_box_helpers import (
-    build_per_env_bounding_boxes,
-    get_bounding_box_per_env,
-)
+from isaaclab_arena.relations.geometry.bounding_box_helpers import build_per_env_bounding_boxes
 from isaaclab_arena.relations.object_placer import ObjectPlacer
 from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
 from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
@@ -36,43 +33,6 @@ def _checklist(passed: bool) -> PlacementValidationResults:
 
 
 # ---------------------------------------------------------------------------
-# Fixture: let HeterogeneousDummyObject trigger the heterogeneous path
-# ---------------------------------------------------------------------------
-
-
-@pytest.fixture(autouse=True)
-def _patch_bounding_box_helpers_for_test_doubles(monkeypatch):
-    """Let HeterogeneousDummyObject flow through the heterogeneous placement path.
-
-    Production dispatch uses isinstance(RigidObjectSet), but these tests use
-    lightweight DummyObject subclasses with get_bounding_box_per_env(...).
-    Patch modules that bind the heterogeneous check by name at import time.
-    """
-    from isaaclab_arena.relations.geometry import bounding_box_helpers
-
-    original_has_het = bounding_box_helpers.has_heterogeneous_objects
-    original_bbox_per_env = bounding_box_helpers.get_bounding_box_per_env
-
-    def has_het_with_doubles(objects):
-        return original_has_het(objects) or any(hasattr(obj, "get_bounding_box_per_env") for obj in objects)
-
-    def bbox_per_env_with_doubles(obj, num_envs):
-        if hasattr(obj, "get_bounding_box_per_env"):
-            return obj.get_bounding_box_per_env(num_envs)
-        return original_bbox_per_env(obj, num_envs)
-
-    has_het_sites = [
-        "isaaclab_arena.relations.geometry.bounding_box_helpers.has_heterogeneous_objects",
-        "isaaclab_arena.relations.pooled_object_placer.has_heterogeneous_objects",
-    ]
-    for site in has_het_sites:
-        monkeypatch.setattr(site, has_het_with_doubles)
-    monkeypatch.setattr(
-        "isaaclab_arena.relations.geometry.bounding_box_helpers.get_bounding_box_per_env", bbox_per_env_with_doubles
-    )
-
-
-# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
@@ -83,6 +43,8 @@ class HeterogeneousDummyObject(DummyObject):
     Used to exercise the heterogeneous placement path without requiring
     RigidObjectSet's USD machinery.
     """
+
+    has_variants = True
 
     def __init__(self, name: str, bboxes: list[AxisAlignedBoundingBox], **kwargs):
         super().__init__(name=name, bounding_box=bboxes[0], **kwargs)
@@ -95,6 +57,17 @@ class HeterogeneousDummyObject(DummyObject):
         min_pts = torch.stack([self._per_env_bboxes[idx].min_point[0] for idx in indices])
         max_pts = torch.stack([self._per_env_bboxes[idx].max_point[0] for idx in indices])
         return AxisAlignedBoundingBox(min_point=min_pts, max_point=max_pts)
+
+
+class ReassigningVariantObject(HeterogeneousDummyObject):
+    """HeterogeneousDummyObject whose assign_variants changes the assignment on every call.
+
+    It breaks the assign_variants contract, which requires a call with the same num_envs to keep the first assignment.
+    """
+
+    def assign_variants(self, num_envs: int, variant_seed: int | None = None) -> None:
+        """Rotate the variants, so each environment gets a different one than before."""
+        self._per_env_bboxes = self._per_env_bboxes[1:] + self._per_env_bboxes[:1]
 
 
 def _make_desk() -> DummyObject:
@@ -120,7 +93,7 @@ def test_dummy_object_bbox_per_env_expands_single():
         bounding_box=AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(0.2, 0.2, 0.2)),
     )
 
-    per_env = get_bounding_box_per_env(obj, 4)
+    per_env = obj.get_bounding_box_per_env(4)
     assert per_env.min_point.shape == (4, 3)
     assert per_env.max_point.shape == (4, 3)
     assert torch.allclose(per_env.min_point[0], per_env.min_point[3])
@@ -262,11 +235,13 @@ def test_object_placer_heterogeneous_z_height_matches_variant():
 
     desk = _make_desk()
 
-    # "tall" variant: height 0.4 -> bottom at z ~0.11 (desk top 0.1 + clearance 0.01)
+    # Both variants must end with their bottom at z ~0.11 (desk top 0.1 + clearance 0.01).
+    # "tall" variant: bottom at the root, so the root sits at z ~0.11.
     tall = AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(0.2, 0.2, 0.4))
-    # "short" variant: height 0.1 -> bottom at z ~0.11 (same clearance)
-    short = AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(0.2, 0.2, 0.1))
-    hetero = HeterogeneousDummyObject(name="hetero", bboxes=[tall, short])
+    # "short" variant: bottom 0.2 below the root, so the root sits at z ~0.31.
+    short = AxisAlignedBoundingBox(min_point=(0.0, 0.0, -0.2), max_point=(0.2, 0.2, -0.1))
+    variants = [tall, short]
+    hetero = HeterogeneousDummyObject(name="hetero", bboxes=variants)
     hetero.add_relation(On(desk, clearance_m=0.01))
 
     objects = [desk, hetero]
@@ -284,8 +259,9 @@ def test_object_placer_heterogeneous_z_height_matches_variant():
 
     assert len(result) == num_envs
     for env_idx, r in enumerate(result):
-        z = r.positions[hetero][2]
-        assert abs(z - 0.11) < 0.05, f"Env {env_idx}: z={z:.4f}, expected ~0.11"
+        assert r.success, f"Env {env_idx}: placement failed"
+        bottom_z = r.positions[hetero][2] + variants[env_idx % len(variants)].min_point[0, 2].item()
+        assert abs(bottom_z - 0.11) < 0.01, f"Env {env_idx}: bottom z={bottom_z:.4f}, expected ~0.11"
 
 
 def test_mixed_heterogeneous_and_homogeneous_placement():
@@ -439,6 +415,46 @@ def _make_hetero_pool_objects():
     solver_params = RelationSolverParams(max_iters=200, convergence_threshold=1e-3, verbose=False)
     placer_params = ObjectPlacerParams(solver_params=solver_params, placement_seed=None)
     return desk, hetero, placer_params
+
+
+def _make_tall_and_offset_short_variants() -> list[AxisAlignedBoundingBox]:
+    """Return a tall variant with its bottom at the root and a short one with its bottom 0.2 below the root."""
+    tall = AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(0.2, 0.2, 0.4))
+    short = AxisAlignedBoundingBox(min_point=(0.0, 0.0, -0.2), max_point=(0.2, 0.2, -0.1))
+    return [tall, short]
+
+
+def _make_refilling_pool(hetero: HeterogeneousDummyObject) -> PooledObjectPlacer:
+    """Create a two-env pool that stores one layout per env, so sampling an env a second time refills the pool."""
+    desk = _make_desk()
+    hetero.add_relation(On(desk, clearance_m=0.01))
+    solver_params = RelationSolverParams(max_iters=200, convergence_threshold=1e-3, verbose=False)
+    placer_params = ObjectPlacerParams(solver_params=solver_params, placement_seed=42)
+    return PooledObjectPlacer(objects=[desk, hetero], placer_params=placer_params, pool_size=2, num_envs=2)
+
+
+def test_pooled_placer_refill_keeps_stable_variant_geometry():
+    """A refill solves an environment's next layout for the geometry of that environment's variant."""
+    variants = _make_tall_and_offset_short_variants()
+    hetero = HeterogeneousDummyObject(name="hetero", bboxes=variants)
+    pool = _make_refilling_pool(hetero)
+
+    pool.sample_for_envs([1])
+    result = pool.sample_for_envs([1])[1]
+
+    assert result.success
+    bottom_z = result.positions[hetero][2] + variants[1].min_point[0, 2].item()
+    assert abs(bottom_z - 0.11) < 0.01, f"bottom z={bottom_z:.4f}, expected ~0.11"
+
+
+def test_pooled_placer_refill_rejects_changed_variant_geometry():
+    """A refill fails when the variant assignment changes under the layouts already in the pool."""
+    hetero = ReassigningVariantObject(name="hetero", bboxes=_make_tall_and_offset_short_variants())
+    pool = _make_refilling_pool(hetero)
+
+    pool.sample_for_envs([0])
+    with pytest.raises(AssertionError, match="changed its per-environment geometry"):
+        pool.sample_for_envs([0])
 
 
 def test_pooled_placer_env_specific_layouts_sample_from_fixed_env_order():
@@ -934,11 +950,10 @@ def test_pooled_placer_per_env_pools_advance_in_complete_rounds():
 
 
 def test_real_rigid_object_set_through_pooled_placer():
-    """Real RigidObjectSet should flow through PooledObjectPlacer without monkey-patching.
+    """Real RigidObjectSet should flow through PooledObjectPlacer.
 
-    This is an integration test that verifies the actual isinstance(RigidObjectSet)
-    dispatch in bounding_box_helpers.py triggers correctly, unlike the other tests
-    in this file that monkey-patch has_heterogeneous_objects.
+    This is an integration test that verifies a real RigidObjectSet, unlike the
+    test doubles in this file, takes the heterogeneous placement path.
     """
     from unittest.mock import patch
 

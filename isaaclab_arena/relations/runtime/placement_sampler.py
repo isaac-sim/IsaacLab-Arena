@@ -272,10 +272,14 @@ def write_placement_samples(
 
 
 def supports_recorded_placement(assets: list[PlaceableAsset]) -> bool:
-    """Whether placement recording and replay can preserve the selected assets."""
-    from isaaclab_arena.assets.object_set import RigidObjectSet
+    """Whether placement recording and replay can preserve the selected assets.
 
-    return not any(isinstance(asset, RigidObjectSet) for asset in assets)
+    Pose-only records do not identify the variant that an asset with variants, such as an object set, chose for
+    each environment, so such assets are not supported.
+    """
+    from isaaclab_arena.relations.geometry.bounding_box_helpers import has_heterogeneous_objects
+
+    return not has_heterogeneous_objects(assets)
 
 
 def validate_placement_sample_assets(
@@ -286,7 +290,7 @@ def validate_placement_sample_assets(
     from isaaclab_arena.relations.placement_asset import get_scene_root_owners
 
     _validate_native_samples(samples)
-    assert supports_recorded_placement(assets), "Recorded placement requires concrete assets, not object sets"
+    assert supports_recorded_placement(assets), "Recorded placement requires assets without variants, not object sets"
     pose_keys = set(samples[0].poses)
     owners = get_scene_root_owners(assets)
     unknown = pose_keys - owners.keys()

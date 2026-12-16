@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 
 from isaaclab_arena.relations.optimization.initializers.placement_initializer_base import InitializerType
@@ -80,8 +82,18 @@ class ObjectPlacerParams:
     debug_visualize_output_path: str | None = None
     """Path to record the debug visualization to as a Rerun ``.rrd`` file, for headless runs."""
 
+    section_timer: Callable[[str], AbstractContextManager[object]] | None = field(
+        default=None, metadata={"allow_config_override": False}
+    )
+    """Factory of a context manager that times a named section of placement, such as "optimize" or "validate", or
+    None to time nothing."""
+
     def __post_init__(self) -> None:
         self.validate()
+
+    def time_section(self, name: str) -> AbstractContextManager[object]:
+        """Return a context manager that times the named placement section with section_timer, if one is set."""
+        return nullcontext() if self.section_timer is None else self.section_timer(name)
 
     def validate(self) -> None:
         """Validate scalar placement controls."""

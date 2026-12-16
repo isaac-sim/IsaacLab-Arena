@@ -14,61 +14,40 @@ from typing import TYPE_CHECKING
 from isaaclab_arena.relations.relations import RotateAroundSolution, get_relation
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, BoundingBox, quaternion_to_90_deg_z_quarters
 from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena.utils.quaternion import matrix_from_quat
 from isaaclab_arena.utils.yaw import rotate_quat_by_yaw, yaw_from_quat_xyzw
 
 if TYPE_CHECKING:
     from isaaclab_arena.relations.optimization.placement_candidate_batch import PlacementCandidateBatch
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 
-def has_heterogeneous_objects(objects: list[PlaceableAsset]) -> bool:
+def has_heterogeneous_objects(objects: list[PlaceableObject]) -> bool:
     """Return whether placement must use env-specific object geometry."""
-    from isaaclab_arena.assets.object_set import RigidObjectSet
-
-    return any(isinstance(obj, RigidObjectSet) for obj in objects)
+    return any(obj.has_variants for obj in objects)
 
 
-def assign_variants_for_envs(objects: list[PlaceableAsset], num_envs: int, placement_seed: int | None = None) -> None:
-    """Assign per-env variants on every RigidObjectSet in the list.
+def assign_variants_for_envs(objects: list[PlaceableObject], num_envs: int, placement_seed: int | None = None) -> None:
+    """Assign per-env variants on every object with variants in the list.
 
     Placers call this once they know the real environment count, before
-    requesting per-env bounding boxes. Non-RigidObjectSet objects are skipped.
-    Seeded assignments offset each set by its index so multiple sets do not
-    reuse the same random sequence.
+    requesting per-env bounding boxes. Objects without variants are skipped.
+    Seeded assignments offset each object by its index among those with variants
+    so they do not reuse the same random sequence.
     """
-    from isaaclab_arena.assets.object_set import RigidObjectSet
-
     variant_set_idx = 0
     for obj in objects:
-        if isinstance(obj, RigidObjectSet):
+        if obj.has_variants:
             variant_seed = None if placement_seed is None else placement_seed + variant_set_idx
             obj.assign_variants(num_envs, variant_seed=variant_seed)
             variant_set_idx += 1
-
-
-def get_bounding_box_per_env(obj: PlaceableAsset, num_envs: int) -> AxisAlignedBoundingBox:
-    """Return bounding boxes expanded to (num_envs, 3).
-
-    RigidObjectSet delegates to its own get_bounding_box_per_env.
-    All other objects broadcast their single bbox.
-    """
-    from isaaclab_arena.assets.object_set import RigidObjectSet
-
-    if isinstance(obj, RigidObjectSet):
-        return obj.get_bounding_box_per_env(num_envs)
-
-    bbox = obj.get_bounding_box()
-    return AxisAlignedBoundingBox(
-        min_point=bbox.min_point.expand(num_envs, 3),
-        max_point=bbox.max_point.expand(num_envs, 3),
-    )
 
 
 @dataclass(frozen=True)
 class PerEnvBoundingBoxes:
     """Object bounds for N environments."""
 
-    object_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox]
+    object_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox]
     """Per-object min/max tensors of shape (N, 3), in environment order."""
     num_envs: int
     """Number of environments N."""
@@ -83,7 +62,7 @@ class PerEnvBoundingBoxes:
                 bbox.max_point.shape[0] == self.num_envs
             ), f"Object '{obj.name}' bbox max_point has {bbox.max_point.shape[0]} envs, expected {self.num_envs}."
 
-    def get_bounding_boxes_for_env_id(self, env_id: int) -> dict[PlaceableAsset, AxisAlignedBoundingBox]:
+    def get_bounding_boxes_for_env_id(self, env_id: int) -> dict[PlaceableObject, AxisAlignedBoundingBox]:
         """Return object bboxes for a single env (each (1, 3)), used for per-env initialization and validation."""
         return {
             obj: AxisAlignedBoundingBox(
@@ -93,7 +72,7 @@ class PerEnvBoundingBoxes:
             for obj, bbox in self.object_bboxes.items()
         }
 
-    def get_bounding_boxes_for_all_envs(self) -> list[dict[PlaceableAsset, AxisAlignedBoundingBox]]:
+    def get_bounding_boxes_for_all_envs(self) -> list[dict[PlaceableObject, AxisAlignedBoundingBox]]:
         """Return one-env bbox dicts for every env.
 
         The outer list has length num_envs. Each bbox has min_point/max_point
@@ -102,13 +81,13 @@ class PerEnvBoundingBoxes:
         return [self.get_bounding_boxes_for_env_id(env_id) for env_id in range(self.num_envs)]
 
 
-def build_per_env_bounding_boxes(objects: list[PlaceableAsset], num_envs: int) -> PerEnvBoundingBoxes:
+def build_per_env_bounding_boxes(objects: list[PlaceableObject], num_envs: int) -> PerEnvBoundingBoxes:
     """Build per-env base bboxes for each placement object.
 
     Anchor bounds include their fixed quarter-turn rotation. Movable-object bounds remain
     unrotated until candidate orientations are applied.
     """
-    object_bboxes = {obj: get_bounding_box_per_env(obj, num_envs) for obj in objects}
+    object_bboxes = {obj: obj.get_bounding_box_per_env(num_envs) for obj in objects}
     for obj, bbox in object_bboxes.items():
         if obj.is_anchor:
             pose = obj.get_initial_pose()
@@ -123,7 +102,7 @@ def build_per_env_bounding_boxes(objects: list[PlaceableAsset], num_envs: int) -
 
 def update_candidate_bounds(
     batch: PlacementCandidateBatch,
-    env_bboxes: list[dict[PlaceableAsset, AxisAlignedBoundingBox]],
+    env_bboxes: list[dict[PlaceableObject, AxisAlignedBoundingBox]],
 ) -> None:
     """Replace enclosing and collision bounds in place using base geometry and current candidate orientations."""
     objects = list(env_bboxes[0])
@@ -143,10 +122,10 @@ def update_candidate_bounds(
 
 
 def get_candidate_collision_bboxes(
-    objects: list[PlaceableAsset],
-    candidate_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
-    orientations_per_candidate: list[dict[PlaceableAsset, float]],
-) -> dict[PlaceableAsset, BoundingBox]:
+    objects: list[PlaceableObject],
+    candidate_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
+    orientations_per_candidate: list[dict[PlaceableObject, float]],
+) -> dict[PlaceableObject, BoundingBox]:
     """Return collision bounds relative to object origins that keep each candidate's rotation.
 
     Args:
@@ -173,10 +152,10 @@ def get_candidate_collision_bboxes(
 
 
 def rotate_candidate_bboxes(
-    objects: list[PlaceableAsset],
-    candidate_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
-    orientations_per_candidate: list[dict[PlaceableAsset, float]],
-) -> dict[PlaceableAsset, AxisAlignedBoundingBox]:
+    objects: list[PlaceableObject],
+    candidate_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
+    orientations_per_candidate: list[dict[PlaceableObject, float]],
+) -> dict[PlaceableObject, AxisAlignedBoundingBox]:
     """Enclose RotateAroundSolution roll/pitch and candidate world yaw in axis-aligned bounds.
 
     Supply base bounds: movable objects are unrotated; anchors include their fixed rotation.
@@ -187,7 +166,7 @@ def rotate_candidate_bboxes(
 
 
 def _candidate_rotations(
-    obj: PlaceableAsset, orientations: list[dict[PlaceableAsset, float]]
+    obj: PlaceableObject, orientations: list[dict[PlaceableObject, float]]
 ) -> list[tuple[float, float, float, float]]:
     """Compose marker roll/pitch with each candidate's absolute world yaw."""
     marker = get_relation(obj, RotateAroundSolution)
@@ -201,8 +180,6 @@ def _rotations_are_axis_aligned(rotations: list[tuple[float, float, float, float
 
     Authored rotations pass through float32, so matrix entries within a few float32 epsilons of 0 or 1 count.
     """
-    from isaaclab.utils.math import matrix_from_quat
-
     tolerance = 4 * torch.finfo(torch.float32).eps
     magnitudes = matrix_from_quat(torch.tensor(rotations, dtype=torch.float64)).abs()
     return bool(((magnitudes < tolerance) | ((magnitudes - 1.0).abs() < tolerance)).all())

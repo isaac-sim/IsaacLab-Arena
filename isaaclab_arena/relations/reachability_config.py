@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 
 @dataclass
@@ -19,7 +19,7 @@ class ReachabilityConfig:
     Pure data forwarded to the extension that builds the check (cuRobo); core placement never reads it.
     """
 
-    embodiment: EmbodimentBase | None = field(default=None, metadata={"allow_config_override": False})
+    embodiment: PlaceableObject | None = field(default=None, metadata={"allow_config_override": False})
     """Robot embodiment the grasps must be reachable by; the cuRobo check builds its IK solver from it."""
 
     grasp_z_offset_m: float = 0.02
