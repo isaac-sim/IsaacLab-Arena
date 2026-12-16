@@ -253,7 +253,9 @@ jobs:
   test:
     name: Run tests
     runs-on: [self-hosted, gpu-arena]
-    timeout-minutes: 100
+    # TODO(qianl, 2026-12-16): Once CI passes, restore the 100-minute timeout and move
+    # the OVPhysX and OVRTX caches into the shared Kit, Warp, and Lightwheel cache.
+    timeout-minutes: 180
     needs: [build_and_push_image]
     env:
       ARENA_INFERENCE_ENDPOINT: public
@@ -294,6 +296,11 @@ jobs:
         with:
           cache-name: tests
 
+      - &restore_ov_caches
+        name: Restore OVPhysX and OVRTX caches
+        id: ov_caches
+        uses: ./.github/actions/restore-ov-caches
+
       # Run the tests.
       #
       # Note(alexmillane): We have to run the tests in a specific way. To achieve a reasonable test speed,
@@ -329,6 +336,14 @@ jobs:
             isaaclab_arena_policies/isaaclab_arena_flux/tests/ \
             isaaclab_arena_policies/isaaclab_arena_openpi/tests/ \
             isaaclab_arena_policies/isaaclab_arena_vlm_agent/tests/
+
+      # Both backends have populated their caches. Save before later tests can hit the job timeout.
+      - name: Save OVPhysX and OVRTX caches
+        if: steps.ov_caches.outputs.needs-save == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.ov_caches.outputs.paths }}
+          key: ${{ steps.ov_caches.outputs.key }}
 
       - name: Run in-process PhysX tests with cameras
         run: |
@@ -382,6 +397,8 @@ jobs:
         uses: ./.github/actions/setup-caches
         with:
           cache-name: tests_with_subprocess
+
+      - *restore_ov_caches
 
       # NOTE(alexmillane): These tests are unreliable at the moment, and often stall,
       # causing the whole CI run to fail. I am moving these to a parallel job, and then
@@ -480,6 +497,10 @@ jobs:
         uses: ./.github/actions/setup-caches
         with:
           cache-name: gr00t
+
+      - name: Restore OVPhysX and OVRTX caches
+        if: steps.gr00t_cuda.outputs.enabled == 'true'
+        uses: ./.github/actions/restore-ov-caches
 
       # The GR00T server post-trains a tiny checkpoint before loading it. Its
       # entrypoint waits for the LFS-backed dataset media fetched above before
