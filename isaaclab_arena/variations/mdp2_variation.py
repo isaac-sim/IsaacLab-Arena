@@ -8,20 +8,20 @@
 A run-time variation's MDP2 version is a reset event that draws a value for every episode, applies it, and keeps it in
 a quantity that the record of every episode holds. As in manager-based environments, an episode's draws depend on the
 variation's seed and on the episode's index in the order that episodes start, not on the world that runs it: the k-th
-episode draws the same values whatever the number of worlds. Isaac Lab's MDP2 module loads USD, so it is imported only
-when an MDP2 version is built, never with the variations.
+episode draws the same values whatever the number of worlds.
 """
 
 from __future__ import annotations
 
 import torch
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Any
+
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
+from isaaclab_experimental.mdp2.rng import uniform
 
 from isaaclab_arena.utils.random import derive_seed
-
-if TYPE_CHECKING:
-    from isaaclab_experimental import mdp2
 
 
 @dataclass(frozen=True)
@@ -74,15 +74,12 @@ def episode_uniform(
 ) -> torch.Tensor:
     """Draw uniform samples of shape ``(num_worlds, *shape)`` in ``[low, high)`` from the streams that ``seed`` and
     each world's episode ``index`` key, so that an episode draws the same samples whichever world runs it."""
-    from isaaclab_experimental.mdp2.rng import uniform
 
     return uniform(_hash32((seed + _hash32(index & _UINT32)) & _UINT32), low, high, shape)
 
 
 def recorded_state(event: str, state: str) -> mdp2.Quantity:
     """Return a quantity that holds the state ``state`` of the event ``event``, which every episode record holds."""
-    from isaaclab_experimental import mdp2
-    from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
     return mdp2.Quantity(mdp2_mdp.value, inputs={"value": mdp2.term_state(f"events.{event}", state)}, record=True)
 

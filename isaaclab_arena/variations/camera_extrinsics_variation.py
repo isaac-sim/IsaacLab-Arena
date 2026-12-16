@@ -25,6 +25,8 @@ from isaaclab.managers import EventTermCfg, ManagerTermBase, SceneEntityCfg
 from isaaclab.sensors import Camera, TiledCamera
 from isaaclab.utils.configclass import configclass
 from isaaclab.utils.math import quat_apply
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import State, Term, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
 from isaaclab_arena.variations.mdp2_variation import MDP2Variation, episode_uniform, recorded_state, start_episodes
@@ -33,7 +35,6 @@ from isaaclab_arena.variations.variation_base import RunTimeVariationBase, Varia
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-    from isaaclab_experimental.mdp2 import TermContext
 
 
 @configclass
@@ -101,9 +102,6 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
         return event_name, event_cfg
 
     def get_mdp2_variation(self, seed: int) -> MDP2Variation:
-        from isaaclab_experimental import mdp2
-        from isaaclab_experimental.mdp2 import State, Term
-
         sampler_cfg = self.cfg.sampler_cfg
         assert isinstance(sampler_cfg, UniformSamplerCfg) and len(sampler_cfg.low) == len(sampler_cfg.high) == 3, (
             f"CameraExtrinsicsVariation on '{self.camera_name}' runs in MDP2 environments with a three-dimensional"
