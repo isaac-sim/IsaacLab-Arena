@@ -22,8 +22,8 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import State, Term, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation, episode_uniform, recorded_state, start_episodes
-from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
+from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state, start_episodes
+from isaaclab_arena.variations.uniform_sampler import UniformSampler, UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
@@ -88,12 +88,13 @@ class ObjectMassVariation(RunTimeVariationBase):
         return event_name, event_cfg
 
     def get_mdp2_variation(self, seed: int) -> MDP2Variation:
-        sampler_cfg = self.cfg.sampler_cfg
-        assert isinstance(sampler_cfg, UniformSamplerCfg) and len(sampler_cfg.low) == len(sampler_cfg.high) == 1, (
-            f"ObjectMassVariation on '{self.asset_name}' runs in MDP2 environments with a one-dimensional"
-            f" UniformSamplerCfg only; got {sampler_cfg}."
+        sampler = self.sampler
+        assert isinstance(sampler, ContinuousSampler) and tuple(sampler.shape_per_sample) == (1,), (
+            f"ObjectMassVariation on '{self.asset_name}' draws one mass per episode; got {type(sampler).__name__}"
+            " with another shape."
         )
-        assert sampler_cfg.low[0] >= _MIN_PHYSICAL_MASS_KG, (
+        # The event cannot check the masses that it draws, as ApplyObjectMassFromSampler does, inside a CUDA graph.
+        assert not isinstance(sampler, UniformSampler) or float(sampler.low.min()) >= _MIN_PHYSICAL_MASS_KG, (
             f"ObjectMassVariation on '{self.asset_name}' would draw masses below the minimum physical mass"
             f" ({_MIN_PHYSICAL_MASS_KG} kg); constrain sampler_cfg.low."
         )
@@ -115,8 +116,7 @@ class ObjectMassVariation(RunTimeVariationBase):
             # The event writes the masses through the asset's methods.
             outputs={"asset": entity},
             params={
-                "low": float(sampler_cfg.low[0]),
-                "high": float(sampler_cfg.high[0]),
+                "sampler": sampler,
                 "seed": seed,
                 "recompute_inertia": self.cfg.recompute_inertia,
             },
@@ -132,14 +132,12 @@ def _set_object_mass_in_mdp2(
     mass: torch.Tensor,
     inertia: torch.Tensor,
     *,
-    low: float,
-    high: float,
+    sampler: ContinuousSampler,
     seed: int,
     recompute_inertia: bool,
 ) -> None:
-    """MDP2 reset event: set the mass [kg] of every body of ``asset``, drawn per episode uniformly from
-    ``[low, high)``, and keep it as the state ``value``; with ``recompute_inertia``, scale the inertias with it."""
-    drawn = episode_uniform(start_episodes(mask, started), seed, low, high)
+    """MDP2 reset event: set the mass [kg] of every body of ``asset``, which ``sampler`` draws per episode, and keep it as the state ``value``; with ``recompute_inertia``, scale the inertias with it."""
+    drawn = sampler.sample_for_episodes(start_episodes(mask, started), seed)[:, 0]
     value.copy_(torch.where(mask, drawn, value))
     # The mask setters take every world and body, and write the masked worlds without reading the mask on the host, so
     # that a graph can capture them. They also tell the solver that the masses changed, which every replay repeats.

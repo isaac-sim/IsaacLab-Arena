@@ -9,7 +9,7 @@ import torch
 
 from isaaclab.utils.configclass import configclass
 
-from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
+from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg, episode_uniform
 
 
 @configclass
@@ -38,6 +38,10 @@ class BernoulliSampler(SamplerBase):
             samples: Values to check.
         """
         assert all(isinstance(value, bool) for value in samples), "Bernoulli samples must be booleans."
+
+    def sample_for_episodes(self, episode_index: torch.Tensor, seed: int) -> torch.Tensor:
+        """Draw 1.0 with ``self.probability``, else 0.0, per world; see ``SamplerBase.sample_for_episodes()``."""
+        return (episode_uniform(episode_index, seed, 0.0, 1.0) < self.probability).float()
 
     def sample(self, num_samples: int, env_ids: torch.Tensor | None = None) -> list[bool]:
         """Draw ``num_samples`` independent booleans, ``True`` with probability ``self.probability``.
