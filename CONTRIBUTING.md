@@ -12,6 +12,31 @@ For feature proposals, design review, pull-request readiness, and expectations f
 See [Coordinate-frame naming](AGENTS.md#coordinate-frame-naming) in `AGENTS.md`.
 
 
+### Updating Isaac Lab dependencies
+
+When updating the Lab submodule, review its lockfile changes alongside Arena's `uv.lock`.
+Update Arena's requirements where its code needs a newer API, then regenerate its lock with uv.
+Do not hand-edit the lockfile or automatically copy all Lab pins: some differences are intentional.
+
+Run the version check in both the native environment and the Docker environment:
+
+```bash
+# Native, after uv sync:
+.venv/bin/python tools/check_dependency_versions.py
+# Inside the Arena container:
+isaaclab.sh -p tools/check_dependency_versions.py
+```
+
+The check reports differences for shared registry packages. It fails for Hydra, OmegaConf, NumPy,
+PyTorch, torchvision, Warp, and Newton, or when one of these required packages is missing.
+An intentional critical-package difference can be permitted with `--allow-difference PACKAGE` in
+the relevant CI invocation; document its reason there. Packages installed only for one profile
+are not required to exist in the other.
+
+Native CI also runs the Experiment override smoke tests when configuration code changes, so a
+Docker-only API cannot be introduced unnoticed merely because dependency files were unchanged.
+
+
 #### Signing Your Work
 
 * We require that all contributors "sign-off" on their commits.
