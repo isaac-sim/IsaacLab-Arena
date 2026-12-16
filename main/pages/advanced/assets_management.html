@@ -597,18 +597,13 @@ Isaac Lab Arena uses the following constants to access those assets:</p>
 (<code class="docutils literal notranslate"><span class="pre">ovstorage://isaac/Isaac/IsaacLab</span></code>). Access to this directory is restricted to NVIDIA employees. Those assets have not yet been reviewed by the legal team – use in production at your own risk.
 Prior to each major release, the staging assets will be uploaded to the production bucket after being cleared by the legal team.</p></li>
 </ul>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>In Isaac Lab 3.0-alpha, <code class="docutils literal notranslate"><span class="pre">ISAACLAB_NUCLEUS_DIR</span></code> currently points to the <em>staging</em> S3 bucket rather than the production bucket.
-See the <a class="reference external" href="https://github.com/isaac-sim/IsaacLab/blob/55df2c34390ba94b22d41879514c5485c5115462/apps/isaaclab.python.kit#L309">Isaac Lab staging-bucket configuration</a>.</p>
-</div>
 <section id="adding-assets">
 <h2>Adding assets<a class="headerlink" href="#adding-assets" title="Link to this heading">#</a></h2>
 <p>Before uploading, authenticate with the Storage API by following <a class="reference internal" href="private_omniverse.html"><span class="doc">Storage API Access</span></a>.</p>
 <p>For immediate access to new uploads, use <code class="docutils literal notranslate"><span class="pre">ARENA_STAGING_STORAGE_DIR</span></code> from
 <code class="docutils literal notranslate"><span class="pre">isaaclab_arena.assets.nucleus</span></code>. It points to the internal Storage API location
 <code class="docutils literal notranslate"><span class="pre">ovstorage://isaac/Isaac/IsaacLab</span></code> and requires internal access.
-Append <code class="docutils literal notranslate"><span class="pre">/Arena/assets/...</span></code> to build an asset path. <code class="docutils literal notranslate"><span class="pre">ARENA_NUCLEUS_DIR</span></code> uses the
+Append <code class="docutils literal notranslate"><span class="pre">/Arena/assets/...</span></code> to build an asset path. <code class="docutils literal notranslate"><span class="pre">ISAACLAB_NUCLEUS_DIR</span></code> uses the
 public S3 mirror, where uploads become available after synchronization.</p>
 <p>To add your own assets to Isaac Lab Arena’s <em>staging</em> S3 bucket, you can follow the following steps:</p>
 <ol class="arabic">

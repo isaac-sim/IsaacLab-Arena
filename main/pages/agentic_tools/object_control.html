@@ -614,7 +614,7 @@ Parent timers include their children; do not sum both when computing total runti
 <section id="open-a-cabinet">
 <h2>Open a cabinet<a class="headerlink" href="#open-a-cabinet" title="Link to this heading">#</a></h2>
 <p>Run the checked-in cabinet recipe inside the Arena container:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab.sh<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/agentic_tools/object_control_runner.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/agentic_tools/object_control_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--env_spec<span class="w"> </span>isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_open_cabinet_u_shaped_with_island_farmhouse2.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--commands<span class="w"> </span>isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_open_cabinet_u_shaped_with_island_farmhouse2_object_control.jsonl<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--output<span class="w"> </span>artifacts/object_control/open_cabinet<span class="w"> </span><span class="se">\</span>
@@ -641,7 +641,7 @@ Parent timers include their children; do not sum both when computing total runti
 releases them above the bowl interior. It runs against the benchmark scene without changing its
 task predicates or thresholds.</p>
 <p>Run the checked-in banana-placement recipe:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab.sh<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/agentic_tools/object_control_runner.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/agentic_tools/object_control_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--env_spec<span class="w"> </span>isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_place_bananas_in_wooden_bowl_u_shaped_with_island_farmhouse2.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--commands<span class="w"> </span>isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_place_bananas_in_wooden_bowl_u_shaped_with_island_farmhouse2_object_control.jsonl<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--output<span class="w"> </span>artifacts/object_control/place_bananas<span class="w"> </span><span class="se">\</span>

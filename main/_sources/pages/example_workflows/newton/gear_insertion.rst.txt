@@ -2,7 +2,7 @@ Gear Insertion
 ==============
 
 Use a keyboard or SpaceMouse to teleoperate and pick up a gear with the DROID robot and insert it onto the
-peg board. This walkthrough covers previewing the environment, recording demonstrations,
+peg board. This walkthrough covers live teleoperation, recording demonstrations,
 replaying the saved dataset, and evaluating a vision-language model (VLM) agent as the policy.
 
 Task Overview
@@ -57,14 +57,7 @@ Unplug and reconnect the SpaceMouse, then log out and back in.
 Open the Arena Runtime
 ^^^^^^^^^^^^^^^^^^^^^^
 
-If using Docker, start the container from the repository root on the host:
-
-.. code-block:: bash
-
-   ./docker/run_docker.sh
-
-Run the remaining commands from the repository root in the activated native
-environment or inside the Docker container (``/workspaces/isaaclab_arena``).
+:runtime_setup_tabs:
 
 Create a directory for your demonstrations:
 
@@ -114,12 +107,13 @@ Choose the tab for your input device.
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/tools/record_demos.py \
+         isaaclab teleop record \
            --task gear_insertion \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
            --viz kit \
            --teleop_device keyboard \
+           --cloudxr_env standalone \
            --num_demos 1 \
            --num_success_steps 1 \
            --no-reset_sim_buffer_each_episode \
@@ -131,12 +125,13 @@ Choose the tab for your input device.
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/tools/record_demos.py \
+         isaaclab teleop record \
            --task gear_insertion \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
            --viz kit \
            --teleop_device spacemouse \
+           --cloudxr_env standalone \
            --num_demos 1 \
            --num_success_steps 1 \
            --no-reset_sim_buffer_each_episode \
@@ -180,7 +175,7 @@ After recording finishes, replay the saved dataset:
 
 .. code-block:: bash
 
-   python submodules/IsaacLab/scripts/tools/replay_demos.py \
+   isaaclab teleop replay \
      --task gear_insertion \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --device cuda:0 \

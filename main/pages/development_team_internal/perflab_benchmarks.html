@@ -715,7 +715,7 @@ that as a setup problem rather than a benchmark result.</p>
 visible:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>/workspaces/isaaclab_arena
 
-./submodules/IsaacLab/isaaclab.sh<span class="w"> </span>-p<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;import isaaclab_arena; print(isaaclab_arena.__file__)&quot;</span>
+isaaclab<span class="w"> </span>-p<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;import isaaclab_arena; print(isaaclab_arena.__file__)&quot;</span>
 nvidia-smi
 <span class="nb">test</span><span class="w"> </span>-d<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/eval&quot;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">test</span><span class="w"> </span>-w<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/eval&quot;</span>
 </pre></div>
@@ -723,10 +723,8 @@ nvidia-smi
 <p>The import path must be below <code class="docutils literal notranslate"><span class="pre">/workspaces/isaaclab_arena</span></code>, and the final command must exit with
 status zero. The <code class="docutils literal notranslate"><span class="pre">-e</span></code> mount is applied only when the launcher creates the container; attaching to
 an older container does not change its mounts.</p>
-<p>Every Python command in this guide runs <code class="docutils literal notranslate"><span class="pre">./submodules/IsaacLab/isaaclab.sh</span> <span class="pre">-p</span></code> from
-<code class="docutils literal notranslate"><span class="pre">/workspaces/isaaclab_arena</span></code>. This works in the launcher’s shell and in shells attached later
-with <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">exec</span></code>, where <code class="docutils literal notranslate"><span class="pre">isaaclab.sh</span></code> is not on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>. <code class="docutils literal notranslate"><span class="pre">isaaclab.sh</span></code> prints a
-deprecation warning on every call; it does not affect the run.</p>
+<p>Run the commands below from <code class="docutils literal notranslate"><span class="pre">/workspaces/isaaclab_arena</span></code>. The installed <code class="docutils literal notranslate"><span class="pre">isaaclab</span> <span class="pre">-p</span></code> launcher
+is available in both the initial shell and shells attached with <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">exec</span></code>.</p>
 <p>Create only the common output root. Do not create a trial’s exact output directory before its
 command runs:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">PERFLAB_OUTPUT_ROOT</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/eval/perflab-workloads&quot;</span>
@@ -751,7 +749,7 @@ per-Run metrics in the Run’s subdirectory: <code class="docutils literal notra
 <code class="docutils literal notranslate"><span class="pre">arena_run_timings.json</span></code> for timings, and <code class="docutils literal notranslate"><span class="pre">arena_experiment_resource_usage.json</span></code> and
 <code class="docutils literal notranslate"><span class="pre">arena_run_resource_usage.json</span></code> for resource usage.</p>
 <p>PerfLab’s harness should capture stdout and stderr outside the Arena output directory. Start the
-trial wall-clock immediately before <code class="docutils literal notranslate"><span class="pre">isaaclab.sh</span></code> and stop it when that process exits. Container
+trial wall-clock immediately before <code class="docutils literal notranslate"><span class="pre">isaaclab</span> <span class="pre">-p</span></code> and stop it when that process exits. Container
 startup, image downloads, asset downloads, and policy-server startup are preparation and must not
 be included in this trial time.</p>
 </section>
@@ -761,7 +759,7 @@ be included in this trial time.</p>
 No policy server is involved.</p>
 <p>Run this command inside the Arena container:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>env<span class="w"> </span><span class="nv">OMNI_KIT_ACCEPT_EULA</span><span class="o">=</span>YES<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>./submodules/IsaacLab/isaaclab.sh<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>isaaclab<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>isaaclab_arena_environments/performance/experiment_configs/camera_free_benchmark_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_output_directory<span class="w"> </span><span class="se">\</span>
@@ -785,7 +783,7 @@ with no cameras, takes <code class="docutils literal notranslate"><span class="p
 <h2>5. Homogeneous objects<a class="headerlink" href="#homogeneous-objects" title="Link to this heading">#</a></h2>
 <p>Every environment uses the same apple asset. Cameras and policy inference are off.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>env<span class="w"> </span><span class="nv">OMNI_KIT_ACCEPT_EULA</span><span class="o">=</span>YES<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>./submodules/IsaacLab/isaaclab.sh<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>isaaclab<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>isaaclab_arena_environments/performance/experiment_configs/same_object_benchmark_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_output_directory<span class="w"> </span><span class="se">\</span>
@@ -802,7 +800,7 @@ with no cameras, takes <code class="docutils literal notranslate"><span class="p
 <h2>6. Heterogeneous objects<a class="headerlink" href="#heterogeneous-objects" title="Link to this heading">#</a></h2>
 <p>The environments use ten fruit assets in a repeating order. Cameras and policy inference are off.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>env<span class="w"> </span><span class="nv">OMNI_KIT_ACCEPT_EULA</span><span class="o">=</span>YES<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>./submodules/IsaacLab/isaaclab.sh<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>isaaclab<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>isaaclab_arena_environments/performance/experiment_configs/mixed_object_benchmark_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_output_directory<span class="w"> </span><span class="se">\</span>
@@ -823,7 +821,7 @@ The Experiment Runner detects the camera requirement from the YAML, so do not ad
 <code class="docutils literal notranslate"><span class="pre">--enable_cameras</span></code> flag. Do not add video flags or camera-resolution overrides.</p>
 <p>Run this command inside the Arena container:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>env<span class="w"> </span><span class="nv">OMNI_KIT_ACCEPT_EULA</span><span class="o">=</span>YES<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>./submodules/IsaacLab/isaaclab.sh<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>isaaclab<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>isaaclab_arena_environments/performance/experiment_configs/production_camera_benchmark_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_output_directory<span class="w"> </span><span class="se">\</span>
@@ -872,7 +870,7 @@ throughout the sweep.</p>
 </div>
 <p>Run this command inside the Arena container:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>env<span class="w"> </span><span class="nv">OMNI_KIT_ACCEPT_EULA</span><span class="o">=</span>YES<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>./submodules/IsaacLab/isaaclab.sh<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>isaaclab<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>isaaclab_arena_environments/performance/experiment_configs/pi05_benchmark_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_output_directory<span class="w"> </span><span class="se">\</span>
@@ -921,7 +919,7 @@ throughout the Cosmos sweep.</p>
 </div>
 <p>Then run:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>env<span class="w"> </span><span class="nv">OMNI_KIT_ACCEPT_EULA</span><span class="o">=</span>YES<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>./submodules/IsaacLab/isaaclab.sh<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>isaaclab<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>isaaclab_arena_environments/performance/experiment_configs/cosmos_benchmark_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_output_directory<span class="w"> </span><span class="se">\</span>
@@ -973,7 +971,7 @@ requests:</p>
 </div>
 <p>Then run:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>env<span class="w"> </span><span class="nv">OMNI_KIT_ACCEPT_EULA</span><span class="o">=</span>YES<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>./submodules/IsaacLab/isaaclab.sh<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>isaaclab<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>isaaclab_arena_environments/performance/experiment_configs/gr00t_benchmark_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_output_directory<span class="w"> </span><span class="se">\</span>

@@ -621,16 +621,33 @@ for deformable simulation parameters.</p></td>
 </section>
 <section id="prerequisites">
 <h2>Prerequisites<a class="headerlink" href="#prerequisites" title="Link to this heading">#</a></h2>
-<p>Complete the <a class="reference internal" href="../../quickstart/installation.html"><span class="doc">Arena installation</span></a> and start your Arena
-runtime. Run these commands from the repository root in the activated native environment or
-inside the Base Docker container (<code class="docutils literal notranslate"><span class="pre">/workspaces/isaaclab_arena</span></code>).</p>
+<p>Prepare the Arena runtime from the repository root, using either a native <code class="docutils literal notranslate"><span class="pre">uv</span></code> environment or the
+base Docker container (see <a class="reference internal" href="../../quickstart/installation.html"><span class="doc">Installation</span></a> for the full setup):</p>
+<div class="sd-tab-set docutils">
+<input checked="checked" id="sd-tab-item-0" name="sd-tab-set-0" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-0">
+Native uv</label><div class="sd-tab-content docutils">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>sync<span class="w"> </span>--locked<span class="w"> </span>--extra<span class="w"> </span>dev
+<span class="nb">source</span><span class="w"> </span>.venv/bin/activate
+<span class="nb">export</span><span class="w"> </span><span class="nv">OMNI_KIT_ACCEPT_EULA</span><span class="o">=</span>YES<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y
+</pre></div>
+</div>
+</div>
+<input id="sd-tab-item-1" name="sd-tab-set-0" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-1">
+Docker Container</label><div class="sd-tab-content docutils">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>./docker/run_docker.sh
+</pre></div>
+</div>
+</div>
+</div>
 </section>
 <section id="preview-the-environment">
 <h2>Preview the Environment<a class="headerlink" href="#preview-the-environment" title="Link to this heading">#</a></h2>
 <p>Use a zero-action policy to inspect either backend:</p>
 <div class="sd-tab-set docutils">
-<input checked="checked" id="sd-tab-item-0" name="sd-tab-set-0" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-0">
+<input checked="checked" id="sd-tab-item-2" name="sd-tab-set-1" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-2">
 Newton</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
@@ -642,8 +659,8 @@ Newton</label><div class="sd-tab-content docutils">
 </pre></div>
 </div>
 </div>
-<input id="sd-tab-item-1" name="sd-tab-set-0" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-1">
+<input id="sd-tab-item-3" name="sd-tab-set-1" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-3">
 PhysX</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>zero_action<span class="w"> </span><span class="se">\</span>
@@ -671,28 +688,30 @@ as shown below.</p>
 </section>
 <section id="teleoperate-the-task">
 <h2>Teleoperate the Task<a class="headerlink" href="#teleoperate-the-task" title="Link to this heading">#</a></h2>
-<p>The Isaac Lab teleoperation script can control the task through Arena’s interop callback.
-Choose the tab for your input device, then run the command for the simulation backend.</p>
+<p>Choose the command for your input device and physics backend. The standalone CloudXR profile starts the
+local runtime that Isaac Capture uses for keyboard and SpaceMouse input.</p>
 <p>See <a class="reference internal" href="gear_insertion.html#spacemouse-setup"><span class="std std-ref">SpaceMouse Setup (Optional)</span></a> for the required host permissions and Docker setup.</p>
 <div class="sd-tab-set docutils">
-<input checked="checked" id="sd-tab-item-2" name="sd-tab-set-1" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-2">
+<input checked="checked" id="sd-tab-item-4" name="sd-tab-set-2" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-4">
 Keyboard</label><div class="sd-tab-content docutils">
 <p><strong>Newton</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>teleop<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>droid_deformable_pick_and_place<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--teleop_device<span class="w"> </span>keyboard<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cloudxr_env<span class="w"> </span>standalone<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--pick_object<span class="w"> </span>deformable_cube_newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--embodiment<span class="w"> </span>droid_differential_ik
 </pre></div>
 </div>
 <p><strong>PhysX</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>teleop<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>droid_deformable_pick_and_place<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--teleop_device<span class="w"> </span>keyboard<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cloudxr_env<span class="w"> </span>standalone<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--pick_object<span class="w"> </span>deformable_cube_physx<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--embodiment<span class="w"> </span>droid_differential_ik
@@ -733,7 +752,13 @@ left is the robot’s left as it faces forward, and up is vertical.</p>
 <tr class="row-even"><td><p>Open or close the gripper</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">K</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Reset the current attempt</p></td>
+<tr class="row-odd"><td><p>Start or resume teleoperation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">B</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Pause teleoperation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">P</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Reset the current attempt and pause</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">R</span></code></p></td>
 </tr>
 </tbody>
@@ -746,24 +771,26 @@ available, use it for close-up alignment. The keys always move the robot relativ
 base, regardless of the camera view.</p>
 </div>
 </div>
-<input id="sd-tab-item-3" name="sd-tab-set-1" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-3">
+<input id="sd-tab-item-5" name="sd-tab-set-2" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-5">
 SpaceMouse</label><div class="sd-tab-content docutils">
 <p><strong>Newton</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>teleop<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>droid_deformable_pick_and_place<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--teleop_device<span class="w"> </span>spacemouse<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cloudxr_env<span class="w"> </span>standalone<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--pick_object<span class="w"> </span>deformable_cube_newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--embodiment<span class="w"> </span>droid_differential_ik
 </pre></div>
 </div>
 <p><strong>PhysX</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>teleop<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>droid_deformable_pick_and_place<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--teleop_device<span class="w"> </span>spacemouse<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cloudxr_env<span class="w"> </span>standalone<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--pick_object<span class="w"> </span>deformable_cube_physx<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--embodiment<span class="w"> </span>droid_differential_ik
@@ -790,8 +817,11 @@ SpaceMouse</label><div class="sd-tab-content docutils">
 <tr class="row-even"><td><p>Open or close the gripper</p></td>
 <td><p>Press the left button</p></td>
 </tr>
-<tr class="row-odd"><td><p>Reset the current attempt</p></td>
+<tr class="row-odd"><td><p>Reset the current attempt and pause</p></td>
 <td><p>Press the right button</p></td>
+</tr>
+<tr class="row-even"><td><p>Start or resume teleoperation</p></td>
+<td><p>Press <code class="docutils literal notranslate"><span class="pre">B</span></code> in the simulation window</p></td>
 </tr>
 </tbody>
 </table>
@@ -806,8 +836,8 @@ The procedural cubes used above are tetrahedralized by fTetWild at spawn time, s
 connectivity can change between launches. An HDF5 demonstration stores the initial nodal state and replay
 requires the same topology.</p>
 <div class="sd-tab-set docutils">
-<input checked="checked" id="sd-tab-item-4" name="sd-tab-set-2" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-4">
+<input checked="checked" id="sd-tab-item-6" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-6">
 Newton</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/tools/record_demos.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>droid_deformable_pick_and_place<span class="w"> </span><span class="se">\</span>
@@ -828,8 +858,8 @@ python<span class="w"> </span>submodules/IsaacLab/scripts/tools/replay_demos.py<
 </pre></div>
 </div>
 </div>
-<input id="sd-tab-item-5" name="sd-tab-set-2" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-5">
+<input id="sd-tab-item-7" name="sd-tab-set-3" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-7">
 PhysX</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/tools/record_demos.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>droid_deformable_pick_and_place<span class="w"> </span><span class="se">\</span>
@@ -872,8 +902,8 @@ This does not affect Newton.</p>
 </div>
 <p>Then evaluate four parallel environments for 16 completed episodes:</p>
 <div class="sd-tab-set docutils">
-<input checked="checked" id="sd-tab-item-6" name="sd-tab-set-3" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-6">
+<input checked="checked" id="sd-tab-item-8" name="sd-tab-set-4" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-8">
 Newton</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy<span class="w"> </span><span class="se">\</span>
@@ -888,8 +918,8 @@ Newton</label><div class="sd-tab-content docutils">
 <p>A local 16-episode OpenPI <code class="docutils literal notranslate"><span class="pre">pi05</span></code> validation run succeeded in 9 episodes (56.25%).
 This small stochastic run validates the workflow.</p>
 </div>
-<input id="sd-tab-item-7" name="sd-tab-set-3" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-7">
+<input id="sd-tab-item-9" name="sd-tab-set-4" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-9">
 PhysX</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy_type<span class="w"> </span>isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy<span class="w"> </span><span class="se">\</span>

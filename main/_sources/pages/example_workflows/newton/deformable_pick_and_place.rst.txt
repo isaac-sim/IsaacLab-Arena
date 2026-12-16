@@ -31,9 +31,7 @@ Task Overview
 Prerequisites
 -------------
 
-Complete the :doc:`Arena installation <../../quickstart/installation>` and start your Arena
-runtime. Run these commands from the repository root in the activated native environment or
-inside the Base Docker container (``/workspaces/isaaclab_arena``).
+:runtime_setup_tabs:
 
 Preview the Environment
 -----------------------
@@ -86,8 +84,8 @@ as shown below.
 Teleoperate the Task
 --------------------
 
-The Isaac Lab teleoperation script can control the task through Arena's interop callback.
-Choose the tab for your input device, then run the command for the simulation backend.
+Choose the command for your input device and physics backend. The standalone CloudXR profile starts the
+local runtime that Isaac Capture uses for keyboard and SpaceMouse input.
 
 See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
@@ -100,10 +98,11 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
+         isaaclab teleop run \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device keyboard \
+           --cloudxr_env standalone \
            --viz kit \
            --pick_object deformable_cube_newton \
            --embodiment droid_differential_ik
@@ -112,10 +111,11 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
+         isaaclab teleop run \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device keyboard \
+           --cloudxr_env standalone \
            --viz kit \
            --pick_object deformable_cube_physx \
            --embodiment droid_differential_ik
@@ -128,10 +128,11 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
+         isaaclab teleop run \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device spacemouse \
+           --cloudxr_env standalone \
            --viz kit \
            --pick_object deformable_cube_newton \
            --embodiment droid_differential_ik
@@ -140,10 +141,11 @@ See :ref:`spacemouse_setup` for the required host permissions and Docker setup.
 
       .. code-block:: bash
 
-         python submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py \
+         isaaclab teleop run \
            --task droid_deformable_pick_and_place \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --teleop_device spacemouse \
+           --cloudxr_env standalone \
            --viz kit \
            --pick_object deformable_cube_physx \
            --embodiment droid_differential_ik

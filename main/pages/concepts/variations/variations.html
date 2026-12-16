@@ -725,7 +725,7 @@ it nested in the YAML, for example <code class="docutils literal notranslate"><s
 <code class="docutils literal notranslate"><span class="pre">variations</span></code> mapping. To keep tuned values with the Run, add them to its <code class="docutils literal notranslate"><span class="pre">variations</span></code> field.</p>
 <p>To see the available variations and control parameters for a specific environment,
 see <a class="reference internal" href="#discovering-available-variations"><span class="std std-ref">Discovering available variations</span></a>.</p>
-<p>With Isaac Lab’s <code class="docutils literal notranslate"><span class="pre">record_demos.py</span></code> and Arena’s <code class="docutils literal notranslate"><span class="pre">environment_registration_callback</span></code>,
+<p>With <code class="docutils literal notranslate"><span class="pre">isaaclab</span> <span class="pre">teleop</span> <span class="pre">record</span></code> and Arena’s <code class="docutils literal notranslate"><span class="pre">environment_registration_callback</span></code>,
 append variation overrides as <code class="docutils literal notranslate"><span class="pre">&lt;path&gt;=&lt;value&gt;</span></code> tokens to the recording command, for example
 <code class="docutils literal notranslate"><span class="pre">pick_up_object.mass.enabled=true</span></code> for <code class="docutils literal notranslate"><span class="pre">pick_and_place_maple_table</span></code>.
 Arena consumes its variation overrides and returns the remaining arguments to the Isaac Lab script.

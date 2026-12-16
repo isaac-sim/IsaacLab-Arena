@@ -652,7 +652,7 @@ Docker Container</label><div class="sd-tab-content docutils">
 </li>
 <li><p>Run the recording script. It launches the CloudXR runtime automatically:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">CLOUDXR_ENV</span><span class="o">=</span>cloudxrjs<span class="w">  </span><span class="c1"># Use &quot;avp&quot; for Apple Vision Pro.</span>
-python<span class="w"> </span>submodules/IsaacLab/scripts/tools/record_demos.py<span class="w"> </span><span class="se">\</span>
+isaaclab<span class="w"> </span>teleop<span class="w"> </span>record<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--xr<span class="w"> </span><span class="se">\</span>
@@ -667,15 +667,9 @@ python<span class="w"> </span>submodules/IsaacLab/scripts/tools/record_demos.py<
 <span class="w">  </span>--arena_teleop_device<span class="w"> </span>openxr
 </pre></div>
 </div>
-<div class="admonition warning">
-<p class="admonition-title">Warning</p>
-<p>If you exit Sim with Ctrl-C, you need to manually clean up the spawned CloudXR
-process with:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pkill</span> <span class="o">-</span><span class="n">KILL</span> <span class="o">-</span><span class="n">f</span> <span class="s1">&#39;[i]saacteleop.cloudxr.runtime&#39;</span>
+<p>The CloudXR service can stay running between sessions. To stop it after the last session:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>-p<span class="w"> </span>-m<span class="w"> </span>isaaccapture.cloudxr.service<span class="w"> </span>stop
 </pre></div>
-</div>
-<p>Otherwise the next <code class="docutils literal notranslate"><span class="pre">record_demos.py</span></code> run will crash with an error looking like
-<code class="docutils literal notranslate"><span class="pre">XR_ERROR_INSTANCE_LOST</span> <span class="pre">in</span> <span class="pre">xrPollEvent:</span> <span class="pre">Call</span> <span class="pre">to</span> <span class="pre">&quot;xrt_session_poll_events&quot;</span> <span class="pre">failed</span></code>.</p>
 </div>
 </li>
 <li><p>In the running application, start the session from the <strong>XR</strong> tab in the application window.</p>
@@ -769,7 +763,7 @@ Without doing this, nearby objects will occlude the window, making it harder to 
 </ol>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p><code class="docutils literal notranslate"><span class="pre">record_demos.py</span></code> only auto-resets on task termination: task success, or failure when the object is
+<p><code class="docutils literal notranslate"><span class="pre">isaaclab</span> <span class="pre">teleop</span> <span class="pre">record</span></code> only auto-resets on task termination: task success, or failure when the object is
 dropped below the table. It disables the task timeout, so it does <strong>not</strong> reset if the scene becomes hard to
 continue, for example, the bottle slides to an unreachable spot on the table, or the refrigerator door
 opens fully and is unreachable by the robot. Press <strong>Reset</strong> on the XR control panel in those cases.</p>

@@ -582,7 +582,7 @@
   <section id="gear-insertion">
 <h1>Gear Insertion<a class="headerlink" href="#gear-insertion" title="Link to this heading">#</a></h1>
 <p>Use a keyboard or SpaceMouse to teleoperate and pick up a gear with the DROID robot and insert it onto the
-peg board. This walkthrough covers previewing the environment, recording demonstrations,
+peg board. This walkthrough covers live teleoperation, recording demonstrations,
 replaying the saved dataset, and evaluating a vision-language model (VLM) agent as the policy.</p>
 <section id="task-overview">
 <h2>Task Overview<a class="headerlink" href="#task-overview" title="Link to this heading">#</a></h2>
@@ -638,12 +638,26 @@ sudo<span class="w"> </span>udevadm<span class="w"> </span>control<span class="w
 </section>
 <section id="open-the-arena-runtime">
 <h3>Open the Arena Runtime<a class="headerlink" href="#open-the-arena-runtime" title="Link to this heading">#</a></h3>
-<p>If using Docker, start the container from the repository root on the host:</p>
+<p>Prepare the Arena runtime from the repository root, using either a native <code class="docutils literal notranslate"><span class="pre">uv</span></code> environment or the
+base Docker container (see <a class="reference internal" href="../../quickstart/installation.html"><span class="doc">Installation</span></a> for the full setup):</p>
+<div class="sd-tab-set docutils">
+<input checked="checked" id="sd-tab-item-0" name="sd-tab-set-0" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-0">
+Native uv</label><div class="sd-tab-content docutils">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>sync<span class="w"> </span>--locked<span class="w"> </span>--extra<span class="w"> </span>dev
+<span class="nb">source</span><span class="w"> </span>.venv/bin/activate
+<span class="nb">export</span><span class="w"> </span><span class="nv">OMNI_KIT_ACCEPT_EULA</span><span class="o">=</span>YES<span class="w"> </span><span class="nv">ACCEPT_EULA</span><span class="o">=</span>Y
+</pre></div>
+</div>
+</div>
+<input id="sd-tab-item-1" name="sd-tab-set-0" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-1">
+Docker Container</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>./docker/run_docker.sh
 </pre></div>
 </div>
-<p>Run the remaining commands from the repository root in the activated native
-environment or inside the Docker container (<code class="docutils literal notranslate"><span class="pre">/workspaces/isaaclab_arena</span></code>).</p>
+</div>
+</div>
 <p>Create a directory for your demonstrations:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">DATASET_DIR</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/datasets/gear_insertion&quot;</span>
 mkdir<span class="w"> </span>-p<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">DATASET_DIR</span><span class="si">}</span><span class="s2">&quot;</span>
@@ -675,15 +689,16 @@ steps with zero actions so you can inspect the scene. Newton is selected automat
 <h2>Step 2: Record Demonstrations<a class="headerlink" href="#step-2-record-demonstrations" title="Link to this heading">#</a></h2>
 <p>Choose the tab for your input device.</p>
 <div class="sd-tab-set docutils">
-<input checked="checked" id="sd-tab-item-0" name="sd-tab-set-0" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-0">
+<input checked="checked" id="sd-tab-item-2" name="sd-tab-set-1" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-2">
 Keyboard</label><div class="sd-tab-content docutils">
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/tools/record_demos.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>teleop<span class="w"> </span>record<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>gear_insertion<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cuda:0<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--teleop_device<span class="w"> </span>keyboard<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cloudxr_env<span class="w"> </span>standalone<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_demos<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_success_steps<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--no-reset_sim_buffer_each_episode<span class="w"> </span><span class="se">\</span>
@@ -725,7 +740,13 @@ left is the robot’s left as it faces forward, and up is vertical.</p>
 <tr class="row-even"><td><p>Open or close the gripper</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">K</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Reset the current attempt</p></td>
+<tr class="row-odd"><td><p>Start or resume teleoperation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">B</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Pause teleoperation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">P</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Reset the current attempt and pause</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">R</span></code></p></td>
 </tr>
 </tbody>
@@ -738,15 +759,16 @@ available, use it for close-up alignment. The keys always move the robot relativ
 base, regardless of the camera view.</p>
 </div>
 </div>
-<input id="sd-tab-item-1" name="sd-tab-set-0" type="radio">
-<label class="sd-tab-label" for="sd-tab-item-1">
+<input id="sd-tab-item-3" name="sd-tab-set-1" type="radio">
+<label class="sd-tab-label" for="sd-tab-item-3">
 SpaceMouse</label><div class="sd-tab-content docutils">
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/tools/record_demos.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>teleop<span class="w"> </span>record<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>gear_insertion<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cuda:0<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--teleop_device<span class="w"> </span>spacemouse<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cloudxr_env<span class="w"> </span>standalone<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_demos<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_success_steps<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--no-reset_sim_buffer_each_episode<span class="w"> </span><span class="se">\</span>
@@ -774,8 +796,11 @@ SpaceMouse</label><div class="sd-tab-content docutils">
 <tr class="row-even"><td><p>Open or close the gripper</p></td>
 <td><p>Press the left button</p></td>
 </tr>
-<tr class="row-odd"><td><p>Reset the current attempt</p></td>
+<tr class="row-odd"><td><p>Reset the current attempt and pause</p></td>
 <td><p>Press the right button</p></td>
+</tr>
+<tr class="row-even"><td><p>Start or resume teleoperation</p></td>
+<td><p>Press <code class="docutils literal notranslate"><span class="pre">B</span></code> in the simulation window</p></td>
 </tr>
 </tbody>
 </table>
@@ -809,7 +834,7 @@ The environment still resets after each successful demonstration or manual reset
 <section id="step-3-replay-demonstrations">
 <h2>Step 3: Replay Demonstrations<a class="headerlink" href="#step-3-replay-demonstrations" title="Link to this heading">#</a></h2>
 <p>After recording finishes, replay the saved dataset:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/tools/replay_demos.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>teleop<span class="w"> </span>replay<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>gear_insertion<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cuda:0<span class="w"> </span><span class="se">\</span>

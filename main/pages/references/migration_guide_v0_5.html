@@ -640,6 +640,58 @@ pixels than the policy reads and the policy downsamples them. A scale other than
 <code class="docutils literal notranslate"><span class="pre">EMBODIMENT_DEFAULT</span></code>.</p>
 </section>
 </section>
+<section id="isaac-lab-launcher">
+<h2>Isaac Lab launcher<a class="headerlink" href="#isaac-lab-launcher" title="Link to this heading">#</a></h2>
+<p>Isaac Lab 3.1 replaces <code class="docutils literal notranslate"><span class="pre">isaaclab.sh</span></code> with the <code class="docutils literal notranslate"><span class="pre">isaaclab</span></code> command, and the Arena image no longer provides
+<code class="docutils literal notranslate"><span class="pre">isaaclab.sh</span></code>. In the container, scripts and <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">exec</span></code> commands call <code class="docutils literal notranslate"><span class="pre">isaaclab</span> <span class="pre">-p</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># v0.4</span>
+docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>&lt;container&gt;<span class="w"> </span>isaaclab.sh<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span>...
+
+<span class="c1"># v0.5</span>
+docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>&lt;container&gt;<span class="w"> </span>isaaclab<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/evaluation/policy_runner.py<span class="w"> </span>...
+</pre></div>
+</div>
+</section>
+<section id="reinforcement-learning-training">
+<h2>Reinforcement learning training<a class="headerlink" href="#reinforcement-learning-training" title="Link to this heading">#</a></h2>
+<p>Arena removed its <code class="docutils literal notranslate"><span class="pre">train.py</span></code> wrapper with the Isaac Lab 3.1 pin. Run <code class="docutils literal notranslate"><span class="pre">isaaclab</span> <span class="pre">train</span></code> with the same
+arguments. See <a class="reference internal" href="../example_workflows/reinforcement_learning/step_2_policy_training.html"><span class="doc">Policy Training</span></a>.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># v0.4</span>
+python<span class="w"> </span>isaaclab_arena/scripts/train.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--rl_library<span class="w"> </span>rsl_rl<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--task<span class="w"> </span>lift_object<span class="w"> </span>--rl_training_mode<span class="w"> </span>--num_envs<span class="w"> </span><span class="m">4096</span>
+
+<span class="c1"># v0.5</span>
+isaaclab<span class="w"> </span>train<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--rl_library<span class="w"> </span>rsl_rl<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--task<span class="w"> </span>lift_object<span class="w"> </span>--rl_training_mode<span class="w"> </span>--num_envs<span class="w"> </span><span class="m">4096</span>
+</pre></div>
+</div>
+<p>Isaac Lab 3.1 removed <code class="docutils literal notranslate"><span class="pre">RslRlPpoActorCriticCfg</span></code>. <code class="docutils literal notranslate"><span class="pre">RLPolicyCfg</span></code> configures the actor and the critic as
+separate <code class="docutils literal notranslate"><span class="pre">RslRlMLPModelCfg</span></code> models, so a custom <code class="docutils literal notranslate"><span class="pre">rl_policy_cfg</span></code> that sets <code class="docutils literal notranslate"><span class="pre">policy</span></code> sets <code class="docutils literal notranslate"><span class="pre">actor</span></code> and
+<code class="docutils literal notranslate"><span class="pre">critic</span></code> instead:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># v0.4</span>
+<span class="n">policy</span> <span class="o">=</span> <span class="n">RslRlPpoActorCriticCfg</span><span class="p">(</span>
+    <span class="n">init_noise_std</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+    <span class="n">actor_hidden_dims</span><span class="o">=</span><span class="p">[</span><span class="mi">256</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">64</span><span class="p">],</span>
+    <span class="n">critic_hidden_dims</span><span class="o">=</span><span class="p">[</span><span class="mi">256</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">64</span><span class="p">],</span>
+    <span class="n">activation</span><span class="o">=</span><span class="s2">&quot;elu&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># v0.5</span>
+<span class="n">actor</span> <span class="o">=</span> <span class="n">RslRlMLPModelCfg</span><span class="p">(</span>
+    <span class="n">hidden_dims</span><span class="o">=</span><span class="p">[</span><span class="mi">256</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">64</span><span class="p">],</span>
+    <span class="n">activation</span><span class="o">=</span><span class="s2">&quot;elu&quot;</span><span class="p">,</span>
+    <span class="n">distribution_cfg</span><span class="o">=</span><span class="n">RslRlMLPModelCfg</span><span class="o">.</span><span class="n">GaussianDistributionCfg</span><span class="p">(</span><span class="n">init_std</span><span class="o">=</span><span class="mf">1.0</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">critic</span> <span class="o">=</span> <span class="n">RslRlMLPModelCfg</span><span class="p">(</span><span class="n">hidden_dims</span><span class="o">=</span><span class="p">[</span><span class="mi">256</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">64</span><span class="p">],</span> <span class="n">activation</span><span class="o">=</span><span class="s2">&quot;elu&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Hydra overrides of <code class="docutils literal notranslate"><span class="pre">agent.policy.*</span></code> become <code class="docutils literal notranslate"><span class="pre">agent.actor.*</span></code> and <code class="docutils literal notranslate"><span class="pre">agent.critic.*</span></code>, for example
+<code class="docutils literal notranslate"><span class="pre">agent.actor.activation=relu</span> <span class="pre">agent.critic.activation=relu</span></code>.</p>
+</section>
 <section id="osmo">
 <h2>OSMO<a class="headerlink" href="#osmo" title="Link to this heading">#</a></h2>
 <p>An OSMO workflow in which every Run failed now ends <code class="docutils literal notranslate"><span class="pre">FAILED</span></code>. The <code class="docutils literal notranslate"><span class="pre">collect-experiment-outputs</span></code> task
@@ -713,6 +765,8 @@ which only some Runs failed still ends <code class="docutils literal notranslate
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#new-options">New options</a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#isaac-lab-launcher">Isaac Lab launcher</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reinforcement-learning-training">Reinforcement learning training</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#osmo">OSMO</a></li>
 </ul>
   </nav></div>

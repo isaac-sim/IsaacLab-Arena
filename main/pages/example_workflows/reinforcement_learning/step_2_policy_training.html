@@ -606,10 +606,9 @@ Docker Container</label><div class="sd-tab-content docutils">
 </div>
 <section id="training-command">
 <h2>Training Command<a class="headerlink" href="#training-command" title="Link to this heading">#</a></h2>
-<p>Training uses Arena’s bridge to Isaac Lab’s unified training script. The <code class="docutils literal notranslate"><span class="pre">--external_callback</span></code>
-argument points to an Arena function that reads the <code class="docutils literal notranslate"><span class="pre">--task</span></code> argument, builds the environment,
-and registers it with gym before training starts.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/scripts/train.py<span class="w"> </span><span class="se">\</span>
+<p>Isaac Lab’s RSL-RL trainer calls Arena’s <code class="docutils literal notranslate"><span class="pre">--external_callback</span></code> to build the environment named by
+<code class="docutils literal notranslate"><span class="pre">--task</span></code> and register it with Gymnasium before training starts.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>train<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--rl_library<span class="w"> </span>rsl_rl<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>lift_object<span class="w"> </span><span class="se">\</span>
@@ -630,8 +629,8 @@ which the evaluation script uses to reconstruct the policy at inference time.</p
 <h2>Overriding Hyperparameters<a class="headerlink" href="#overriding-hyperparameters" title="Link to this heading">#</a></h2>
 <p>Hyperparameters come from <code class="docutils literal notranslate"><span class="pre">RLPolicyCfg</span></code> in <code class="docutils literal notranslate"><span class="pre">isaaclab_arena_examples/policy/base_rsl_rl_policy.py</span></code>
 and can be overridden with Hydra syntax appended to the training command:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Change network activation function to relu (default: elu)</span>
-agent.policy.activation<span class="o">=</span>relu
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Change the actor and critic activation functions to relu (default: elu)</span>
+agent.actor.activation<span class="o">=</span>relu<span class="w"> </span>agent.critic.activation<span class="o">=</span>relu
 
 <span class="c1"># Adjust the learning rate (default: 0.0001)</span>
 agent.algorithm.learning_rate<span class="o">=</span><span class="m">0</span>.001
@@ -641,14 +640,14 @@ agent.save_interval<span class="o">=</span><span class="m">500</span>
 </pre></div>
 </div>
 <p>For example, to train with relu activation and a higher learning rate:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/scripts/train.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>train<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--rl_library<span class="w"> </span>rsl_rl<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>lift_object<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--rl_training_mode<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_envs<span class="w"> </span><span class="m">4096</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--max_iterations<span class="w"> </span><span class="m">2000</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>agent.policy.activation<span class="o">=</span>relu<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>agent.actor.activation<span class="o">=</span>relu<span class="w"> </span>agent.critic.activation<span class="o">=</span>relu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>agent.algorithm.learning_rate<span class="o">=</span><span class="m">0</span>.001
 </pre></div>
 </div>
@@ -657,7 +656,7 @@ agent.save_interval<span class="o">=</span><span class="m">500</span>
 <h2>Resuming from a Checkpoint<a class="headerlink" href="#resuming-from-a-checkpoint" title="Link to this heading">#</a></h2>
 <p>To resume training, use <code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">latest</span></code> to load the latest checkpoint from the
 most recent compatible run of the same task in the experiment’s log directory.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/scripts/train.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>train<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--rl_library<span class="w"> </span>rsl_rl<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>lift_object<span class="w"> </span><span class="se">\</span>
@@ -716,15 +715,14 @@ Episode_Reward/object_goal_tracking_fine_grained: 0.0000
 </section>
 <section id="multi-gpu-training">
 <h2>Multi-GPU Training<a class="headerlink" href="#multi-gpu-training" title="Link to this heading">#</a></h2>
-<p>Add <code class="docutils literal notranslate"><span class="pre">--distributed</span></code> to spread environments across all available GPUs:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/scripts/train.py<span class="w"> </span><span class="se">\</span>
+<p>Use <code class="docutils literal notranslate"><span class="pre">train_multigpu</span></code> to launch one training process per visible GPU:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>train_multigpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--rl_library<span class="w"> </span>rsl_rl<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>lift_object<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--rl_training_mode<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_envs<span class="w"> </span><span class="m">4096</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--max_iterations<span class="w"> </span><span class="m">2000</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--distributed
+<span class="w">  </span>--max_iterations<span class="w"> </span><span class="m">2000</span>
 </pre></div>
 </div>
 </section>

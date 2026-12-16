@@ -767,11 +767,15 @@ environment’s name, and <code class="docutils literal notranslate"><span class
 <code class="docutils literal notranslate"><span class="pre">ManagerBasedRLMimicEnv</span></code> instead of a standard <code class="docutils literal notranslate"><span class="pre">ManagerBasedRLEnv</span></code>.
 The mimic environment is used for demonstration generation and includes
 subtask configurations from the task. Recorders are excluded in mimic mode.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/generate_dataset.py<span class="w"> </span><span class="se">\</span>
+<p>From the Arena repository root, run Mimic’s dataset generator with <code class="docutils literal notranslate"><span class="pre">isaaclab</span> <span class="pre">-p</span></code> in the
+activated native environment or the Arena container.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>-p<span class="w"> </span>submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/generate_dataset.py<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--mimic<span class="w"> </span>...
 </pre></div>
 </div>
+<p>For a complete command with the task and dataset paths, see the
+<a class="reference internal" href="../../example_workflows/sequential_static_manipulation/step_3_data_generation.html"><span class="doc">GR1 data generation example</span></a>.</p>
 </section>
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading">#</a></h2>

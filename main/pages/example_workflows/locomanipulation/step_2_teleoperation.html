@@ -628,10 +628,11 @@ Docker Container</label><div class="sd-tab-content docutils">
 </li>
 <li><p>Run Isaac Lab’s teleop script with Arena’s environment registration callback. The script
 launches the CloudXR runtime automatically:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>submodules/IsaacLab/scripts/environments/teleoperation/teleop_se3_agent.py<span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>teleop<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--xr<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cloudxr_env<span class="w"> </span>cloudxrjs<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>galileo_g1_locomanip_pick_and_place<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--arena_teleop_device<span class="w"> </span>openxr
@@ -688,10 +689,11 @@ CloudXR.js client page.</p></li>
 mkdir<span class="w"> </span>-p<span class="w"> </span><span class="nv">$DATASET_DIR</span>
 
 <span class="c1"># Record demonstrations with OpenXR teleop</span>
-python<span class="w"> </span>submodules/IsaacLab/scripts/tools/record_demos.py<span class="w"> </span><span class="se">\</span>
+isaaclab<span class="w"> </span>teleop<span class="w"> </span>record<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--xr<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cloudxr_env<span class="w"> </span>cloudxrjs<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--dataset_file<span class="w"> </span><span class="nv">$DATASET_DIR</span>/arena_g1_loco_manipulation_dataset_recorded.hdf5<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_demos<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_success_steps<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
@@ -700,15 +702,9 @@ python<span class="w"> </span>submodules/IsaacLab/scripts/tools/record_demos.py<
 <span class="w">  </span>--arena_teleop_device<span class="w"> </span>openxr
 </pre></div>
 </div>
-<div class="admonition warning">
-<p class="admonition-title">Warning</p>
-<p>If you exit Sim with Ctrl-C, you need to manually clean up the spawned CloudXR
-process with:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pkill</span> <span class="o">-</span><span class="n">KILL</span> <span class="o">-</span><span class="n">f</span> <span class="s1">&#39;[i]saacteleop.cloudxr.runtime&#39;</span>
+<p>The CloudXR service can stay running between sessions. To stop it after the last session:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>-p<span class="w"> </span>-m<span class="w"> </span>isaaccapture.cloudxr.service<span class="w"> </span>stop
 </pre></div>
-</div>
-<p>Otherwise the next <code class="docutils literal notranslate"><span class="pre">record_demos.py</span></code> run will crash with an error looking like
-<code class="docutils literal notranslate"><span class="pre">XR_ERROR_INSTANCE_LOST</span> <span class="pre">in</span> <span class="pre">xrPollEvent:</span> <span class="pre">Call</span> <span class="pre">to</span> <span class="pre">&quot;xrt_session_poll_events&quot;</span> <span class="pre">failed</span></code>.</p>
 </div>
 </li>
 <li><p>In the running application, start the session from the XR tab in the application window.</p></li>
@@ -745,7 +741,7 @@ workaround, after each completed demo:</p>
 <h2>Step 4: Replay Recorded Demos (Optional)<a class="headerlink" href="#step-4-replay-recorded-demos-optional" title="Link to this heading">#</a></h2>
 <p>To replay the recorded demos:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Replay from the recorded HDF5 dataset</span>
-python<span class="w"> </span>submodules/IsaacLab/scripts/tools/replay_demos.py<span class="w"> </span><span class="se">\</span>
+isaaclab<span class="w"> </span>teleop<span class="w"> </span>replay<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--dataset_file<span class="w"> </span><span class="nv">$DATASET_DIR</span>/arena_g1_loco_manipulation_dataset_recorded.hdf5<span class="w"> </span><span class="se">\</span>
