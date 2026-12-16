@@ -9,12 +9,13 @@ Sensitivity analysis can help you:
 
 * **Find a robust operating range.** See whether success is associated with a broad part of the
   tested range or only a narrow region.
-* **Identify the most sensitive factors.** Compare the success rates across factors to see which
-  conditions constrain the policy most strongly.
+* **Identify the most sensitive factors.** Compare the posteriors to see which conditions
+  constrain the policy most strongly.
 * **Target additional training data.** Collect or augment data across sensitive conditions to
   improve the policy's robustness.
 * **Compare policies.** Repeat the same sweep for multiple policies and compare their sensitivity
-  alongside their overall success rates.
+  alongside their overall success rates in one report that draws every policy's Run on the same
+  axes (see :ref:`sensitivity-comparing-runs`).
 
 This workflow continues from :doc:`Run an Evaluation <../analysis/variations>`. It uses the saved
 episode results to estimate the posterior distribution over wrist-camera offsets conditioned on
@@ -121,50 +122,43 @@ optical frame:
 * ``[1]`` is vertical displacement: negative moves up and positive moves down; and
 * ``[2]`` is depth displacement: negative moves backward and positive moves forward.
 
-The top row shows the estimated posterior density conditioned on success (blue) against a uniform
-reference over the recorded range (grey dashed line).
+In the top row, the blue curve is the estimated posterior density conditioned on success. The grey
+dashed line is a uniform reference over the recorded range. A curve close to the dashed line
+suggests no clear association in the recorded data. A curve concentrated in part of the range
+suggests that those values are more strongly associated with successful episodes.
 
-The bottom row counts episodes directly. The episodes are sorted by the offset on that axis and
-split into five bins of about equal size. Each point is the success rate of one bin, labelled with
-its successes and episodes. Its vertical bar is a 95% Wilson interval, and the light horizontal bar
-spans the offsets in the bin. The grey dashed line is the overall success rate.
-
-When an axis has no effect, its bins scatter around the overall rate. Each interval nominally misses
-the true rate 5% of the time, but a report has many bins, so a bin that excludes the line by chance
-can be common. How common depends on the number of episodes, bins and axes and on the overall rate:
-with no effect on any axis, the 10-episode sample above, with 7 successes, would show such a bin 70%
-of the time. Treat a single bin that excludes the line as a lead. End bins whose intervals do not
-overlap, or a result that holds up in a larger sweep, are stronger evidence.
-
-Read effects from the success rates first. The posterior curve is a model estimate, drawn with
-smoothing. Even when a factor has no effect, the estimate can rise in the middle of the range, and
-both the estimate and the smoothing pull the curve down at the edges. Treat a posterior peak as a
-lead only when the success rates show the same trend.
+The bottom row splits each axis's recorded range into five bins of equal width. Each point is the
+success rate of the episodes in one bin, labelled with its successes and episodes, with a 95% Wilson
+interval. The light horizontal bar spans the bin, and the dashed line is the overall success rate.
+Bins without episodes are left out. In this sample, each bin holds one to four episodes, so every
+interval is wide.
 
 
-Turn the report into practical takeaways
-----------------------------------------
+Turn the posterior into practical takeaways
+-------------------------------------------
 
-This sample is too small to show an effect. Each bin holds two episodes. The bins with the largest
-downward ([1]) and forward ([2]) offsets each have 0 of 2 successes, and their intervals only just
-exclude the overall rate. Three failed episodes account for both bins, and among fifteen bins of two
-episodes, a bin like this can easily arise by chance.
+Because this walkthrough uses a small sweep, the interpretation below is hypothetical. The success
+rates show why: each interval covers at least half of the range from 0% to 100%, and on every axis
+each bin's interval overlaps every other bin's, so the sample is too small to show an effect. If the
+same posterior shapes persisted in a larger experiment, and the success rates confirmed them, they
+would support these takeaways:
 
-In a larger sweep, read each axis the same way:
+* **Horizontal offset ([0]):** The broad posterior suggests less sensitivity to left-right camera
+  offsets than to the other axes.
 
-* **Bins near the overall rate across the range:** no drop larger than the intervals was detected on
-  this axis. With 100 episodes, each bin's interval spans about ±0.2, so only large drops show. More
-  episodes narrow the intervals and can reveal smaller drops.
-* **End bins whose intervals do not overlap:** a likely sensitivity. Avoid the offsets in the bin with
-  the lower rate when mounting and calibrating the camera, and cover them in additional training data.
+* **Vertical offset ([1]):** The narrow posterior peaks at a small upward offset. Check the camera
+  calibration and mounting position before deployment.
 
-Comparing the end bins catches a steady rise or fall. It misses a drop at both ends of the range,
-where both end bins fall below the middle ones; treat that pattern as a lead for a larger sweep.
+* **Depth offset ([2]):** The posterior peaks near nominal and declines for forward offsets. Keep
+  the camera standoff close to nominal and limit forward mounting error.
 
-Finally, each success-rate bin averages over the other two axes, and each posterior panel is a
-marginal of the joint posterior. Neither shows the best combined camera position: one offset may
-compensate for another. Use a joint or pairwise posterior view before choosing a new
-three-dimensional mounting transform.
+Together, these results make vertical and depth alignment the priorities for camera mounting,
+calibration, and additional training data. Horizontal alignment can allow more variation over the
+tested range.
+
+Finally, each panel is a marginal of the joint posterior. The three individual peaks do not
+necessarily form the best combined camera position: one offset may compensate for another. Use a
+joint or pairwise posterior view before choosing a new three-dimensional mounting transform.
 
 
 Scale up with a multi-node evaluation
