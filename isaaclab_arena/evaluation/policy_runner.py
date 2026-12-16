@@ -47,9 +47,20 @@ def list_variations(args_parser: argparse.ArgumentParser) -> None:
 
 
 def main():
-    """Run an IsaacLab Arena environment with a policy.
-    Multi-GPU evaluation with --distributed and torchrun is deprecated.
+    """Run an Isaac Lab Arena environment with a policy.
+
+    Deprecated: use experiment_runner.py. This script, including multi-GPU evaluation with --distributed and
+    torchrun, will be removed in v0.6.
     """
+    # Warn before parsing, so --help and argument errors also show the replacement.
+    warnings.warn(
+        "policy_runner.py is deprecated and will be removed in v0.6. Use"
+        " isaaclab_arena/evaluation/experiment_runner.py with an Experiment YAML file, or give the Run on the"
+        " command line, for example: experiment_runner.py runs.eval.environment.type=<environment>"
+        " runs.eval.policy.type=<policy> runs.eval.rollout_limit.num_episodes=<episodes>.",
+        FutureWarning,
+    )
+
     args_parser = get_isaaclab_arena_cli_parser()
     # We do this as the parser is shared between the example environment and policy runner
     args_cli, unknown = args_parser.parse_known_args()
