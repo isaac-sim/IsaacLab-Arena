@@ -23,7 +23,7 @@ from isaaclab_experimental.mdp2 import State, Term, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
 from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state
-from isaaclab_arena.variations.uniform_sampler import UniformSampler, UniformSamplerCfg
+from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
@@ -94,9 +94,9 @@ class ObjectMassVariation(RunTimeVariationBase):
             " with another shape."
         )
         # The event cannot check the masses that it draws, as ApplyObjectMassFromSampler does, inside a CUDA graph.
-        assert not isinstance(sampler, UniformSampler) or float(sampler.low.min()) >= _MIN_PHYSICAL_MASS_KG, (
-            f"ObjectMassVariation on '{self.asset_name}' would draw masses below the minimum physical mass"
-            f" ({_MIN_PHYSICAL_MASS_KG} kg); constrain sampler_cfg.low."
+        assert sampler.guarantees_minimum(_MIN_PHYSICAL_MASS_KG), (
+            f"ObjectMassVariation on '{self.asset_name}' requires a sampler that guarantees the minimum physical mass"
+            f" ({_MIN_PHYSICAL_MASS_KG} kg)."
         )
         event = f"{self.asset_name}_mass_variation"
         set_mass = Term(

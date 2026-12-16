@@ -67,8 +67,8 @@ def build_mdp2_env_cfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
         task=build_mdp2_task_cfg(embodiment, task, placement_sampler, runtime_variations),
-        # Restart each random term's stream by episode start order, independent of the world running it.
-        episode_streams=bool(runtime_variations),
+        # All random terms share this policy. Toggling a variation must preserve other terms' streams.
+        episode_streams=True,
         decimation=ARENA_DECIMATION,
         seed=seed,
     )
@@ -114,8 +114,20 @@ def build_mdp2_task_cfg(
         # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler))
     # Variations reset after placement, since a variation can move an object that placement placed.
-    for mdp2_variation in runtime_variations:
-        parts.append(build_variation_task_cfg(mdp2_variation))
+    reset_outputs = set()
+    for part in parts:
+        for event in part.events.values():
+            if event is not None and event.mode == mdp2.EventMode.RESET:
+                reset_outputs.update(event.outputs.values())
+    defaults = {}
+    for variation in runtime_variations:
+        default_reset = variation.default_reset
+        if default_reset is not None and not reset_outputs.issuperset(default_reset.outputs.values()):
+            defaults[f"{variation.event_name}_defaults"] = default_reset
+        parts.append(build_variation_task_cfg(variation))
+    if defaults:
+        # Explicit task and placement resets take precedence over fallback values.
+        parts.insert(0, mdp2.TaskCfg(events=defaults))
     task_cfg = mdp2.compose(*parts)
     _assert_terms_capturable(task_cfg)
     return task_cfg

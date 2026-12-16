@@ -58,3 +58,24 @@ def _test_mdp2_variation_support(simulation_app) -> bool:
 
 def test_mdp2_variation_support():
     assert run_function_with_persistent_simulation_app(_test_mdp2_variation_support)
+
+
+def _test_mdp2_mass_lower_bound(simulation_app) -> bool:
+    import torch
+
+    from isaaclab_arena.variations.object_mass_variation import ObjectMassVariation, ObjectMassVariationCfg
+    from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
+
+    def mass_variation(low: float) -> ObjectMassVariation:
+        cfg = ObjectMassVariationCfg(sampler_cfg=UniformSamplerCfg(low=[low], high=[0.05]))
+        return ObjectMassVariation("gear", cfg=cfg)
+
+    mass_variation(1e-6).get_mdp2_variation()
+    below = torch.nextafter(torch.tensor(1e-6), torch.tensor(0.0))
+    with pytest.raises(AssertionError, match="minimum physical mass"):
+        mass_variation(below.item()).get_mdp2_variation()
+    return True
+
+
+def test_mdp2_mass_lower_bound():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_mass_lower_bound)

@@ -47,6 +47,9 @@ class UniformSampler(ContinuousSampler):
             self.low <= self.high
         ), f"UniformSampler requires low <= high elementwise; got low={self.low}, high={self.high}."
 
+    def guarantees_minimum(self, minimum: float) -> bool:
+        return bool(torch.all(self.low >= minimum))
+
     @property
     def shape_per_sample(self) -> torch.Size:
         return self.low.shape

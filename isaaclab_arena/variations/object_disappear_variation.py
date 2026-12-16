@@ -10,8 +10,8 @@ non-task objects from episode to episode.
 
 Each resetting environment draws independently, so parallel envs disagree and an object that was
 gone last episode can be back this one. Coming back relies on something else restoring the pose:
-relation placement, or the object's own pose reset event. An object with neither stays away once
-it has drawn "gone".
+relation placement, or the object's own pose reset event. MDP2 restores the default root state
+when neither supplies it. In manager-based environments an object with neither stays away.
 
 Parking is realized in a reset event rather than a spawn pose because relation placement rewrites
 every non-anchor object's pose on reset, and per-object pose events restore their own. Variation
@@ -123,16 +123,47 @@ class ObjectDisappearVariation(RunTimeVariationBase):
             state={"value": State(persistent=True)},
         )
         entity = mdp2.Entity(self.asset_name)
+        env_origins = mdp2.Entity("scene").env_origins
+        outputs = {"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w}
+        default_reset = mdp2.Event(
+            Term(torch=_restore_object_defaults),
+            inputs={
+                "env_origins": env_origins,
+                "default_root_pose": entity.default_root_pose,
+                "default_root_vel": entity.default_root_vel,
+            },
+            outputs=outputs,
+        )
         event_cfg = mdp2.Event(
             park,
-            inputs={"env_origins": mdp2.Entity("scene").env_origins},
-            outputs={"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w},
+            inputs={"env_origins": env_origins},
+            outputs=outputs,
             params={
                 "sampler": self.sampler,
                 "away_position_xyz": tuple(map(float, self.cfg.away_position_xyz)),
             },
         )
-        return MDP2Variation(event_name=event, event=event_cfg, quantities={event: recorded_state(event, "value")})
+        return MDP2Variation(
+            event_name=event,
+            event=event_cfg,
+            quantities={event: recorded_state(event, "value")},
+            default_reset=default_reset,
+        )
+
+
+def _restore_object_defaults(
+    mask: torch.Tensor,
+    env_origins: torch.Tensor,
+    default_root_pose: torch.Tensor,
+    default_root_vel: torch.Tensor,
+    root_link_pose_w: torch.Tensor,
+    root_com_vel_w: torch.Tensor,
+) -> None:
+    """Restore the object's default world pose and velocity in the resetting worlds."""
+    T_W_O = default_root_pose.clone()
+    T_W_O[:, :3] += env_origins
+    root_link_pose_w.copy_(torch.where(mask[:, None], T_W_O, root_link_pose_w))
+    root_com_vel_w.copy_(torch.where(mask[:, None], default_root_vel, root_com_vel_w))
 
 
 def _park_object_in_mdp2(

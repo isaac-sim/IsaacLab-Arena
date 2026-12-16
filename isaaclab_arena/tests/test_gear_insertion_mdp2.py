@@ -47,6 +47,8 @@ def _make_mdp2_gear_env(
     hydra_overrides: list[str] | None = None,
     num_envs: int = NUM_ENVS,
     enable_cameras: bool = True,
+    solve_relations: bool = True,
+    enable_joint_noise: bool = False,
 ):
     """Build the registered gear insertion environment with DROID joint position actions as an MDP2 environment, with
     the variations that ``hydra_overrides`` enable."""
@@ -71,12 +73,17 @@ def _make_mdp2_gear_env(
     args.enable_cameras = enable_cameras
     args.hdr = None
     arena = build_environment_from_cli(factory_type, args)
+    if enable_joint_noise:
+        from isaaclab_arena.embodiments.droid.droid import DroidEventCfg
+
+        arena.embodiment.event_config.randomize_franka_joint_state = DroidEventCfg().randomize_franka_joint_state
     # MDP2 captures the physics in CUDA graphs, which Isaac RTX cameras cannot take part in.
     builder_cfg = ArenaEnvBuilderCfg(
         env_type="mdp2",
         num_envs=num_envs,
         seed=42,
         placement_seed=42,
+        solve_relations=solve_relations,
         cameras=EmbodimentCamerasCfg(renderer="newton_warp"),
     )
     cfg, _ = ArenaEnvBuilder(arena, builder_cfg, hydra_overrides=hydra_overrides).build_env_cfg()
@@ -374,6 +381,71 @@ def _test_mdp2_variation_episode_streams(simulation_app) -> bool:
     return True
 
 
+def _test_mdp2_disappearance_without_placement(simulation_app) -> bool:
+    """A present draw restores a parked object even without relation placement."""
+    import torch
+
+    env, _, _ = _make_mdp2_gear_env(
+        episode_budget=8, hydra_overrides=[f"{DISAPPEAR}.enabled=true"], enable_cameras=False, solve_relations=False
+    )
+    try:
+        env.reset()
+        base = env.scene[BASE_NAME].data
+        T_W_B = base.default_root_pose.torch.clone()
+        T_W_B[:, :3] += env.scene.env_origins
+        actions = _hold_actions(env)
+        starts = []
+        while env.episodes_completed < env.cfg.episode_budget:
+            starts.append((base.root_link_pose_w.torch.clone(), base.root_com_vel_w.torch.clone()))
+            _drop_gears(env)
+            env.step(actions)
+        disappeared = env.episode_records()[DISAPPEAR_COLUMN].bool().view(-1, NUM_ENVS)
+        assert (disappeared[:-1] & ~disappeared[1:]).any()
+        for (poses, velocities), away in zip(starts, disappeared):
+            torch.testing.assert_close(poses[~away], T_W_B[~away])
+            torch.testing.assert_close(velocities[~away], base.default_root_vel.torch[~away])
+            assert (poses[away, 0] - env.scene.env_origins[away, 0] > 900).all()
+    finally:
+        env.close()
+    return True
+
+
+def _test_mdp2_mass_preserves_joint_noise(simulation_app) -> bool:
+    """Enabling mass variation preserves the arm's random reset after just one world finishes."""
+    import torch
+
+    def reset_arm(overrides: list[str]) -> list[float]:
+        env, _, _ = _make_mdp2_gear_env(
+            episode_budget=4, hydra_overrides=overrides, enable_cameras=False, enable_joint_noise=True
+        )
+        try:
+            env.reset()
+            actions = _hold_actions(env)
+            gear = env.scene[GEAR_NAME]
+            initial = gear.data.body_mass.torch[:, 0].tolist()
+            env.step(actions)
+            T_W_G = gear.data.root_link_pose_w.torch.clone()
+            T_W_G[1, :3] = env.scene.env_origins[1] + torch.tensor([0.5, -0.7, -0.3], device=env.device)
+            gear.write_root_pose_to_sim_index(root_pose=T_W_G)
+            _, _, terminated, _, _ = env.step(actions)
+            assert terminated.tolist() == [False, True]
+            joints = env.scene["robot"].data.joint_pos.torch[1, :7].tolist()
+            if overrides:
+                current = gear.data.body_mass.torch[:, 0].tolist()
+                assert current[0] == initial[0] and current[1] != initial[1]
+                _drop_gears(env)
+                env.step(actions)
+                records = env.episode_records()
+                assert records["episode_number"].tolist() == [1, 0, 2]
+                assert records[MASS_COLUMN].tolist() == [initial[1], initial[0], current[1]]
+            return joints
+        finally:
+            env.close()
+
+    assert reset_arm([]) == reset_arm([f"{MASS}.enabled=true"])
+    return True
+
+
 def _test_mdp2_gear_insertion_seated_thresholds(simulation_app) -> bool:
     import torch
 
@@ -433,6 +505,16 @@ def test_mdp2_gear_insertion_variation_draws_do_not_depend_on_num_envs():
 @pytest.mark.with_newton
 def test_mdp2_variation_episode_streams():
     assert run_function_with_persistent_simulation_app(_test_mdp2_variation_episode_streams)
+
+
+@pytest.mark.with_newton
+def test_mdp2_disappearance_without_placement():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_disappearance_without_placement)
+
+
+@pytest.mark.with_newton
+def test_mdp2_mass_preserves_joint_noise():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_mass_preserves_joint_noise)
 
 
 def test_mdp2_gear_insertion_seated_thresholds():
