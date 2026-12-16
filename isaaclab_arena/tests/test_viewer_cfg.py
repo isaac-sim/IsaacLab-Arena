@@ -8,7 +8,6 @@ import torch
 from unittest.mock import Mock
 
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
-from isaaclab_arena.utils.cameras import get_viewer_cfg_look_at_object, set_newton_viewer_origin
 from isaaclab_arena.utils.pose import Pose, PosePerEnv
 
 
@@ -23,6 +22,8 @@ class _StubLookatObject:
 
 def test_get_viewer_cfg_look_at_object_pose_per_env():
     """Relation-placed objects store PosePerEnv; viewer cfg uses env 0."""
+    from isaaclab_arena.utils.cameras import get_viewer_cfg_look_at_object
+
     obj = _StubLookatObject(PosePerEnv(poses=[Pose(position_xyz=(1.0, 2.0, 3.0))]))
     viewer_cfg = get_viewer_cfg_look_at_object(obj, offset=np.array([-1.0, -1.0, 1.0]))
     assert viewer_cfg.origin_type == "env" and viewer_cfg.env_index == 0
@@ -38,6 +39,7 @@ def _test_arena_preserves_scene_authored_visualizer_background(simulation_app):
     from isaaclab_visualizers.kit import KitBackendCfg
 
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
+    from isaaclab_arena.utils.cameras import set_newton_viewer_origin
     from isaaclab_arena.video.video_recording import add_viewport_visualizer
 
     cfg = IsaacLabArenaManagerBasedRLEnvCfg()

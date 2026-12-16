@@ -16,7 +16,10 @@ from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.utils import math as math_utils
 
 from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.environments.arena_world_scene_access import get_representative_rigid_body_prim_groups
+from isaaclab_arena.environments.arena_world_scene_access import (
+    get_representative_geometry_prim_groups,
+    get_representative_rigid_body_prim_groups,
+)
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import is_enabled_dynamic_rigid_body, is_rigid_body
 from isaaclab_arena.utils.usd.prim_tree import exclude_referenced_physics_roots, find_nested_physics_roots
@@ -467,23 +470,43 @@ def reset_placement_asset_pose_per_env(
             _write_scene_pose(env, scene_name, pose, single_env)
 
 
-def deactivate_lights_outside_first_env(
-    env: ManagerBasedEnv, env_ids: torch.Tensor | None, light_prim_paths: list[str]
+def share_background_lights(
+    env: ManagerBasedEnv, env_ids: torch.Tensor | None, background_name: str, light_paths: list[str]
 ) -> None:
-    """Deactivate the given lights in every environment except the first, as a prestartup event.
+    """Expose environment zero's stage-wide lights outside the subtrees replicated by the cloners."""
+    from pxr import Sdf, UsdGeom
 
-    A light such as a dome light lights the whole stage, so a copy per environment would make the scene brighter
-    with every environment. Keeping only the first environment's copy lights every environment once.
+    scene = env.scene
+    if scene.num_envs == 1:
+        return
+    stage = scene.stage
+    groups = get_representative_geometry_prim_groups(scene, background_name)
+    first_root = next(root for root, ids in groups if 0 in ids)
+    background_template = getattr(scene.cfg, background_name).prim_path
+    roots = {root.GetPath() for root, _ in groups}
+    # USD cloners may already have made copies. Native cloners read the prototype later.
+    for env_path in scene.env_prim_paths:
+        path = background_template.replace(scene.env_regex_ns, env_path)
+        if stage.GetPrimAtPath(path):
+            roots.add(Sdf.Path(path))
 
-    Args:
-        env: The environment whose stage is edited.
-        env_ids: Unused; prestartup events apply to the whole stage.
-        light_prim_paths: Light prim paths containing ``{ENV_REGEX_NS}``.
-    """
-    for env_prim_path in env.scene.env_prim_paths[1:]:
-        for light_prim_path in light_prim_paths:
-            light = env.scene.stage.GetPrimAtPath(light_prim_path.format(ENV_REGEX_NS=env_prim_path))
-            assert light.IsValid(), f"Missing shared light at '{light_prim_path}' in '{env_prim_path}'"
+    transforms = UsdGeom.XformCache()
+    for relative_path in light_paths:
+        source_path = first_root.GetPath().AppendPath(relative_path)
+        source = stage.GetPrimAtPath(source_path)
+        assert source, f"Missing shared light at '{source_path}'"
+        if source.IsActive():
+            # Keep the light's authored attributes, children and local transform through a reference.
+            path = Sdf.Path(f"/World/ArenaSharedLights/{background_name}").AppendPath(relative_path)
+            parent = UsdGeom.Xform.Define(stage, path.GetParentPath())
+            parent.MakeMatrixXform().Set(transforms.GetLocalToWorldTransform(source.GetParent()))
+            parent.SetResetXformStack(True)
+            shared = stage.DefinePrim(path)
+            shared.GetReferences().AddInternalReference(source_path)
+            shared.SetActive(True)
+        for root_path in roots:
+            light = stage.GetPrimAtPath(root_path.AppendPath(relative_path))
+            assert light, f"Missing shared light '{relative_path}' under '{root_path}'"
             light.SetActive(False)
 
 
