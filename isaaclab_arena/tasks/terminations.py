@@ -49,6 +49,11 @@ def task_success_from_progress(env: IsaacLabArenaManagerBasedRLEnv) -> torch.Ten
     return tracker.is_complete()
 
 
+def rows_with_non_finite_values(states: list[torch.Tensor]) -> torch.Tensor:
+    """Return True for each row where any of the per-row ``states`` has a NaN or infinite value."""
+    return ~torch.isfinite(torch.cat(states, dim=-1)).all(dim=-1)
+
+
 def robot_state_non_finite(env: ManagerBasedRLEnv, asset_names: list[str]) -> torch.Tensor:
     """Return True for each environment where any of the articulations has a NaN or infinite joint or root state.
 
@@ -63,7 +68,7 @@ def robot_state_non_finite(env: ManagerBasedRLEnv, asset_names: list[str]) -> to
     for asset_name in asset_names:
         data = env.scene[asset_name].data
         states.extend([data.joint_pos.torch, data.joint_vel.torch, data.root_pose_w.torch])
-    non_finite = ~torch.isfinite(torch.cat(states, dim=-1)).all(dim=-1)
+    non_finite = rows_with_non_finite_values(states)
     if non_finite.any():
         env_ids = non_finite.nonzero().flatten().tolist()
         _logger.warning(

@@ -13,6 +13,8 @@ from isaaclab_arena.relations.runtime.placement_sampler import (
     PlacementSample,
     PlacementSampler,
     RecordedPlacementSampler,
+    placement_samples_to_pose_tensor,
+    sample_placements_for_envs,
 )
 
 if TYPE_CHECKING:
@@ -45,20 +47,6 @@ class PlacementSamplerHandle:
     def __init__(self, sampler: PlacementSampler | RecordedPlacementSampler) -> None:
         self.sampler = sampler
 
-    @property
-    def pool(self) -> PooledObjectPlacer | None:
-        """Return the live placement pool, if this is not recorded replay."""
-        if isinstance(self.sampler, PlacementSampler):
-            return self.sampler.placement_pool
-        return None
-
-    @property
-    def last_results(self) -> dict[int, PlacementResult]:
-        """Return layouts applied by the most recent live reset."""
-        if isinstance(self.sampler, PlacementSampler):
-            return self.sampler.last_results
-        return {}
-
     def __deepcopy__(self, memo: dict[int, object]) -> PlacementSamplerHandle:
         """Share the sampler across ``copy.deepcopy``.
 
@@ -68,23 +56,44 @@ class PlacementSamplerHandle:
         return self
 
 
-def get_placement_pool(env) -> PooledObjectPlacer | None:
-    """Return the pooled placer stored on the env reset event, or ``None`` when absent.
+def get_placement_sampler(env: gym.Env) -> PlacementSampler | RecordedPlacementSampler | None:
+    """Return the sampler of the env's placement reset event, or None when the env places nothing.
 
-    Lets a runtime caller reach the pool (e.g. to run the post-reset settle check) from the env alone,
-    without holding the builder. The pool is reached through the env's event manager.
+    A manager-based env keeps the sampler in its event manager, and an MDP2 env in the hook of its placement event.
 
     Args:
         env: The gym-wrapped Isaac Lab env; the base env is reached via ``env.unwrapped``.
     """
+    base_env = env.unwrapped
+    if not hasattr(base_env, "event_manager"):
+        from isaaclab_arena.mdp2.placement import get_layout_event_sampler
+
+        return get_layout_event_sampler(base_env)
     try:
-        term_cfg = env.unwrapped.event_manager.get_term_cfg(PLACEMENT_RESET_EVENT_NAME)
+        term_cfg = base_env.event_manager.get_term_cfg(PLACEMENT_RESET_EVENT_NAME)
     except ValueError:
         return None
     handle = term_cfg.params.get("placement_sampler")
     assert handle is not None, f"'{PLACEMENT_RESET_EVENT_NAME}' event is missing its placement_sampler parameter."
-    assert handle.pool is not None, "Relation placement is using recorded replay, not a live placement pool."
-    return handle.pool
+    return handle.sampler
+
+
+def get_placement_pool(env: gym.Env) -> PooledObjectPlacer | None:
+    """Return the pooled placer of the env's placement reset event, or ``None`` when absent.
+
+    Lets a runtime caller reach the pool (e.g. to run the post-reset settle check) from the env alone,
+    without holding the builder.
+
+    Args:
+        env: The gym-wrapped Isaac Lab env; the base env is reached via ``env.unwrapped``.
+    """
+    sampler = get_placement_sampler(env)
+    if sampler is None:
+        return None
+    assert isinstance(
+        sampler, PlacementSampler
+    ), "Relation placement is using recorded replay, not a live placement pool."
+    return sampler.placement_pool
 
 
 def get_placement_diagnostics(env: gym.Env) -> PlacementDiagnostics | None:
@@ -96,18 +105,19 @@ def get_placement_diagnostics(env: gym.Env) -> PlacementDiagnostics | None:
     Args:
         env: The gym-wrapped Isaac Lab env; the base env is reached via ``env.unwrapped``.
     """
-    try:
-        term_cfg = env.unwrapped.event_manager.get_term_cfg(PLACEMENT_RESET_EVENT_NAME)
-    except ValueError:
+    sampler = get_placement_sampler(env)
+    if not isinstance(sampler, PlacementSampler):
         return None
-    pool = term_cfg.params["placement_sampler"].pool
-    return pool.last_fill_diagnostics if pool is not None else None
+    return sampler.placement_pool.last_fill_diagnostics
 
 
-def get_reset_placement_results(env: ManagerBasedEnv) -> dict[int, PlacementResult]:
+def get_reset_placement_results(env: gym.Env) -> dict[int, PlacementResult]:
     """Return the layouts applied by the most recent pooled placement reset."""
-    term = env.unwrapped.event_manager.get_term_cfg(PLACEMENT_RESET_EVENT_NAME)
-    return dict(term.params["placement_sampler"].last_results)
+    sampler = get_placement_sampler(env)
+    assert sampler is not None, f"The env has no '{PLACEMENT_RESET_EVENT_NAME}' event"
+    if not isinstance(sampler, PlacementSampler):
+        return {}
+    return dict(sampler.last_results)
 
 
 def get_movable_asset_names(
@@ -162,13 +172,7 @@ def solve_and_place_objects(
     if env_ids is None or len(env_ids) == 0:
         return
     sampler = placement_sampler.sampler
-    if isinstance(sampler, PlacementSampler):
-        pool = sampler.placement_pool
-        num_scene_envs = env.scene.env_origins.shape[0]
-        assert (
-            pool.num_envs == num_scene_envs
-        ), f"Placement pool has {pool.num_envs} envs, but scene has {num_scene_envs} env origins."
-    samples = sampler.sample(len(env_ids), env_ids)
+    samples = sample_placements_for_envs(sampler, env_ids, env.scene.env_origins.shape[0])
     write_placement_samples_to_sim(env, env_ids, samples, sampler.write_assets)
 
 
@@ -180,13 +184,10 @@ def write_placement_samples_to_sim(
 ) -> None:
     """Write prevalidated placement samples for the selected environments."""
     assert len(samples) == len(env_ids), "Placement sample count must match env_ids"
+    # Copy every placed root's poses to the device at once, then hand each asset its own roots.
+    scene_keys = [scene_key for asset in assets for scene_key in asset.get_scene_root_keys()]
+    T_E_R = placement_samples_to_pose_tensor(samples, scene_keys, env.device)
+    poses_by_key = {scene_key: T_E_R[:, k].contiguous() for k, scene_key in enumerate(scene_keys)}
     for asset in assets:
-        root_keys = asset.get_scene_root_keys()
-        owned_poses = {
-            scene_key: torch.tensor(
-                [(*sample.poses[scene_key].position_xyz, *sample.poses[scene_key].rotation_xyzw) for sample in samples],
-                device=env.device,
-            )
-            for scene_key in root_keys
-        }
+        owned_poses = {scene_key: poses_by_key[scene_key] for scene_key in asset.get_scene_root_keys()}
         asset.write_scene_root_poses_to_sim(env, env_ids, owned_poses)

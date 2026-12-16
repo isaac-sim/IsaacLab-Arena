@@ -20,6 +20,7 @@ from isaaclab_physx.physics import PhysxCfg
 from isaaclab_physx.renderers import IsaacRtxRendererGlobalSettingsCfg
 from isaaclab_tasks.utils import PresetCfg
 
+from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
 from isaaclab_arena.progress_tracking.task_progress_cfg import TaskProgressCfg
 from isaaclab_arena.utils.newton_buffer_monitor import NewtonBufferMonitor
 
@@ -157,12 +158,11 @@ class IsaacLabArenaManagerBasedRLEnvCfg(ManagerBasedRLEnvCfg):
     # Task language description
     task_description: str | None = None
 
-    # Control rate: sim.dt (1/120 s) x decimation (8) = 15 Hz
     sim: SimulationCfg = SimulationCfg(
-        dt=1 / 120,
+        dt=ARENA_SIM_DT,
         render_interval=2,
     )
-    decimation: int = 8
+    decimation: int = ARENA_DECIMATION
     wait_for_textures: bool = False
     num_rerenders_on_reset: int = 1
     """Render reset states before camera observations are consumed."""
