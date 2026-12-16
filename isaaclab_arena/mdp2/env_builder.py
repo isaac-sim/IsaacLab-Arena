@@ -21,10 +21,10 @@ if TYPE_CHECKING:
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
-    from isaaclab_arena.mdp2.variations import MDP2Variation
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.task_base import TaskBase
+    from isaaclab_arena.variations.mdp2_variation import MDP2Variation
 
 
 def build_mdp2_env_cfg(
@@ -194,7 +194,7 @@ def _get_mdp2_variations(enabled_variations: dict[str, VariationBase], seed: int
         enabled_variations: The enabled variations, by key. Build-time variations have no MDP2 version.
         seed: The environment's seed. Each variation's draws are seeded by it and the variation's key.
     """
-    from isaaclab_arena.mdp2.variations import variation_seed
+    from isaaclab_arena.variations.mdp2_variation import variation_seed
 
     mdp2_variations = {}
     for key, variation in enabled_variations.items():

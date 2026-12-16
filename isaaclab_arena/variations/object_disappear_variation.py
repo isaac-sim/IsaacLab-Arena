@@ -30,12 +30,11 @@ from isaaclab.utils.configclass import configclass
 from isaaclab_arena.terms.events import set_object_pose
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
+from isaaclab_arena.variations.mdp2_variation import MDP2Variation, episode_uniform, recorded_state, start_episodes
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-
-    from isaaclab_arena.mdp2.variations import MDP2Variation
 
 
 @configclass
@@ -113,16 +112,55 @@ class ObjectDisappearVariation(RunTimeVariationBase):
         )
 
     def get_mdp2_variation(self, seed: int) -> MDP2Variation:
-        from isaaclab_arena.mdp2.variations import make_object_disappear_variation
+        from isaaclab_experimental import mdp2
+        from isaaclab_experimental.mdp2 import State, Term
 
         assert isinstance(self.cfg.sampler_cfg, BernoulliSamplerCfg), (
             f"ObjectDisappearVariation on '{self.asset_name}' runs in MDP2 environments with a BernoulliSamplerCfg"
             f" only; got {self.cfg.sampler_cfg}."
         )
-        return make_object_disappear_variation(
-            event=f"{self.asset_name}_{self.name}",
-            asset_name=self.asset_name,
-            probability=self.cfg.sampler_cfg.probability,
-            away_position_xyz=self.cfg.away_position_xyz,
-            seed=seed,
+        assert len(self.cfg.away_position_xyz) == 3, "away_position_xyz must hold three values"
+        event = f"{self.asset_name}_{self.name}"
+        park = Term(
+            torch=_park_object_in_mdp2,
+            state={"value": State(persistent=True), "started": State((1,), persistent=True)},
         )
+        entity = mdp2.Entity(self.asset_name)
+        event_cfg = mdp2.Event(
+            park,
+            inputs={"env_origins": mdp2.Entity("scene").env_origins},
+            outputs={"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w},
+            params={
+                "probability": float(self.cfg.sampler_cfg.probability),
+                "away_position_xyz": tuple(map(float, self.cfg.away_position_xyz)),
+                "seed": seed,
+            },
+        )
+        return MDP2Variation(event_name=event, event=event_cfg, quantities={event: recorded_state(event, "value")})
+
+
+def _park_object_in_mdp2(
+    mask: torch.Tensor,
+    env_origins: torch.Tensor,
+    root_link_pose_w: torch.Tensor,
+    root_com_vel_w: torch.Tensor,
+    value: torch.Tensor,
+    started: torch.Tensor,
+    *,
+    probability: float,
+    away_position_xyz: tuple[float, float, float],
+    seed: int,
+) -> None:
+    """MDP2 reset event: move the object, at rest, to ``away_position_xyz`` in its world's frame in the episodes that
+    draw true, with ``probability``, and keep the draw, 1 or 0, as the state ``value``."""
+    drawn = (episode_uniform(start_episodes(mask, started), seed, 0.0, 1.0) < probability).float()
+    value.copy_(torch.where(mask, drawn, value))
+    away = (mask & (value > 0.5))[:, None]
+    # The away position in each world's frame, unrotated: element by element, so that no host data is copied while a
+    # graph captures the step.
+    T_W_A = torch.zeros_like(root_link_pose_w)
+    for axis in range(3):
+        T_W_A[:, axis] = env_origins[:, axis] + away_position_xyz[axis]
+    T_W_A[:, 6] = 1.0
+    root_link_pose_w.copy_(torch.where(away, T_W_A, root_link_pose_w))
+    root_com_vel_w.copy_(torch.where(away, torch.zeros_like(root_com_vel_w), root_com_vel_w))
