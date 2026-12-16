@@ -26,6 +26,8 @@ from typing import TYPE_CHECKING
 
 from isaaclab.managers import EventTermCfg, SceneEntityCfg
 from isaaclab.utils.configclass import configclass
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import State, Term
 
 from isaaclab_arena.terms.events import set_object_pose
 from isaaclab_arena.utils.pose import Pose
@@ -112,9 +114,6 @@ class ObjectDisappearVariation(RunTimeVariationBase):
         )
 
     def get_mdp2_variation(self, seed: int) -> MDP2Variation:
-        from isaaclab_experimental import mdp2
-        from isaaclab_experimental.mdp2 import State, Term
-
         assert isinstance(self.cfg.sampler_cfg, BernoulliSamplerCfg), (
             f"ObjectDisappearVariation on '{self.asset_name}' runs in MDP2 environments with a BernoulliSamplerCfg"
             f" only; got {self.cfg.sampler_cfg}."

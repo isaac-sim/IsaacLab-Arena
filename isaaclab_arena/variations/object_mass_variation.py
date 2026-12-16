@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING, Any
 import warp as wp
 from isaaclab.managers import EventTermCfg, ManagerTermBase, SceneEntityCfg
 from isaaclab.utils.configclass import configclass
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import State, Term, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
 from isaaclab_arena.variations.mdp2_variation import MDP2Variation, episode_uniform, recorded_state, start_episodes
@@ -26,7 +28,6 @@ from isaaclab_arena.variations.variation_base import RunTimeVariationBase, Varia
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-    from isaaclab_experimental.mdp2 import TermContext
 
 # Smallest physically meaningful mass [kg]. Sampled masses below this would inject invalid
 # (near-zero / NaN-prone) values into the physics engine, so they are rejected rather than clamped.
@@ -87,9 +88,6 @@ class ObjectMassVariation(RunTimeVariationBase):
         return event_name, event_cfg
 
     def get_mdp2_variation(self, seed: int) -> MDP2Variation:
-        from isaaclab_experimental import mdp2
-        from isaaclab_experimental.mdp2 import State, Term
-
         sampler_cfg = self.cfg.sampler_cfg
         assert isinstance(sampler_cfg, UniformSamplerCfg) and len(sampler_cfg.low) == len(sampler_cfg.high) == 1, (
             f"ObjectMassVariation on '{self.asset_name}' runs in MDP2 environments with a one-dimensional"

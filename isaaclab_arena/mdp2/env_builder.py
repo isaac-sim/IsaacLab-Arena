@@ -10,21 +10,22 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.envs import MDP2RLEnvCfg
+
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
+from isaaclab_arena.variations.mdp2_variation import MDP2Variation, variation_seed
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBase, get_enabled_variations_by_key
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg
-    from isaaclab_experimental import mdp2
-    from isaaclab_experimental.envs import MDP2RLEnvCfg
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.task_base import TaskBase
-    from isaaclab_arena.variations.mdp2_variation import MDP2Variation
 
 
 def build_mdp2_env_cfg(
@@ -52,7 +53,6 @@ def build_mdp2_env_cfg(
     Returns:
         The environment config for ``MDP2RLEnv``, after ``env_cfg_callback`` tunes it.
     """
-    from isaaclab_experimental.envs import MDP2RLEnvCfg
     from isaaclab_newton.physics import NewtonCfg
 
     from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
@@ -99,7 +99,6 @@ def build_mdp2_task_cfg(
         enabled_variations: The enabled variations, by key.
         seed: The environment seed, which seeds the variations' draws.
     """
-    from isaaclab_experimental import mdp2
 
     embodiment_part = build_embodiment_task_cfg(embodiment)
     task_part = task.get_mdp2_task_cfg()
@@ -123,7 +122,6 @@ def build_embodiment_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
     Args:
         embodiment: The embodiment, which must have MDP2 actions.
     """
-    from isaaclab_experimental import mdp2
 
     actions = embodiment.get_mdp2_actions()
     assert actions is not None, f"The embodiment '{embodiment.name}' has no MDP2 version"
@@ -141,7 +139,6 @@ def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCf
     Args:
         placement_sampler: The live placement sampler, which gives each reset world its next solved layout.
     """
-    from isaaclab_experimental import mdp2
 
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, make_layout_event
 
@@ -150,7 +147,6 @@ def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCf
 
 def build_variation_task_cfg(mdp2_variation: MDP2Variation) -> mdp2.TaskCfg:
     """Build the partial MDP2 task config of a run-time variation: its reset event and its recorded quantities."""
-    from isaaclab_experimental import mdp2
 
     return mdp2.TaskCfg(events={mdp2_variation.event_name: mdp2_variation.event}, quantities=mdp2_variation.quantities)
 
@@ -194,8 +190,6 @@ def _get_mdp2_variations(enabled_variations: dict[str, VariationBase], seed: int
         enabled_variations: The enabled variations, by key. Build-time variations have no MDP2 version.
         seed: The environment's seed. Each variation's draws are seeded by it and the variation's key.
     """
-    from isaaclab_arena.variations.mdp2_variation import variation_seed
-
     mdp2_variations = {}
     for key, variation in enabled_variations.items():
         if isinstance(variation, RunTimeVariationBase):
