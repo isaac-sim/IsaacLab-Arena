@@ -127,6 +127,17 @@ Hydra overrides of ``agent.policy.*`` become ``agent.actor.*`` and ``agent.criti
 ``agent.actor.activation=relu agent.critic.activation=relu``.
 
 
+Task success
+------------
+
+``PickAndPlaceTask`` now requires the robot to let go of the object. When the embodiment has a gripper
+model (DROID and Franka) and the object is rigid, no finger may touch the object while it rests on its
+destination. Before, an object pressed onto its destination while still in the gripper counted as placed
+and ended the episode. Pick-and-place success rates can therefore be lower than with v0.4. Embodiments
+without a gripper model and deformable objects are not affected. ``force_threshold`` must now be positive,
+because it is also the finger contact force that counts as touching.
+
+
 OSMO
 ----
 

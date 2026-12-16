@@ -10,24 +10,28 @@ import pytest
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 
 
-def _test_task_contact_sensors_follow_object_spawn(simulation_app, tmp_path, task_name) -> bool:
+def _make_rigid_cuboid(name):
+    """Return a rigid cuboid object, whose rigid body is at its spawn root."""
     import isaaclab.sim as sim_utils
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_type import ObjectType
+
+    cuboid_cfg = sim_utils.CuboidCfg(size=(0.1, 0.1, 0.1), rigid_props=sim_utils.RigidBodyPropertiesCfg())
+    return Object(name=name, object_type=ObjectType.RIGID, spawner_cfg=cuboid_cfg)
+
+
+def _test_task_contact_sensors_follow_object_spawn(simulation_app, tmp_path, task_name) -> bool:
+    import isaaclab.sim as sim_utils
+
     from isaaclab_arena.tasks.object_in_task import ObjectInTask
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
     from isaaclab_arena.tasks.sorting_task import SortMultiObjectTask
     from isaaclab_arena.tests.test_object_set import _write_rigid_cube_usd
 
-    def make_rigid_cuboid(name):
-        """Return a rigid cuboid object, whose rigid body is at its spawn root."""
-        cuboid_cfg = sim_utils.CuboidCfg(size=(0.1, 0.1, 0.1), rigid_props=sim_utils.RigidBodyPropertiesCfg())
-        return Object(name=name, object_type=ObjectType.RIGID, spawner_cfg=cuboid_cfg)
-
     pair_count = 2 if task_name == "sorting" else 1
-    pickups = [make_rigid_cuboid(f"pickup_{pair_index}") for pair_index in range(pair_count)]
-    destinations = [make_rigid_cuboid(f"destination_{pair_index}") for pair_index in range(pair_count)]
+    pickups = [_make_rigid_cuboid(f"pickup_{pair_index}") for pair_index in range(pair_count)]
+    destinations = [_make_rigid_cuboid(f"destination_{pair_index}") for pair_index in range(pair_count)]
     # The tasks read the background only in get_termination_cfg(), which this test does not call.
     background = destinations[0]
     if task_name == "pick_and_place":
@@ -60,3 +64,42 @@ def test_task_contact_sensors_follow_object_spawn(tmp_path, task_name):
     assert run_function_with_persistent_simulation_app(
         _test_task_contact_sensors_follow_object_spawn, tmp_path=tmp_path, task_name=task_name
     )
+
+
+def _test_pick_and_place_adds_gripper_contact_sensor(simulation_app) -> bool:
+    from types import SimpleNamespace
+
+    from isaaclab_arena.embodiments.franka.franka import FrankaIKEmbodiment
+    from isaaclab_arena.embodiments.no_embodiment import NoEmbodiment
+    from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
+
+    def get_placement_predicate(task):
+        return task.get_termination_cfg().success[0].predicate_sequence[-1].predicate
+
+    pickup = _make_rigid_cuboid("pickup")
+    destination = _make_rigid_cuboid("destination")
+    background = SimpleNamespace(object_min_z=-1.0)
+
+    # Without a gripper model, the task has no finger contact to check.
+    task_without_gripper = PickAndPlaceTask(pickup, destination, background)
+    task_without_gripper.configure_for_embodiment(NoEmbodiment())
+    assert not hasattr(task_without_gripper.get_scene_cfg(), "gripper_contact_sensor_pickup")
+    assert get_placement_predicate(task_without_gripper).keywords["gripper_contact_sensor_cfg"] is None
+
+    # With the Franka gripper, the object gets a second sensor filtered to the finger bodies.
+    task = PickAndPlaceTask(pickup, destination, background)
+    task.configure_for_embodiment(FrankaIKEmbodiment())
+    scene_cfg = task.get_scene_cfg()
+    gripper_sensor_cfg = scene_cfg.gripper_contact_sensor_pickup
+    assert gripper_sensor_cfg.prim_path == scene_cfg.contact_sensor_pickup.prim_path
+    assert gripper_sensor_cfg.filter_prim_paths_expr == [
+        "{ENV_REGEX_NS}/Robot/panda_leftfinger",
+        "{ENV_REGEX_NS}/Robot/panda_rightfinger",
+    ]
+    placement_predicate = get_placement_predicate(task)
+    assert placement_predicate.keywords["gripper_contact_sensor_cfg"].name == "gripper_contact_sensor_pickup"
+    return True
+
+
+def test_pick_and_place_adds_gripper_contact_sensor():
+    assert run_function_with_persistent_simulation_app(_test_pick_and_place_adds_gripper_contact_sensor)

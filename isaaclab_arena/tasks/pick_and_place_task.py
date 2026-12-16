@@ -8,6 +8,7 @@ import numpy as np
 from collections.abc import Callable
 from dataclasses import MISSING
 from functools import partial
+from typing import TYPE_CHECKING
 
 import isaaclab.envs.mdp as mdp_isaac_lab
 from isaaclab.envs.common import ViewerCfg
@@ -32,6 +33,9 @@ from isaaclab_arena.terms.episode_recorders import ObjectMaximumDisplacement
 from isaaclab_arena.utils.cameras import get_viewer_cfg_look_at_object
 from isaaclab_arena.utils.configclass import make_configclass
 
+if TYPE_CHECKING:
+    from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
+
 
 @register_task
 class PickAndPlaceTask(TaskBase):
@@ -39,8 +43,9 @@ class PickAndPlaceTask(TaskBase):
 
     Success requires the object to rise above its resting height, then reach its destination
     with support and low linear speed for the required consecutive steps. Rigid objects use contact
-    force to check support; deformable objects use their geometry. Failure occurs when the object
-    falls below the background.
+    force to check support; deformable objects use their geometry. When the embodiment has a gripper
+    model, a rigid object must also be released: no finger may touch it during those steps. Failure occurs
+    when the object falls below the background.
 
     Args:
         pick_up_object: Object or rigid object set to pick up.
@@ -52,6 +57,7 @@ class PickAndPlaceTask(TaskBase):
         task_description: Natural-language task instruction. When omitted, get_task_description() names the
             pick-up object and the destination by their registry_name, or by their name when they have none.
         force_threshold: Minimum filtered normal force exerted on the object by the destination, in newtons.
+            A finger touches the object when its contact force reaches the same threshold. Must be positive.
         velocity_threshold: Object linear-speed threshold in meters per second. Speed must be below it.
         mimic_env_cfg_factory: Optional factory for a custom Mimic environment configuration.
         support_cone_half_angle_rad: Maximum angle in radians between the filtered contact force and
@@ -86,6 +92,9 @@ class PickAndPlaceTask(TaskBase):
             None if pick_up_object.object_type == ObjectType.DEFORMABLE else f"contact_sensor_{pick_up_object.name}"
         )
         self.contact_sensor_cfg = SceneEntityCfg(self.contact_sensor_name) if self.contact_sensor_name else None
+        self.gripper_finger_prim_paths: tuple[str, ...] | None = None
+        self.gripper_contact_sensor_cfg: SceneEntityCfg | None = None
+        assert force_threshold > 0.0, f"force_threshold must be positive, got {force_threshold}"
         self.force_threshold = force_threshold
         assert velocity_threshold >= 0.0, f"velocity_threshold must be non-negative, got {velocity_threshold}"
         self.velocity_threshold = velocity_threshold
@@ -117,16 +126,27 @@ class PickAndPlaceTask(TaskBase):
         """The robot must reach the object it picks up and the location it places onto."""
         self._apply_reachability_constraints([self.pick_up_object, self.destination_location])
 
+    def configure_for_embodiment(self, embodiment: "EmbodimentBase") -> None:
+        """Require a rigid object to be released when the embodiment has a gripper model."""
+        gripper = embodiment.gripper
+        if self.contact_sensor_cfg is None or gripper is None:
+            return
+        self.gripper_finger_prim_paths = gripper.finger_prim_paths
+        self.gripper_contact_sensor_cfg = SceneEntityCfg(f"gripper_contact_sensor_{self.pick_up_object.name}")
+
     def get_scene_cfg(self):
         if self.contact_sensor_cfg is None:
             return None
         sensor_cfg = self.pick_up_object.get_contact_sensor_cfg(
             contact_against_object=self.destination_location,
         )
-        scene_cfg_type = make_configclass(
-            "SceneCfg",
-            [(self.contact_sensor_cfg.name, type(sensor_cfg), sensor_cfg)],
-        )
+        sensor_fields = [(self.contact_sensor_cfg.name, type(sensor_cfg), sensor_cfg)]
+        if self.gripper_contact_sensor_cfg is not None:
+            gripper_sensor_cfg = self.pick_up_object.get_contact_sensor_cfg().replace(
+                filter_prim_paths_expr=list(self.gripper_finger_prim_paths)
+            )
+            sensor_fields.append((self.gripper_contact_sensor_cfg.name, type(gripper_sensor_cfg), gripper_sensor_cfg))
+        scene_cfg_type = make_configclass("SceneCfg", sensor_fields)
         return scene_cfg_type()
 
     def get_events_cfg(self):
@@ -175,6 +195,7 @@ class PickAndPlaceTask(TaskBase):
                                 force_threshold=self.force_threshold,
                                 velocity_threshold=self.velocity_threshold,
                                 support_cone_half_angle_rad=self.support_cone_half_angle_rad,
+                                gripper_contact_sensor_cfg=self.gripper_contact_sensor_cfg,
                             ),
                             required_steps=self.placement_consecutive_steps,
                         ),

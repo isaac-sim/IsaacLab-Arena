@@ -263,6 +263,27 @@ def _check_object_on_destination(
     assert arena_world.centroid_queries == ["object"] * 3
     assert arena_world.mean_linear_velocity_queries == ["object", "object", "object"]
 
+    # A placed object still touched by a finger is not placed: the robot has not let go.
+    T_W_O[0, 0] = 0.0
+    finger_forces_w = torch.zeros(4, 1, 2, 3)
+    env.scene["gripper_contact_sensor"] = SimpleNamespace(
+        data=SimpleNamespace(force_matrix_w=RuntimeBufferDouble(finger_forces_w))
+    )
+    release_parameters = {
+        **predicate_parameters,
+        "gripper_contact_sensor_cfg": scene_entity_cfg_type("gripper_contact_sensor"),
+    }
+    released_result = spatial.object_on_destination(env, **release_parameters)
+    torch.testing.assert_close(released_result, torch.tensor([True, False, False, False]))
+
+    finger_forces_w[0, 0, 1] = torch.tensor([0.0, 0.05, 0.0])  # right finger, below the force threshold
+    light_touch_result = spatial.object_on_destination(env, **release_parameters)
+    torch.testing.assert_close(light_touch_result, torch.tensor([True, False, False, False]))
+
+    finger_forces_w[0, 0, 1] = torch.tensor([0.0, 0.1, 0.0])  # right finger, at the force threshold
+    held_result = spatial.object_on_destination(env, **release_parameters)
+    torch.testing.assert_close(held_result, torch.tensor([False, False, False, False]))
+
 
 def _check_pick_and_place_deformable_skips_contact_sensor(pick_and_place_task_type, object_type) -> None:
     """Check that deformable pick-and-place omits contact sensors."""
@@ -284,6 +305,8 @@ def _check_pick_and_place_deformable_skips_contact_sensor(pick_and_place_task_ty
     background = AssetDouble("background", object_type.BASE)
 
     deformable_task = pick_and_place_task_type(deformable_object, rigid_object, background)
+    # Isaac Lab has no contact sensors for deformables, so a gripper adds no finger check either.
+    deformable_task.configure_for_embodiment(SimpleNamespace(gripper=SimpleNamespace(finger_prim_paths=("finger",))))
     assert deformable_task.contact_sensor_name is None
     assert deformable_task.contact_sensor_cfg is None
     assert deformable_task.get_scene_cfg() is None
@@ -292,6 +315,7 @@ def _check_pick_and_place_deformable_skips_contact_sensor(pick_and_place_task_ty
     deformable_placement_predicate = deformable_placement_requirement.predicate
     assert deformable_placement_predicate.func is object_on_destination
     assert deformable_placement_predicate.keywords["contact_sensor_cfg"] is None
+    assert deformable_placement_predicate.keywords["gripper_contact_sensor_cfg"] is None
 
     try:
         pick_and_place_task_type(rigid_object, deformable_object, background)
