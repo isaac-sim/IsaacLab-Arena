@@ -22,17 +22,16 @@ _sections_by_class: dict[type, list[str]] = {}
 
 
 def _get_relation_names_by_class() -> dict[type, list[str]]:
-    """Return every registered relation class with its registered names, primary name first."""
+    """Return the named relation classes in the documented snapshot with their canonical YAML names."""
     # Imported here, not at module level: Sphinx loads this extension before conf.py's setup()
     # puts the documented checkout first on sys.path.
-    from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry
+    from isaaclab_arena.relations import relations
 
-    registry = ObjectRelationLibraryRegistry()
+    # Registry enumeration loads every asset, including older embodiments incompatible with the build's Lab version.
     names_by_class: dict[type, list[str]] = {}
-    for name in registry.get_all_keys():
-        names_by_class.setdefault(registry.get_object_relation_by_name(name), []).append(name)
-    for relation_cls, names in names_by_class.items():
-        names.sort(key=lambda name: name != relation_cls.name)
+    for _, relation_cls in inspect.getmembers(relations, inspect.isclass):
+        if issubclass(relation_cls, relations.RelationBase) and getattr(relation_cls, "name", None):
+            names_by_class[relation_cls] = [relation_cls.name]
     return names_by_class
 
 
@@ -81,7 +80,7 @@ def process_relation_docstring(app: Sphinx, what: str, name: str, obj: Any, opti
 
 
 def check_all_relations_documented(app: Sphinx, env: BuildEnvironment) -> None:
-    """Warn for each registered relation that no page documents.
+    """Warn for each named built-in relation that no page documents.
 
     Skipped when no page documents any relation, as in older versions built by sphinx-multiversion.
     """
@@ -90,7 +89,7 @@ def check_all_relations_documented(app: Sphinx, env: BuildEnvironment) -> None:
         return
     for relation_cls in _get_relation_names_by_class():
         if f"{relation_cls.__module__}.{relation_cls.__qualname__}" not in documented_names:
-            logger.warning("Relation %s is registered but not documented with autoclass.", relation_cls.__name__)
+            logger.warning("Relation %s is not documented with autoclass.", relation_cls.__name__)
 
 
 def setup(app: Sphinx) -> dict[str, Any]:
