@@ -3,11 +3,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Test the argparse compatibility path that builds graph-spec environments for Runs."""
+"""Test how a Run's graph-spec environment is built from its config."""
 
-import sys
 from pathlib import Path
 
+from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
 from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
 from isaaclab_arena.evaluation import legacy_graph_environment_cli
 from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEnvironmentCfg
@@ -15,14 +15,12 @@ from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
 from isaaclab_arena.tests.utils.constants import TestConstants
 
 
-def test_legacy_graph_builder_keeps_namespace_inside_graph_compatibility(monkeypatch):
+def test_graph_environment_builder_applies_the_run_overrides(monkeypatch):
     graph_path = Path(TestConstants.test_data_dir) / "pick_and_place_maple_table_env_graph.yaml"
-    # The YAML loader builds this from a Run's environment section:
-    # {type: <graph path>, enable_cameras: true, object: box, mimic: false}.
+    # The YAML loader builds this from a Run's environment section {type: <graph path>, enable_cameras: true,
+    # object: box}.
     environment_cfg = LegacyGraphEnvironmentCfg(
-        env_spec_path=str(graph_path),
-        enable_cameras=True,
-        per_run_overrides={"enable_cameras": True, "object": "box", "mimic": False},
+        env_spec_path=str(graph_path), enable_cameras=True, per_run_overrides={"object": "box"}
     )
     environment_builder_cfg = ArenaEnvBuilderCfg()
     policy_cfg = ZeroActionPolicyCfg()
@@ -30,15 +28,13 @@ def test_legacy_graph_builder_keeps_namespace_inside_graph_compatibility(monkeyp
     expected_arena_env = object()
     expected_builder = object()
     captured = {}
-    # The Experiment Runner's command line names the Experiment, not the graph YAML.
-    monkeypatch.setattr(sys, "argv", ["experiment_runner.py", "--experiment_cfg", "experiment.yaml"])
 
-    def get_arena_env(env_spec, args_cli):
-        captured["env_spec"] = env_spec
-        captured["args_cli"] = args_cli
+    def to_arena_env(graph_spec, enable_cameras=False):
+        captured["graph_spec"] = graph_spec
+        captured["enable_cameras"] = enable_cameras
         return expected_arena_env
 
-    monkeypatch.setattr(legacy_graph_environment_cli, "arena_env_from_graph_spec", get_arena_env)
+    monkeypatch.setattr(ArenaEnvGraphSpec, "to_arena_env", to_arena_env)
 
     def get_builder(arena_env, builder_cfg, hydra_overrides, rebuild_index, policy_cfg):
         captured["arena_env"] = arena_env
@@ -61,12 +57,11 @@ def test_legacy_graph_builder_keeps_namespace_inside_graph_compatibility(monkeyp
     )
 
     assert builder is expected_builder
-    # The YAML's override flag parses although sys.argv has no --env_spec.
-    assert captured["args_cli"].object == "box"
-    assert captured["args_cli"].enable_cameras
-    assert not captured["args_cli"].mimic
-    assert captured["env_spec"] == str(graph_path)
-    # The typed builder config crosses the boundary directly instead of round-tripping through the argparse namespace.
+    graph_spec = captured["graph_spec"]
+    object_override = next(override for override in graph_spec.cli_override_specs if override.arg == "object")
+    overridden_object = next(asset for asset in graph_spec.objects if asset.id == object_override.target_node_id)
+    assert overridden_object.registry_name == "box"
+    assert captured["enable_cameras"] is True
     assert captured["builder_cfg"] is environment_builder_cfg
     assert captured["arena_env"] is expected_arena_env
     assert captured["hydra_overrides"] == hydra_overrides

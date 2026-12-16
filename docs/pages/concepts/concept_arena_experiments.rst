@@ -19,6 +19,12 @@ for managed execution.
 
    Different Runs in the same Experiment can use different forms.
 
+   For a YAML file, a relative path starts from the working directory. Besides ``type``, the Run's
+   ``environment`` can set ``enable_cameras`` and the overrides that the YAML declares under
+   ``cli_override_specs``, such as ``object``. Environment builder settings, such as ``num_envs``,
+   go under ``environment_builder``. The Experiment Runner checks these values when it loads the
+   Experiment, before any Run starts.
+
    The Experiment Definition describes the evaluation. The Environment Definition describes the
    scene, embodiment, and task. Each Run builds a fresh runtime environment from that definition.
 

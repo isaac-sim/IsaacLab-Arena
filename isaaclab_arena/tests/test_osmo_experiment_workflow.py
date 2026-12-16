@@ -1173,7 +1173,8 @@ def test_embedded_graph_environment_experiment_composes_through_experiment_runne
     assert (
         run_cfg.environment.env_spec_path == "isaaclab_arena/tests/test_data/pick_and_place_maple_table_env_graph.yaml"
     )
-    assert run_cfg.environment.per_run_overrides == {"enable_cameras": True}
+    assert run_cfg.environment.enable_cameras is True
+    assert run_cfg.environment.per_run_overrides == {}
     assert run_cfg.environment_builder.num_envs == 4
     assert run_cfg.policy.remote_host == Pi0ServerTask.host_token("policy-server-0")
 
