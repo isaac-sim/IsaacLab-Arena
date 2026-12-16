@@ -25,9 +25,6 @@ Setup
        ``/var/lib/docker`` by default.
    * - ``uv sync`` fails with ``CMake must be installed``.
      - On Ubuntu, run ``sudo apt-get install -y build-essential cmake``.
-   * - In a native ``uv`` install, Lightwheel asset downloads fail, for example with HTTP 504.
-     - Set ``LW_API_ENDPOINT`` in each shell, as shown on the :doc:`installation page
-       <../quickstart/installation>`. The Docker image sets it for you.
 
 
 Running evaluations
