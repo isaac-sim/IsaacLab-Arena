@@ -86,7 +86,7 @@ def success_rates_by_factor(dataset: SensitivityDataset, observation: torch.Tens
 
     Args:
         dataset: The episodes to count. Outcomes must be binary (0/1).
-        observation: The outcome vector that counts as success, one value per outcome.
+        observation: The outcome vector that counts as success, one 0/1 value per outcome.
         num_bins: Number of bins for each continuous factor.
 
     Returns:
@@ -98,7 +98,11 @@ def success_rates_by_factor(dataset: SensitivityDataset, observation: torch.Tens
     assert tuple(observation.shape) == (
         outcomes.shape[1],
     ), f"observation needs one value per outcome {dataset.outcome_names}; got shape {tuple(observation.shape)}"
-    is_success = np.all(outcomes == observation.cpu().numpy(), axis=1)
+    observation_values = observation.cpu().numpy()
+    assert set(np.unique(observation_values).tolist()).issubset(
+        {0.0, 1.0}
+    ), f"observation needs a 0 or 1 for each outcome, as outcomes are binary; got {observation_values.tolist()}"
+    is_success = np.all(outcomes == observation_values, axis=1)
     theta = dataset.theta.cpu().numpy()
 
     bins_by_factor = {}

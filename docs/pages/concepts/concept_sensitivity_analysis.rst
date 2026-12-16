@@ -3,7 +3,7 @@ Sensitivity Analysis
 
 The sensitivity-analysis toolbox answers a single question about a policy:
 *which environment conditions drive success?* Given the per-episode results of an
-evaluation sweep — where factors such as lighting, object mass, or table material were
+evaluation sweep — where factors such as lighting, object mass, or camera pose were
 varied — it fits a posterior over those factors conditioned on the outcome (e.g. success
 rate) and renders one figure summarising which factor values are associated with success. The
 figure also shows each factor's success rate, counted directly in bins of that factor.
@@ -21,17 +21,15 @@ Success rates and the joint posterior
 The report shows every factor twice: as a success rate per bin, and as a marginal of the joint
 posterior.
 
-The success rate is counted directly from the episodes, with a 95% Wilson interval for each bin.
-It needs no model. When a factor has no effect, its bins scatter around the overall success rate,
-and an interval can still miss that rate by chance: with three factors of five bins each, no
-effect and 100 or more episodes, about one report in three shows such a bin. With fewer episodes,
-the chance depends on the success rate. Read whether a factor matters from the success rates. For a
-continuous factor, end bins whose intervals do not overlap are evidence of a rise or fall across
-the range; a single bin that misses the overall rate is only a lead. A categorical factor's choices
-are ordered by name, so its end bins mean nothing. Compare its choices with each other instead: two
-choices whose intervals do not overlap are evidence that they differ, but the more choices there
-are, the more often a pair separates by chance. With 11 choices of 30 or more episodes each and no
-effect, up to about one report in six shows such a pair.
+The success rate is counted directly from the episodes, with a 95% Wilson interval for each bin. It
+needs no model. When a factor has no effect, its bins scatter around the overall success rate, and
+an interval can still miss that rate by chance. With many bins in a report, this can happen often;
+how often depends on the number of episodes, bins and factors and on the success rate. Read whether
+a factor matters from the success rates. For a continuous factor, end bins whose intervals do not
+overlap are evidence of a rise or fall across the range; a single bin that misses the overall rate
+is only a lead. A categorical factor's choices are ordered by name, so its end bins mean nothing.
+Compare its choices with each other instead: two choices whose intervals do not overlap are evidence
+that they differ, but the more choices there are, the more often a pair separates by chance.
 
 Both rows average over the other factors. When the sweep draws the factors independently and
 uniformly, a posterior marginal divided by the prior equals the factor's success-rate curve divided
@@ -87,14 +85,15 @@ are ignored):
 .. code-block:: json
 
    {"job_name": "pi0_sweep", "episode_in_env": 0, "success": true,
-    "variations": {"light_intensity": 3200.0, "table_material": "oak",
-                   "wrist_camera": [0.01, -0.02, 0.0]}}
+    "variations": {"light.intensity": [1500.0], "light.hdr_image": "home_office_robolab",
+                   "droid_abs_joint_pos.camera_extrinsics_wrist_camera": [0.01, -0.02, 0.0]}}
 
 The factor schema is discovered from these values, so there is no separate schema file: a
 number becomes a continuous factor, a numeric vector splits into one continuous factor per
 component (named ``key[0]``, ``key[1]``, …), and a string becomes a categorical factor whose
-choices are the labels observed across the sweep. A factor that took a single value across
-all episodes carries no information and is dropped.
+choices are the labels observed across the sweep. Arena records numeric variations as vectors,
+so ``light.intensity`` above becomes the factor ``light.intensity[0]``. A factor that took a
+single value across all episodes carries no information and is dropped.
 
 Choice of estimator
 -------------------

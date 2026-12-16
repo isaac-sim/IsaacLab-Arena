@@ -380,7 +380,7 @@ def test_success_rates_keep_equal_values_in_one_bin():
 
 
 def test_success_rates_require_every_outcome_to_match_the_observation():
-    """With several outcomes, an episode counts only when all of them match, and the lengths must agree."""
+    """With several outcomes, an episode counts only when all match; the observation needs one 0/1 per outcome."""
     factors = [FactorSpec("value", "continuous", range=(0.0, 3.0))]
     theta = torch.tensor([[0.0], [1.0], [2.0], [3.0]])
     outcomes = torch.tensor([[1.0, 0.0], [1.0, 1.0], [0.0, 0.0], [1.0, 0.0]])
@@ -391,6 +391,8 @@ def test_success_rates_require_every_outcome_to_match_the_observation():
     assert (rates.overall.num_successes, rates.overall.num_episodes) == (2, 4)
     with pytest.raises(AssertionError, match="one value per outcome"):
         success_rates_by_factor(dataset, torch.ones(1))
+    with pytest.raises(AssertionError, match="a 0 or 1 for each outcome"):
+        success_rates_by_factor(dataset, torch.tensor([0.5, 0.0]))
 
 
 def test_success_rates_follow_planted_effects():
