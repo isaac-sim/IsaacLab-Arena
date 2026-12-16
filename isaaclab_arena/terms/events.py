@@ -29,28 +29,26 @@ from isaaclab_arena.utils.velocity import Velocity
 
 
 def _deformable_nodal_state_for_pose(
-    scene: InteractiveScene,
+    env: ManagerBasedEnv,
     env_ids: torch.Tensor,
-    asset_name: str,
+    asset_cfg: SceneEntityCfg,
     pose: Pose,
     velocity: Velocity | None = None,
 ) -> torch.Tensor:
     """Transform an asset's default nodal state to an environment-local pose."""
-    asset = scene[asset_name]
+    asset = env.scene[asset_cfg.name]
     nodal_state = asset.data.default_nodal_state_w.torch[env_ids].clone()
     default_pos_w = nodal_state[..., :3]
     default_centroid_w = default_pos_w.mean(dim=1)
 
-    target_root_pos_w = torch.tensor(pose.position_xyz, device=scene.env_origins.device).repeat(len(env_ids), 1)
-    target_root_pos_w += scene.env_origins[env_ids]
-    target_quat = torch.tensor(pose.rotation_xyzw, device=scene.env_origins.device).repeat(len(env_ids), 1)
-    default_quat = torch.tensor(asset.cfg.init_state.rot, device=scene.env_origins.device).repeat(len(env_ids), 1)
+    target_root_pos_w = torch.tensor(pose.position_xyz, device=env.device).repeat(len(env_ids), 1)
+    target_root_pos_w += env.scene.env_origins[env_ids]
+    target_quat = torch.tensor(pose.rotation_xyzw, device=env.device).repeat(len(env_ids), 1)
+    default_quat = torch.tensor(asset.cfg.init_state.rot, device=env.device).repeat(len(env_ids), 1)
     delta_quat = math_utils.quat_mul(target_quat, math_utils.quat_inv(default_quat))
     if isinstance(asset.cfg.spawn, UsdFileCfg):
-        default_root_pos_w = torch.tensor(asset.cfg.init_state.pos, device=scene.env_origins.device).repeat(
-            len(env_ids), 1
-        )
-        default_root_pos_w += scene.env_origins[env_ids]
+        default_root_pos_w = torch.tensor(asset.cfg.init_state.pos, device=env.device).repeat(len(env_ids), 1)
+        default_root_pos_w += env.scene.env_origins[env_ids]
         root_to_centroid_w = default_centroid_w - default_root_pos_w
         target_centroid_w = target_root_pos_w + math_utils.quat_apply(delta_quat, root_to_centroid_w)
     else:
@@ -63,34 +61,8 @@ def _deformable_nodal_state_for_pose(
     if velocity is None:
         nodal_state[..., 3:] = 0.0
     else:
-        nodal_state[..., 3:] = torch.tensor(velocity.linear_xyz, device=scene.env_origins.device)
+        nodal_state[..., 3:] = torch.tensor(velocity.linear_xyz, device=env.device)
     return nodal_state
-
-
-def reset_deformable_nodes(
-    scene: InteractiveScene,
-    env_ids: torch.Tensor,
-    asset_name: str,
-    pose: Pose | list[Pose],
-    velocity: Velocity | None = None,
-) -> None:
-    """Restore the default mesh at a shared pose or a distinct pose per environment.
-
-    A pose list uses the original environment IDs even when only a subset resets.
-    Per-environment poses start at rest. A shared pose can supply an initial velocity.
-    """
-    asset = scene[asset_name]
-    if isinstance(pose, list):
-        assert env_ids.ndim == 1, "env_ids must be one-dimensional"
-        assert len(pose) == scene.env_origins.shape[0], "pose_list must contain one pose per environment"
-        for env_id in env_ids.tolist():
-            ids = env_ids.new_tensor([env_id])
-            state = _deformable_nodal_state_for_pose(scene, ids, asset_name, pose[env_id])
-            asset.write_nodal_state_to_sim_index(state, env_ids=ids)
-    else:
-        state = _deformable_nodal_state_for_pose(scene, env_ids, asset_name, pose, velocity)
-        asset.write_nodal_state_to_sim_index(state, env_ids=env_ids)
-    asset.reset(env_ids=env_ids)
 
 
 def set_deformable_object_pose(
@@ -101,8 +73,12 @@ def set_deformable_object_pose(
     velocity: Velocity | None = None,
 ) -> None:
     """Restore a deformable by transforming its default nodal state."""
-    if env_ids is not None:
-        reset_deformable_nodes(env.scene, env_ids, asset_cfg.name, pose, velocity)
+    if env_ids is None:
+        return
+    asset = env.scene[asset_cfg.name]
+    nodal_state = _deformable_nodal_state_for_pose(env, env_ids, asset_cfg, pose, velocity)
+    asset.write_nodal_state_to_sim_index(nodal_state, env_ids=env_ids)
+    asset.reset(env_ids=env_ids)
 
 
 def set_deformable_object_pose_per_env(
@@ -112,8 +88,16 @@ def set_deformable_object_pose_per_env(
     pose_list: list[Pose],
 ) -> None:
     """Restore selected deformable instances from absolute environment-indexed poses."""
-    if env_ids is not None:
-        reset_deformable_nodes(env.scene, env_ids, asset_cfg.name, pose_list)
+    if env_ids is None:
+        return
+    assert env_ids.ndim == 1, "env_ids must be one-dimensional"
+    assert len(pose_list) == env.scene.env_origins.shape[0], "pose_list must contain one pose per environment"
+    asset = env.scene[asset_cfg.name]
+    for current_env in env_ids.tolist():
+        current_env_ids = torch.tensor([current_env], device=env.device)
+        nodal_state = _deformable_nodal_state_for_pose(env, current_env_ids, asset_cfg, pose_list[current_env])
+        asset.write_nodal_state_to_sim_index(nodal_state, env_ids=current_env_ids)
+    asset.reset(env_ids=env_ids)
 
 
 @dataclass(frozen=True)
@@ -158,25 +142,18 @@ class _ArticulationReset:
         self.asset.write_joint_velocity_to_sim_index(velocity=joint_velocity, env_ids=env_ids)
 
 
-class BackgroundPhysics:
-    """Reset the movable parts of a background that have no separate Arena asset.
+class ResetBackgroundPhysics(ManagerTermBase):
+    """Restore unreferenced background physics roots through deferred runtime views."""
 
-    A background USD can contain rigid bodies or articulations of its own. Capture
-    their initial state once the physics backend can expose them, on the first reset.
-    """
-
-    def __init__(
-        self,
-        background_prim_paths: dict[str, str],
-        physics_paths: dict[str, dict[str, ObjectType]],
-        referenced_paths: dict[str, dict[str, ObjectType]],
-    ):
-        self._background_prim_paths = background_prim_paths
-        self._physics_paths = physics_paths
-        self._referenced_paths = referenced_paths
+    def __init__(self, cfg: EventTermCfg, env: ManagerBasedEnv):
+        super().__init__(cfg, env)
+        self._background_prim_paths: dict[str, str] = cfg.params["background_prim_paths"]
+        self._physics_paths: dict[str, dict[str, ObjectType]] = cfg.params["physics_paths"]
+        self._referenced_paths: dict[str, dict[str, ObjectType]] = cfg.params["referenced_paths"]
         self._is_initialized = False
         self._rigid_resets: list[_RigidReset] = []
         self._articulation_resets: list[_ArticulationReset] = []
+        self._all_env_ids = torch.arange(env.scene.num_envs, device=env.device)
 
     @staticmethod
     def _runtime_path(path_template: str, env_prim_path: str) -> str:
@@ -206,7 +183,7 @@ class BackgroundPhysics:
             # Composed USD APIs may expose authored physics roots that the active
             # backend does not materialize. Backends do not share an exception
             # type for that case, so accept only their known error signatures.
-            if not BackgroundPhysics._is_unavailable_backend_error(exc):
+            if not ResetBackgroundPhysics._is_unavailable_backend_error(exc):
                 raise
             import carb
 
@@ -214,12 +191,12 @@ class BackgroundPhysics:
             return None
         return asset
 
-    def _validate_runtime_composition(self, scene: InteractiveScene) -> None:
+    def _validate_runtime_composition(self, env: ManagerBasedEnv) -> None:
         """Verify source-stage discovery covers every live background-owned physics root."""
-        env_prim_path = scene.env_prim_paths[0]
+        env_prim_path = env.scene.env_prim_paths[0]
         for background_name, background_path_template in self._background_prim_paths.items():
             background_path = self._runtime_path(background_path_template, env_prim_path)
-            background_prim = scene.stage.GetPrimAtPath(background_path)
+            background_prim = env.scene.stage.GetPrimAtPath(background_path)
             assert background_prim.IsValid(), f"Missing reset-enabled background prim at '{background_path}'"
             referenced_paths = {
                 self._runtime_path(path, env_prim_path): object_type
@@ -240,14 +217,14 @@ class BackgroundPhysics:
                 f"Missing runtime roots for generated entities: {missing_runtime_paths}."
             )
 
-    def _capture_initial_state(self, scene: InteractiveScene) -> None:
+    def _capture_initial_state(self, env: ManagerBasedEnv) -> None:
         """Create private assets after simulation initialization and snapshot their state."""
         # Source-USD discovery happens before runtime composition. Validate it once
         # here, after deferred RTX/backend initialization has completed.
-        self._validate_runtime_composition(scene)
+        self._validate_runtime_composition(env)
         for physics_paths in self._physics_paths.values():
             for path_template, object_type in physics_paths.items():
-                prim_path = self._runtime_path(path_template, scene.env_regex_ns)
+                prim_path = self._runtime_path(path_template, env.scene.env_regex_ns)
                 if object_type == ObjectType.ARTICULATION:
                     asset_cfg = ArticulationCfg(
                         prim_path=prim_path,
@@ -260,7 +237,7 @@ class BackgroundPhysics:
                     self._articulation_resets.append(
                         _ArticulationReset(
                             asset=asset,
-                            root_pose_local=self._env_local_root_pose(asset, scene),
+                            root_pose_local=self._env_local_root_pose(asset, env),
                             joint_position=asset.data.joint_pos.torch[0].clone(),
                         )
                     )
@@ -269,11 +246,13 @@ class BackgroundPhysics:
                     asset = self._initialize_asset(asset_cfg, prim_path, "rigid body")
                     if asset is None:
                         continue
-                    runtime_prim = scene.stage.GetPrimAtPath(self._runtime_path(path_template, scene.env_prim_paths[0]))
+                    runtime_prim = env.scene.stage.GetPrimAtPath(
+                        self._runtime_path(path_template, env.scene.env_prim_paths[0])
+                    )
                     self._rigid_resets.append(
                         _RigidReset(
                             asset=asset,
-                            root_pose_local=self._env_local_root_pose(asset, scene),
+                            root_pose_local=self._env_local_root_pose(asset, env),
                             reset_velocity=is_enabled_dynamic_rigid_body(runtime_prim),
                         )
                     )
@@ -282,29 +261,11 @@ class BackgroundPhysics:
         self._is_initialized = True
 
     @staticmethod
-    def _env_local_root_pose(asset: Any, scene: InteractiveScene) -> torch.Tensor:
+    def _env_local_root_pose(asset: Any, env: ManagerBasedEnv) -> torch.Tensor:
         """Return env 0's root pose in its environment-local frame."""
         root_pose_local = asset.data.root_pose_w.torch[0].clone()
-        root_pose_local[:3] -= scene.env_origins[0]
+        root_pose_local[:3] -= env.scene.env_origins[0]
         return root_pose_local
-
-    def restore(self, scene: InteractiveScene, env_ids: torch.Tensor) -> None:
-        """Restore only the selected environments from the shared initial state."""
-        if not self._is_initialized:
-            self._capture_initial_state(scene)
-        for reset in self._rigid_resets:
-            reset.restore(env_ids, scene.env_origins)
-        for reset in self._articulation_resets:
-            reset.restore(env_ids, scene.env_origins)
-
-
-class ResetBackgroundPhysics(ManagerTermBase, BackgroundPhysics):
-    """Manager term for resetting nested background assets."""
-
-    def __init__(self, cfg: EventTermCfg, env: ManagerBasedEnv):
-        super().__init__(cfg, env)
-        BackgroundPhysics.__init__(self, **cfg.params)
-        self._all_env_ids = torch.arange(env.scene.num_envs, device=env.device)
 
     def __call__(
         self,
@@ -314,11 +275,16 @@ class ResetBackgroundPhysics(ManagerTermBase, BackgroundPhysics):
         physics_paths: dict[str, dict[str, ObjectType]],  # noqa: ARG002
         referenced_paths: dict[str, dict[str, ObjectType]],  # noqa: ARG002
     ) -> None:
+        if not self._is_initialized:
+            self._capture_initial_state(env)
         if env_ids is None:
             env_ids = self._all_env_ids
         else:
             env_ids = torch.as_tensor(env_ids, device=env.device, dtype=torch.long).reshape(-1)
-        self.restore(env.scene, env_ids)
+        for reset in self._rigid_resets:
+            reset.restore(env_ids, env.scene.env_origins)
+        for reset in self._articulation_resets:
+            reset.restore(env_ids, env.scene.env_origins)
 
 
 def write_root_velocity_to_sim(
@@ -404,11 +370,7 @@ def reset_cable_to_default(
     """Restore selected cable instances to their configured default segment state."""
     if env_ids is None:
         return
-    reset_cable_segments(env.scene[asset_cfg.name], env_ids)
-
-
-def reset_cable_segments(cable: Any, env_ids: torch.Tensor) -> None:
-    """Write the default pose and velocity of each segment for the selected cables."""
+    cable = env.scene[asset_cfg.name]
     segment_pose = cable.data.default_segment_pose_w.torch[env_ids].clone()
     segment_velocity = cable.data.default_segment_velocity_w.torch[env_ids].clone()
     cable.write_segment_pose_to_sim_index(segment_pose=segment_pose, env_ids=env_ids)

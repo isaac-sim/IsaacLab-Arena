@@ -10,25 +10,14 @@ from __future__ import annotations
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from isaaclab_arena.evaluation.episode_state import get_arena_world
 
-
-def read_robot_root_poses_w(env, env_id: int) -> dict[str, np.ndarray]:
-    """Return root poses in the world frame as XYZ then XYZW, keyed by scene asset name.
-
-    Manager terms identify the commanded assets. On MDP2 we include all articulations
-    so camera poses can be expressed relative to each available robot root.
-    """
-    base = env.unwrapped
-    world = get_arena_world(env)
+def read_robot_root_poses_w(base, env_id: int) -> dict[str, np.ndarray]:
+    """Return the world pose of each commanded asset root, as XYZ then XYZW, indexed by asset name."""
     roots = {}
-    if hasattr(base, "mdp"):
-        asset_names = base.scene.articulations.keys()
-    else:
-        asset_names = [base.action_manager.get_term(name).cfg.asset_name for name in base.action_manager.active_terms]
-    for asset_name in asset_names:
+    for name in base.action_manager.active_terms:
+        asset_name = base.action_manager.get_term(name).cfg.asset_name
         if asset_name not in roots:
-            roots[asset_name] = world.get_pose_w(asset_name)[env_id].detach().cpu().numpy()
+            roots[asset_name] = base.arena_world.get_pose_w(asset_name)[env_id].detach().cpu().numpy()
     return roots
 
 

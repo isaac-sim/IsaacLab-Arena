@@ -13,7 +13,6 @@ from abc import ABC, abstractmethod
 from scipy.spatial.transform import Rotation
 from typing import Any
 
-from isaaclab_arena.evaluation.episode_state import get_arena_world
 from isaaclab_arena_vlm_agent.image_utils import extract_rgb_images_from_camera_observations
 from isaaclab_arena_vlm_agent.pose_utils import poses_in_robot_roots, read_robot_root_poses_w
 
@@ -55,18 +54,10 @@ class StateObservationAdapter(VLMObservationAdapter):
             env_id: Environment index within the batched observations.
 
         Returns:
-            Named policy terms and root-relative command-body poses. The MDP2 joint
-            controller supplies no command-body poses, so its pose mapping is empty.
+            Policy terms and root-relative command-body poses, indexed by their configuration names.
         """
         base = env.unwrapped
         state = {}
-        if hasattr(base, "mdp"):
-            terms = observation.get(POLICY_OBSERVATION_GROUP)
-            assert isinstance(terms, dict), "State modality requires named policy observations"
-            return {
-                "policy": {name: values[env_id].detach().cpu().tolist() for name, values in terms.items()},
-                "command_body_poses": {},
-            }
         manager = base.observation_manager
         assert POLICY_OBSERVATION_GROUP in manager.active_terms, "State modality requires policy observations"
         assert not manager.group_obs_concatenate[
@@ -105,11 +96,16 @@ class ImageObservationAdapter(VLMObservationAdapter):
 
     def extract_vlm_input_from_observation(self, env, observation, env_id: int):
         """Return RGB views and optical-frame camera calibration for one environment."""
-        sensors = _rgb_camera_sensors(env.unwrapped)
-        assert sensors, "RGB modality requires at least one configured RGB observation"
-        images = extract_rgb_images_from_camera_observations(
-            observation[CAMERA_OBSERVATION_GROUP], tuple(sensors), env_id
+        base = env.unwrapped
+        camera_cfg = getattr(base.cfg.observations, CAMERA_OBSERVATION_GROUP, None)
+        assert camera_cfg is not None, "RGB modality requires camera observations; enable the embodiment's cameras"
+        camera_keys = tuple(
+            name
+            for name, term in vars(camera_cfg).items()
+            if hasattr(term, "func") and term.params.get("data_type") == "rgb"
         )
+        assert camera_keys, "RGB modality requires at least one configured RGB observation"
+        images = extract_rgb_images_from_camera_observations(observation[CAMERA_OBSERVATION_GROUP], camera_keys, env_id)
         return images, {"camera_geometry": _extract_camera_geometry(env, images, env_id)}
 
 
@@ -127,33 +123,6 @@ class ImageStateObservationAdapter(VLMObservationAdapter):
         return images, {**state, **geometry}
 
 
-def _rgb_camera_sensors(base) -> dict[str, str]:
-    """Find each RGB observation's calibration even when its name differs from the sensor name.
-
-    MDP2 binds the image input to a scene entity. Manager terms identify the sensor
-    through their sensor configuration.
-    """
-    if hasattr(base, "mdp"):
-        from isaaclab_experimental import mdp2
-
-        group = base.cfg.task.observations.get(CAMERA_OBSERVATION_GROUP)
-        terms = group.terms if isinstance(group, mdp2.ObservationGroup) else group
-        sensors = {}
-        for name, term in (terms or {}).items():
-            image = term.inputs.get("image") if term else None
-            if getattr(image, "field", None) == "rgb":
-                sensors[name] = image.entity
-        return sensors
-
-    camera_cfg = getattr(base.cfg.observations, CAMERA_OBSERVATION_GROUP, None)
-    assert camera_cfg is not None, "RGB modality requires camera observations; enable the embodiment's cameras"
-    return {
-        name: term.params["sensor_cfg"].name
-        for name, term in vars(camera_cfg).items()
-        if hasattr(term, "func") and term.params.get("data_type") == "rgb"
-    }
-
-
 def _extract_camera_geometry(env, images: dict[str, np.ndarray], env_id: int) -> dict[str, dict[str, Any]]:
     """Read camera intrinsics and optical-frame poses for the selected RGB views.
 
@@ -166,13 +135,14 @@ def _extract_camera_geometry(env, images: dict[str, np.ndarray], env_id: int) ->
         Calibration by observation term, with world and robot-root poses using XYZW quaternions.
     """
     base = env.unwrapped
-    sensors = _rgb_camera_sensors(base)
-    roots = read_robot_root_poses_w(env, env_id)
+    camera_cfg = getattr(base.cfg.observations, CAMERA_OBSERVATION_GROUP)
+    roots = read_robot_root_poses_w(base, env_id)
     geometry = {}
     for key, image in images.items():
-        sensor = base.scene[sensors[key]]
+        term = getattr(camera_cfg, key)
+        sensor = base.scene[term.params["sensor_cfg"].name]
         # C is the optical frame (+X right, +Y down, +Z forward).
-        t_W_C, q_W_C = _read_mounted_camera_pose_w(env, sensor.cfg, env_id)
+        t_W_C, q_W_C = _read_mounted_camera_pose_w(base, sensor.cfg, env_id)
         intrinsics = sensor.data.intrinsic_matrices.torch[env_id]
         geometry[key] = {
             "image_size_px": [image.shape[1], image.shape[0]],
@@ -185,13 +155,13 @@ def _extract_camera_geometry(env, images: dict[str, np.ndarray], env_id: int) ->
     return geometry
 
 
-def _read_mounted_camera_pose_w(env, camera_cfg, env_id: int) -> tuple[np.ndarray, np.ndarray]:
+def _read_mounted_camera_pose_w(base, camera_cfg, env_id: int) -> tuple[np.ndarray, np.ndarray]:
     """Compose a camera's parent-link pose with its mount offset.
 
     Camera extrinsics variations perturb the rendered view but not this nominal calibration.
 
     Args:
-        env: Arena evaluation environment.
+        base: Unwrapped Arena environment.
         camera_cfg: Camera configuration whose prim is a direct child of an articulation link.
         env_id: Environment index whose camera pose is requested.
 
@@ -204,12 +174,12 @@ def _read_mounted_camera_pose_w(env, camera_cfg, env_id: int) -> tuple[np.ndarra
     parent_path, _ = camera_cfg.prim_path.rsplit("/", 1)
     asset_names = [
         name
-        for name, articulation in env.unwrapped.scene.articulations.items()
+        for name, articulation in base.scene.articulations.items()
         if parent_path.startswith(f"{articulation.cfg.prim_path}/")
     ]
     assert len(asset_names) == 1, f"Expected one articulation mounting camera '{camera_cfg.prim_path}'"
     body_name = parent_path.rsplit("/", 1)[1]
-    T_W_B = get_arena_world(env).get_body_pose_w(asset_names[0], body_name)[env_id].detach().cpu().numpy()
+    T_W_B = base.arena_world.get_body_pose_w(asset_names[0], body_name)[env_id].detach().cpu().numpy()
     offset = camera_cfg.offset
     q_B_C = convert_camera_frame_orientation_convention(
         torch.tensor(offset.rot, dtype=torch.float64), origin=offset.convention, target="ros"

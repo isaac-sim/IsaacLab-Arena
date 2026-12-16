@@ -23,7 +23,6 @@ from typing import TYPE_CHECKING, Any
 from pydantic import ValidationError
 
 from isaaclab_arena.assets.register import register_policy
-from isaaclab_arena.evaluation.episode_state import get_arena_world
 from isaaclab_arena.inference.backend import (
     INFERENCE_ENDPOINTS,
     InferenceBackend,
@@ -31,7 +30,7 @@ from isaaclab_arena.inference.backend import (
     InferenceUsage,
     build_strict_schema,
 )
-from isaaclab_arena.policy.idle_envs import idle_env_ids, last_applied_actions
+from isaaclab_arena.policy.idle_envs import idle_env_ids
 from isaaclab_arena.policy.policy_base import PolicyBase, PolicyCfg
 from isaaclab_arena.utils.timer import Timer
 from isaaclab_arena_vlm_agent.action_adapter import AgentActionAdapter, ChunkActionAdapter, GoalActionAdapter
@@ -270,9 +269,9 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
             env
         ), "Robot action space is unsupported by this adapter"
         # An environment is idle once its episode ended without a replacement, or if it never got one.
-        # Reuse its last command to keep the batch shape without sending another request.
+        # The env holds its robot and discards its actions, so it sends no request.
         inactive_env_ids = set(idle_env_ids(env))
-        last_actions = last_applied_actions(env) if inactive_env_ids else None
+        last_actions = env.unwrapped.action_manager.action if inactive_env_ids else None
 
         # Build a request for every active environment whose current prediction is used up or finished.
         contents = {}
@@ -286,7 +285,7 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         # Request the new predictions concurrently and store them.
         if contents:
             with Timer("vlm_inference"):
-                predictions = self._infer(contents, get_arena_world(env))
+                predictions = self._infer(contents, env.unwrapped.arena_world)
             for env_id, prediction in predictions.items():
                 self._set_prediction(env_id, prediction)
 
@@ -586,8 +585,7 @@ class VLMGoalPolicy(VLMPolicy, PolicyBase[VLMGoalPolicyCfg]):
             self.action_adapter.motion_generator.compute_command(current_goal, env, env_id),
             dtype=np.float32,
         )
-        base = env.unwrapped
-        expected_dim = base.mdp.action_dim if hasattr(base, "mdp") else base.action_manager.total_action_dim
+        expected_dim = env.unwrapped.action_manager.total_action_dim
         assert (
             command.shape == (expected_dim,) and np.isfinite(command).all()
         ), f"Expected a finite goal command with dimension {expected_dim}, got shape {command.shape}"

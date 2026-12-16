@@ -5,7 +5,6 @@
 
 """Verify embodiment-based state and image selection without robot-specific field names."""
 
-import gymnasium as gym
 import numpy as np
 import torch
 from types import SimpleNamespace
@@ -127,38 +126,6 @@ def test_selects_only_requested_modalities_and_configured_terms(adapter_type, in
         assert images == {}
     if include_images:
         assert set(state["camera_geometry"]) == set(images)
-
-
-def test_mdp2_named_state_and_rgb_calibration_through_wrapper():
-    from isaaclab_experimental import mdp2
-
-    _, source, observation = _inputs()
-    base = gym.Env()
-    base.mdp = SimpleNamespace()
-    base.scene = source.unwrapped.scene
-    camera = mdp2.Entity("camera_sensor")
-    group = mdp2.ObservationGroup(
-        terms={
-            "head_color": SimpleNamespace(inputs={"image": camera.rgb}),
-            "head_depth": SimpleNamespace(inputs={"image": camera.depth}),
-        },
-        concatenate=False,
-    )
-    base.cfg = SimpleNamespace(task=mdp2.TaskCfg(observations={"camera_obs": group}))
-    evaluation = gym.Wrapper(base)
-    evaluation.arena_world = source.unwrapped.arena_world
-    env = gym.Wrapper(evaluation)
-
-    images, state = ImageStateObservationAdapter().extract_vlm_input_from_observation(env, observation, 1)
-    assert state["policy"] == {key: value[1].tolist() for key, value in observation["policy"].items()}
-    assert state["command_body_poses"] == {}
-    assert list(images) == ["head_color"]
-    geometry = state["camera_geometry"]["head_color"]
-    assert geometry["position_world_m"] == [10.0, 2.0, 3.0]
-    assert list(geometry["poses_in_robot_roots"]) == ["robot"]
-    evaluation.arena_world.get_pose_w.assert_called_once_with("robot")
-    with pytest.raises(AssertionError, match="named policy observations"):
-        StateObservationAdapter().extract_robot_state(env, {"policy": torch.zeros(2, 3)}, 1)
 
 
 def test_joint_only_state_does_not_require_command_body_queries():

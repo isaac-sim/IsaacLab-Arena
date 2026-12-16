@@ -143,14 +143,6 @@ class DeformableObject(ObjectBase):
         self.initial_velocity = velocity
         self._pose_on_reset = self.initial_pose
 
-    def get_mdp2_events(self):
-        """Restore the deformable's nodal state for each resetting environment."""
-        from isaaclab_arena.mdp2.scene_events import deformable_reset_event
-
-        if self._pose_on_reset is None:
-            return {}
-        return {self.name: deformable_reset_event(self.name, self._pose_on_reset, self.initial_velocity)}
-
     def _build_reset_event(self) -> EventTermCfg | None:
         """Build a nodal reset event for the configured centroid pose."""
         if self._pose_on_reset is None:

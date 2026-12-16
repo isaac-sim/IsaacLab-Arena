@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from isaaclab_arena.evaluation.episode_state import get_arena_world
 from isaaclab_arena_vlm_agent.observation_adapter import VLMObservationAdapter
 from isaaclab_arena_vlm_agent.pose_utils import poses_in_robot_roots, read_robot_root_poses_w
 
@@ -35,10 +34,10 @@ class ObjectPoseObservationAdapter(VLMObservationAdapter):
     def extract_vlm_input_from_observation(self, env, observation, env_id: int):
         """Return the wrapped adapter's input with object_poses added to the prompt values."""
         images, prompt_values = self.observation_adapter.extract_vlm_input_from_observation(env, observation, env_id)
-        world = get_arena_world(env)
-        roots = read_robot_root_poses_w(env, env_id)
+        base = env.unwrapped
+        roots = read_robot_root_poses_w(base, env_id)
         object_poses = {}
         for scene_key in self.scene_keys:
-            T_W_O = world.get_pose_w(scene_key)[env_id].detach().cpu().numpy()
+            T_W_O = base.arena_world.get_pose_w(scene_key)[env_id].detach().cpu().numpy()
             object_poses[scene_key] = {"poses_in_robot_roots": poses_in_robot_roots(roots, T_W_O[:3], T_W_O[3:])}
         return images, {**prompt_values, "object_poses": object_poses}

@@ -11,40 +11,9 @@ from types import SimpleNamespace
 import pytest
 
 from isaaclab_arena_vlm_agent.absolute_action_adapter import AbsoluteChunkActionAdapter
-from isaaclab_arena_vlm_agent.command_indices import (
-    AbsoluteCommandIndices,
-    GripperCommandIndex,
-    PoseCommandIndices,
-    read_absolute_command_indices,
-)
+from isaaclab_arena_vlm_agent.command_indices import AbsoluteCommandIndices, GripperCommandIndex, PoseCommandIndices
 from isaaclab_arena_vlm_agent.commands import Command
 from isaaclab_arena_vlm_agent.response_errors import InvalidAgentResponseError
-
-
-@pytest.mark.parametrize("close_above, opened, closed", [(True, 0.0, 1.0), (False, 1.0, 0.0)])
-def test_mdp2_absolute_commands_follow_compiled_columns(close_above, opened, closed):
-    from isaaclab_experimental import mdp2
-    from isaaclab_experimental.mdp2 import mdp
-
-    robot = mdp2.Entity("robot")
-    actions = {
-        "arm": mdp2.DirectAction(robot.joint_pos_target),
-        "hand": mdp2.Action(mdp.binary_joint_position, params={"threshold": 0.5, "close_above": close_above}),
-    }
-    # Column order comes from Lab's compiled plan, independently of the config order.
-    slots = [
-        SimpleNamespace(name="hand", columns=slice(0, 1), ops=(object(),), partial=False),
-        SimpleNamespace(name="arm", columns=slice(1, 8), ops=(object(),), partial=False),
-    ]
-    base = SimpleNamespace(
-        mdp=SimpleNamespace(action_slots=slots, action_dim=8), cfg=SimpleNamespace(task=mdp2.TaskCfg(actions=actions))
-    )
-    env = SimpleNamespace(unwrapped=base)
-    assert read_absolute_command_indices(env) == AbsoluteCommandIndices(
-        8, (), (slice(1, 8),), (GripperCommandIndex(0, "hand", opened, closed),)
-    )
-    actions["arm"].scale = 0.5
-    assert read_absolute_command_indices(env) is None
 
 
 @pytest.fixture
