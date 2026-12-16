@@ -627,7 +627,13 @@ class ArenaEnvBuilder:
         placement_sampler = self._prepare_relation_placement(None)
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
         env_cfg = build_mdp2_env_cfg(
-            self.arena_env.scene, embodiment, task, scene_cfg, placement_sampler, self.cfg.seed
+            self.arena_env.scene,
+            embodiment,
+            task,
+            scene_cfg,
+            placement_sampler,
+            self.cfg.seed,
+            self.arena_env.env_cfg_callback,
         )
         self._apply_visualizer_selection(env_cfg)
         self._set_placement_diagnostics(placement_sampler)

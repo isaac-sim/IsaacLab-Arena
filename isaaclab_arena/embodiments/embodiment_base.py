@@ -273,6 +273,31 @@ class EmbodimentBase(PlaceableAsset):
         """Return the embodiment's MDP2 events by name, such as the resets of its joints; none by default."""
         return {}
 
+    def get_mdp2_terminations(self) -> dict[str, mdp2.Termination]:
+        """Return the embodiment's MDP2 terminations: one per articulation, ending episodes where its state is not finite.
+
+        They match ``robot_state_non_finite`` of ``get_termination_cfg()``.
+        """
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.mdp2.termination_terms import articulation_state_non_finite
+
+        if self.scene_config is None:
+            return {}
+        terminations = {}
+        for name, cfg in vars(self.scene_config).items():
+            if isinstance(cfg, ArticulationCfg):
+                articulation = mdp2.Entity(name)
+                terminations[f"{name}_state_non_finite"] = mdp2.Termination(
+                    articulation_state_non_finite,
+                    inputs={
+                        "joint_pos": articulation.joint_pos,
+                        "joint_vel": articulation.joint_vel,
+                        "root_link_pose_w": articulation.root_link_pose_w,
+                    },
+                )
+        return terminations
+
     def get_mimic_env(self) -> ManagerBasedRLMimicEnv:
         return self.mimic_env
 

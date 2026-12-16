@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
@@ -32,6 +33,7 @@ def build_mdp2_env_cfg(
     scene_cfg: Any,
     placement_sampler: PlacementSampler | None,
     seed: int | None,
+    env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
 ) -> MDP2RLEnvCfg:
     """Build the MDP2 environment config from the configured embodiment, task, and merged scene config.
 
@@ -42,11 +44,13 @@ def build_mdp2_env_cfg(
         scene_cfg: The merged scene config of the scene, embodiment, and task.
         placement_sampler: The live placement sampler, or None when no relations place objects.
         seed: The environment seed.
+        env_cfg_callback: The environment's callback that tunes the config, or None.
 
     Returns:
-        The environment config for ``MDP2RLEnv``.
+        The environment config for ``MDP2RLEnv``, after ``env_cfg_callback`` tunes it.
     """
     from isaaclab_experimental.envs import MDP2RLEnvCfg
+    from isaaclab_newton.physics import NewtonCfg
 
     from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
 
@@ -58,6 +62,9 @@ def build_mdp2_env_cfg(
         decimation=ARENA_DECIMATION,
         seed=seed,
     )
+    if env_cfg_callback is not None:
+        env_cfg = env_cfg_callback(env_cfg)
+        assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment callback changed the physics away from Newton."
     _assert_cameras_can_be_captured(env_cfg.scene)
     # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance.
     configure_arena_newton_warp_renderer(env_cfg.scene)
@@ -93,7 +100,9 @@ def build_mdp2_task_cfg(
     if placement_sampler is not None:
         # Last, so that it places the assets after the reset events that set their defaults.
         parts.append(build_placement_task_cfg(placement_sampler))
-    return mdp2.compose(*parts)
+    task_cfg = mdp2.compose(*parts)
+    _assert_terms_capturable(task_cfg)
+    return task_cfg
 
 
 def build_embodiment_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
@@ -107,7 +116,10 @@ def build_embodiment_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
     actions = embodiment.get_mdp2_actions()
     assert actions is not None, f"The embodiment '{embodiment.name}' has no MDP2 version"
     return mdp2.TaskCfg(
-        actions=actions, observations=embodiment.get_mdp2_observations(), events=embodiment.get_mdp2_events()
+        actions=actions,
+        observations=embodiment.get_mdp2_observations(),
+        events=embodiment.get_mdp2_events(),
+        terminations=embodiment.get_mdp2_terminations(),
     )
 
 
@@ -170,6 +182,31 @@ def _assert_scene_resets_supported(scene: Scene) -> None:
     assert not dropped, f"MDP2 builds do not run the scene's reset events {dropped} yet"
     # TODO(xyao, 2026-12-14): Remove once MDP2 builds reset the physics of backgrounds.
     assert not scene.get_background_physics_paths(), "MDP2 builds do not reset the physics of backgrounds yet"
+
+
+def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
+    """Assert that MDP2 can capture every term of the task config in CUDA graphs, except relation placement's event."""
+    from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
+
+    uses_by_name = {}
+    for kind in ("actions", "commands", "quantities", "rewards", "terminations", "events"):
+        for name, use in getattr(task_cfg, kind).items():
+            uses_by_name[f"{kind}/{name}"] = use
+    for group_name, group in task_cfg.observations.items():
+        group_terms = group if isinstance(group, dict) else group.terms
+        for name, use in group_terms.items():
+            uses_by_name[f"observations/{group_name}/{name}"] = use
+    # TODO(xyao, 2026-12-15): Remove the exception once relation placement's event is capturable.
+    known_exceptions = {f"events/{LAYOUT_EVENT_NAME}"}
+    not_capturable = []
+    for name, use in uses_by_name.items():
+        # Direct actions and time limits have no term; MDP2 generates their kernels.
+        term = getattr(use, "term", None)
+        if term is not None and not term.capturable and name not in known_exceptions:
+            not_capturable.append(name)
+    for subtask in task_cfg.subtasks.values():
+        _assert_terms_capturable(subtask)
+    assert not not_capturable, f"MDP2 runs the terms {not_capturable} on the host between the CUDA graphs"
 
 
 def _assert_cameras_can_be_captured(scene_cfg: Any) -> None:
