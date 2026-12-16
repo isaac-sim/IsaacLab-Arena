@@ -167,7 +167,7 @@ class PlaceableAsset(Asset, ABC):
         return self._pose_on_reset is not None
 
     def get_pose_reset_event_cfg(self) -> EventTermCfg | None:
-        """Return the asset-owned root-pose reset event, or None if the asset has none."""
+        """Build the manager event from the stored reset pose, independent of the spawn pose."""
         return self._build_reset_event() if self.has_pose_reset_event() else None
 
     def clear_pose_reset_event(self) -> None:

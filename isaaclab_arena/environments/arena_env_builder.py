@@ -347,6 +347,11 @@ class ArenaEnvBuilder:
         """
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
+        if self.cfg.env_type is EnvType.MDP2:
+            from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable
+
+            # Fail before solving layouts. Both environment types use the prepared samples below.
+            assert_mdp2_buildable(self)
         # Apply Hydra variation overrides. Needs to happen before build-time variations are applied.
         variations = self.get_variations_with_overrides()
 
@@ -642,32 +647,25 @@ class ArenaEnvBuilder:
         Scene resets belong to the environment and run even outside evaluation. A policy
         evaluation can later add its own budget and recording stages to a copy of this config.
         """
-        from isaaclab_arena.mdp2.arena_resets import EpisodeSamples, add_arena_reset_events
-        from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg, configure_mdp2_cameras
+        from isaaclab_arena.mdp2.arena_resets import EpisodeSamples
+        from isaaclab_arena.mdp2.env_builder import build_mdp2_env_cfg
 
-        assert_mdp2_buildable(self)
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
-        env_cfg = build_mdp2_env_cfg(embodiment, task, scene_cfg, placement_sampler, self.cfg.seed)
         self.mdp2_episode_samples = None
         if recorder.records or recorder.placement_record or replay:
             self.mdp2_episode_samples = EpisodeSamples(recorder, replay)
-        env_cfg.task = add_arena_reset_events(
-            env_cfg.task, self.arena_env.scene, self.get_all_variations(), self.mdp2_episode_samples
+        env_cfg = build_mdp2_env_cfg(
+            self.arena_env.scene,
+            embodiment,
+            task,
+            scene_cfg,
+            placement_sampler,
+            self.cfg.seed,
+            self.arena_env.env_cfg_callback,
+            variations=self.get_all_variations(),
+            episode_samples=self.mdp2_episode_samples,
+            env_cfg_override=self.cfg.env_cfg_override,
         )
-        # Apply per-run overrides last so they take precedence over the environment's defaults.
-        if self.arena_env.env_cfg_callback is not None:
-            env_cfg = self.arena_env.env_cfg_callback(env_cfg)
-        if self.cfg.env_cfg_override:
-            env_cfg = apply_env_cfg_override(env_cfg, self.cfg.env_cfg_override)
-        assert isinstance(
-            env_cfg.sim.physics, NewtonCfg
-        ), "The MDP2 configuration changed the physics backend away from Newton."
-        from isaaclab_arena.assets.background import Background
-
-        for asset in self.arena_env.scene.assets.values():
-            if isinstance(asset, Background):
-                asset.validate_mdp2_lighting(env_cfg.scene.num_envs)
-        configure_mdp2_cameras(env_cfg.scene)
         self._apply_visualizer_selection(env_cfg)
         self._set_placement_diagnostics(placement_sampler)
         return env_cfg

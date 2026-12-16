@@ -1,0 +1,200 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+"""Exercise the cube task and episode recording without a policy server."""
+
+import h5py
+import numpy as np
+import torch
+from pathlib import Path
+
+import pytest
+
+from isaaclab_arena.recording.episode_results import read_episode_records
+from isaaclab_arena.tests.utils.constants import TestConstants
+from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
+from isaaclab_arena.video.video_recording import VideoRecordingCfg
+
+
+def _test_lift(simulation_app, velocity_index):
+    from isaaclab_arena.mdp2.pick_and_place_terms import _above_rest_height
+
+    T_W_C = torch.zeros(2, 7)
+    twist = torch.zeros(2, 6)
+    rest_height, rested = torch.zeros(2), torch.zeros(2)
+
+    def lifted():
+        return _above_rest_height(
+            T_W_C, twist, rest_height, rested, max_linear_speed=0.1, max_angular_speed=0.2, distance=0.01
+        ).tolist()
+
+    # The moving cube starts higher. It must acquire its own reference after settling.
+    twist[0, velocity_index] = 0.5
+    T_W_C[:, 2] = torch.tensor([0.5, 0.1])
+    assert lifted() == [0, 0]
+    twist.zero_()
+    T_W_C[:, 2] = torch.tensor([0.2, 0.12])
+    assert lifted() == [0, 1]
+    T_W_C[:, 2] = torch.tensor([0.22, 0.105])
+    assert lifted() == [1, 0]
+    return True
+
+
+@pytest.mark.parametrize("velocity_index", [2, 3], ids=["falling", "spinning"])
+def test_lift_uses_first_settled_height_per_env(velocity_index):
+    assert run_function_with_persistent_simulation_app(_test_lift, velocity_index=velocity_index)
+
+
+def _test_support(simulation_app, force, speed, offset, expected):
+    from isaaclab_arena.mdp2.pick_and_place_terms import _on_destination
+
+    T_W_D = torch.tensor([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]])
+    T_W_C = T_W_D.clone()
+    T_W_C[:, 2] = 0.1
+    supported = _on_destination(
+        T_W_C,
+        torch.tensor([[speed, 0.0, 0.0, 0.0, 0.0, 0.0]]),
+        T_W_D,
+        torch.tensor(force).reshape(1, 1, 1, 3),
+        torch.tensor([[offset, 0.0, 0.0]]),
+        torch.full((1, 3), -0.05),
+        torch.full((1, 3), 0.05),
+        destination_name="destination_location",
+        force_threshold=0.1,
+        max_linear_speed=0.01,
+        support_cone_half_angle_rad=0.5,
+    )
+    assert bool(supported.item()) is expected
+    return True
+
+
+@pytest.mark.parametrize(
+    "force, speed, offset, expected",
+    [
+        pytest.param([0.0, 0.0, 0.1], 0.0, 0.0, True, id="supported"),
+        pytest.param([0.0, 0.0, 0.09], 0.0, 0.0, False, id="weak-contact"),
+        pytest.param([1.0, 0.0, 0.1], 0.0, 0.0, False, id="side-contact"),
+        pytest.param([0.0, 0.0, -1.0], 0.0, 0.0, False, id="downward-contact"),
+        pytest.param([0.0, 0.0, 1.0], 0.01, 0.0, False, id="still-moving"),
+        pytest.param([0.0, 0.0, 1.0], 0.0, 0.06, False, id="geometry-center-outside"),
+    ],
+)
+def test_placement_requires_stable_support(force, speed, offset, expected):
+    assert run_function_with_persistent_simulation_app(
+        _test_support, force=force, speed=speed, offset=offset, expected=expected
+    )
+
+
+def _test_parallel_pick_and_place(simulation_app, output_dir):
+    from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
+    from isaaclab_arena.evaluation.run_execution import build_arena_builder_from_run_cfg
+    from isaaclab_arena.mdp2.evaluation import build_evaluation_env
+
+    # Keep the example's actual robot and physics settings. Move the cubes directly
+    # so that the three episode outcomes are independent of policy performance.
+    source = Path(TestConstants.repo_root) / "isaaclab_arena_examples/unified_mdp2/cube_into_bowl.yaml"
+    experiment = load_arena_experiment_from_config_file(
+        source,
+        device="cuda:0",
+        overrides=[
+            "runs.cube_into_bowl.policy={type:zero_action}",
+            "runs.cube_into_bowl.environment.enable_cameras=false",
+            "runs.cube_into_bowl.environment.episode_length_s=6.0",
+            "runs.cube_into_bowl.environment_builder.num_envs=2",
+            "runs.cube_into_bowl.environment_builder.cameras.resolution_mode=embodiment_default",
+        ],
+    )
+    run = experiment.runs["cube_into_bowl"]
+    builder = build_arena_builder_from_run_cfg(run)
+    task = builder.arena_env.task
+    task.placement_consecutive_steps = 3
+    results = output_dir / "episode_results_rebuild0.jsonl"
+    env = build_evaluation_env(run, builder, results, 0, VideoRecordingCfg(), None, run.rollout_limit.num_episodes)
+    try:
+        env.reset()
+        lab = env.unwrapped
+        scene = lab.scene
+        actions = torch.zeros(2, 8, device=lab.device)
+        actions[:, :7] = scene["robot"].data.default_joint_pos.torch[:, :7]
+        # Establish a settled reference height before lifting.
+        for _ in range(10):
+            env.step(actions)
+        # Change the gripper command to distinguish the recorded action from its
+        # processed angle and the previous command in the policy observation.
+        actions[:, 7] = 1.0
+        cube = scene["pick_up_object"]
+        T_W_C = cube.data.root_link_pose_w.torch.clone()
+        T_W_C[0, :3] = scene["destination_location"].data.root_link_pose_w.torch[0, :3]
+        T_W_C[0, 2] += 0.055
+        T_W_C[1, 2] = task.background_scene.object_min_z - 0.2
+        cube.write_root_pose_to_sim_index(root_pose=T_W_C)
+        cube.write_root_velocity_to_sim_index(root_velocity=torch.zeros(2, 6, device=lab.device))
+
+        # Only the dropped cube restarts. The other cube must retain its lift
+        # milestone until it has rested in the bowl for the full hold time.
+        _, _, terminated, _, _ = env.step(actions)
+        assert terminated.tolist() == [False, True]
+        state = env.arena_episode_state
+        assert state.reset_env_ids.tolist() == [1]
+        for _ in range(lab.max_episode_length):
+            env.step(actions)
+            assert not len(state.reset_env_ids)
+            if state.completed_episode_count == 3:
+                break
+        assert state.completed_episode_count == 3
+    finally:
+        env.close()
+
+    dropped, placed, timeout = read_episode_records(results)
+    assert [row["termination_reasons"] for row in (dropped, placed, timeout)] == [
+        ["object_dropped"],
+        ["success"],
+        ["time_out"],
+    ]
+    assert [row["success"] for row in (dropped, placed, timeout)] == [False, True, False]
+    assert dropped["episode_length"] == 11
+    assert timeout["episode_length"] == 90
+    assert timeout["progress"]["events"] == []
+    assert placed["progress"]["all_complete"]
+    lift, placement = placed["progress"]["events"]
+    assert lift["predicate_name"] == "object_is_above_height" and lift["step"] == 11
+    assert placement["predicate_name"] == "object_on_destination"
+    assert placement["step"] == placed["episode_length"] >= lift["step"] + 3
+    assert placed["progress"]["consecutive_step_summary"][0]["consecutive_steps"] == 3
+    assert placed["object_maximum_displacement"] > 0.1
+    assert timeout["object_maximum_displacement"] < 0.1
+
+    # Match the two asynchronous streams by identity. The drop's final state
+    # must still be below the table, even though the next layout was already drawn.
+    records = {(1, 0): dropped, (0, 0): placed, (1, 1): timeout}
+    _, closed = builder.arena_env.embodiment.get_gripper_open_close_positions()
+    with h5py.File(output_dir / "dataset_cube_into_bowl_rebuild0.hdf5") as dataset:
+        for demo in dataset["data"].values():
+            key = int(demo["episode_id/env_id"][0]), int(demo["episode_id/episode_in_env"][0])
+            row = records.pop(key)
+            assert (row["env_id"], row["episode_in_env"]) == key
+            assert bool(demo.attrs["success"]) is row["success"]
+            assert demo["actions"].shape == demo["processed_actions"].shape == (row["episode_length"], 8)
+            expected = np.broadcast_to(actions[key[0]].cpu(), demo["actions"].shape).copy()
+            if row["episode_in_env"] == 0:
+                expected[:10, 7] = 0.0
+            np.testing.assert_allclose(demo["actions"][:], expected)
+            np.testing.assert_allclose(demo["processed_actions"][:, 7], expected[:, 7] * closed)
+            np.testing.assert_allclose(demo["obs/policy/actions"][1:], expected[:-1])
+            poses = demo["states/rigid_object/pick_up_object/root_pose"]
+            assert len(poses) == row["episode_length"]
+            assert (poses[-1, 2] < task.background_scene.object_min_z) == (key == (1, 0))
+            np.testing.assert_allclose(
+                demo["initial_state/rigid_object/pick_up_object/root_pose"][0, :3],
+                row["placement"]["poses"]["pick_up_object"]["position_xyz"],
+                atol=1e-5,
+            )
+    assert not records
+    return True
+
+
+@pytest.mark.with_newton
+def test_parallel_pick_and_place(tmp_path):
+    assert run_function_with_persistent_simulation_app(_test_parallel_pick_and_place, output_dir=tmp_path)

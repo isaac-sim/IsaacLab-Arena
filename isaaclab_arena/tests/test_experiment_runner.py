@@ -502,6 +502,96 @@ def test_experiment_runner_replays_recorded_variation_samples(tmp_path):
 
 
 @pytest.mark.with_subprocess
+@pytest.mark.with_newton
+def test_experiment_runner_loads_native_mdp2_by_gym_id(tmp_path):
+    """A native Lab registration supplies the scene and appears under its Gym name in the report."""
+    output = tmp_path / "output"
+    gym_id = "isaaclab_tasks_experimental:Isaac-Cartpole-MDP2"
+    run_experiment_runner(
+        None,
+        extra_args=[
+            "--experiment_output_directory",
+            str(output),
+            "--viz",
+            "none",
+            "runs.balance.environment.type=lab_mdp2",
+            f"runs.balance.environment.gym_id={gym_id}",
+            "runs.balance.environment_builder.num_envs=2",
+            "runs.balance.policy.type=zero_action",
+            "runs.balance.rollout_limit.num_episodes=3",
+        ],
+    )
+    run = ArenaExperimentResult.from_experiment_output(output).runs["balance"]
+    assert run["status"] == "completed"
+    assert run["environment"] == {"name": "Isaac-Cartpole-MDP2", "definition": gym_id, "tags": []}
+    episodes = run["rebuilds"][0]["episodes"]
+    assert len(episodes) == 3
+    assert all(row["success"] is None for row in episodes)
+    assert (output / "index.html").is_file()
+
+
+@pytest.mark.with_subprocess
+@pytest.mark.with_newton
+def test_mdp2_experiment_records_and_replays_cube_layouts(tmp_path):
+    """Record two episodes and a partial one, then replay the completed layouts in parallel."""
+    source = Path(TestConstants.repo_root) / "isaaclab_arena_examples/unified_mdp2/cube_into_bowl.yaml"
+    run = yaml.safe_load(source.read_text(encoding="utf-8"))["runs"]["cube_into_bowl"]
+    run["policy"] = {"type": "zero_action"}
+    run["environment"]["episode_length_s"] = 0.2  # Three steps at 15 Hz.
+    run["rollout_limit"] = {"num_steps": 7}
+    run["variations"] = {
+        "pick_up_object.mass.enabled": True,
+        "pick_up_object.mass.sampler_cfg.low": [0.08],
+        "pick_up_object.mass.sampler_cfg.high": [0.12],
+    }
+    builder = run["environment_builder"]
+    builder["cameras"]["resolution_mode"] = "embodiment_default"
+    cameras = ("external_camera", "external_camera_2", "wrist_camera")
+    for camera in cameras:
+        builder["env_cfg_override"]["scene"][camera] = {"width": 320, "height": 180}
+
+    output = tmp_path / "output"
+    records = output / "record" / "episode_results_rebuild0.jsonl"
+    replay = copy.deepcopy(run)
+    replay["environment_builder"].update(seed=123, placement_seed=123, num_envs=2)
+    replay["recorded_variation_samples_paths"] = [str(records)]
+    replay.pop("rollout_limit")
+    config = tmp_path / "experiment.yaml"
+    config.write_text(yaml.safe_dump({"runs": {"record": run, "replay": replay}}), encoding="utf-8")
+    run_experiment_runner(
+        str(config),
+        extra_args=["--experiment_output_directory", str(output), "--viz", "none", "--record_camera_video"],
+    )
+
+    assert read_run_statuses(output) == {"record": "completed", "replay": "completed"}
+    recorded = read_episode_records(records)
+    replayed = read_episode_records(output / "replay" / records.name)
+    assert len(recorded) == len(replayed) == 2
+    assert recorded[0]["placement"] != recorded[1]["placement"]
+    assert recorded[0]["variations"]["pick_up_object.mass"] != recorded[1]["variations"]["pick_up_object.mass"]
+    assert sorted(row["replay_source_record_index"] for row in replayed) == [0, 1]
+    for row in replayed:
+        original = recorded[row["replay_source_record_index"]]
+        assert row["placement"] == original["placement"]
+        assert row["variations"] == original["variations"]
+
+    overview = (output / "index.html").read_text(encoding="utf-8")
+    for name, rows in (("record", recorded), ("replay", replayed)):
+        assert f"report/task_{name}.html" in overview
+        assert f"job_{name}.html" in (output / "report" / f"task_{name}.html").read_text(encoding="utf-8")
+        report = (output / "report" / f"job_{name}.html").read_text(encoding="utf-8")
+        assert len(list((output / name).glob("*.mp4"))) == len(rows) * len(cameras)
+        for row in rows:
+            assert row["episode_length"] == 3 and row["termination_reasons"] == ["time_out"]
+            assert "pick_and_place" in row["progress"]["criteria_by_name"]
+            for camera in cameras:
+                filename = f"robot-cam-rebuild0-env{row['env_id']}-{camera}_rgb-episode-{row['episode_in_env']}.mp4"
+                assert f"../{name}/{filename}" in report
+                with imageio.get_reader(output / name / filename) as video:
+                    assert video.count_frames() == row["episode_length"]
+
+
+@pytest.mark.with_subprocess
 def test_experiment_runner_finishes_episode_budget_across_rebuilds(tmp_path):
     """Override the timeout through the CLI and match each rebuild's episode allocation to trajectories."""
     import h5py

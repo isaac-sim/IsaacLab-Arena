@@ -94,8 +94,7 @@ Camera renderer
 
 The embodiment cameras render with Isaac RTX by default, with either backend.
 ``ArenaEnvBuilderCfg.cameras.renderer`` selects Newton's Warp ray tracer instead,
-which renders Newton's model of the scene on the GPU. Isaac Lab pairs Newton Warp with PhysX as well, but Arena
-requires the Newton backend for it: with PhysX, cameras mounted on robot links stay at their start pose.
+which renders Newton's model of the scene on the GPU, also with either backend.
 
 In an Experiment Run, set it under ``environment_builder`` by enum name, as with ``presets``:
 
@@ -106,10 +105,11 @@ In an Experiment Run, set it under ``environment_builder`` by enum name, as with
      cameras:
        renderer: NEWTON_WARP
 
-``build_env_cfg`` passes the choice to the embodiment's camera rig before it reads the camera configuration.
-Newton Warp keeps each camera's segmentation and depth-clipping settings; the Isaac RTX quality settings have no
-Newton Warp counterpart. Newton Warp renders tiled cameras only; untiled cameras, such as those of the camera
-intrinsics variation, need Isaac RTX.
+``build_env_cfg`` sets the renderer on the embodiment's camera rig before reading the camera configuration.
+Newton Warp preserves segmentation and depth-clipping settings but ignores Isaac RTX quality settings.
+It requires tiled cameras with identical intrinsics across environments and supports only untextured dome
+lights and a single distant light. Use ``--camera_renderer isaac_rtx`` for untiled cameras, per-environment
+camera intrinsics, HDR dome lights, other light types, or motion vectors.
 
 Embodiment backend hooks
 ------------------------

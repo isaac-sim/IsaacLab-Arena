@@ -147,6 +147,16 @@ class MDP2EpisodeState:
         self.terminal_progress: dict[int, dict] = {}
         self.step_records: list[dict] = []
         self.quantity_names = [op.name.split(".", 1)[1] for op in env.mdp.ops[mdp2.Phase.QUANTITIES] if op.record]
+        # Lab stores recorded quantities alongside the episode identity and duration.
+        # By the time Arena reads a row, a duplicate key has already replaced the original value.
+        lab_fields = {"world", "episode", "length", "terminated", "truncated"}
+        if env.cfg.episode_budget is not None:
+            if env.state.episode_number is not None:
+                lab_fields.add("episode_number")
+            if env.state.revision is not None:
+                lab_fields.add("revision")
+        for name in self.quantity_names:
+            assert name not in lab_fields, f"Recorded quantity '{name}' would replace a Lab episode field. Rename it."
         self.timeout_name = next(
             (
                 f"{path}.{key}" if path else key

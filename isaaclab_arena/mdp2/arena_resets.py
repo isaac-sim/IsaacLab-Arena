@@ -32,22 +32,25 @@ def add_arena_reset_events(
     """Restore scene defaults before placement and apply variations to the resulting layout.
 
     The incoming task already contains the robot resets and any placement event.
-    Save the previous episode's samples before any event can change them.
+    Preserve the previous episode's samples before placement or variations draw new ones.
     """
     from isaaclab_arena.mdp2.scene_events import background_physics_event, scene_reset_event
 
     before = {}
-    if samples is not None:
-        # A new placement draw would otherwise overwrite the episode that just finished.
-        before["arena_episode_start"] = mdp2.Event(
-            mdp2.Term(init=samples.startup, torch=samples.begin, capturable=False)
-        )
     if scene.get_background_physics_paths():
         before["reset_background_physics"] = background_physics_event(scene)
     for asset in scene.assets.values():
         for name, event in asset.get_mdp2_events().items():
             assert name not in before, f"Duplicate MDP2 scene event '{name}'"
             before[name] = event
+
+    if samples is not None:
+        # Restoring poses does not draw samples. Finish those GPU writes first so the
+        # host can advance the episode and sample its layout without splitting a CUDA graph.
+        assert "arena_episode_start" not in before, "Duplicate MDP2 scene event 'arena_episode_start'"
+        before["arena_episode_start"] = mdp2.Event(
+            mdp2.Term(init=samples.startup, torch=samples.begin, capturable=False)
+        )
 
     after = {}
     variation_resets = [

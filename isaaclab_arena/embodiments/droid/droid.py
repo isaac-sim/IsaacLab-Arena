@@ -267,14 +267,20 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
     def _joint_actions(self, arm: mdp2.DirectAction):
         """Both joint controllers use the same binary DROID gripper command."""
         robot = mdp2.Entity("robot")
-        opened, closed = self.get_gripper_open_close_positions()
+        open_position, close_position = self.get_gripper_open_close_positions()
         return {
             "arm_action": arm,
             "gripper_action": mdp2.Action(
                 mdp2_mdp.binary_joint_position,
                 inputs={"joint_ids": robot.joints("finger_joint")},
                 outputs={"joint_pos_target": robot.joint_pos_target},
-                params={"open_position": opened, "close_position": closed, "threshold": 0.5, "close_above": True},
+                params={
+                    "open_position": open_position,
+                    "close_position": close_position,
+                    # As BinaryJointPositionZeroToOneAction: close above 0.5.
+                    "threshold": 0.5,
+                    "close_above": True,
+                },
             ),
         }
 
@@ -342,7 +348,6 @@ class DroidDifferentialIKEmbodiment(DroidEmbodimentBase):
     spawn, gripper, and IK overrides before the env is built.
     """
 
-    # TODO(xinjieyao): Support MDP2 actions once it exposes the articulation's Jacobian as a field.
     registry_name = "droid_differential_ik"
 
     use_relative_ik_mode: bool = True

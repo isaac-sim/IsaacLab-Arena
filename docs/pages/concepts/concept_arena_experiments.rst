@@ -11,13 +11,14 @@ for managed execution.
 
 .. note::
 
-   A Run can reuse either form of :doc:`Environment Definition
+   A Run can reuse either form of Arena :doc:`Environment Definition
    <environment/environment_definition>`:
 
    * a registered Python environment, selected by name in ``environment.type``; or
    * an existing ``ArenaEnvGraphSpec`` YAML file, selected by its path in ``environment.type``.
 
-   Different Runs in the same Experiment can use different forms.
+   A Run can also load a registered Isaac Lab MDP2 environment directly.
+   See :ref:`experiment-mdp2`. Different Runs in the same Experiment can use different forms.
 
    The Experiment Definition describes the evaluation. The Environment Definition describes the
    scene, embodiment, and task. Each Run builds a fresh runtime environment from that definition.
@@ -120,6 +121,76 @@ partial and complete replay, and episode scheduling across one or more rebuilds.
 Runs keep their YAML order and execute locally in that order.
 
 
+.. _experiment-mdp2:
+
+Evaluate a policy on MDP2
+--------------------------
+
+Arena uses manager-based environments by default. To run a policy on Isaac Lab's experimental
+``MDP2RLEnv``, choose how the Run gets its scene, robot and task.
+
+**Use an Arena environment**
+
+Keep the Arena environment name and set ``environment_builder.env_type`` to ``mdp2``.
+The task and embodiment must both provide MDP2 terms. Arena currently builds these environments
+with Newton. For camera observations, select the Newton Warp renderer.
+
+.. code-block:: yaml
+
+   environment:
+     type: pick_and_place_maple_table
+     embodiment: droid_abs_joint_pos
+     enable_cameras: true
+   environment_builder:
+     env_type: mdp2
+     presets: newton
+     cameras:
+       renderer: newton_warp
+
+Use the complete cube example below for DROID's physics settings, camera resolution and
+policy configuration. Start the :doc:`OpenPI server <../quickstart/running_a_real_policy/openpi>`
+with the default pi05 checkpoint on port 8000, then run this command from the repository root.
+
+.. code-block:: bash
+
+   isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
+     --experiment_config isaaclab_arena_examples/unified_mdp2/cube_into_bowl.yaml \
+     --viz kit --record_camera_video
+
+The example runs three episodes and enables HDF5 trajectory recording. Open
+``outputs/<timestamp>/index.html`` to inspect the lift and placement milestones and camera videos.
+The Run directory ``cube_into_bowl/`` contains the episode records, videos and dataset.
+Use ``--viz none`` to run headless. Omit ``--record_camera_video`` to skip encoding clips
+and set ``environment_builder.record_trajectories`` to ``false`` to skip trajectory recording.
+The policy still receives its camera observations.
+
+**Use a registered Isaac Lab environment**
+
+Set ``environment.type`` to ``lab_mdp2`` and supply the Gym ID. An optional module prefix
+imports the registration before lookup. For example, this complete Experiment runs without
+a policy server.
+
+.. code-block:: yaml
+
+   runs:
+     balance:
+       environment:
+         type: lab_mdp2
+         gym_id: isaaclab_tasks_experimental:Isaac-Cartpole-MDP2
+       environment_builder:
+         num_envs: 2
+       policy:
+         type: zero_action
+       rollout_limit:
+         num_episodes: 3
+
+The registration supplies the full ``MDP2RLEnvCfg``, including its cameras. Use
+``environment_builder.env_cfg_override`` to adjust its Lab settings. Arena placement,
+variation sampling and replay require an Arena-built scene. For a task without a
+termination named ``success``, Arena leaves the episode outcome unknown and reports
+any quantities the task marks for recording.
+
+
 .. _sequential-batch-experiment-runner:
 
 One definition, two execution paths
@@ -183,8 +254,8 @@ Run an Experiment without a file
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Overrides change the Experiment the same way editing its YAML file would. Without
-``--experiment_config``, they start from an empty Experiment. OSMO submission always needs a file.
-This command runs one Run named ``quick``:
+``--experiment_config``, they start from an empty Experiment. This command runs one Run named
+``quick``:
 
 .. code-block:: bash
 
@@ -196,6 +267,9 @@ This command runs one Run named ``quick``:
 
 The Experiment is named ``<timestamp>_experiment``, for example
 ``2026-11-27_14-42-54_experiment``, unless you pass ``name=<name>``.
+
+``python -m osmo.submit_arena_experiment`` accepts the same overrides without ``--experiment_cfg``,
+each prefixed with ``experiment_cfg.``.
 
 Override rules
 ~~~~~~~~~~~~~~

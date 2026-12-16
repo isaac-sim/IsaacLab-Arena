@@ -7,7 +7,7 @@ or from source inside a Docker container.
 Supported Systems
 -----------------
 
-Isaac Lab Arena runs on Isaac Sim ``6.2.0`` and Isaac Lab ``3.0.0``.
+This checkout uses Isaac Sim ``6.2.0`` and Isaac Lab ``3.1.0``.
 The dependencies are installed automatically by either workflow below.
 Hardware requirements for Isaac Lab Arena are shared with Isaac Sim, and are detailed in
 `Isaac Sim Requirements <https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html>`_.
