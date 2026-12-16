@@ -11,6 +11,8 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 
 
 def _test_mdp2_variation_support(simulation_app) -> bool:
+    from isaaclab_experimental import mdp2
+
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.variations.camera_extrinsics_variation import CameraExtrinsicsVariation
     from isaaclab_arena.variations.camera_intrinsics_variation import CameraIntrinsicsVariation
@@ -44,13 +46,17 @@ def _test_mdp2_variation_support(simulation_app) -> bool:
         with pytest.raises(AssertionError, match="lights of each world"):
             variation_type(sphere).assert_supported_in_mdp2()
 
-    # Run-time variations with get_mdp2_variation() run; camera intrinsics cannot vary per world.
+    # Each supported run-time variation contributes its reset event and recorded quantities directly.
     for variation in (
         ObjectMassVariation("box"),
         ObjectDisappearVariation("box"),
         CameraExtrinsicsVariation(camera_name="wrist_camera"),
     ):
         variation.assert_supported_in_mdp2()
+        part = variation.get_mdp2_task_cfg()
+        assert isinstance(part, mdp2.TaskCfg)
+        assert part.events and part.quantities
+        assert all(quantity.record for quantity in part.quantities.values())
     with pytest.raises(AssertionError, match="one set of intrinsics"):
         CameraIntrinsicsVariation(camera_name="wrist_camera", camera_rig=None).assert_supported_in_mdp2()
     return True
@@ -70,10 +76,10 @@ def _test_mdp2_mass_lower_bound(simulation_app) -> bool:
         cfg = ObjectMassVariationCfg(sampler_cfg=UniformSamplerCfg(low=[low], high=[0.05]))
         return ObjectMassVariation("gear", cfg=cfg)
 
-    mass_variation(1e-6).get_mdp2_variation()
+    mass_variation(1e-6).get_mdp2_task_cfg()
     below = torch.nextafter(torch.tensor(1e-6), torch.tensor(0.0))
     with pytest.raises(AssertionError, match="minimum physical mass"):
-        mass_variation(below.item()).get_mdp2_variation()
+        mass_variation(below.item()).get_mdp2_task_cfg()
     return True
 
 

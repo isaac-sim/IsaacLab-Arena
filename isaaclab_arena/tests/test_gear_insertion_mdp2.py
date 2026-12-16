@@ -399,30 +399,31 @@ def _test_mdp2_variation_episode_streams(simulation_app) -> bool:
     return True
 
 
-def _test_mdp2_disappearance_without_placement(simulation_app) -> bool:
-    """A present draw restores a parked object even without relation placement."""
+def _test_mdp2_disappearance_reset(simulation_app, solve_relations: bool) -> bool:
+    """Only placement brings a parked base back when the next draw leaves its pose alone."""
     import torch
 
     env, _, _ = _make_mdp2_gear_env(
-        episode_budget=8, hydra_overrides=[f"{DISAPPEAR}.enabled=true"], enable_cameras=False, solve_relations=False
+        episode_budget=8,
+        hydra_overrides=[f"{DISAPPEAR}.enabled=true"],
+        enable_cameras=False,
+        solve_relations=solve_relations,
     )
     try:
         env.reset()
         base = env.scene[BASE_NAME].data
-        T_W_B = base.default_root_pose.torch.clone()
-        T_W_B[:, :3] += env.scene.env_origins
         actions = _hold_actions(env)
-        starts = []
+        parked = []
         while env.episodes_completed < env.cfg.episode_budget:
-            starts.append((base.root_link_pose_w.torch.clone(), base.root_com_vel_w.torch.clone()))
+            t_E_B = base.root_link_pose_w.torch[:, :3] - env.scene.env_origins
+            parked.append(t_E_B[:, 0] > 900)
             _drop_gears(env)
             env.step(actions)
-        disappeared = env.episode_records()[DISAPPEAR_COLUMN].bool().view(-1, NUM_ENVS)
-        assert (disappeared[:-1] & ~disappeared[1:]).any()
-        for (poses, velocities), away in zip(starts, disappeared):
-            torch.testing.assert_close(poses[~away], T_W_B[~away])
-            torch.testing.assert_close(velocities[~away], base.default_root_vel.torch[~away])
-            assert (poses[away, 0] - env.scene.env_origins[away, 0] > 900).all()
+        draws = env.episode_records()[DISAPPEAR_COLUMN].bool().view(-1, NUM_ENVS)
+        # Exercise at least one transition from a disappearance draw to a zero draw in the same world.
+        assert (draws[:-1] & ~draws[1:]).any()
+        expected = draws if solve_relations else draws.cumsum(dim=0) > 0
+        assert torch.equal(torch.stack(parked), expected)
     finally:
         env.close()
     return True
@@ -526,8 +527,9 @@ def test_mdp2_variation_episode_streams():
 
 
 @pytest.mark.with_newton
-def test_mdp2_disappearance_without_placement():
-    assert run_function_with_persistent_simulation_app(_test_mdp2_disappearance_without_placement)
+@pytest.mark.parametrize("solve_relations", [True, False], ids=["with_placement", "without_placement"])
+def test_mdp2_disappearance_reset(solve_relations):
+    assert run_function_with_persistent_simulation_app(_test_mdp2_disappearance_reset, solve_relations=solve_relations)
 
 
 @pytest.mark.with_newton

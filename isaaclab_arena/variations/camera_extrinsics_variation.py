@@ -29,7 +29,7 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import State, Term, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state
+from isaaclab_arena.variations.mdp2_variation import recorded_state
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
@@ -101,7 +101,7 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
         )
         return event_name, event_cfg
 
-    def get_mdp2_variation(self) -> MDP2Variation:
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
         assert isinstance(self.sampler, ContinuousSampler) and tuple(self.sampler.shape_per_sample) == (3,), (
             f"CameraExtrinsicsVariation on '{self.camera_name}' draws a three-axis offset per episode; got"
             f" {type(self.sampler).__name__} with another shape."
@@ -127,7 +127,7 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
             },
         )
         quantities = {f"{event}_{axis}": recorded_state(event, f"value_{axis}") for axis in "xyz"}
-        return MDP2Variation(event_name=event, event=event_cfg, quantities=quantities)
+        return mdp2.TaskCfg(events={event: event_cfg}, quantities=quantities)
 
 
 _ROS_TO_CAMERA = (1.0, -1.0, -1.0)

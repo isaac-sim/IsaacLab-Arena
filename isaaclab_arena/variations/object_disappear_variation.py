@@ -8,10 +8,9 @@
 Typical use is thinning out distractor clutter, so a policy sees a different subset of
 non-task objects from episode to episode.
 
-Each resetting environment draws independently, so parallel envs disagree and an object that was
-gone last episode can be back this one. Coming back relies on something else restoring the pose:
-relation placement, or the object's own pose reset event. MDP2 restores the default root state
-when neither supplies it. In manager-based environments an object with neither stays away.
+Each resetting environment draws independently. A draw of zero leaves the object where it is.
+To bring a parked object back, configure relation placement or a pose reset for the object.
+Without either, it stays away in both manager-based and MDP2 environments.
 
 Parking is realized in a reset event rather than a spawn pose because relation placement rewrites
 every non-anchor object's pose on reset, and per-object pose events restore their own. Variation
@@ -32,7 +31,7 @@ from isaaclab_experimental.mdp2 import State, Term
 from isaaclab_arena.terms.events import set_object_pose
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state
+from isaaclab_arena.variations.mdp2_variation import recorded_state
 from isaaclab_arena.variations.sampler_base import SamplerBase
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
@@ -114,7 +113,7 @@ class ObjectDisappearVariation(RunTimeVariationBase):
             ),
         )
 
-    def get_mdp2_variation(self) -> MDP2Variation:
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
         assert len(self.cfg.away_position_xyz) == 3, "away_position_xyz must hold three values"
         event = f"{self.asset_name}_{self.name}"
         park = Term(
@@ -123,47 +122,16 @@ class ObjectDisappearVariation(RunTimeVariationBase):
             state={"value": State(persistent=True)},
         )
         entity = mdp2.Entity(self.asset_name)
-        env_origins = mdp2.Entity("scene").env_origins
-        outputs = {"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w}
-        default_reset = mdp2.Event(
-            Term(torch=_restore_object_defaults),
-            inputs={
-                "env_origins": env_origins,
-                "default_root_pose": entity.default_root_pose,
-                "default_root_vel": entity.default_root_vel,
-            },
-            outputs=outputs,
-        )
         event_cfg = mdp2.Event(
             park,
-            inputs={"env_origins": env_origins},
-            outputs=outputs,
+            inputs={"env_origins": mdp2.Entity("scene").env_origins},
+            outputs={"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w},
             params={
                 "sampler": self.sampler,
                 "away_position_xyz": tuple(map(float, self.cfg.away_position_xyz)),
             },
         )
-        return MDP2Variation(
-            event_name=event,
-            event=event_cfg,
-            quantities={event: recorded_state(event, "value")},
-            default_reset=default_reset,
-        )
-
-
-def _restore_object_defaults(
-    mask: torch.Tensor,
-    env_origins: torch.Tensor,
-    default_root_pose: torch.Tensor,
-    default_root_vel: torch.Tensor,
-    root_link_pose_w: torch.Tensor,
-    root_com_vel_w: torch.Tensor,
-) -> None:
-    """Restore the object's default world pose and velocity in the resetting worlds."""
-    T_W_O = default_root_pose.clone()
-    T_W_O[:, :3] += env_origins
-    root_link_pose_w.copy_(torch.where(mask[:, None], T_W_O, root_link_pose_w))
-    root_com_vel_w.copy_(torch.where(mask[:, None], default_root_vel, root_com_vel_w))
+        return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
 
 
 def _park_object_in_mdp2(

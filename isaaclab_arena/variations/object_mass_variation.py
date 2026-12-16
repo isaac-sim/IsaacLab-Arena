@@ -22,7 +22,7 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import State, Term, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation, recorded_state
+from isaaclab_arena.variations.mdp2_variation import recorded_state
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
@@ -87,7 +87,7 @@ class ObjectMassVariation(RunTimeVariationBase):
         )
         return event_name, event_cfg
 
-    def get_mdp2_variation(self) -> MDP2Variation:
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
         sampler = self.sampler
         assert isinstance(sampler, ContinuousSampler) and tuple(sampler.shape_per_sample) == (1,), (
             f"ObjectMassVariation on '{self.asset_name}' draws one mass per episode; got {type(sampler).__name__}"
@@ -120,7 +120,7 @@ class ObjectMassVariation(RunTimeVariationBase):
                 "recompute_inertia": self.cfg.recompute_inertia,
             },
         )
-        return MDP2Variation(event_name=event, event=event_cfg, quantities={event: recorded_state(event, "value")})
+        return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
 
 
 def _set_object_mass_in_mdp2(

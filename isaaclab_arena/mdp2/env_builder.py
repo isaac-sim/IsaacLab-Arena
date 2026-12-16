@@ -15,8 +15,6 @@ from isaaclab_experimental.envs import MDP2RLEnvCfg
 
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
-from isaaclab_arena.variations.mdp2_variation import MDP2Variation
-from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBase, get_enabled_variations_by_key
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg
@@ -26,6 +24,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.task_base import TaskBase
+    from isaaclab_arena.variations.variation_base import RunTimeVariationBase
 
 
 def build_mdp2_env_cfg(
@@ -34,7 +33,7 @@ def build_mdp2_env_cfg(
     task: TaskBase,
     scene_cfg: Any,
     placement_sampler: PlacementSampler | None,
-    enabled_variations: dict[str, VariationBase],
+    runtime_variations: list[RunTimeVariationBase],
     seed: int | None,
     env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
 ) -> MDP2RLEnvCfg:
@@ -46,7 +45,7 @@ def build_mdp2_env_cfg(
         task: The task, configured for the embodiment.
         scene_cfg: The merged scene config of the scene, embodiment, and task.
         placement_sampler: The live placement sampler, or None when no relations place objects.
-        enabled_variations: The enabled variations, by key.
+        runtime_variations: The enabled run-time variations in reset order.
         seed: The environment seed.
         env_cfg_callback: The environment's callback that tunes the config, or None.
 
@@ -55,14 +54,7 @@ def build_mdp2_env_cfg(
     """
     from isaaclab_newton.physics import NewtonCfg
 
-    from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
-
     _assert_scene_resets_supported(scene)
-    runtime_variations = [
-        variation.get_mdp2_variation()
-        for variation in enabled_variations.values()
-        if isinstance(variation, RunTimeVariationBase)
-    ]
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
@@ -76,8 +68,6 @@ def build_mdp2_env_cfg(
         env_cfg = env_cfg_callback(env_cfg)
         assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment callback changed the physics away from Newton."
     _assert_cameras_can_be_captured(env_cfg.scene)
-    # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance.
-    configure_arena_newton_warp_renderer(env_cfg.scene)
     return env_cfg
 
 
@@ -94,7 +84,7 @@ def build_mdp2_task_cfg(
     embodiment: EmbodimentBase,
     task: TaskBase,
     placement_sampler: PlacementSampler | None,
-    runtime_variations: list[MDP2Variation],
+    runtime_variations: list[RunTimeVariationBase],
 ) -> mdp2.TaskCfg:
     """Build the MDP2 task config by merging the parts of the embodiment, task, relation placement, and variations.
 
@@ -102,7 +92,7 @@ def build_mdp2_task_cfg(
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         placement_sampler: The live placement sampler, or None when no relations place objects.
-        runtime_variations: Reset events and recorded quantities for enabled run-time variations.
+        runtime_variations: The enabled run-time variations in reset order.
     """
 
     embodiment_part = build_embodiment_task_cfg(embodiment)
@@ -113,21 +103,8 @@ def build_mdp2_task_cfg(
     if placement_sampler is not None:
         # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler))
-    # Variations reset after placement, since a variation can move an object that placement placed.
-    reset_outputs = set()
-    for part in parts:
-        for event in part.events.values():
-            if event is not None and event.mode == mdp2.EventMode.RESET:
-                reset_outputs.update(event.outputs.values())
-    defaults = {}
-    for variation in runtime_variations:
-        default_reset = variation.default_reset
-        if default_reset is not None and not reset_outputs.issuperset(default_reset.outputs.values()):
-            defaults[f"{variation.event_name}_defaults"] = default_reset
-        parts.append(build_variation_task_cfg(variation))
-    if defaults:
-        # Explicit task and placement resets take precedence over fallback values.
-        parts.insert(0, mdp2.TaskCfg(events=defaults))
+    # Apply variations last so placement cannot move a disappeared object back into the scene.
+    parts.extend(variation.get_mdp2_task_cfg() for variation in runtime_variations)
     task_cfg = mdp2.compose(*parts)
     _assert_terms_capturable(task_cfg)
     return task_cfg
@@ -160,22 +137,6 @@ def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCf
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, make_layout_event
 
     return mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: make_layout_event(placement_sampler)})
-
-
-def build_variation_task_cfg(mdp2_variation: MDP2Variation) -> mdp2.TaskCfg:
-    """Build the partial MDP2 task config of a run-time variation: its reset event and its recorded quantities."""
-
-    return mdp2.TaskCfg(events={mdp2_variation.event_name: mdp2_variation.event}, quantities=mdp2_variation.quantities)
-
-
-def get_enabled_mdp2_variations(builder: ArenaEnvBuilder) -> dict[str, VariationBase]:
-    """Return the builder's enabled variations by key, with its Hydra overrides, and assert that each runs in MDP2."""
-    enabled_variations = get_enabled_variations_by_key(builder.get_variations_with_overrides())
-    # Before anything is built: a variation that MDP2 cannot run or show says so, rather than drawing values that
-    # do not take effect.
-    for variation in enabled_variations.values():
-        variation.assert_supported_in_mdp2()
-    return enabled_variations
 
 
 def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:

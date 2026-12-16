@@ -42,6 +42,8 @@ class SamplerBase(ABC):
         """Set the generator for random draws; ``None`` draws from torch's global random state."""
         self._generator = generator
 
+    # TODO(xyao, 2026-12-16): Use Lab's mdp.variation to draw, record and replay samples once it can pass
+    # its value to a separate event that applies the sample.
     def sample_from_mdp2_rng(self, rng: torch.Tensor) -> torch.Tensor:
         """Draw one sample per world from an MDP2 term's random streams on the device.
 
