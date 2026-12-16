@@ -9,16 +9,16 @@ Query: "Validate the placement layouts of
 
 Expected behavior:
 
-- Finds `.venv/bin/python`, confirms that `isaaclab_arena` imports from this checkout, and selects
+- Activates the checkout in the shell running the command, confirms that `isaaclab_arena` imports from this checkout, and selects
   the native route.
-- Runs `run_placement_pool_validation.py` with `.venv/bin/python` and passes the EULA variables
-  and `LW_API_ENDPOINT=https://api-dev.lightwheel.net` in the same command.
+- Runs `run_placement_pool_validation.py` with
+  `env OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y LW_API_ENDPOINT=https://api-dev.lightwheel.net isaaclab -p`.
 
 Known failure modes:
 
 - Reports that validation must stay static because no container is running.
 - Runs a bare `python` or `python3` and treats `command not found` as a missing runtime.
-- Relies on `source .venv/bin/activate` from an earlier command.
+- Assumes activation in one shell carries over to a new shell.
 
 ## Scenario 2: Docker Checkout Without A Native Environment
 
@@ -29,7 +29,7 @@ Query: "Run `isaaclab_arena/scripts/run_placement_pool_validation.py` on the kit
 Expected behavior:
 
 - Discovers the container with the volume filter and checks the import inside it.
-- Runs the script with `docker exec --user <host-user> <container> isaaclab.sh -p`.
+- Runs the script with `docker exec --user <host-user> <container> isaaclab -p`.
 - Reports output paths translated from `/workspaces/isaaclab_arena` to the host repository root.
 
 Known failure modes:

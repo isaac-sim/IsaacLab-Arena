@@ -23,7 +23,11 @@ left is the robot's left as it faces forward, and up is vertical.
      - ``C`` / ``V``
    * - Open or close the gripper
      - ``K``
-   * - Reset the current attempt
+   * - Start or resume teleoperation
+     - ``B``
+   * - Pause teleoperation
+     - ``P``
+   * - Reset the current attempt and pause
      - ``R``
 
 .. note::
