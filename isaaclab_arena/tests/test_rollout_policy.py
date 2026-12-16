@@ -7,6 +7,8 @@ import io
 import torch
 from types import SimpleNamespace
 
+import pytest
+
 from isaaclab_arena.evaluation import rollout
 
 
@@ -60,8 +62,13 @@ class _Policy:
         return torch.zeros(3, 1)
 
 
-def _wrap_environment(environment):
-    return SimpleNamespace(unwrapped=environment, reset=environment.reset, step=environment.step)
+def _wrap_environment(environment, env_type):
+    wrapper = SimpleNamespace(unwrapped=environment, reset=environment.reset, step=environment.step)
+    if env_type == "mdp2":
+        # A standard Lab environment doesn't have Arena's counters or instruction.
+        wrapper.unwrapped = object()
+        wrapper.arena_episode_state = environment
+    return wrapper
 
 
 def _capture_progress(monkeypatch, total):
@@ -70,7 +77,8 @@ def _capture_progress(monkeypatch, total):
     return progress_bar
 
 
-def test_episode_rollout_waits_for_every_completion_and_resets_only_replacements(monkeypatch):
+@pytest.mark.parametrize("env_type", ["manager_based", "mdp2"])
+def test_episode_rollout_waits_for_every_completion_and_resets_only_replacements(monkeypatch, env_type):
     environment = _RolloutEnvironment([
         (2, [0], [0, 1], []),
         (2, [], [], []),
@@ -80,7 +88,7 @@ def test_episode_rollout_waits_for_every_completion_and_resets_only_replacements
     policy = _Policy()
     progress_bar = _capture_progress(monkeypatch, total=4)
 
-    rollout.rollout_policy(_wrap_environment(environment), policy, num_steps=None, num_episodes=4)
+    rollout.rollout_policy(_wrap_environment(environment, env_type), policy, num_steps=None, num_episodes=4)
 
     assert environment.configured_episode_limits == [4]
     assert environment.steps_completed == 4
@@ -90,7 +98,8 @@ def test_episode_rollout_waits_for_every_completion_and_resets_only_replacements
     assert progress_bar.n == 4
 
 
-def test_step_rollout_keeps_its_step_limit_and_resets_actual_reset_environments(monkeypatch):
+@pytest.mark.parametrize("env_type", ["manager_based", "mdp2"])
+def test_step_rollout_keeps_its_step_limit_and_resets_actual_reset_environments(monkeypatch, env_type):
     environment = _RolloutEnvironment([
         (1, [1], [1], []),
         (1, [], [], []),
@@ -98,7 +107,7 @@ def test_step_rollout_keeps_its_step_limit_and_resets_actual_reset_environments(
     policy = _Policy()
     progress_bar = _capture_progress(monkeypatch, total=2)
 
-    rollout.rollout_policy(_wrap_environment(environment), policy, num_steps=2, num_episodes=None)
+    rollout.rollout_policy(_wrap_environment(environment, env_type), policy, num_steps=2, num_episodes=None)
 
     assert environment.configured_episode_limits == []
     assert environment.steps_completed == 2
