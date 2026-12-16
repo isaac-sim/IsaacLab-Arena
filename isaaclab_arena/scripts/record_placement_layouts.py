@@ -92,6 +92,7 @@ def record_settled_placement_layouts(
     device: str = "cuda:0",
     arena_env: IsaacLabArenaEnvironment | None = None,
     visualizer: list[str] | None = None,
+    ovrtx_settings: list[str] | None = None,
 ) -> PlacementRecordingSummary:
     """Build an environment, collect accepted poses, and close the simulation.
 
@@ -104,6 +105,7 @@ def record_settled_placement_layouts(
         device: Simulation device.
         arena_env: Optional pre-built environment description.
         visualizer: Optional Lab visualizers to attach to the environment.
+        ovrtx_settings: Optional native OVRTX startup overrides.
 
     Returns:
         Output path, acceptance counts and per-candidate rejection reasons.
@@ -148,6 +150,7 @@ def record_settled_placement_layouts(
             device=device,
             presets=cfg.presets,
             visualizer=visualizer,
+            ovrtx_settings=ovrtx_settings,
         ),
     ).make_registered()
     try:
@@ -182,7 +185,10 @@ def main() -> None:
     assert not Path(cfg.output).exists(), f"Output already exists: {cfg.output}"
     with SimulationAppContext(launcher_args):
         summary = record_settled_placement_layouts(
-            cfg, device=launcher_args.device, visualizer=launcher_args.visualizer
+            cfg,
+            device=launcher_args.device,
+            visualizer=launcher_args.visualizer,
+            ovrtx_settings=launcher_args.ovrtx_settings,
         )
         for reason, count in Counter(summary.rejections.values()).items():
             print(f"  Rejected {count}: {reason}")

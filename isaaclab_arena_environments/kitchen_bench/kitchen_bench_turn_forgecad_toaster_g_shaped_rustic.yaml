@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_turn_forgecad_toaster_g_shaped_rustic
 tags:
 - turn_knob

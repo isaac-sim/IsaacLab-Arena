@@ -155,6 +155,11 @@ def main():
             ArenaExperimentResult.assert_run_name_is_safe_path_component(run_name)
             if args_cli.visualizer is not None:
                 run.environment_builder.visualizer = args_cli.visualizer
+            if args_cli.ovrtx_settings:
+                run.environment_builder.ovrtx_settings = [
+                    *(run.environment_builder.ovrtx_settings or []),
+                    *args_cli.ovrtx_settings,
+                ]
 
         print(build_runs_info_table(experiment_cfg.runs.values(), []))
         git_stamp = GitStamp.detect()

@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_press_toaster053_g_shaped_rustic
 tags:
 - press_button

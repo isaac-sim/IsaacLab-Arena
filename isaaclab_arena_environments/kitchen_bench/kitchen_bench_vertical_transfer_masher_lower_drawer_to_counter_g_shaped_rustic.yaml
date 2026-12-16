@@ -131,4 +131,5 @@ env_cfg_override:
     object_dropped:
       params:
         minimum_height: 0.3
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_vertical_transfer_masher_lower_drawer_to_counter_g_shaped_rustic

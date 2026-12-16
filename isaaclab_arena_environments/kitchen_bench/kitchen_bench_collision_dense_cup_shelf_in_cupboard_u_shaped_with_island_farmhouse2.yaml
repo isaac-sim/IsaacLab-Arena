@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_collision_dense_cup_shelf_in_cupboard_u_shaped_with_island_farmhouse2
 tags:
 - pick_and_place

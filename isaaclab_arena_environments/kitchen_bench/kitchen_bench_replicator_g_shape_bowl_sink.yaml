@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_replicator_g_shape_bowl_sink
 tags:
 - pick_and_place

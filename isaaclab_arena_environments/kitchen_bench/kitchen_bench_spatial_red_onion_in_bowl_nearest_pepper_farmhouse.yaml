@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_spatial_red_onion_in_bowl_nearest_pepper_farmhouse
 tags:
 - pick_and_place

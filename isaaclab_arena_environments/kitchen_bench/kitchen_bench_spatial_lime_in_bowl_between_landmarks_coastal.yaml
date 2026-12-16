@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_spatial_lime_in_bowl_between_landmarks_coastal
 tags:
 - pick_and_place

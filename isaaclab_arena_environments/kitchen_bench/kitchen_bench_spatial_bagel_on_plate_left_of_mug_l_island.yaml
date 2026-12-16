@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_spatial_bagel_on_plate_left_of_mug_l_island
 tags:
 - pick_and_place

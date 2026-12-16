@@ -74,3 +74,21 @@ The following are rejected at validation time:
 - Overriding ``class_type`` (derived by Isaac Lab).
 - OmegaConf interpolation (``${...}``) in override values.
 - Hydra targets outside approved Isaac Lab packages (for example ``builtins.*``).
+
+OVRTX texture decoding
+----------------------
+
+KitchenBench and RoboLab enable legacy decoding of textures with automatic color space to
+match their Kit RTX baselines. This applies to all OVRTX cameras in the process. To use the
+current OVRTX decoding for a comparison, pass this launcher option to the experiment runner::
+
+   --ovrtx_setting /rtx-transient/resourcemanager/textureGammaUseLegacyResolve=false
+
+A graph can opt in through its simulation config:
+
+.. code-block:: yaml
+
+   env_cfg_override:
+     sim:
+       ovrtx_settings:
+       - /rtx-transient/resourcemanager/textureGammaUseLegacyResolve=true

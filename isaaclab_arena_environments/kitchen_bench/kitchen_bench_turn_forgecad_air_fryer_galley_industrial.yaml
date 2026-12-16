@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_turn_forgecad_air_fryer_galley_industrial
 tags:
 - turn_knob

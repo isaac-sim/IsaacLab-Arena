@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_spatial_orange_in_back_right_bowl_l_island
 tags:
 - pick_and_place
