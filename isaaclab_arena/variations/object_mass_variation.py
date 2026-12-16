@@ -13,20 +13,20 @@ from __future__ import annotations
 
 import torch
 from dataclasses import field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import warp as wp
 from isaaclab.managers import EventTermCfg, ManagerTermBase, SceneEntityCfg
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
+from isaaclab_arena.variations.mdp2_variation import MDP2Variation, episode_uniform, recorded_state, start_episodes
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-
-    from isaaclab_arena.mdp2.variations import MDP2Variation
+    from isaaclab_experimental.mdp2 import TermContext
 
 # Smallest physically meaningful mass [kg]. Sampled masses below this would inject invalid
 # (near-zero / NaN-prone) values into the physics engine, so they are rejected rather than clamped.
@@ -87,7 +87,8 @@ class ObjectMassVariation(RunTimeVariationBase):
         return event_name, event_cfg
 
     def get_mdp2_variation(self, seed: int) -> MDP2Variation:
-        from isaaclab_arena.mdp2.variations import make_object_mass_variation
+        from isaaclab_experimental import mdp2
+        from isaaclab_experimental.mdp2 import State, Term
 
         sampler_cfg = self.cfg.sampler_cfg
         assert isinstance(sampler_cfg, UniformSamplerCfg) and len(sampler_cfg.low) == len(sampler_cfg.high) == 1, (
@@ -98,14 +99,65 @@ class ObjectMassVariation(RunTimeVariationBase):
             f"ObjectMassVariation on '{self.asset_name}' would draw masses below the minimum physical mass"
             f" ({_MIN_PHYSICAL_MASS_KG} kg); constrain sampler_cfg.low."
         )
-        return make_object_mass_variation(
-            event=f"{self.asset_name}_mass_variation",
-            asset_name=self.asset_name,
-            low=sampler_cfg.low[0],
-            high=sampler_cfg.high[0],
-            recompute_inertia=self.cfg.recompute_inertia,
-            seed=seed,
+        event = f"{self.asset_name}_mass_variation"
+        set_mass = Term(
+            torch=_set_object_mass_in_mdp2,
+            init=_init_object_mass_in_mdp2,
+            state={
+                "value": State(persistent=True),
+                "started": State((1,), persistent=True),
+                "mass": State(("worlds", "body_ids"), persistent=True),
+                "inertia": State(("worlds", "body_ids", 9), persistent=True),
+            },
         )
+        entity = mdp2.Entity(self.asset_name)
+        event_cfg = mdp2.Event(
+            set_mass,
+            inputs={"body_ids": entity.bodies(".*")},
+            # The event writes the masses through the asset's methods.
+            outputs={"asset": entity},
+            params={
+                "low": float(sampler_cfg.low[0]),
+                "high": float(sampler_cfg.high[0]),
+                "seed": seed,
+                "recompute_inertia": self.cfg.recompute_inertia,
+            },
+        )
+        return MDP2Variation(event_name=event, event=event_cfg, quantities={event: recorded_state(event, "value")})
+
+
+def _set_object_mass_in_mdp2(
+    mask: torch.Tensor,
+    asset: Any,
+    value: torch.Tensor,
+    started: torch.Tensor,
+    mass: torch.Tensor,
+    inertia: torch.Tensor,
+    *,
+    low: float,
+    high: float,
+    seed: int,
+    recompute_inertia: bool,
+) -> None:
+    """MDP2 reset event: set the mass [kg] of every body of ``asset``, drawn per episode uniformly from
+    ``[low, high)``, and keep it as the state ``value``; with ``recompute_inertia``, scale the inertias with it."""
+    drawn = episode_uniform(start_episodes(mask, started), seed, low, high)
+    value.copy_(torch.where(mask, drawn, value))
+    # The mask setters take every world and body, and write the masked worlds without reading the mask on the host, so
+    # that a graph can capture them. They also tell the solver that the masses changed, which every replay repeats.
+    env_mask = wp.from_torch(mask)
+    masses = value[:, None].expand_as(mass).contiguous()
+    asset.set_masses_mask(masses=masses, env_mask=env_mask)
+    if recompute_inertia:
+        # Uniform density: the inertia scales with the mass, from the inertia at startup.
+        asset.set_inertias_mask(inertias=inertia * (masses / mass)[..., None], env_mask=env_mask)
+
+
+def _init_object_mass_in_mdp2(ctx: TermContext, **_) -> None:
+    """Keep the startup masses and inertias of the asset's bodies."""
+    asset = ctx.entity("body_ids")
+    ctx.state["mass"].copy_(asset.data.body_mass.torch)
+    ctx.state["inertia"].copy_(asset.data.body_inertia.torch)
 
 
 class ApplyObjectMassFromSampler(ManagerTermBase):

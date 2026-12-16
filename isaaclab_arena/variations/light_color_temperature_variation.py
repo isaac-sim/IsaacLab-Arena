@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from isaaclab.utils.configclass import configclass
 
+from isaaclab_arena.variations.mdp2_variation import assert_newton_cameras_render
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, VariationBaseCfg
 
@@ -48,8 +49,6 @@ class LightColorTemperatureVariation(BuildTimeVariationBase):
         self._light = light
 
     def assert_supported_in_mdp2(self) -> None:
-        from isaaclab_arena.mdp2.variations import assert_newton_cameras_render
-
         assert_newton_cameras_render(self._light, f"{type(self).__name__} '{self.name}'")
 
     def _realize_at_build_time(self) -> None:

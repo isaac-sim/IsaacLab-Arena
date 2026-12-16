@@ -31,7 +31,7 @@ from isaaclab_arena.utils.random import derive_seed
 from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
 
 if TYPE_CHECKING:
-    from isaaclab_arena.mdp2.variations import MDP2Variation
+    from isaaclab_arena.variations.mdp2_variation import MDP2Variation
 
 
 @configclass
