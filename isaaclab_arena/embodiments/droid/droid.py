@@ -99,6 +99,9 @@ _DROID_JOINT_NAMES = (
     "left_inner_finger_joint",
 )
 _ARM_JOINTS = "panda_joint.*"
+_DROID_GRIPPER_EFFORT_LIMIT = 1.0
+"""Effort limit in N·m for the driven Robotiq finger joint on both physics backends."""
+
 _DROID_NEWTON_GRIPPER_MIMIC_SIGNS = {
     "finger_joint": 1.0,
     "left_inner_finger_joint": -1.0,
@@ -203,7 +206,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         """Drive the Robotiq motor and leave its mechanically coupled joints passive."""
         self.scene_config.robot.actuators["gripper"] = ImplicitActuatorCfg(
             joint_names_expr=["finger_joint"],
-            joint_effort_limit=1.0,
+            joint_effort_limit=_DROID_GRIPPER_EFFORT_LIMIT,
             stiffness=40.0,
             damping=4.0,
             armature=0.001,
@@ -547,6 +550,7 @@ class DroidSceneCfg:
             ),
             "gripper": ImplicitActuatorCfg(
                 joint_names_expr=["finger_joint"],
+                joint_effort_limit=_DROID_GRIPPER_EFFORT_LIMIT,
                 stiffness=None,
                 damping=None,
                 actuator_velocity_limit=5.0,

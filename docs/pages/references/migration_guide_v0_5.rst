@@ -81,9 +81,8 @@ Arena now runs OVPhysX and OVRTX outside Kit. Existing ``--presets physx`` and
   Arena applies calibrated viscous friction to the library microwave and selected kitchen fixtures
   on OVPhysX only. For custom articulation references, set ``joint_viscous_friction`` by joint name
   in N·m·s/rad for revolute joints or N·s/m for prismatic joints.
-* **DROID gripper.** The OVPhysX deformable pick-and-place example sets ``joint_effort_limit`` to
-  0.18 N·m to reproduce the previous pinch force. Other OVPhysX DROID tasks keep the motor limit
-  from the robot USD.
+* **DROID gripper.** OVPhysX and Newton now default to a ``joint_effort_limit`` of 1.0 N·m on
+  ``finger_joint``, including in the deformable pick-and-place example.
 
 See :doc:`../concepts/environment/physics_backend_selection` for backend and viewer combinations.
 

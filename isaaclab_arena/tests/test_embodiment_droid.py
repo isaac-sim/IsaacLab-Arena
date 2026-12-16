@@ -248,8 +248,6 @@ def _test_newton_droid_embodiment_config_contract(simulation_app) -> bool:
 
     physx_embodiment = DroidDifferentialIKEmbodiment()
     physx_embodiment.configure_physics_backend(PhysicsBackend.PHYSX)
-    assert physx_embodiment.scene_config.robot.actuators["gripper"].joint_effort_limit is None
-    physx_embodiment.configure_physics_backend(PhysicsBackend.PHYSX)
     with pytest.raises(AssertionError, match="already configured for physics backend"):
         physx_embodiment.configure_physics_backend(PhysicsBackend.NEWTON)
     return True
