@@ -58,6 +58,8 @@ def test_argparse_adapter_maps_builder_configuration():
         "newton_warp",
         "--device",
         "cpu",
+        "--ovrtx_setting",
+        "/rtx-transient/resourcemanager/textureGammaUseLegacyResolve=false",
         "--language_instruction",
         "pick up the cube",
     ])
@@ -76,6 +78,7 @@ def test_argparse_adapter_maps_builder_configuration():
         presets=PhysicsBackend.NEWTON,
         cameras=EmbodimentCamerasCfg(renderer=CameraRenderer.NEWTON_WARP),
         device="cpu",
+        ovrtx_settings=["/rtx-transient/resourcemanager/textureGammaUseLegacyResolve=false"],
         language_instruction="pick up the cube",
     )
     assert cfg.presets is PhysicsBackend.NEWTON

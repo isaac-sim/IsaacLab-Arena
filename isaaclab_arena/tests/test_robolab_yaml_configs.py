@@ -49,15 +49,18 @@ def test_robolab_tasks_declare_lights():
         assert len(node_ids) == len(spec.objects) + 1, f"{task_path.name}: duplicate node ids"
 
 
-def test_robolab_tasks_have_solver_clamp():
+def test_robolab_tasks_use_benchmark_physics_and_texture_decoding():
     from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
 
     assert len(TASK_YAMLS) == 38
     for task_path in TASK_YAMLS:
         # Loaded through the spec so a clamp missing from the shared defaults include is caught.
         spec = ArenaEnvGraphSpec.from_yaml(task_path)
-        expected = {"sim": {"physics": ROBOLAB_PHYSICS}}
-        assert spec.env_cfg_override == expected, f"{task_path.name}: missing or wrong env_cfg_override"
+        settings = spec.env_cfg_override["sim"]
+        assert settings["physics"] == ROBOLAB_PHYSICS, task_path.name
+        assert (
+            "/rtx-transient/resourcemanager/textureGammaUseLegacyResolve=true" in settings["ovrtx_settings"]
+        ), task_path.name
 
 
 def test_robolab_experiment_configs_leave_lighting_to_the_scene():

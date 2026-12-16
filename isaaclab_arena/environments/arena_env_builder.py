@@ -599,7 +599,13 @@ class ArenaEnvBuilder:
         from isaaclab_ov.app import OvrtxLauncher
 
         configs, kit_sources = validate_launch(
-            env_cfg, {"visualizer": self.cfg.visualizer, "device": self.cfg.device, "require_kit": has_kit()}
+            env_cfg,
+            {
+                "visualizer": self.cfg.visualizer,
+                "device": self.cfg.device,
+                "require_kit": has_kit(),
+                "ovrtx_settings": self.cfg.ovrtx_settings,
+            },
         )
         if not kit_sources:
             OvrtxLauncher.resolve_configs(configs)

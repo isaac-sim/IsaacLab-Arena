@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_press_espresso_machine_u_shaped_modern1
 tags:
 - press_button

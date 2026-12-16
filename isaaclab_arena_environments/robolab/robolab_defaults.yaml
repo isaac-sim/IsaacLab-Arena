@@ -3,11 +3,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# Settings shared by every RoboLab task: PhysX solver limits and the light rig.
-
-# RoboLab's PhysX solver iteration limits.
+# Settings shared by every RoboLab task, including the original Kit RTX texture decoding.
 env_cfg_override:
   sim:
+    ovrtx_settings:
+    - /rtx-transient/resourcemanager/textureGammaUseLegacyResolve=true
     physics:
       max_position_iteration_count: 32
       max_velocity_iteration_count: 1

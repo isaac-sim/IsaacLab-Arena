@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_lightwheel_stack_soup_on_cracker_box_one_wall_coastal
 tags:
 - pick_and_place

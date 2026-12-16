@@ -165,6 +165,8 @@ class IsaacLabArenaManagerBasedRLEnvCfg(ManagerBasedRLEnvCfg):
     sim: SimulationCfg = SimulationCfg(
         dt=1 / 120,
         render_interval=2,
+        # OVRTX retains native settings across runs in one process; restore its default outside legacy benchmarks.
+        ovrtx_settings=["/rtx-transient/resourcemanager/textureGammaUseLegacyResolve=false"],
         physics=ArenaPhysicsCfg().physx,
     )
     decimation: int = 8

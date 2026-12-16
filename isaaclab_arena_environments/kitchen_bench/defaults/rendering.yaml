@@ -1,0 +1,10 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Match the texture decoding used by the original Kit RTX benchmark.
+env_cfg_override:
+  sim:
+    ovrtx_settings:
+    - /rtx-transient/resourcemanager/textureGammaUseLegacyResolve=true

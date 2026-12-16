@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_lightwheel_turn_toaster_oven_timer_knob_l_shaped_scandinavian
 tags:
 - turn_knob

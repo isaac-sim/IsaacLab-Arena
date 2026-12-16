@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+external_yaml: defaults/rendering.yaml
 env_name: kitchen_bench_spatial_sponge_on_tray_behind_plate_u_shape
 tags:
 - pick_and_place

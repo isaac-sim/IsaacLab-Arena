@@ -91,6 +91,9 @@ class ArenaEnvBuilderCfg:
     visualizer: list[str] | None = None
     """Isaac Lab visualizers selected with --viz, or None to use the environment's declarations."""
 
+    ovrtx_settings: list[str] | None = None
+    """Launcher overrides for the environment's process-wide OVRTX startup settings."""
+
     env_cfg_override: dict[str, Any] = field(default_factory=dict)
     """Validated Isaac Lab config overrides applied after the environment's existing callback.
     An empty mapping leaves the environment config unchanged and supports Hydra's dictionary merging."""
