@@ -4,9 +4,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 
-import math
-import re
-
 import isaaclab.sim as sim_utils
 from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets import ArticulationCfg
@@ -115,26 +112,6 @@ EMPTY_ARTICULATION_INIT_STATE_CFG = ArticulationCfg.InitialStateCfg(
     joint_pos={},
     joint_vel={},
 )
-
-
-def apply_ovphysx_joint_friction(cfg: ArticulationCfg, joint_viscous_friction: dict[str, float]) -> None:
-    """Apply the fixture calibration once per joint, preserving passive actuator settings."""
-    assert all(
-        math.isfinite(value) and value >= 0 for value in joint_viscous_friction.values()
-    ), "Viscous joint friction must be finite and nonnegative"
-    remaining = dict(joint_viscous_friction)
-    for actuator in cfg.actuators.values():
-        matched = {}
-        for joint, value in joint_viscous_friction.items():
-            if any(re.fullmatch(pattern, joint) for pattern in actuator.joint_names_expr):
-                matched[joint] = value
-                remaining.pop(joint)
-        if matched:
-            actuator.viscous_friction = matched
-    if remaining:
-        cfg.actuators["fixture_joints"] = ImplicitActuatorCfg(
-            joint_names_expr=list(remaining), stiffness=None, damping=None, viscous_friction=remaining
-        )
 
 
 def get_passive_joint_actuators(

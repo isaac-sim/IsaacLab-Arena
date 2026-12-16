@@ -183,7 +183,7 @@ def batch_ovrtx_camera_observations(manager: ObservationManager, scene: Interact
 
     def compute_with_camera_batch(update_history: bool = False):
         # Scene updates already advanced the sensor clocks during physics substeps.
-        SensorBase.update_batch(camera_batch, 0.0)
+        SensorBase._process_batch(camera_batch)
         return compute(update_history=update_history)
 
     # TODO(qianl, 2026-12-15): Remove this wrapper when Lab's ObservationManager batches observed cameras.
