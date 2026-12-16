@@ -17,42 +17,6 @@ from isaaclab_arena_environments.cli import (
     ensure_environments_registered,
 )
 
-_RL_DISCOVERY_PLACEHOLDER_KEY = "_arena_rl_discovery_placeholder"
-
-
-def register_rl_discovery_placeholder(environment_name: str) -> None:
-    """Register enough metadata for Isaac Lab's RL CLI to discover an Arena task.
-
-    Isaac Lab enumerates a task's agent configuration before invoking its external
-    registration callback. The callback replaces this placeholder with the fully
-    composed Arena environment before Isaac Lab resolves either configuration.
-
-    Args:
-        environment_name: Arena environment name passed through ``--task``.
-    """
-    import gymnasium as gym
-
-    if environment_name in gym.registry:
-        return
-    gym.register(
-        id=environment_name,
-        entry_point="isaaclab_arena.environments.isaaclab_arena_manager_based_env:IsaacLabArenaManagerBasedRLEnv",
-        kwargs={
-            _RL_DISCOVERY_PLACEHOLDER_KEY: True,
-            "rsl_rl_cfg_entry_point": "isaaclab_arena_examples.policy.base_rsl_rl_policy:RLPolicyCfg",
-        },
-        disable_env_checker=True,
-    )
-
-
-def _remove_rl_discovery_placeholder(environment_name: str) -> None:
-    """Remove Arena's temporary RL discovery registration, if present."""
-    import gymnasium as gym
-
-    spec = gym.registry.get(environment_name)
-    if spec is not None and spec.kwargs.get(_RL_DISCOVERY_PLACEHOLDER_KEY, False):
-        del gym.registry[environment_name]
-
 
 def is_simulation_app_running() -> bool:
     """Checks if the simulation app is running."""
@@ -70,19 +34,19 @@ def environment_registration_callback() -> list[str]:
 
     This function is passed to an Isaac Lab script as an external callback function. Example:
 
-    python isaaclab_arena/scripts/train.py
+    isaaclab train
         --rl_library rsl_rl
         --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback
         --task lift_object
         --num_envs 512
         --object cracker_box
-        agent.policy.activation=relu
+        agent.actor.activation=relu
 
     In this case the "lift_object" environment is registered with Isaac Lab before
     running the RSL RL training script. The training script will then run the
     training for the lift_object environment. In the example above we
     also use an environment flag to set the object to be a cracker box and
-    Hydra to set the policy activation to be ReLU.
+    Hydra to set the actor activation to be ReLU.
 
     """
     from isaaclab.app import AppLauncher
@@ -95,7 +59,6 @@ def environment_registration_callback() -> list[str]:
         add_isaaclab_arena_cli_args(parser)
         args, _ = parser.parse_known_args()
         AppLauncher(args)
-    _purge_leaked_isaaclab_assets_presets()
 
     # Imports after the simulation app is started.
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
@@ -115,7 +78,6 @@ def environment_registration_callback() -> list[str]:
     )
     initial_args = parser.parse_known_args()[0]
     environment_name = initial_args.task
-    _remove_rl_discovery_placeholder(environment_name)
     ensure_environments_registered()
     environment_registry = EnvironmentRegistry()
     assert environment_registry.is_registered(
@@ -142,37 +104,6 @@ def environment_registration_callback() -> list[str]:
     # Only registered host.variation overrides are consumed here; builder overrides are not supported.
     env_builder.hydra_overrides, lab_args = split_variation_overrides(remaining_args, env_builder.get_all_variations())
     env_builder.build_registered()
-    # Return the arguments that were not consumed by this callback
-    return lab_args
-
-
-def _purge_leaked_isaaclab_assets_presets() -> None:
-    """Drop the ``isaaclab_assets`` modules that Kit imported while starting the SimulationApp.
-
-    Call this immediately after ``AppLauncher(...)`` launches the app. It works around a class
-    duplication that otherwise makes ``InteractiveScene`` reject Arena's robot cfg with
-    "Unknown asset config type for robot".
-
-    Background: ``AppLauncher._create_app()`` deletes every ``*lab*`` module from ``sys.modules``,
-    starts ``SimulationApp``, then restores the saved copies. During startup Kit auto-loads the
-    ``isaaclab_assets`` extension, which re-imports (and re-executes) the Isaac Lab cfg modules
-    under the lazy loader — minting a *second* ``ArticulationCfg`` class. The robot presets built
-    at that moment bind to this duplicate class, and because their modules were not in the restored
-    set they leak into ``sys.modules`` carrying it. Arena builds its robot cfg from those presets
-    (e.g. ``FRANKA_PANDA_HIGH_PD_CFG``), while ``InteractiveScene`` — imported before launch and
-    restored — holds the original class, so ``isinstance(asset_cfg, ArticulationCfg)`` fails.
-
-    Dropping the leaked preset modules forces Arena's embodiments to re-import them against the
-    restored (canonical) cfg classes, keeping the robot cfg on the same ``ArticulationCfg`` the
-    scene checks.
-
-    Tracked upstream at https://github.com/isaac-sim/IsaacLab/issues/6514.
-    TODO: remove this workaround once IsaacLab #6514 is resolved.
-    """
-    import sys
-
-    leaked_module_names = [
-        name for name in sys.modules if name == "isaaclab_assets" or name.startswith("isaaclab_assets.")
-    ]
-    for module_name in leaked_module_names:
-        del sys.modules[module_name]
+    # Lab parses the returned arguments again. The task ID is shared with
+    # Arena and is required by the recording and teleoperation parsers.
+    return ["--task", environment_name, *lab_args]

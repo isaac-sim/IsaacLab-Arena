@@ -80,9 +80,7 @@ def _test_registered_environment_preserves_runtime_recorders(
     builder = arena_env_builder.ArenaEnvBuilder(arena_env, ArenaEnvBuilderCfg(device="cpu"))
     entry_point = f"{__name__}:_RecordingEnv" if entry_point_is_string else _RecordingEnv
     monkeypatch.setattr(builder, "get_entry_point", lambda: entry_point)
-    monkeypatch.setattr(arena_env_builder, "install_empty_cpu_warp_to_torch_patch", lambda: None)
     monkeypatch.setattr(arena_env_builder, "apply_arena_global_settings", lambda: None)
-    monkeypatch.setattr(arena_env_builder, "_configure_arena_visualizer_defaults", lambda cfg: None)
     monkeypatch.setattr(arena_env_builder, "parse_env_cfg", lambda *args, **kwargs: cfg)
     env_kwargs = {
         "variation_recorder": recorder,
@@ -138,7 +136,6 @@ def _test_registration_callback_routes_variation_overrides(_simulation_app, monk
     factory = object()
     monkeypatch.setitem(isaaclab_interop.EnvironmentRegistry()._components, task_name, factory)
     monkeypatch.setattr(isaaclab_interop, "is_simulation_app_running", lambda: True)
-    monkeypatch.setattr(isaaclab_interop, "_purge_leaked_isaaclab_assets_presets", lambda: None)
     monkeypatch.setattr(isaaclab_interop, "ensure_environments_registered", lambda: None)
     monkeypatch.setattr(isaaclab_interop, "add_environment_cli_args", lambda parser, factory: None)
     monkeypatch.setattr(isaaclab_interop, "build_environment_from_cli", lambda factory, args: arena_env)
@@ -160,7 +157,7 @@ def _test_registration_callback_routes_variation_overrides(_simulation_app, monk
     assert received_overrides == variation_args
     assert variation.enabled
     assert variation.cfg.sampler_cfg.low == [0.2]
-    assert remaining_args == lab_args
+    assert remaining_args == ["--task", task_name, *lab_args]
     return True
 
 
@@ -176,7 +173,6 @@ def _test_registration_callback_points_an_unknown_task_to_arena_plugins(_simulat
     from isaaclab_arena.environments import isaaclab_interop
 
     monkeypatch.setattr(isaaclab_interop, "is_simulation_app_running", lambda: True)
-    monkeypatch.setattr(isaaclab_interop, "_purge_leaked_isaaclab_assets_presets", lambda: None)
     monkeypatch.setattr(sys, "argv", ["train.py", "--task", "not_a_registered_environment"])
 
     with pytest.raises(

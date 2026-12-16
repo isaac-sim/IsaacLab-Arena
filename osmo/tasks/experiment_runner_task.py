@@ -113,7 +113,7 @@ class ExperimentRunnerTask(BaseTask):
                 str(self.timeout_seconds),
             ]
         experiment_runner_command_arguments += [
-            "isaaclab.sh",
+            "isaaclab",
             "-p",
             EXPERIMENT_RUNNER_SCRIPT,
             "--experiment_config",

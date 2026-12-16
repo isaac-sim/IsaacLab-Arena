@@ -74,7 +74,7 @@ class ObjectControlVideo:
         self.frames = 0
         self.closed = False
         self.frame_dt = env.step_dt * env.video_recorders[0].cfg.frame_stride
-        self.visualizer = next(v for v in env.sim.visualizers if v.cfg.visualizer_type == "kit")
+        self.visualizer = next(v for v in env.sim.visualizers if v.cfg.backend.visualizer_type == "kit")
 
     def record_progress(self, simulation_time_s: float, progress: dict) -> None:
         """Save changes to the title or completion state without advancing predicates."""

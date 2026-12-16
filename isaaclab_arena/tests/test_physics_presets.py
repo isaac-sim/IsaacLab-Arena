@@ -13,15 +13,12 @@ HEADLESS = True
 
 
 def _test_arena_physics_cfg_presets(simulation_app) -> bool:
-    from types import SimpleNamespace
-    from unittest.mock import patch
-
     from isaaclab_newton.physics.newton_manager_cfg import NewtonCfg
     from isaaclab_physx.physics import PhysxCfg
 
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
         ArenaPhysicsCfg,
-        NewtonArenaMJWarpManager,
+        NewtonArenaMJWarpSolver,
     )
 
     cfg = ArenaPhysicsCfg()
@@ -32,12 +29,8 @@ def _test_arena_physics_cfg_presets(simulation_app) -> bool:
     with pytest.raises(AttributeError):
         getattr(cfg, "unknown_backend")
     assert cfg.newton.solver_cfg.solver == "newton"
-    assert cfg.newton.solver_cfg.class_type is NewtonArenaMJWarpManager
-    assert cfg.newton.class_type is NewtonArenaMJWarpManager
-    assert NewtonArenaMJWarpManager.__name__.lower().startswith("newton")
-    model_without_mujoco_actuators = SimpleNamespace(mujoco=SimpleNamespace())
-    with patch.object(NewtonArenaMJWarpManager, "get_model", return_value=model_without_mujoco_actuators):
-        assert NewtonArenaMJWarpManager.create_fixed_tendon_control(object()) is None
+    assert cfg.newton.solver_cfg.class_type is NewtonArenaMJWarpSolver
+    assert NewtonArenaMJWarpSolver.__name__.lower().startswith("newton")
     return True
 
 
@@ -235,7 +228,7 @@ def _test_builder_applies_gear_solver_env_cfg_override(simulation_app) -> bool:
                     "solver_cfg": {
                         "njmax": 8192,
                         "nconmax": 4096,
-                        "update_data_interval": 1,
+                        "ls_iterations": 20,
                     },
                     "collision_cfg": {
                         "_target_": "isaaclab_newton.physics.NewtonCollisionPipelineCfg",
@@ -253,7 +246,7 @@ def _test_builder_applies_gear_solver_env_cfg_override(simulation_app) -> bool:
     assert env_cfg.sim.physics.solver_cfg.solver == "newton"
     assert env_cfg.sim.physics.solver_cfg.njmax == 8192
     assert env_cfg.sim.physics.solver_cfg.nconmax == 4096
-    assert env_cfg.sim.physics.solver_cfg.update_data_interval == 1
+    assert env_cfg.sim.physics.solver_cfg.ls_iterations == 20
     assert isinstance(env_cfg.sim.physics.collision_cfg, NewtonCollisionPipelineCfg)
     assert env_cfg.sim.physics.collision_cfg.reduce_contacts
     return True
@@ -262,8 +255,8 @@ def _test_builder_applies_gear_solver_env_cfg_override(simulation_app) -> bool:
 def _test_env_cfg_override_nested_hydra_target_in_payload(simulation_app) -> bool:
     from isaaclab.sim import SimulationCfg
     from isaaclab.utils.configclass import configclass
-    from isaaclab_contrib.coupling.coupler_cfg import CouplerProxyCfg
     from isaaclab_newton.physics import MJWarpSolverCfg, NewtonCfg
+    from isaaclab_newton.physics.coupling.coupler_cfg import CouplerProxyCfg
 
     from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
 
@@ -277,7 +270,7 @@ def _test_env_cfg_override_nested_hydra_target_in_payload(simulation_app) -> boo
             "sim": {
                 "physics": {
                     "solver_cfg": {
-                        "_target_": "isaaclab_contrib.coupling.coupler_cfg.CouplerProxyCfg",
+                        "_target_": "isaaclab_newton.physics.coupling.coupler_cfg.CouplerProxyCfg",
                         "iterations": 1,
                         "entries": [
                             {
@@ -298,7 +291,7 @@ def _test_env_cfg_override_nested_hydra_target_in_payload(simulation_app) -> boo
     assert isinstance(env_cfg.sim.physics.solver_cfg, CouplerProxyCfg)
     assert isinstance(env_cfg.sim.physics.solver_cfg.entries[0].solver_cfg, MJWarpSolverCfg)
     assert env_cfg.sim.physics.solver_cfg.entries[0].solver_cfg.iterations == 23
-    assert env_cfg.sim.physics.class_type == env_cfg.sim.physics.solver_cfg.class_type
+    assert env_cfg.sim.physics.class_type == NewtonCfg().class_type
     return True
 
 

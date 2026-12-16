@@ -24,22 +24,17 @@ def run_rl_train(
     num_envs: int = 1,
     max_iterations: int = 1,
 ) -> str:
-    """Train an RSL-RL policy for a single iteration and return the checkpoint path.
-
-    Uses Arena's bridge to Isaac Lab's unified training entry point with the environment registration callback.
-    The training script saves params/agent.yaml alongside the checkpoint, which is
-    required by RslRlActionPolicy at inference time.
-    """
-    train_script = f"{TestConstants.repo_root}/isaaclab_arena/scripts/train.py"
+    """Train an RSL-RL policy with the Isaac Lab CLI and return the checkpoint path."""
     args = [
-        TestConstants.python_path,
-        train_script,
+        "isaaclab",
+        "train",
         "--rl_library",
         "rsl_rl",
         "--external_callback",
         "isaaclab_arena.environments.isaaclab_interop.environment_registration_callback",
         "--task",
         example_environment,
+        "--rl_training_mode",
         "--num_envs",
         str(num_envs),
         "--max_iterations",

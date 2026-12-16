@@ -7,10 +7,13 @@ from __future__ import annotations
 
 import torch
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 import warp as wp
-from isaaclab.managers.recorder_manager import RecorderManager, RecorderTerm, RecorderTermCfg
-from isaaclab.utils.configclass import configclass
+from isaaclab.managers.recorder_manager import RecorderManager, RecorderManagerBaseCfg
+
+if TYPE_CHECKING:
+    from isaaclab_arena.environments.isaaclab_arena_manager_based_env import IsaacLabArenaManagerBasedRLEnv
 
 
 def env_ids_to_tensor(
@@ -41,10 +44,18 @@ class ArenaRecorderManager(RecorderManager):
     This manager excludes those environments and records initial states only after actual resets.
     """
 
+    def __init__(
+        self,
+        cfg: RecorderManagerBaseCfg | dict | None,
+        env: IsaacLabArenaManagerBasedRLEnv,
+    ) -> None:
+        """Bind the environment for post-step updates even when trajectory recording is disabled."""
+        # Lab skips ManagerBase.__init__ for None and empty dictionaries.
+        self._env = env
+        super().__init__(cfg, env)
+
     def record_post_step(self) -> None:
         """Advance task progress and the episode recorder terms, then run the Isaac Lab recorder terms for this step."""
-        if not self.active_terms:
-            return
         self._env.update_task_progress()
         self._env.episode_recorder_manager.post_step()
         super().record_post_step()
@@ -113,24 +124,3 @@ class ArenaRecorderManager(RecorderManager):
         reset_env_ids = requested_env_ids[reset_mask]
         if reset_env_ids.numel() > 0:
             super().record_post_reset(reset_env_ids)
-
-
-class PostStepHookRecorder(RecorderTerm):
-    """Recorder term that records nothing and keeps Isaac Lab calling ``record_post_step()`` every control step.
-
-    That call is where ArenaRecorderManager advances task progress and the episode recorder terms.
-    """
-
-    # TODO(cvolk, 2026-11-18): Remove this term once Arena's Isaac Lab includes
-    # https://github.com/isaac-sim/IsaacLab/pull/8822, which calls record_post_step() every step without recorder
-    # terms. It is on Isaac Lab main but not on the release/3.0.0 branch Arena pins. Covered by
-    # test_post_step_hook_recorder_is_still_needed in test_arena_recorder_manager.py, which fails once that is the
-    # case and lists what to remove.
-
-    def record_post_step(self):
-        return None, None
-
-
-@configclass
-class PostStepHookRecorderCfg(RecorderTermCfg):
-    class_type: type[RecorderTerm] = PostStepHookRecorder

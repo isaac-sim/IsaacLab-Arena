@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import warp as wp
+from isaaclab.app.settings_manager import get_settings_manager
 from isaaclab.renderers import RenderBufferKind
 from isaaclab.renderers.camera_render_spec import CameraRenderSpec
 from isaaclab.sensors import CameraCfg
@@ -31,13 +32,13 @@ class UnTiledIsaacRtxRenderer(IsaacRtxRenderer):
         supported = super().supported_output_types()
         return {kind: supported[kind] for kind in (RenderBufferKind.RGB, RenderBufferKind.RGBA)}
 
-    def prepare_cameras(self, stage, spec: CameraRenderSpec) -> None:
-        """Validate the camera before any renderer-specific stage changes."""
-        assert_camera_cfg_compatible_with_independent_rendering(spec.cfg)
-
     def create_render_data(self, spec: CameraRenderSpec) -> list[IsaacRtxRenderData]:
         """Create one RGB annotator and render product per environment."""
         import omni.replicator.core as rep
+
+        # Isaac Lab removed the prepare_cameras hook (isaac-sim/IsaacLab#8279), so check the camera here, where its
+        # config first reaches the renderer.
+        assert_camera_cfg_compatible_with_independent_rendering(spec.cfg)
 
         children = []
         for path in spec.camera_prim_paths:
@@ -52,13 +53,9 @@ class UnTiledIsaacRtxRenderer(IsaacRtxRenderer):
             annotator = rep.AnnotatorRegistry.get_annotator("rgb", device=spec.device, do_array_copy=False)
             annotator.attach([product.path])
             # Reuse the RTX buffer-writing and cleanup code for each product.
-            children.append(
-                IsaacRtxRenderData(
-                    annotators={"rgba": annotator},
-                    render_product=product,
-                    spec=child_spec,
-                )
-            )
+            child = IsaacRtxRenderData(annotators={"rgba": annotator}, render_product=product, spec=child_spec)
+            _register_color_render_product(child)
+            children.append(child)
         return children
 
     def set_outputs(self, render_data: list[IsaacRtxRenderData], output_data: dict[str, ProxyArray]) -> None:
@@ -97,6 +94,18 @@ class UnTiledIsaacRtxRenderer(IsaacRtxRenderer):
             for child in render_data:
                 if child.render_product is not None:
                     super().cleanup(child)
+
+
+def _register_color_render_product(render_data: IsaacRtxRenderData) -> None:
+    """Count render_data as a color product and keep RTX color rendering on, as IsaacRtxRenderer does for its own.
+
+    In headless runs, IsaacRtxRenderer.cleanup turns color rendering off once no color product remains, which would
+    leave an uncounted product rendering black frames. Its cleanup also removes this count.
+    """
+    # IsaacRtxRenderer has no public hook for this count, so this mirrors its create_render_data.
+    render_data.color_render_registered = True
+    IsaacRtxRenderer._active_color_products += 1
+    get_settings_manager().set("/rtx/sdg/force/disableColorRender", False)
 
 
 def assert_camera_cfg_compatible_with_independent_rendering(camera_cfg: CameraCfg) -> None:

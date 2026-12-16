@@ -77,36 +77,43 @@ def test_central_rejects_unpinned_or_unbounded_packages(url):
 
 @pytest.mark.parametrize("scheme", ["https", "hf"])
 @pytest.mark.parametrize("endpoint", ["resolve", "blob"])
-def test_central_usd_source_retrieves_canonical_url_once(scheme, endpoint, monkeypatch):
+def test_central_usd_source_downloads_canonical_package_once(scheme, endpoint, monkeypatch):
     from isaaclab_arena.assets.sources.simready_central import SimReadyCentralUsdSource
 
     monkeypatch.setattr(f"{LOADER}._ASSET_PATH_BY_URL", {})
     url = URL.replace("hf://", f"{scheme}://").replace("/resolve/", f"/{endpoint}/")
     canonical_url = URL.replace("hf://", "https://")
-    with patch("isaaclab.utils.assets.retrieve_file_path", return_value="/cache/pallet.usd") as retrieve:
+    with patch(f"{LOADER}.snapshot_download", return_value="/cache/snapshot") as download:
         first_source = SimReadyCentralUsdSource(url)
         second_source = SimReadyCentralUsdSource(canonical_url)
-        retrieve.assert_not_called()
+        download.assert_not_called()
         assert first_source.url == url
-        assert first_source.to_local_usd_path() == "/cache/pallet.usd"
-        assert second_source.to_local_usd_path() == "/cache/pallet.usd"
-        assert first_source.to_local_usd_path() == "/cache/pallet.usd"
-    retrieve.assert_called_once_with(canonical_url)
+        assert first_source.to_local_usd_path() == "/cache/snapshot/pallet/simready_usd/pallet.usd"
+        assert second_source.to_local_usd_path() == "/cache/snapshot/pallet/simready_usd/pallet.usd"
+        assert first_source.to_local_usd_path() == "/cache/snapshot/pallet/simready_usd/pallet.usd"
+    download.assert_called_once_with(
+        repo_id="nvidia/simready-assets",
+        repo_type="dataset",
+        revision=REVISION,
+        allow_patterns=["pallet/simready_usd/*"],
+        ignore_patterns=["*/.thumbs/*"],
+    )
 
 
-def test_central_usd_source_retries_after_retrieval_failure(monkeypatch):
+def test_central_usd_source_retries_after_download_failure(monkeypatch):
     from isaaclab_arena.assets.sources.simready_central import SimReadyCentralUsdSource
 
     monkeypatch.setattr(f"{LOADER}._ASSET_PATH_BY_URL", {})
     source = SimReadyCentralUsdSource(URL)
     with patch(
-        "isaaclab.utils.assets.retrieve_file_path", side_effect=[FileNotFoundError("offline"), "/cache/pallet.usd"]
-    ) as retrieve:
-        with pytest.raises(FileNotFoundError, match="offline"):
+        f"{LOADER}.snapshot_download",
+        side_effect=[ConnectionError("offline"), "/cache/snapshot"],
+    ) as download:
+        with pytest.raises(ConnectionError, match="offline"):
             source.to_local_usd_path()
-        assert source.to_local_usd_path() == "/cache/pallet.usd"
-        assert source.to_local_usd_path() == "/cache/pallet.usd"
-    assert retrieve.call_count == 2
+        assert source.to_local_usd_path() == "/cache/snapshot/pallet/simready_usd/pallet.usd"
+        assert source.to_local_usd_path() == "/cache/snapshot/pallet/simready_usd/pallet.usd"
+    assert download.call_count == 2
 
 
 def _test_central_usd_validation():

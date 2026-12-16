@@ -88,9 +88,12 @@ task:
       destination_location: wooden_bowl
       destination_object: wooden_bowl
       background_scene: kitchen
+      # A banana resting on the bowl keeps about 5 mm/s of residual PhysX velocity, and its asset disables sleeping.
+      velocity_threshold: 0.01
   - kind: PickAndPlaceTask
     params:
       pick_up_object: banana_2
       destination_location: wooden_bowl
       destination_object: wooden_bowl
       background_scene: kitchen
+      velocity_threshold: 0.01
