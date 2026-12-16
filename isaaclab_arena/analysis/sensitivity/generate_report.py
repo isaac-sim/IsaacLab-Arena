@@ -10,75 +10,104 @@ import matplotlib.pyplot as plt
 import torch
 from pathlib import Path
 
-from isaaclab_arena.analysis.sensitivity.analyzer import SensitivityAnalyzer
 from isaaclab_arena.analysis.sensitivity.episode_results_reader import dataset_from_episode_results
 from isaaclab_arena.analysis.sensitivity.plotting import plot_marginals
-from isaaclab_arena.analysis.sensitivity.success_rates import success_rates_by_factor
+from isaaclab_arena.analysis.sensitivity.sensitivity_run import analyze_runs
+from isaaclab_arena.analysis.sensitivity.success_rates import DEFAULT_NUM_BINS
 
 
 def generate_report(
-    episode_results_path: str | Path,
+    episode_results_by_run: dict[str, str | Path],
     output_path: str | Path,
     outcome_names: list[str] | tuple[str, ...] = ("success",),
     factor_names: list[str] | tuple[str, ...] | None = None,
     observation: list[float] | None = None,
     seed: int | None = 0,
-    num_bins: int = 5,
+    num_bins: int = DEFAULT_NUM_BINS,
 ) -> Path:
-    """Build a sensitivity report from an episode_results.jsonl, fit, and save a figure.
+    """Build a sensitivity report from the episode_results.jsonl of one or more Runs, fit, and save a figure.
 
-    The figure shows each factor's posterior marginal above its success rate per bin. The factor
-    schema is discovered from the recorder's per-episode variation draws. The output format
-    follows the output_path extension (.png, .pdf, …).
+    The figure shows each factor's posterior marginal above its success rate per bin, with every Run
+    drawn on the same axes. The factor schema is discovered from the recorder's per-episode variation
+    draws, and every Run must vary the same factors. The output format follows the output_path
+    extension (.png, .pdf, …).
 
     Args:
-        episode_results_path: episode_results.jsonl produced by the per-episode recorder.
+        episode_results_by_run: Each Run's episode_results.jsonl, produced by the per-episode
+            recorder, keyed by the Run's label, in legend order.
         output_path: Destination figure file (parent dirs created if absent).
         outcome_names: Which per-episode outcome(s) to condition on.
         factor_names: Which recorded variations to analyze. None analyzes all of them.
         observation: Outcome values to condition on, one per outcome name. None conditions on
             success (1) for every binary outcome.
-        seed: Seed for torch's global RNG so a report is reproducible. Pass None to leave the
-            RNG untouched.
-        num_bins: Number of bins for each continuous factor's success rate.
+        seed: Seed for torch's global RNG, set before each Run's fit so a report is reproducible.
+            Pass None to leave the RNG untouched.
+        num_bins: Number of equal-width bins for each continuous factor's success rate.
 
     Returns:
         The resolved output path.
     """
-    # Estimator training (fit) and posterior sampling both draw from torch's global RNG in
-    # sequence, so seeding once here makes the whole report reproducible.
-    if seed is not None:
-        torch.manual_seed(seed)
-
-    dataset = dataset_from_episode_results(episode_results_path, outcome_names, factor_names)
+    datasets_by_run = {
+        label: dataset_from_episode_results(path, outcome_names, factor_names)
+        for label, path in episode_results_by_run.items()
+    }
+    first_dataset = next(iter(datasets_by_run.values()))
     observation_tensor = (
-        dataset.default_observation() if observation is None else torch.tensor(observation, dtype=torch.float32)
+        first_dataset.default_observation() if observation is None else torch.tensor(observation, dtype=torch.float32)
     )
-    # Counting needs no fit, so invalid outcomes or bins fail here before the slow training.
-    success_rates = success_rates_by_factor(dataset, observation_tensor, num_bins)
-
-    analyzer = SensitivityAnalyzer(dataset)
-    analyzer.fit()
-    samples = analyzer.sample_posterior(observation_tensor)
+    runs = analyze_runs(datasets_by_run, observation_tensor, num_bins=num_bins, seed=seed)
     output_path = Path(output_path)
-    plot_marginals(samples, dataset, observation_tensor, output_path=str(output_path), success_rates=success_rates)
+    plot_marginals(runs, observation_tensor, output_path=str(output_path))
     plt.close("all")
     print(f"[INFO] Wrote report → {output_path}")
     return output_path
 
 
+def _entries_to_episode_results_by_run(entries: list[str]) -> dict[str, Path]:
+    """Map each Run's label to its episode_results.jsonl, from label=path or bare path entries.
+
+    A bare path is labelled with its parent directory, which Arena names after the Run. An entry that
+    names an existing file is a bare path, even if the path contains "=".
+
+    Args:
+        entries: One entry per Run, either label=path or a bare path.
+
+    Returns:
+        Each Run's episode_results.jsonl path, keyed by its label, in the order of entries.
+    """
+    episode_results_by_run: dict[str, Path] = {}
+    for entry in entries:
+        if "=" in entry and not Path(entry).is_file():
+            label, path = entry.split("=", 1)
+            assert label, f"Entry {entry!r} has an empty label; write it as label=path."
+            path = Path(path)
+        else:
+            path = Path(entry)
+            label = path.parent.name or path.stem
+        assert (
+            label not in episode_results_by_run
+        ), f"Two Runs are labelled {label!r}; label each one as label=path, for example pi0={entry}."
+        episode_results_by_run[label] = path
+    return episode_results_by_run
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=(
-            "Build a sensitivity report (a posterior-marginal panel and a success-rate panel per factor) from an "
-            "episode_results.jsonl. Output format follows the --output extension."
+            "Build a sensitivity report (a posterior-marginal panel and a success-rate panel per factor) from the"
+            " episode_results.jsonl of one or more Runs, drawn on shared axes. Output format follows the --output"
+            " extension."
         )
     )
     parser.add_argument(
         "--episode_results",
         type=str,
+        nargs="+",
         required=True,
-        help="Path to episode_results.jsonl produced by the per-episode recorder.",
+        help=(
+            "episode_results.jsonl produced by the per-episode recorder, one per Run to compare, each as"
+            " label=path or a path. A bare path is labelled with its parent directory, the Run's name."
+        ),
     )
     parser.add_argument(
         "--output",
@@ -117,18 +146,18 @@ def main():
         "--seed",
         type=int,
         default=0,
-        help="Seed for torch's global RNG so a report is reproducible. Default: 0.",
+        help="Seed for torch's global RNG, set before each Run's fit, so a report is reproducible. Default: 0.",
     )
     parser.add_argument(
         "--num_bins",
         type=int,
-        default=5,
-        help="Number of bins for each continuous factor's success rate. Default: 5.",
+        default=DEFAULT_NUM_BINS,
+        help=f"Number of equal-width bins for each continuous factor's success rate. Default: {DEFAULT_NUM_BINS}.",
     )
     args = parser.parse_args()
 
     generate_report(
-        args.episode_results,
+        _entries_to_episode_results_by_run(args.episode_results),
         args.output,
         outcome_names=args.outcome,
         factor_names=args.factors,

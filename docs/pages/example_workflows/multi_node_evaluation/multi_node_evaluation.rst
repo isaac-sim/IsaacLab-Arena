@@ -334,9 +334,9 @@ The current report also draws each factor's success rate per bin below its poste
 
 .. note::
 
-  Running sensitivity analysis on multi-policy runs is not yet supported.
-  We're working on supporting this in the future on ``main``.
-  Reach out at `Isaac Lab Arena Issues <https://github.com/isaac-sim/IsaacLab-Arena/issues>`_ if you need this now.
+  To compare several Runs, for example the Runs of different policies, pass each Run's
+  ``episode_results_rebuild0.jsonl`` to ``--episode_results``. The report draws them on the same
+  axes, as described in :ref:`sensitivity-comparing-runs`.
 
 
 Adjust the Experiment at submission time
