@@ -68,11 +68,12 @@ def _on_destination(
     object_pose_w: torch.Tensor,
     object_vel_w: torch.Tensor,
     destination_pose_w: torch.Tensor,
-    normal_force_matrix_w: torch.Tensor,
+    force_matrix_w: torch.Tensor,
     object_center: torch.Tensor,
     destination_min: torch.Tensor,
     destination_max: torch.Tensor,
     *,
+    destination_name: str,
     force_threshold: float,
     max_linear_speed: float,
     support_cone_half_angle_rad: float,
@@ -92,21 +93,18 @@ def _on_destination(
         destination_bounds_D=AxisAlignedBoundingBox(min_point=destination_min, max_point=destination_max),
     )
     # The contact sensor monitors one object body and filters against one destination body.
-    support = contact_force_is_upward_support(
-        normal_force_matrix_w[:, 0, 0, :], force_threshold, support_cone_half_angle_rad
-    )
+    support = contact_force_is_upward_support(force_matrix_w[:, 0, 0, :], force_threshold, support_cone_half_angle_rad)
     return (over & support & object_is_moving_slowly(object_vel_w[:, :3], max_linear_speed)).float()
 
 
-def _init_on_destination(ctx: TermContext, **_) -> None:
+def _init_on_destination(ctx: TermContext, *, destination_name: str, **_) -> None:
     """Cache geometry in each asset's local frame so the bounds stay valid as the assets move and reset."""
     from isaaclab_arena.environments.arena_world_scene_access import compute_spawned_geometry_bounds_in_local_frame
 
     scene = ctx.scene_data.scene
     object_bounds = compute_spawned_geometry_bounds_in_local_frame(scene, ctx.selectors["object_pose_w"].entity)
-    destination_bounds = compute_spawned_geometry_bounds_in_local_frame(
-        scene, ctx.selectors["destination_pose_w"].entity
-    )
+    # A referenced destination's pose comes from a quantity. Its geometry still belongs to the scene asset.
+    destination_bounds = compute_spawned_geometry_bounds_in_local_frame(scene, destination_name)
     for name, value in (
         ("object_center", object_bounds.center),
         ("destination_min", destination_bounds.min_point),

@@ -357,6 +357,11 @@ runs:
     assert _load_experiment(saved) == experiment
 
 
+def test_native_mdp2_requires_gym_id():
+    with pytest.raises(ValueError, match="gym_id"):
+        _load_experiment(None, ["runs.balance.environment.type=lab_mdp2", "runs.balance.policy.type=zero_action"])
+
+
 def test_serializer_round_trips_the_name(tmp_path):
     experiment_cfg = _load_experiment(GETTING_STARTED_EXPERIMENT_PATH, overrides=["name=my-benchmark"])
     assert experiment_cfg.name == "my-benchmark"

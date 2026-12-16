@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import ValidationError
 
 from isaaclab_arena.assets.register import register_policy
+from isaaclab_arena.evaluation.episode_state import get_arena_world
 from isaaclab_arena.inference.backend import (
     INFERENCE_ENDPOINTS,
     InferenceBackend,
@@ -285,7 +286,7 @@ class VLMPolicy(PolicyBase[VLMPolicyCfg]):
         # Request the new predictions concurrently and store them.
         if contents:
             with Timer("vlm_inference"):
-                predictions = self._infer(contents, env.unwrapped.arena_world)
+                predictions = self._infer(contents, get_arena_world(env))
             for env_id, prediction in predictions.items():
                 self._set_prediction(env_id, prediction)
 

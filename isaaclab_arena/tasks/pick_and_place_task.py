@@ -17,6 +17,7 @@ from isaaclab.managers import SceneEntityCfg, TerminationTermCfg
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.assets.asset import Asset
+from isaaclab_arena.assets.object_reference import ObjectReference
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.register import register_task
 from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry
@@ -55,7 +56,7 @@ class PickAndPlaceTask(TaskBase):
         episode_length_s: Maximum episode duration in seconds.
         task_description: Natural-language task instruction. When omitted, get_task_description() names the
             pick-up object and the destination by their registry_name, or by their name when they have none.
-        force_threshold: Minimum filtered normal force exerted on the object by the destination, in newtons.
+        force_threshold: Minimum total contact force exerted on the object by the destination, in newtons.
         velocity_threshold: Object linear-speed threshold in meters per second. Speed must be below it.
         mimic_env_cfg_factory: Optional factory for a custom Mimic environment configuration.
         support_cone_half_angle_rad: Maximum angle in radians between the filtered contact force and
@@ -211,6 +212,7 @@ class PickAndPlaceTask(TaskBase):
         from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
         from isaaclab_arena.mdp2 import pick_and_place_terms
+        from isaaclab_arena.mdp2.object_reference_terms import object_reference_pose_w_quantity
         from isaaclab_arena.tasks.predicates.object_settling import (
             DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
             DEFAULT_LINEAR_VELOCITY_THRESHOLD,
@@ -221,8 +223,16 @@ class PickAndPlaceTask(TaskBase):
             " object does not have"
         )
         pick_up_object = mdp2.Entity(self.pick_up_object.name)
-        destination = mdp2.Entity(self.destination_location.name)
+        destination = self.destination_location
+        # A shelf inside a background can have a scene name without its own simulated root.
+        pose_quantities = {}
+        if isinstance(destination, ObjectReference):
+            pose_quantities["destination_pose_w"] = object_reference_pose_w_quantity(destination)
+            destination_pose_w = mdp2.quantities.destination_pose_w
+        else:
+            destination_pose_w = mdp2.Entity(destination.name).root_link_pose_w
         quantities = {
+            **pose_quantities,
             "object_is_above_height": mdp2.Quantity(
                 pick_and_place_terms.above_rest_height,
                 inputs={
@@ -241,10 +251,12 @@ class PickAndPlaceTask(TaskBase):
                 inputs={
                     "object_pose_w": pick_up_object.root_link_pose_w,
                     "object_vel_w": pick_up_object.root_com_vel_w,
-                    "destination_pose_w": destination.root_link_pose_w,
-                    "normal_force_matrix_w": mdp2.Entity(self.contact_sensor_name).normal_force_matrix_w,
+                    "destination_pose_w": destination_pose_w,
+                    # Include friction, as in object_on_destination on a sloped support.
+                    "force_matrix_w": mdp2.Entity(self.contact_sensor_name).force_matrix_w,
                 },
                 params={
+                    "destination_name": destination.name,
                     "force_threshold": self.force_threshold,
                     "max_linear_speed": self.velocity_threshold,
                     "support_cone_half_angle_rad": self.support_cone_half_angle_rad,

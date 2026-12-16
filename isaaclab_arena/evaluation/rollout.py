@@ -10,6 +10,7 @@ from __future__ import annotations
 import tqdm
 from typing import TYPE_CHECKING
 
+from isaaclab_arena.evaluation.episode_state import get_episode_state
 from isaaclab_arena.utils.timer import Timer
 
 if TYPE_CHECKING:
@@ -32,8 +33,7 @@ def rollout_policy(
     assert num_steps is not None or num_episodes is not None, "Either num_steps or num_episodes must be provided"
     assert num_steps is None or num_episodes is None, "Only one of num_steps or num_episodes must be provided"
 
-    # The manager-based env owns its episode state. For Lab MDP2 the evaluation wrapper owns it.
-    episode_state = getattr(env, "arena_episode_state", env.unwrapped)
+    episode_state = get_episode_state(env)
     pbar = None
     try:
         if num_episodes is not None:

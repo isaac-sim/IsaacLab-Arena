@@ -188,7 +188,7 @@ class MDP2EpisodeState:
         if self.metrics:
             self.metrics.reset()
         if self.trajectories:
-            self.trajectories.start(self.active_episode_mask.nonzero().flatten())
+            self.trajectories.start(self.active_episode_mask)
 
     def before_reset(self, lab: MDP2RLEnv) -> None:
         """Sample every step, then save final values only for environments about to reset."""
@@ -243,7 +243,7 @@ class MDP2EpisodeState:
         self.log.flush()
         self.completed_episode_count += len(rows)
         if self.trajectories:
-            self.trajectories.start(self.reset_env_ids)
+            self.trajectories.start(self.active_episode_mask, self.reset_env_ids)
 
     def _report_row(self, raw: dict, env_id: int, episode: int) -> dict:
         """Combine Lab's episode record with Arena metrics, sampled variations and task progress."""
@@ -292,8 +292,11 @@ class MDP2Evaluation(gym.Wrapper):
     """
 
     def __init__(self, env: gym.Env, state: MDP2EpisodeState, resources: ExitStack, hide_recording_images: bool):
+        from isaaclab_arena.environments.arena_world import ArenaWorld
+
         super().__init__(env)
         self.arena_episode_state = state
+        self.arena_world = ArenaWorld(env.unwrapped.scene)
         self._resources = resources
         self._hide_recording_images = hide_recording_images
 
@@ -391,7 +394,6 @@ def build_evaluation_env(
     Returns:
         The Gym wrapper to step and close. It owns the environment, recorders and results file.
     """
-    from isaaclab_arena.environments.arena_world import ArenaWorld
     from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderManager
 
     options = run.environment_builder
@@ -460,8 +462,6 @@ def build_evaluation_env(
         resources.callback(lambda: env.close())
         lab = env.unwrapped
         assert isinstance(lab, MDP2RLEnv), f"{gym_id} must instantiate a Lab MDP2RLEnv"
-        # Arena metrics and policies use this view to look up poses in either type of Lab scene.
-        lab.arena_world = ArenaWorld(lab.scene)
         log = resources.enter_context(results_path.open("w", encoding="utf-8"))
         trajectories = None
         if dataset:
