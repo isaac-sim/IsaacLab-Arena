@@ -18,6 +18,7 @@ from isaaclab_arena.variations.observation_response_variation import (
     ApplyObservationResponseFromSampler,
     ObservationResponseNoiseModel,
     ObservationResponseNoiseModelCfg,
+    ObservationResponseParam,
     ObservationResponseVariation,
     ObservationResponseVariationCfg,
     apply_observation_response,
@@ -100,6 +101,8 @@ def test_observation_response_variation_end_to_end_and_config_validate() -> None
         ),
     )
     variation = ObservationResponseVariation(obs_cfg, group_name="tactile", term_name="right", cfg=cfg)
+    drawn_samples: list[torch.Tensor] = []
+    variation.add_sample_listener(lambda sample, _env_ids: drawn_samples.append(sample.detach().cpu().clone()))
     variation.configure_at_build_time(seed=42, variation_key="robot.observation_response_tactile_right")
 
     # Verify configclass validate() succeeds (same pre-manager check run by ManagerBasedEnv.__init__),
@@ -124,20 +127,23 @@ def test_observation_response_variation_end_to_end_and_config_validate() -> None
     term(env, None, **event_cfg.params)
     noise_model = env.observation_manager.cfg.tactile.right.noise.func
     assert isinstance(noise_model, ObservationResponseNoiseModel)
-    first_params = noise_model.params.clone()
+    assert len(drawn_samples) == 1
+    first_params = drawn_samples[0]
     assert first_params.shape == (4, OBSERVATION_RESPONSE_DIM)
-    assert torch.all((first_params[:, 0] >= 0.8) & (first_params[:, 0] <= 1.2))
-    assert torch.all((first_params[:, 3] >= -2.0) & (first_params[:, 3] <= 2.0))
+    gain_col = first_params[:, ObservationResponseParam.GAIN_SCALE]
+    offset_col = first_params[:, ObservationResponseParam.BASELINE_OFFSET]
+    assert torch.all((gain_col >= 0.8) & (gain_col <= 1.2))
+    assert torch.all((offset_col >= -2.0) & (offset_col <= 2.0))
 
     obs_after_full = env.observation_manager.compute()["tactile"]["right"]
-    expected_full = (100.0 * first_params[:, 0] + first_params[:, 3]).view(4, 1, 1, 1).expand_as(obs_after_full)
+    expected_full = (100.0 * gain_col + offset_col).view(4, 1, 1, 1).expand_as(obs_after_full)
     assert torch.allclose(obs_after_full, expected_full, atol=1e-5)
 
     # Partial reset mutates only env_ids [1, 3] and leaves [0, 2] untouched.
     term(env, torch.tensor([1, 3]), **event_cfg.params)
-    assert torch.equal(noise_model.params[0], first_params[0])
-    assert torch.equal(noise_model.params[2], first_params[2])
-    assert not torch.equal(noise_model.params[1], first_params[1])
+    assert len(drawn_samples) == 2
+    assert drawn_samples[1].shape == (2, OBSERVATION_RESPONSE_DIM)
+    assert not torch.equal(drawn_samples[1][0], first_params[1])
 
     obs_after_partial = env.observation_manager.compute()["tactile"]["right"]
     assert torch.equal(obs_after_partial[0], obs_after_full[0])

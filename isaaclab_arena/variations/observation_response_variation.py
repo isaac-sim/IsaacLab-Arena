@@ -9,15 +9,16 @@ Samples per-environment sensor response parameters at reset — multiplicative g
 element dropout probability, additive Gaussian noise standard deviation, and
 baseline offset — and applies them directly inside an ``ObservationTermCfg.noise``
 :class:`ObservationResponseNoiseModel` managed by Isaac Lab's :class:`ObservationManager`.
-Works for any floating-point observation term (for example tactile taxel arrays,
-contact force-torque vectors, depth maps, or proprioception); configure output
-clamping via ``ObservationTermCfg.clip`` when needed.
+Works for any floating-point observation term already declared on ``observations_cfg``
+(for example tactile taxel arrays, contact force-torque vectors, or proprioception);
+configure output clamping via ``ObservationTermCfg.clip`` when needed.
 """
 
 from __future__ import annotations
 
 import torch
 from dataclasses import MISSING, field
+from enum import IntEnum
 from typing import TYPE_CHECKING, Any
 
 from isaaclab.managers import EventTermCfg, ManagerTermBase, ObservationGroupCfg, ObservationTermCfg
@@ -32,8 +33,18 @@ from isaaclab_arena.variations.variation_base import RunTimeVariationBase, Varia
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
 
-OBSERVATION_RESPONSE_DIM = 4
-"""Number of per-environment response parameters: (gain_scale, dropout_prob, noise_std, baseline_offset)."""
+
+class ObservationResponseParam(IntEnum):
+    """Column index of each response parameter in a ``(num_envs, 4)`` parameter tensor."""
+
+    GAIN_SCALE = 0
+    DROPOUT_PROB = 1
+    NOISE_STD = 2
+    BASELINE_OFFSET = 3
+
+
+OBSERVATION_RESPONSE_DIM = len(ObservationResponseParam)
+"""Number of per-environment response parameters."""
 
 
 def _validate_response_param_tensor(samples: torch.Tensor, *, context: str) -> None:
@@ -44,16 +55,15 @@ def _validate_response_param_tensor(samples: torch.Tensor, *, context: str) -> N
     if samples.numel() == 0:
         return
     assert torch.all(torch.isfinite(samples)), f"{context} contains non-finite values."
-    assert torch.all(samples[:, 0] >= 0.0), (
-        f"{context} gain_scale must be non-negative; min={float(samples[:, 0].min())}."
-    )
-    assert torch.all((samples[:, 1] >= 0.0) & (samples[:, 1] <= 1.0)), (
+    gain_col = samples[:, ObservationResponseParam.GAIN_SCALE]
+    dropout_col = samples[:, ObservationResponseParam.DROPOUT_PROB]
+    noise_col = samples[:, ObservationResponseParam.NOISE_STD]
+    assert torch.all(gain_col >= 0.0), f"{context} gain_scale must be non-negative; min={float(gain_col.min())}."
+    assert torch.all((dropout_col >= 0.0) & (dropout_col <= 1.0)), (
         f"{context} dropout_prob must lie in [0, 1]; "
-        f"range=[{float(samples[:, 1].min())}, {float(samples[:, 1].max())}]."
+        f"range=[{float(dropout_col.min())}, {float(dropout_col.max())}]."
     )
-    assert torch.all(samples[:, 2] >= 0.0), (
-        f"{context} noise_std must be non-negative; min={float(samples[:, 2].min())}."
-    )
+    assert torch.all(noise_col >= 0.0), f"{context} noise_std must be non-negative; min={float(noise_col.min())}."
 
 
 def _get_obs_group_and_term(
@@ -100,8 +110,8 @@ def apply_observation_response(
 
     Args:
         raw_obs: Raw observation tensor of shape ``(num_envs, ...)``.
-        params: Per-environment response parameters of shape ``(num_envs, 4)`` ordered as
-            ``(gain_scale, dropout_prob, noise_std, baseline_offset)``.
+        params: Per-environment response parameters of shape ``(num_envs, 4)`` ordered by
+            :class:`ObservationResponseParam`.
         generator: Optional PyTorch random generator for deterministic dropout and noise draws.
 
     Returns:
@@ -118,10 +128,10 @@ def apply_observation_response(
     p = params.to(device=x.device, dtype=out_dtype)
     view_shape = (x.shape[0],) + (1,) * (x.ndim - 1)
 
-    gain = p[:, 0].view(view_shape)
-    dropout_prob = p[:, 1].view(view_shape)
-    noise_std = p[:, 2].view(view_shape)
-    offset = p[:, 3].view(view_shape)
+    gain = p[:, ObservationResponseParam.GAIN_SCALE].view(view_shape)
+    dropout_prob = p[:, ObservationResponseParam.DROPOUT_PROB].view(view_shape)
+    noise_std = p[:, ObservationResponseParam.NOISE_STD].view(view_shape)
+    offset = p[:, ObservationResponseParam.BASELINE_OFFSET].view(view_shape)
 
     perturbed = x * gain + offset
     # Apply noise and dropout unconditionally (no torch.any host-device sync) so this helper stays CUDA-graph safe.
@@ -142,13 +152,8 @@ class ObservationResponseNoiseModel(NoiseModel):
     def __init__(self, noise_model_cfg: ObservationResponseNoiseModelCfg, num_envs: int, device: str):
         super().__init__(noise_model_cfg, num_envs, device)
         self._params = torch.zeros((num_envs, OBSERVATION_RESPONSE_DIM), device=self._device, dtype=torch.float32)
-        self._params[:, 0] = 1.0
+        self._params[:, ObservationResponseParam.GAIN_SCALE] = 1.0
         self._generator = torch.Generator(device=self._device).manual_seed(int(noise_model_cfg.seed))
-
-    @property
-    def params(self) -> torch.Tensor:
-        """Current per-environment parameter tensor of shape ``(num_envs, 4)``."""
-        return self._params
 
     def set_params(self, env_ids: torch.Tensor, samples: torch.Tensor) -> None:
         """Update per-environment observation response parameters for ``env_ids``."""
@@ -191,7 +196,7 @@ class ObservationResponseVariationCfg(VariationBaseCfg):
             high=[1.2, 0.1, 0.05, 0.05],
         )
     )
-    """Uniform distribution over (gain_scale, dropout_prob, noise_std, baseline_offset) in term units."""
+    """Uniform distribution over :class:`ObservationResponseParam` columns in term units."""
 
 
 class ObservationResponseVariation(RunTimeVariationBase):
@@ -200,9 +205,9 @@ class ObservationResponseVariation(RunTimeVariationBase):
     At build time, attaches a dedicated :class:`ObservationResponseNoiseModelCfg` (seeded from
     this variation's key) to the target ``ObservationTermCfg.noise`` and enables corruption on
     its ``ObservationGroupCfg`` (failing fast if enabling corruption would unintentionally
-    activate pre-existing noise on sibling terms). At each reset, samples
-    ``(gain_scale, dropout_prob, noise_std, baseline_offset)`` per resetting environment and
-    updates that noise model directly.
+    activate pre-existing noise on sibling terms). At each reset, samples the four
+    :class:`ObservationResponseParam` values per resetting environment and updates that noise
+    model directly.
 
     Under :mod:`~isaaclab_arena.variations.recorded_variation_replay`, each replayed episode
     reproduces its four recorded response parameters; per-step noise and dropout draws follow
