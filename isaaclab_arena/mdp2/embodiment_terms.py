@@ -14,7 +14,7 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import Term
 from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
-from isaaclab_arena.terms.articulations import joint_positions_with_gaussian_offset
+from isaaclab_arena.utils.math import joint_positions_with_gaussian_offset
 
 end_effector_pos_w = Term(
     torch=lambda body_link_pose_w, body_ids: body_link_pose_w[:, body_ids][:, 0, :3], shape=("worlds", 3)

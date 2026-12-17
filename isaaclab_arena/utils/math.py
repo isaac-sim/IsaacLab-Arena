@@ -16,6 +16,24 @@ def unnormalize_value(value: float, min_value: float, max_value: float):
     return min_value + (max_value - min_value) * value
 
 
+def joint_positions_with_gaussian_offset(
+    default_joint_pos: torch.Tensor,
+    soft_joint_pos_limits: torch.Tensor,
+    standard_normal: torch.Tensor,
+    std: float,
+) -> torch.Tensor:
+    """Add zero-mean Gaussian noise to the selected joints' defaults and clamp to their soft limits.
+
+    Args:
+        default_joint_pos: Default positions for the selected joints in each world.
+        soft_joint_pos_limits: Lower and upper bounds for each position.
+        standard_normal: One standard normal draw per selected joint and world.
+        std: Standard deviation of the offset in joint units.
+    """
+    positions = default_joint_pos + std * standard_normal
+    return positions.clamp(soft_joint_pos_limits[..., 0], soft_joint_pos_limits[..., 1])
+
+
 def repeat_per_row(values: tuple[float, ...], reference: torch.Tensor) -> torch.Tensor:
     """Return ``values`` repeated once per row of ``reference``, with the dtype and device of ``reference``."""
     # Filling each column, rather than copying torch.tensor(values) from the host, lets CUDA graphs capture this on GPU.

@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING
 import warp as wp
 from isaaclab.managers import SceneEntityCfg
 
+from isaaclab_arena.utils.math import joint_positions_with_gaussian_offset
+
 if TYPE_CHECKING:
     from isaaclab.assets import Articulation
     from isaaclab.envs import ManagerBasedEnv
@@ -24,24 +26,6 @@ def joint_acc(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("
     # extract the used quantities (to enable type-hinting)
     asset: Articulation = env.scene[asset_cfg.name]
     return wp.to_torch(asset.data.joint_acc)[:, asset_cfg.joint_ids]
-
-
-def joint_positions_with_gaussian_offset(
-    default_joint_pos: torch.Tensor,
-    soft_joint_pos_limits: torch.Tensor,
-    standard_normal: torch.Tensor,
-    std: float,
-) -> torch.Tensor:
-    """Add zero-mean Gaussian noise to the selected joints' defaults and clamp to their soft limits.
-
-    Args:
-        default_joint_pos: Default positions for the selected joints in each world.
-        soft_joint_pos_limits: Lower and upper bounds for each position.
-        standard_normal: One standard normal draw per selected joint and world.
-        std: Standard deviation of the offset in joint units.
-    """
-    positions = default_joint_pos + std * standard_normal
-    return positions.clamp(soft_joint_pos_limits[..., 0], soft_joint_pos_limits[..., 1])
 
 
 def reset_joints_with_gaussian_offset(
