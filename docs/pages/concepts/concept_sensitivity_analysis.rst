@@ -163,8 +163,8 @@ The three panels recover the relationships planted in the synthetic simulator:
   the range, so successful episodes favor brighter lighting.
 * **Object mass:** Density shifts toward lower masses and falls toward the high end of the
   range, so successful episodes favor lighter objects.
-* **Camera distance:** Density shifts toward shorter distances and peaks around 0.55, so successful
-  episodes favor a closer camera.
+* **Camera distance:** Density shifts toward shorter distances and falls toward the far end of the
+  range, so successful episodes favor a closer camera.
 
 These curves validate the analysis against known synthetic relationships. For evaluation data,
 read the same shapes as associations with success within the sampled sweep, not as proof that a
@@ -211,9 +211,10 @@ factors affected that Run.
 
 In the figure, the first Run's light curve rises toward bright light, while the second Run's stays
 near its prior except at the edges of the range. Both Runs were given the same mass and
-camera-distance effects. Their curves fall in the same direction, but the second Run's are steeper:
-in the first Run, light's effect is averaged into them and flattens them. To draw this figure
-yourself, run ``python -m isaaclab_arena.tests.sensitivity_synthetic --kind compare``.
+camera-distance effects, and their curves fall in the same direction. In the first Run, light's
+effect is averaged into these curves and makes them slightly flatter, but with 2,000 episodes per Run
+that difference is about as large as the estimate's error, so the figure cannot show it. To draw this
+figure yourself, run ``python -m isaaclab_arena.tests.sensitivity_synthetic --kind compare``.
 
 Current scope
 -------------
@@ -229,10 +230,10 @@ Current scope
   no real effect comes out flat only if it was sampled flat, otherwise its posterior tracks the
   sampling frequency. The analyzer warns when a categorical is sampled unevenly, but the clean
   fix is to balance the draws in the sweep.
-- The posterior is an estimate. On synthetic episodes whose success did not depend on a factor,
-  the estimated marginal still rose in the middle of the range. The drawn curve also drops at both
-  edges of the range, partly from the estimate and partly from the smoothing that draws it. A peak
-  or an edge drop is not by itself a finding.
+- The drawn curve drops at both edges of the range even where the posterior does not, because the
+  smoothing that draws it spreads density past the range limits. With a few hundred episodes, the
+  estimate is also noisy and leans slightly toward the middle of the range. An edge drop or a small
+  peak is not by itself a finding.
 - The estimators run on CPU and do not require Isaac Sim, so a report can be generated
   anywhere the evaluation JSONL is available.
 - Every row in one ``episode_results.jsonl`` must come from the same policy, task, and embodiment.

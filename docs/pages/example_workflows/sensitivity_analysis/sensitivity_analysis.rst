@@ -130,24 +130,12 @@ values are more strongly associated with successful episodes.
 Turn the posterior into practical takeaways
 -------------------------------------------
 
-Because this walkthrough uses a small sweep, the interpretation below is hypothetical. If the
-same posterior shapes persisted in a larger experiment, they would support these takeaways:
+With 10 episodes, each curve has several bumps, and the sample is too small to tie any offset to
+success. Run a larger sweep, as in the next section, before drawing conclusions about camera
+mounting, calibration, or additional training data.
 
-* **Horizontal offset ([0]):** The broad posterior suggests less sensitivity to left-right camera
-  offsets than to the other axes.
-
-* **Vertical offset ([1]):** The narrow posterior peaks at a small upward offset. Check the camera
-  calibration and mounting position before deployment.
-
-* **Depth offset ([2]):** The posterior peaks near nominal and declines for forward offsets. Keep
-  the camera standoff close to nominal and limit forward mounting error.
-
-Together, these results make vertical and depth alignment the priorities for camera mounting,
-calibration, and additional training data. Horizontal alignment can allow more variation over the
-tested range.
-
-Finally, each panel is a marginal of the joint posterior. The three individual peaks do not
-necessarily form the best combined camera position: one offset may compensate for another. Use a
+Finally, each panel is a marginal of the joint posterior. Even in a larger sweep, the peaks of the
+three panels do not necessarily form the best combined camera position: one offset may compensate for another. Use a
 joint or pairwise posterior view before choosing a new three-dimensional mounting transform.
 
 
