@@ -75,6 +75,15 @@ choices are the labels observed across the sweep. Arena records numeric variatio
 so ``light.intensity`` above becomes the factor ``light.intensity[0]``. A factor that took a
 single value across all episodes carries no information and is dropped.
 
+The Experiment Runner writes one ``episode_results_rebuild<N>.jsonl`` per rebuild of a Run, so a Run
+with the default single rebuild has one file. For a Run with several rebuilds, join its files first,
+so that the analysis reads all of the Run's episodes. A variation drawn once per rebuild, such as an
+HDR background, then varies across the joined episodes instead of being dropped as constant:
+
+.. code-block:: bash
+
+   cat eval/pi0_run/episode_results_rebuild*.jsonl > eval/pi0_run/episode_results.jsonl
+
 Choice of estimator
 -------------------
 
@@ -175,16 +184,17 @@ factor caused the outcome.
 Comparing Runs
 --------------
 
-Pass one ``episode_results.jsonl`` per Run to draw several Runs in one report, for example two
-policies evaluated on the same sweep, or one policy whose camera images come from two renderers.
+Pass one ``episode_results.jsonl`` per Run, with a Run's rebuild files joined as described under
+Input, to draw several Runs in one report, for example two policies evaluated on the same sweep, or
+one policy whose camera images come from two renderers.
 Label each Run as ``label=path``. A bare path is labelled with its parent directory, which Arena
 names after the Run:
 
 .. code-block:: bash
 
    python -m isaaclab_arena.analysis.sensitivity.generate_report \
-     --episode_results pi0=eval/pi0_run/episode_results_rebuild0.jsonl \
-                       gr00t=eval/gr00t_run/episode_results_rebuild0.jsonl \
+     --episode_results pi0=eval/pi0_run/episode_results.jsonl \
+                       gr00t=eval/gr00t_run/episode_results.jsonl \
      --outcome success \
      --output eval/sensitivity_comparison.png
 
@@ -212,9 +222,8 @@ factors affected that Run.
 In the figure, the first Run's light curve rises toward bright light, while the second Run's stays
 near its prior except at the edges of the range. Both Runs were given the same mass and
 camera-distance effects, and their curves fall in the same direction. In the first Run, light's
-effect is averaged into these curves and makes them slightly flatter, but with 2,000 episodes per Run
-that difference is about as large as the estimate's error, so the figure cannot show it. To draw this
-figure yourself, run ``python -m isaaclab_arena.tests.sensitivity_synthetic --kind compare``.
+effect is averaged into these curves and makes them slightly flatter, a difference too small to see in
+this figure. To draw this figure yourself, run ``python -m isaaclab_arena.tests.sensitivity_synthetic --kind compare``.
 
 Current scope
 -------------
@@ -231,9 +240,9 @@ Current scope
   sampling frequency. The analyzer warns when a categorical is sampled unevenly, but the clean
   fix is to balance the draws in the sweep.
 - The drawn curve drops at both edges of the range even where the posterior does not, because the
-  smoothing that draws it spreads density past the range limits. With a few hundred episodes, the
-  estimate is also noisy and leans slightly toward the middle of the range. An edge drop or a small
-  peak is not by itself a finding.
+  smoothing that draws it spreads density past the range limits. When fewer than a few hundred
+  episodes match the observation, for example succeed, the estimate is also noisy and leans slightly
+  toward the middle of the range. An edge drop or a small peak is not by itself a finding.
 - The estimators run on CPU and do not require Isaac Sim, so a report can be generated
   anywhere the evaluation JSONL is available.
 - Every row in one ``episode_results.jsonl`` must come from the same policy, task, and embodiment.

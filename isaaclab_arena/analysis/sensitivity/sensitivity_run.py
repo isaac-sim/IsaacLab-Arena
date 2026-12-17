@@ -29,7 +29,12 @@ class SensitivityRun:
 
     def num_observed_episodes(self, observation: torch.Tensor) -> int:
         """Number of the Run's episodes whose outcomes all equal observation."""
-        return int(torch.all(self.dataset.x == observation.to(self.dataset.x), dim=1).sum())
+        return _num_matching_episodes(self.dataset, observation)
+
+
+def _num_matching_episodes(dataset: SensitivityDataset, observation: torch.Tensor) -> int:
+    """Number of the dataset's episodes whose outcomes all equal observation."""
+    return int(torch.all(dataset.x == observation.to(dataset.x), dim=1).sum())
 
 
 def analyze_runs(
@@ -38,8 +43,9 @@ def analyze_runs(
     """Fit each Run's posterior and sample it, conditioned on one observation.
 
     Each Run's posterior is fitted on its own episodes. The Runs must vary the same factors and
-    record binary (0/1) outcomes, and observation needs a 0 or 1 for each outcome. These are checked
-    before the first fit, so invalid input fails before any slow training.
+    record binary (0/1) outcomes, observation needs a 0 or 1 for each outcome, and every Run needs
+    at least one episode whose outcomes equal observation. These are checked before the first fit,
+    so invalid input fails before any slow training.
 
     Args:
         datasets_by_run: Each Run's episodes, keyed by the Run's label, in report order.
@@ -62,6 +68,12 @@ def analyze_runs(
         assert set(dataset.x.flatten().tolist()).issubset(
             {0.0, 1.0}
         ), f"Run {label!r} has outcomes other than 0 and 1; the analysis needs binary outcomes."
+        # Sampling the posterior at an observation no episode recorded accepts almost no draws and never ends.
+        assert _num_matching_episodes(dataset, observation) > 0, (
+            f"Run {label!r} has no episode with outcomes {observation.tolist()} among its {dataset.num_episodes}"
+            " episodes, so its posterior at that observation can't be sampled. Leave the Run out or condition on"
+            " outcomes it recorded."
+        )
 
     runs = []
     for label, dataset in datasets_by_run.items():
