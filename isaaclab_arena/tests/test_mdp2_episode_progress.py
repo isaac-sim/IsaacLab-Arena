@@ -60,7 +60,7 @@ def _test_progress(simulation_app, steps):
         max_episode_length=steps,
     )
     log = io.StringIO()
-    episodes = MDP2EpisodeState(lab, SimpleNamespace(name="move"), None, None, None, None, log)
+    episodes = MDP2EpisodeState(lab, SimpleNamespace(name="move"), None, None, None, log)
     mask = ProxyArray(wp.ones(1, dtype=wp.bool, device="cpu"))
     mdp2.reset(mdp, state, mask)
     for _ in range(2):
@@ -114,7 +114,7 @@ def _test_reserved_quantity(simulation_app, name):
         cfg=SimpleNamespace(task=task, episode_budget=None), mdp=builder.finalize(), device="cpu", num_envs=1
     )
     with pytest.raises(AssertionError, match=f"Recorded quantity '{name}'"):
-        MDP2EpisodeState(lab, SimpleNamespace(name="run"), None, None, None, None, io.StringIO())
+        MDP2EpisodeState(lab, SimpleNamespace(name="run"), None, None, None, io.StringIO())
     return True
 
 

@@ -67,7 +67,6 @@ if TYPE_CHECKING:
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
-    from isaaclab_arena.mdp2.arena_resets import EpisodeSamples
     from isaaclab_arena.policy.policy_base import PolicyCfg
     from isaaclab_arena.tasks.task_base import TaskBase
 
@@ -75,8 +74,7 @@ if TYPE_CHECKING:
 class ArenaEnvBuilder:
     """Build Isaac Lab configurations and registered environments from an Arena environment.
 
-    Both environment types use the same Arena assets, variation settings and placement solver.
-    ``cfg.env_type`` selects how to express the prepared scene and task in Lab's config classes.
+    ``cfg.env_type`` selects a manager-based environment or an experimental Isaac Lab MDP2 environment.
     """
 
     def __init__(
@@ -108,8 +106,6 @@ class ArenaEnvBuilder:
         # How live relation placement filled its pool in the last build_env_cfg(), or None when that build solved no
         # relations or failed.
         self.placement_diagnostics: PlacementDiagnostics | None = None
-        # The reset events write samples here and the evaluation wrapper reads them after step().
-        self.mdp2_episode_samples: EpisodeSamples | None = None
 
     def _apply_camera_resolution_mode(self) -> None:
         """Resize the embodiment camera rig as selected by ``cfg.cameras.resolution_mode``."""
@@ -340,18 +336,24 @@ class ArenaEnvBuilder:
 
         Applies variation overrides and build-time variations, prepares relation placement,
         and combines scene, embodiment, and task settings. Updates the components of ``arena_env`` in place.
-        MDP2 stores the reset events in the task config, so it needs no extra Arena constructor arguments.
+        ``cfg.env_type`` selects a manager-based or an MDP2 config; an MDP2 environment takes no constructor arguments.
 
         Returns:
             An (env_cfg, env_kwargs) tuple, with constructor arguments to forward to gym.make.
         """
+        env_cfg, env_kwargs = self._build_env_cfg()
+        if self.cfg.env_type is EnvType.MDP2 and self.cfg.env_cfg_override:
+            from isaaclab_arena.mdp2.env_builder import apply_mdp2_env_cfg_override
+
+            apply_mdp2_env_cfg_override(env_cfg, self.cfg.env_cfg_override)
+        return env_cfg, env_kwargs
+
+    def _build_env_cfg(self) -> tuple[IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg, dict[str, Any]]:
+        """Build the environment and run its callback before applying experiment settings."""
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
         if self.cfg.env_type is EnvType.MDP2:
-            from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable
-
-            # Fail before solving layouts. Both environment types use the prepared samples below.
-            assert_mdp2_buildable(self)
+            return self._build_mdp2_env_cfg(), {}
         # Apply Hydra variation overrides. Needs to happen before build-time variations are applied.
         variations = self.get_variations_with_overrides()
 
@@ -380,14 +382,6 @@ class ArenaEnvBuilder:
                 serialize_placement_samples,
             )
 
-        if self.cfg.env_type is EnvType.MDP2:
-            return self._build_mdp2_env_cfg(placement_sampler, variation_recorder, variation_replay_scheduler), {}
-
-        from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
-            IsaacArenaManagerBasedMimicEnvCfg,
-            IsaacLabArenaManagerBasedRLEnvCfg,
-        )
-
         resolved_physics_backend = self.resolved_physics_backend
 
         # Constructing the environment by combining inputs from the scene, embodiment, and task.
@@ -411,8 +405,17 @@ class ArenaEnvBuilder:
             task_termination_cfg, TaskTerminationCfg
         ), "Tasks must return TaskTerminationCfg with success criteria, failures, and timeout_s."
         background_physics_events_cfg = None
-        reset_background_physics = self._background_reset_term()
-        if reset_background_physics is not None:
+        background_physics_paths = self.arena_env.scene.get_background_physics_paths()
+        if background_physics_paths:
+            reset_background_physics = EventTermCfg(
+                func=ResetBackgroundPhysics,
+                mode="reset",
+                params={
+                    "background_prim_paths": self.arena_env.scene.get_background_physics_prim_paths(),
+                    "physics_paths": background_physics_paths,
+                    "referenced_paths": self.arena_env.scene.get_background_physics_referenced_paths(),
+                },
+            )
             BackgroundPhysicsEventsCfg = make_configclass(
                 "BackgroundPhysicsEventsCfg",
                 [("reset_background_physics", EventTermCfg, reset_background_physics)],
@@ -505,7 +508,11 @@ class ArenaEnvBuilder:
 
         demo_recorder_config = ArenaEnvRecorderManagerCfg() if embodiment.enable_cameras else None
 
-        # Build the environment configuration
+        from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
+            IsaacArenaManagerBasedMimicEnvCfg,
+            IsaacLabArenaManagerBasedRLEnvCfg,
+        )
+
         if not self.cfg.mimic:
             env_cfg = IsaacLabArenaManagerBasedRLEnvCfg(
                 observations=observation_cfg,
@@ -620,40 +627,14 @@ class ArenaEnvBuilder:
         )
         return embodiment, task, scene_cfg
 
-    def _background_reset_term(self) -> EventTermCfg | None:
-        """Reset background physics through the event manager for a manager-based build."""
-        scene = self.arena_env.scene
-        paths = scene.get_background_physics_paths()
-        if not paths:
-            return None
-        return EventTermCfg(
-            func=ResetBackgroundPhysics,
-            mode="reset",
-            params={
-                "background_prim_paths": scene.get_background_physics_prim_paths(),
-                "physics_paths": paths,
-                "referenced_paths": scene.get_background_physics_referenced_paths(),
-            },
-        )
+    def _build_mdp2_env_cfg(self) -> MDP2RLEnvCfg:
+        """Build the Isaac Lab MDP2 environment config of the Arena environment."""
+        # MDP2 is experimental, so its module loads only for MDP2 builds.
+        from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg
 
-    def _build_mdp2_env_cfg(
-        self,
-        placement_sampler: PlacementSampler | RecordedPlacementSampler | None,
-        recorder: VariationRecorder,
-        replay: VariationReplayScheduler | None,
-    ) -> MDP2RLEnvCfg:
-        """Build a Lab MDP2RLEnvCfg from the prepared Arena components.
-
-        Scene resets belong to the environment and run even outside evaluation. A policy
-        evaluation can later add its own budget and recording stages to a copy of this config.
-        """
-        from isaaclab_arena.mdp2.arena_resets import EpisodeSamples
-        from isaaclab_arena.mdp2.env_builder import build_mdp2_env_cfg
-
+        assert_mdp2_buildable(self)
+        placement_sampler = self._prepare_relation_placement(None)
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
-        self.mdp2_episode_samples = None
-        if recorder.records or recorder.placement_record or replay:
-            self.mdp2_episode_samples = EpisodeSamples(recorder, replay)
         env_cfg = build_mdp2_env_cfg(
             self.arena_env.scene,
             embodiment,
@@ -662,9 +643,6 @@ class ArenaEnvBuilder:
             placement_sampler,
             self.cfg.seed,
             self.arena_env.env_cfg_callback,
-            variations=self.get_all_variations(),
-            episode_samples=self.mdp2_episode_samples,
-            env_cfg_override=self.cfg.env_cfg_override,
         )
         self._apply_visualizer_selection(env_cfg)
         self._set_placement_diagnostics(placement_sampler)

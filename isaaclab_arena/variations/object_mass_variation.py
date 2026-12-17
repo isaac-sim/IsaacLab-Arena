@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import torch
 from dataclasses import field
-from functools import partial
 from typing import TYPE_CHECKING
 
 import warp as wp
@@ -26,7 +25,6 @@ from isaaclab_arena.variations.variation_base import RunTimeVariationBase, Varia
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-    from isaaclab.scene import InteractiveScene
 
 # Smallest physically meaningful mass [kg]. Sampled masses below this would inject invalid
 # (near-zero / NaN-prone) values into the physics engine, so they are rejected rather than clamped.
@@ -69,10 +67,6 @@ class ObjectMassVariation(RunTimeVariationBase):
         super().__init__(cfg=cfg if cfg is not None else ObjectMassVariationCfg(), name=name)
         self.asset_name = asset_name
 
-    def bind_reset(self, scene: InteractiveScene):
-        apply_mass = _ObjectMassReset(scene, self.asset_name, self.sampler)
-        return partial(apply_mass, sampler=self.sampler, recompute_inertia=self.cfg.recompute_inertia)
-
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
         assert self._sampler is not None, (
             f"ObjectMassVariation on '{self.asset_name}' is enabled but no sampler is set; "
@@ -92,12 +86,54 @@ class ObjectMassVariation(RunTimeVariationBase):
 
 
 class ApplyObjectMassFromSampler(ManagerTermBase):
-    """Apply a mass variation to the body selected by the event manager."""
+    """Event term: set a rigid object's absolute mass from sampler draws.
+
+    The sampler must produce one scalar per environment. Defaults are snapshotted
+    on the first call so repeated resets always apply the new mass relative to
+    the original inertia tensor, not the previous reset's randomized tensor.
+    """
 
     def __init__(self, cfg: EventTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
-        asset_cfg = cfg.params["asset_cfg"]
-        self._apply = _ObjectMassReset(env.scene, asset_cfg.name, cfg.params["sampler"], asset_cfg.body_ids)
+
+        self.asset_cfg: SceneEntityCfg = cfg.params["asset_cfg"]
+        sampler: ContinuousSampler = cfg.params["sampler"]
+
+        self.asset = env.scene[self.asset_cfg.name]
+        assert hasattr(self.asset, "set_masses_index") and hasattr(self.asset, "set_inertias_index"), (
+            "ApplyObjectMassFromSampler expects a rigid object-like asset with mass/inertia setters at "
+            f"scene['{self.asset_cfg.name}']; got {type(self.asset).__name__}."
+        )
+        assert tuple(sampler.shape_per_sample) == (1,), (
+            "ApplyObjectMassFromSampler expects a sampler with shape_per_sample (1,) over absolute mass; "
+            f"got {tuple(sampler.shape_per_sample)}."
+        )
+        selected_bodies_count = self._selected_body_count()
+        assert selected_bodies_count == 1, (
+            "ApplyObjectMassFromSampler currently supports exactly one selected body; "
+            f"'{self.asset_cfg.name}' selected {selected_bodies_count} bodies."
+        )
+
+        self._default_mass: torch.Tensor | None = None
+        self._default_inertia: torch.Tensor | None = None
+
+    def _selected_body_count(self) -> int:
+        """Return how many body IDs this term will update."""
+        body_ids = self.asset_cfg.body_ids
+        if body_ids == slice(None):
+            return self.asset.num_bodies
+        if isinstance(body_ids, int):
+            return 1
+        return len(body_ids)
+
+    def _body_ids_tensor(self) -> torch.Tensor:
+        """Return the selected body IDs as an index tensor."""
+        body_ids = self.asset_cfg.body_ids
+        if body_ids == slice(None):
+            return torch.arange(self.asset.num_bodies, dtype=torch.int32, device=self.asset.device)
+        if isinstance(body_ids, int):
+            body_ids = [body_ids]
+        return torch.tensor(body_ids, dtype=torch.int32, device=self.asset.device)
 
     def __call__(
         self,
@@ -107,63 +143,6 @@ class ApplyObjectMassFromSampler(ManagerTermBase):
         sampler: ContinuousSampler,
         recompute_inertia: bool,
     ):
-        if env_ids is None:
-            env_ids = torch.arange(env.scene.num_envs, device=env.device, dtype=torch.int32)
-        self._apply(env_ids, sampler, recompute_inertia)
-
-
-class _ObjectMassReset:
-    """Set an absolute mass per environment and optionally scale inertia with it.
-
-    Cache the original mass and inertia on the first reset so later draws always
-    start from the same physical properties.
-    """
-
-    def __init__(
-        self,
-        scene: InteractiveScene,
-        asset_name: str,
-        sampler: ContinuousSampler,
-        body_ids: slice | int | list[int] = slice(None),
-    ):
-        self.body_ids = body_ids
-        self.asset = scene[asset_name]
-        assert hasattr(self.asset, "set_masses_index") and hasattr(self.asset, "set_inertias_index"), (
-            "ApplyObjectMassFromSampler expects a rigid object-like asset with mass/inertia setters at "
-            f"scene['{asset_name}']; got {type(self.asset).__name__}."
-        )
-        assert tuple(sampler.shape_per_sample) == (1,), (
-            "ApplyObjectMassFromSampler expects a sampler with shape_per_sample (1,) over absolute mass; "
-            f"got {tuple(sampler.shape_per_sample)}."
-        )
-        selected_bodies_count = self._selected_body_count()
-        assert selected_bodies_count == 1, (
-            "ApplyObjectMassFromSampler currently supports exactly one selected body; "
-            f"'{asset_name}' selected {selected_bodies_count} bodies."
-        )
-
-        self._default_mass: torch.Tensor | None = None
-        self._default_inertia: torch.Tensor | None = None
-
-    def _selected_body_count(self) -> int:
-        """Return how many body IDs this term will update."""
-        body_ids = self.body_ids
-        if body_ids == slice(None):
-            return self.asset.num_bodies
-        if isinstance(body_ids, int):
-            return 1
-        return len(body_ids)
-
-    def _body_ids_tensor(self) -> torch.Tensor:
-        """Return the selected body IDs as an index tensor."""
-        body_ids = self.body_ids
-        if body_ids == slice(None):
-            return torch.arange(self.asset.num_bodies, dtype=torch.int32, device=self.asset.device)
-        if isinstance(body_ids, int):
-            body_ids = [body_ids]
-        return torch.tensor(body_ids, dtype=torch.int32, device=self.asset.device)
-
-    def __call__(self, env_ids: torch.Tensor, sampler: ContinuousSampler, recompute_inertia: bool) -> None:
         if self._default_mass is None:
             self._default_mass = wp.to_torch(self.asset.data.body_mass).clone()
         if self._default_inertia is None:
@@ -172,7 +151,10 @@ class _ObjectMassReset:
         assert self._default_mass is not None
         assert self._default_inertia is not None
 
-        env_ids = torch.as_tensor(env_ids, device=self.asset.device, dtype=torch.int32).reshape(-1)
+        if env_ids is None:
+            env_ids = torch.arange(env.scene.num_envs, device=self.asset.device, dtype=torch.int32)
+        else:
+            env_ids = torch.as_tensor(env_ids, device=self.asset.device, dtype=torch.int32).reshape(-1)
         body_ids = self._body_ids_tensor()
 
         # TODO(tstuyck, 2026-07-17): The sampler draws on CPU, so this moves the samples to the sim

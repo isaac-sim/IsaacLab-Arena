@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import torch
 from dataclasses import field
-from functools import partial
 from typing import TYPE_CHECKING
 
 from isaaclab.managers import EventTermCfg, ManagerTermBase, SceneEntityCfg
@@ -25,7 +24,6 @@ from isaaclab_arena.variations.variation_base import RunTimeVariationBase, Varia
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-    from isaaclab.scene import InteractiveScene
 
     from isaaclab_arena.utils.cameras import ArenaCameraCfg
 
@@ -87,9 +85,6 @@ class CameraIntrinsicsVariation(RunTimeVariationBase):
         """Force the target camera's rig untiled so the per-env perturbation takes effect."""
         self._camera_rig.set_use_tiled_camera(False)
 
-    def bind_reset(self, scene: InteractiveScene):
-        return partial(_CameraIntrinsicsReset(scene, self.camera_name, self.sampler), sampler=self.sampler)
-
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
         assert self._sampler is not None, (
             f"CameraIntrinsicsVariation on '{self.camera_name}' is enabled but no sampler is set; "
@@ -112,8 +107,23 @@ class apply_camera_intrinsics_from_sampler(ManagerTermBase):
 
     def __init__(self, cfg: EventTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
-        asset_cfg = cfg.params["asset_cfg"]
-        self._apply = _CameraIntrinsicsReset(env.scene, asset_cfg.name, cfg.params["sampler"])
+
+        asset_cfg: SceneEntityCfg = cfg.params["asset_cfg"]
+        sampler: ContinuousSampler = cfg.params["sampler"]
+
+        camera = env.scene[asset_cfg.name]
+        assert isinstance(camera, (Camera, TiledCamera)), (
+            "apply_camera_intrinsics_from_sampler expects a Camera or TiledCamera at "
+            f"scene['{asset_cfg.name}']; got {type(camera).__name__}."
+        )
+        assert tuple(sampler.shape_per_sample) == (1,), (
+            "apply_camera_intrinsics_from_sampler expects a sampler with shape_per_sample (1,) over "
+            f"a shared focal-length delta; got {tuple(sampler.shape_per_sample)}."
+        )
+
+        self._camera = camera
+        # Snapshotted on first ``__call__``.
+        self._nominal_intrinsic_matrices: torch.Tensor | None = None
 
     def __call__(
         self,
@@ -122,28 +132,6 @@ class apply_camera_intrinsics_from_sampler(ManagerTermBase):
         asset_cfg: SceneEntityCfg,  # noqa: ARG002
         sampler: ContinuousSampler,
     ):
-        self._apply(env_ids, sampler)
-
-
-class _CameraIntrinsicsReset:
-    """Scale both focal lengths from the original calibration so changes never accumulate."""
-
-    def __init__(self, scene: InteractiveScene, asset_name: str, sampler: ContinuousSampler):
-        camera = scene[asset_name]
-        assert isinstance(camera, (Camera, TiledCamera)), (
-            "apply_camera_intrinsics_from_sampler expects a Camera or TiledCamera at "
-            f"scene['{asset_name}']; got {type(camera).__name__}."
-        )
-        assert tuple(sampler.shape_per_sample) == (1,), (
-            "apply_camera_intrinsics_from_sampler expects a sampler with shape_per_sample (1,) over "
-            f"a shared focal-length delta; got {tuple(sampler.shape_per_sample)}."
-        )
-
-        self._camera = camera
-        # The calibration is available once the camera has initialized at the first reset.
-        self._nominal_intrinsic_matrices: torch.Tensor | None = None
-
-    def __call__(self, env_ids: torch.Tensor, sampler: ContinuousSampler) -> None:
         if self._nominal_intrinsic_matrices is None:
             self._nominal_intrinsic_matrices = self._camera.data.intrinsic_matrices.torch.clone()
 

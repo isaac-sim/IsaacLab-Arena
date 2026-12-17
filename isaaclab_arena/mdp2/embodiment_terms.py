@@ -51,12 +51,11 @@ def _randomize_joints_by_gaussian_offset(
     mean: float,
     std: float,
 ) -> None:
-    # Transform Lab's uniform random draws to Gaussian offsets. The inverse CDF is infinite at zero.
+    # The inverse normal CDF of a uniform draw, kept above 0 where it is infinite.
     quantiles = mdp2.uniform(rng, 0.0, 1.0, (len(joint_ids),)).clamp(min=2**-25)
     position = default_joint_pos[:, joint_ids] + mean + std * torch.special.ndtri(quantiles)
     limits = soft_joint_pos_limits[:, joint_ids]
     position = position.clamp(limits[..., 0], limits[..., 1])
-    # If only the position changed, the controller would immediately drive the joint back.
     for field in (joint_pos, joint_pos_target):
         field[:, joint_ids] = torch.where(mask[:, None], position, field[:, joint_ids])
 

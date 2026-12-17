@@ -156,6 +156,10 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         env.reset()
         lab = env.unwrapped
         scene = lab.scene
+        cube = scene["pick_up_object"]
+        # Trajectories store positions relative to the environment origin.
+        t_E_C = (cube.data.root_link_pose_w.torch[:, :3] - scene.env_origins).cpu().numpy()
+        initial_positions = {(0, 0): t_E_C[0], (1, 0): t_E_C[1]}
         actions = torch.zeros(2, 8, device=lab.device)
         actions[:, :7] = scene["robot"].data.default_joint_pos.torch[:, :7]
         # Establish a settled reference height before lifting.
@@ -164,7 +168,6 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         # Change the gripper command to distinguish the recorded action from its
         # processed angle and the previous command in the policy observation.
         actions[:, 7] = 1.0
-        cube = scene["pick_up_object"]
         T_W_C = cube.data.root_link_pose_w.torch.clone()
         T_W_C[0, :3] = scene["destination_location"].data.root_link_pose_w.torch[0, :3]
         T_W_C[0, 2] += 0.055
@@ -177,6 +180,7 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         _, _, terminated, _, _ = env.step(actions)
         assert terminated.tolist() == [False, True]
         assert state.reset_env_ids.tolist() == [1]
+        initial_positions[1, 1] = (cube.data.root_link_pose_w.torch[1, :3] - scene.env_origins[1]).cpu().numpy()
         for _ in range(lab.max_episode_length):
             env.step(actions)
             assert not len(state.reset_env_ids)
@@ -230,7 +234,7 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
             assert (poses[-1, 2] < task.background_scene.object_min_z) == (key == (1, 0))
             np.testing.assert_allclose(
                 demo["initial_state/rigid_object/pick_up_object/root_pose"][0, :3],
-                row["placement"]["poses"]["pick_up_object"]["position_xyz"],
+                initial_positions[key],
                 atol=1e-5,
             )
     assert not records
