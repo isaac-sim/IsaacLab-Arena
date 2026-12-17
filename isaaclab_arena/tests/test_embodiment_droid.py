@@ -283,27 +283,31 @@ def test_droid_ik_mode_survives_backend_configuration():
     assert run_function_with_persistent_simulation_app(_test_droid_ik_mode_survives_backend_configuration)
 
 
-def _test_droid_arm_joint_noise_setting(simulation_app) -> bool:
-    """Both builders read the same arm noise setting independently."""
+def _test_droid_arm_joint_reset_noise_setting(simulation_app) -> bool:
+    """Both builders apply arm joint noise only at episode reset."""
+    from isaaclab_experimental.mdp2.config import EventMode
+
     from isaaclab_arena.embodiments.droid.droid import DroidAbsoluteJointPositionEmbodiment
     from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
     droid = DroidAbsoluteJointPositionEmbodiment()
     droid.configure_physics_backend(PhysicsBackend.NEWTON)
-    droid.arm_joint_noise_std = 0.037
+    droid.arm_joint_reset_noise_std = 0.037
     mdp2_reset = droid.get_mdp2_task_cfg().events["randomize_robot_joints"]
     manager_reset = droid.get_events_cfg().randomize_franka_joint_state
+    assert manager_reset.mode == "reset"
+    assert mdp2_reset.mode is EventMode.RESET
     assert mdp2_reset.params["std"] == manager_reset.params["std"] == 0.037
 
-    droid.arm_joint_noise_std = 0.0
+    droid.arm_joint_reset_noise_std = 0.0
     assert droid.get_events_cfg().randomize_franka_joint_state.params["std"] == 0.0
     assert "randomize_robot_joints" not in droid.get_mdp2_task_cfg().events
     return True
 
 
 @pytest.mark.with_newton
-def test_droid_arm_joint_noise_setting():
-    assert run_function_with_persistent_simulation_app(_test_droid_arm_joint_noise_setting)
+def test_droid_arm_joint_reset_noise_setting():
+    assert run_function_with_persistent_simulation_app(_test_droid_arm_joint_reset_noise_setting)
 
 
 def _test_droid_zero_noise_reset(simulation_app) -> bool:
@@ -319,7 +323,7 @@ def _test_droid_zero_noise_reset(simulation_app) -> bool:
 
     # Pick-and-place leaves the robot reset to the embodiment.
     arena = PickAndPlaceMapleTableEnvironment().build(PickAndPlaceMapleTableEnvironmentCfg(enable_cameras=False))
-    arena.embodiment.arm_joint_noise_std = 0.0
+    arena.embodiment.arm_joint_reset_noise_std = 0.0
     cfg = ArenaEnvBuilderCfg(num_envs=2, placement_seed=42, resolve_on_reset=False)
     env = ArenaEnvBuilder(arena, cfg).make_registered()
     try:

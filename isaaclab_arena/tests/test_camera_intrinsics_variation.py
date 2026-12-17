@@ -161,7 +161,7 @@ def _test_camera_intrinsics_variation_renders_independently_per_env(simulation_a
         PickAndPlaceMapleTableEnvironmentCfg(enable_cameras=True, hdr="home_office_robolab")
     )
     # Keep robot poses and object placement repeatable so reset only changes the camera intrinsics.
-    arena_env.embodiment.arm_joint_noise_std = 0.0
+    arena_env.embodiment.arm_joint_reset_noise_std = 0.0
     variation = arena_env.embodiment.get_variation(VARIATION_NAME)
     variation.apply_cfg(CameraIntrinsicsVariationCfg(sampler_cfg=UniformSamplerCfg(low=[-0.4], high=[0.6])))
     variation.enable()

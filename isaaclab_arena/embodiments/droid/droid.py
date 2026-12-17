@@ -128,8 +128,12 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
     registry_name = "droid"
     default_arm_mode = ArmMode.SINGLE_ARM
 
-    arm_joint_noise_std: float = 0.02
-    """Standard deviation of the arm joint reset noise in radians. Set to zero to disable it."""
+    arm_joint_reset_noise_std: float = 0.02
+    """Standard deviation in radians of the Gaussian offset applied to each arm joint at episode reset.
+
+    Each resetting world gets a new starting pose. Rollout steps add no further noise.
+    Set to zero to start each episode at the configured pose.
+    """
 
     def __init__(
         self,
@@ -268,7 +272,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             func=reset_joints_with_gaussian_offset,
             mode="reset",
             params={
-                "std": self.arm_joint_noise_std,
+                "std": self.arm_joint_reset_noise_std,
                 "asset_cfg": SceneEntityCfg("robot", joint_names=[_ARM_JOINTS]),
             },
         )
@@ -317,9 +321,9 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             "reset_robot_joints": embodiment_terms.reset_joint_pos_vel_to_default_event(robot),
             "reset_robot_joint_targets": embodiment_terms.reset_joint_targets_to_default_event(robot),
         }
-        if self.arm_joint_noise_std:
+        if self.arm_joint_reset_noise_std:
             events["randomize_robot_joints"] = embodiment_terms.randomize_joints_by_gaussian_offset_event(
-                robot, _ARM_JOINTS, std=self.arm_joint_noise_std
+                robot, _ARM_JOINTS, std=self.arm_joint_reset_noise_std
             )
         return events
 
