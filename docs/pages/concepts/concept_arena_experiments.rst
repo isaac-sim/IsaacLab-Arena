@@ -162,7 +162,8 @@ The example runs three episodes and enables HDF5 trajectory recording. Open
 The Run directory ``cube_into_bowl/`` contains the episode records, videos and dataset.
 Use ``--viz none`` to run headless. Omit ``--record_camera_video`` to skip encoding clips
 and set ``environment_builder.record_trajectories`` to ``false`` to skip trajectory recording.
-The policy still receives its camera observations.
+The policy still receives its camera observations. Recording a trajectory saves the actions and
+scene states. MDP2 runs do not support replaying recorded variation samples or layouts yet.
 
 **Use a registered Isaac Lab environment**
 
@@ -185,8 +186,8 @@ a policy server.
          num_episodes: 3
 
 The registration supplies the full ``MDP2RLEnvCfg``, including its cameras. Use
-``environment_builder.env_cfg_override`` to adjust its Lab settings. Arena placement,
-variation sampling and replay require an Arena-built scene. For a task without a
+``environment_builder.env_cfg_override`` to adjust its Lab settings. Arena placement
+requires an Arena-built scene. For a task without a
 termination named ``success``, Arena leaves the episode outcome unknown and reports
 any quantities the task marks for recording.
 

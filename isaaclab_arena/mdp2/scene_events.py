@@ -3,17 +3,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Reset assets whose state is independent of Arena's placement sampler.
-
-Root poses can be written directly to Lab's batched tensors. Variations that need
-live assets bind to the scene once at startup.
-"""
+"""Restore fixed, per-environment or randomized root poses during MDP2 resets."""
 
 from __future__ import annotations
 
 import torch
-from collections.abc import Callable
-from typing import TYPE_CHECKING
 
 from isaaclab.utils.math import quat_from_euler_xyz
 from isaaclab_experimental import mdp2
@@ -22,9 +16,6 @@ from isaaclab_experimental.mdp2.rng import uniform
 
 from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 from isaaclab_arena.utils.velocity import Velocity
-
-if TYPE_CHECKING:
-    from isaaclab.scene import InteractiveScene
 
 
 def root_pose_event(name: str, pose: Pose | PosePerEnv | PoseRange, velocity: Velocity | None) -> mdp2.Event:
@@ -84,28 +75,3 @@ def _sample_root_pose(
     T_W_O = torch.cat([t_W_O, quat_from_euler_xyz(roll, pitch, yaw)], dim=-1)
     root_link_pose_w.copy_(torch.where(mask[:, None], T_W_O, root_link_pose_w))
     root_com_vel_w.masked_fill_(mask[:, None], 0.0)
-
-
-def scene_reset_event(
-    *operations: Callable[[InteractiveScene], Callable[[torch.Tensor], None]], commit: bool | None = None
-) -> mdp2.Event:
-    """Run live scene operations as a single reset event outside the CUDA graph.
-
-    The set of resetting environments changes each step. Convert the mask to IDs once
-    and share those IDs across the operations.
-
-    Args:
-        operations: Each takes the live scene at startup and returns a function of the resetting environment IDs.
-        commit: Whether Lab should apply earlier events' writes to the scene before running these operations.
-    """
-
-    def init(ctx: TermContext) -> None:
-        ctx.cache["resets"] = [bind(ctx.scene_data.scene) for bind in operations]
-
-    def reset(mask: torch.Tensor, cache: dict) -> None:
-        env_ids = mask.nonzero().flatten()
-        if env_ids.numel():
-            for apply in cache["resets"]:
-                apply(env_ids)
-
-    return mdp2.Event(mdp2.Term(init=init, torch=reset, capturable=False), commit=commit)

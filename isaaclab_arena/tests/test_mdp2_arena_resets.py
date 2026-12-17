@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Check the samples and scene state that survive partial MDP2 resets."""
+"""Check asset poses and velocities across partial MDP2 resets."""
 
 import torch
 from types import SimpleNamespace
@@ -11,56 +11,6 @@ from types import SimpleNamespace
 import pytest
 
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
-
-
-def _test_samples(simulation_app, replay):
-    from isaaclab_arena.mdp2.arena_resets import EpisodeSamples
-    from isaaclab_arena.variations.recorded_variation_samples import EpisodeVariationRecord, RebuildVariationRecord
-    from isaaclab_arena.variations.variation_recorder import VariationRecord, VariationRecorder
-    from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
-
-    recorder = VariationRecorder()
-    mass = recorder.records["cube.mass"] = VariationRecord("cube.mass")
-    scene = recorder.records["scene.color"] = VariationRecord("scene.color")
-    scene.record_buildtime_sample(["red"])
-    layout = recorder.placement_record = VariationRecord("placement")
-    scheduler = None
-    if replay:
-        source = RebuildVariationRecord({}, [EpisodeVariationRecord({}) for _ in range(3)])
-        scheduler = VariationReplayScheduler(source)
-    samples = EpisodeSamples(recorder, scheduler)
-    samples.startup(None)
-    samples.begin(torch.tensor([True, True]))
-    layout.record_runtime_sample([{"id": 4}, {"id": 5}], [0, 1], [0, 0])
-    mass.record_runtime_sample(torch.tensor([1.0, 2.0]), [0, 1], [0, 0])
-
-    # Env 1 resets inside step(), before the caller can read its finished episode.
-    samples.begin(torch.tensor([False, True]))
-    layout.record_runtime_sample([{"id": 6}], [1], [1])
-    mass.record_runtime_sample(torch.tensor([3.0]), [1], [1])
-    samples.begin(torch.tensor([False, False]))
-    for env_id, episode, index in [(1, 0, 1), (0, 0, 0), (1, 1, 2)]:
-        expected = {"placement": {"id": index + 4}, "variations": {"cube.mass": index + 1, "scene.color": "red"}}
-        if replay:
-            expected["replay_source_record_index"] = index
-        assert samples.episode_samples(env_id, episode) == expected
-    assert mass.sample_for_episode(1, 0) is None
-    assert layout.sample_for_episode(1, 0) is None
-
-    # A new build starts at zero, keeping only the build-time draw.
-    samples.startup(None)
-    samples.begin(torch.tensor([True, False]))
-    initial = samples.episode_samples(0, 0)
-    assert initial["variations"] == {"scene.color": "red"}
-    assert "placement" not in initial
-    if replay:
-        assert initial["replay_source_record_index"] == 0
-    return True
-
-
-@pytest.mark.parametrize("replay", [False, True])
-def test_partial_reset_preserves_outgoing_samples(replay):
-    assert run_function_with_persistent_simulation_app(_test_samples, replay=replay)
 
 
 def _test_root_pose_reset(simulation_app, kind):
