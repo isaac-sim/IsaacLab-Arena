@@ -157,9 +157,10 @@ jobs:
       - name: Sync the locked environment
         run: uv sync --group gr00t-client --extra dev
 
-      - name: Restore OVPhysX and OVRTX caches
-        id: caches
+      - name: Setup caches
         uses: ./.github/actions/setup-caches
+        with:
+          cache-name: uv-tests
 
       - name: Run in-process Newton tests without cameras
         shell: bash
@@ -187,13 +188,6 @@ jobs:
             isaaclab_arena_policies/isaaclab_arena_flux/tests/ \
             isaaclab_arena_policies/isaaclab_arena_openpi/tests/ \
             isaaclab_arena_policies/isaaclab_arena_vlm_agent/tests/
-
-      - name: Save OVPhysX and OVRTX caches
-        if: steps.caches.outputs.ov-needs-save == 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ steps.caches.outputs.ov-paths }}
-          key: ${{ steps.caches.outputs.ov-key }}
 
       - name: Run in-process PhysX tests with cameras
         shell: bash
