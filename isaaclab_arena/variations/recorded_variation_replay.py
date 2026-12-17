@@ -45,13 +45,17 @@ def configure_recorded_variation_replay(
         Scheduler configured to assign and replay the loaded sample records.
     """
     variation_record = load_validated_variation_record(source, variations)
+    enabled = get_enabled_variations_by_key(variations)
     if build_time_only:
         assert not variation_record.has_placement_samples, "MDP2 cannot replay recorded placement yet."
         assert not any(
             record.runtime_samples for record in variation_record.episode_records
         ), "MDP2 can replay build-time variations only. Remove recorded run-time samples from the replay file."
+        enabled = {
+            key: variation for key, variation in enabled.items() if isinstance(variation, BuildTimeVariationBase)
+        }
     scheduler = VariationReplayScheduler(variation_record)
-    _bind_variation_replay_samplers(get_enabled_variations_by_key(variations), variation_record, scheduler)
+    _bind_variation_replay_samplers(enabled, variation_record, scheduler)
     return scheduler
 
 

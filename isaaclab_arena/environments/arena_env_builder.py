@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import gymnasium as gym
+from contextlib import ExitStack
 from typing import TYPE_CHECKING, Any
 
 from isaaclab.devices.device_base import DevicesCfg
@@ -63,7 +64,12 @@ from isaaclab_arena.utils.multiprocess import get_local_rank
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations import variations_hydra, variations_printing
 from isaaclab_arena.variations.recorded_variation_replay import configure_recorded_variation_replay
-from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBase, get_enabled_variations_by_key
+from isaaclab_arena.variations.variation_base import (
+    BuildTimeVariationBase,
+    RunTimeVariationBase,
+    VariationBase,
+    get_enabled_variations_by_key,
+)
 from isaaclab_arena.variations.variation_recorder import VariationRecorder
 from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
 
@@ -347,21 +353,29 @@ class ArenaEnvBuilder:
             for variation in enabled_variations.values():
                 variation.assert_supported_in_mdp2()
 
-        variation_replay_scheduler = None
-        if self.cfg.recorded_variation_samples_path is not None:
-            variation_replay_scheduler = configure_recorded_variation_replay(
-                self.cfg.recorded_variation_samples_path,
-                variations,
-                build_time_only=is_mdp2,
-            )
+        # Build-time callbacks end after the draw. Manager-based run-time callbacks must survive for resets.
+        with ExitStack() as build_callbacks:
+            for variation in enabled_variations.values():
+                if isinstance(variation, BuildTimeVariationBase):
+                    build_callbacks.enter_context(variation.temporary_sample_callbacks())
 
-        # MDP2 records run-time samples as task quantities. Both builders record build-time samples here.
-        variation_recorder = VariationRecorder()
-        variation_recorder.attach(variations, build_time_only=is_mdp2)
+            variation_replay_scheduler = None
+            if self.cfg.recorded_variation_samples_path is not None:
+                variation_replay_scheduler = configure_recorded_variation_replay(
+                    self.cfg.recorded_variation_samples_path,
+                    variations,
+                    build_time_only=is_mdp2,
+                )
 
-        # Build-time variations can change geometry. Apply them before placement and scene construction.
-        for key, variation in enabled_variations.items():
-            variation.configure_at_build_time(seed=self.cfg.seed, variation_key=key, rebuild_index=self.rebuild_index)
+            variation_recorder = VariationRecorder()
+            variation_recorder.attach(variations, build_time_only=is_mdp2)
+
+            # Build-time variations can change geometry. Apply them before placement and scene construction.
+            for key, variation in enabled_variations.items():
+                variation.configure_at_build_time(
+                    seed=self.cfg.seed, variation_key=key, rebuild_index=self.rebuild_index
+                )
+
         runtime_variations = [v for v in enabled_variations.values() if isinstance(v, RunTimeVariationBase)]
         placement_sampler = self._prepare_relation_placement(variation_replay_scheduler)
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()

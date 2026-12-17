@@ -20,7 +20,8 @@ from __future__ import annotations
 
 import torch
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import field
 from typing import TYPE_CHECKING, Any
 
@@ -226,6 +227,19 @@ class BuildTimeVariationBase(VariationBase):
     changes_object_geometry: bool = False
     """Whether this variation changes the geometry of an object. Replaying recorded placement then needs the recorded
     value, because the recorded poses were solved for that geometry."""
+
+    @contextmanager
+    def temporary_sample_callbacks(self) -> Iterator[None]:
+        """Restore the caller's replay sampler and listeners after one build, even if the draw fails."""
+        previous_replay = self._replay_sampler
+        listener_count = len(self._sample_listeners)
+        try:
+            yield
+        finally:
+            if self._replay_sampler is not previous_replay:
+                self.set_replay_sampler(previous_replay)
+            while len(self._sample_listeners) > listener_count:
+                self.sampler.remove_listener(self._sample_listeners.pop())
 
     @abstractmethod
     def _realize_at_build_time(self) -> None:
