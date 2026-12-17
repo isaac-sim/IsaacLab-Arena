@@ -39,11 +39,9 @@ The review has these parts, in this order:
 1. **Verdict:** one sentence.
 2. **Minimal version:** two to four lines.
 3. **Core scope:** only when step 6 applies. One row per new core symbol: callers outside tests, existing source of the same facts, drift (yes/no with the example), verdict (keep in core, move to the module, or derive in the module). Below the table, one **Precedent** line: where other extension modules keep similar helpers, and which similar metadata core already holds.
-4. **Past decisions checked:** one line per refactor PR: the PR link, what it established, and kept or not kept.
-5. **Findings:** at most six, the ones that most change the design first. Each has a label (Blocking, Design, Question, or Suggestion (non-blocking)), `file:line` at the pinned commit, what the code does now, why it matters, and a concrete suggestion, in about 100 words plus an optional short code block.
-6. **Nits:** one short list.
-7. **Questions for the author:** only decisions the author must make, usually "which concrete case needs X now?"
-8. **Possible follow-ups:** capabilities that no named use case needs yet, one line each.
+4. **Findings:** at most six, the ones that most change the design first. Each has a label (Blocking, Design, Question, or Suggestion (non-blocking)), `file:line` at the pinned commit, what the code does now, why it matters, and a concrete suggestion, in about 100 words plus an optional short code block.
+5. **Nits:** one short list.
+6. **Possible follow-ups:** capabilities that no named use case needs yet, one line each.
 
 Write plain, short sentences. Name classes and functions. Link files to the pinned commit.
 
@@ -57,7 +55,7 @@ To post the findings as a pending PR review, use [draft-pr-review](../draft-pr-r
 | Looking for existing pieces only in Arena | Search Isaac Lab at the pinned commit too. Arena code that repeats an Isaac Lab function or config is a finding, or a follow-up when Isaac Lab needs a change first |
 | Turning every gap into a suggested feature | Put it under Possible follow-ups, one line |
 | Filing wrong behavior for a named use case as a follow-up | It is a finding |
-| Running `git log` without using it | Fill in "Past decisions checked" |
+| Running `git log` without using it | A change that undoes a past decision is a finding that links the PR |
 | Fifteen findings of equal weight | Six ranked findings plus a nit list |
 | Praising reuse that adds a layer | Name the feature that forces the layer |
 | Objecting that something is "in core" | Check precedent, then report the drift or breakage it causes |
