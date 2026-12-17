@@ -14,7 +14,7 @@ Not for bug hunting or style review; use a code-review skill for those.
 ## Review steps
 
 1. **Problem.** State the problem in one sentence. List the use cases the author actually names, quoting them.
-2. **Existing pieces.** Read the code the change touches. For each need, find what already covers it.
+2. **Existing pieces.** Read the code the change touches. For each need, find what already covers it, first in Arena, then in the libraries Arena builds on: Isaac Lab at the commit `submodules/IsaacLab` pins (search its `mdp` functions, configs and utilities for one that does the same job), Isaac Sim, and Hydra. Write down each need with the Arena piece and the upstream piece that cover it, or "none" once you have searched. If the submodule is not checked out, read Isaac Lab on GitHub at the pinned commit.
 3. **Minimal version.** Write the smallest change that solves the named use cases with those pieces. Walk each named use case through it, including what happens when a condition holds for many steps or repeats. If the minimal version gives a wrong or useless result for a named use case, that is a finding.
 4. **Each addition beyond it.** For every concept, option, class, method, or mode beyond the minimal version, look for a current consumer outside tests, docs, and examples (`git grep`). Without one, it is a follow-up candidate. Quote the author's own "may need", "later", or "we haven't figured out" wording. Adding later is additive; removing after release breaks users.
 5. **What forces each layer.** For each new wrapper, nested object, or extra state, name the one feature that requires it.
@@ -54,6 +54,7 @@ To post the findings as a pending PR review, use [draft-pr-review](../draft-pr-r
 | Mistake | Instead |
 |---|---|
 | Taking the proposed feature set as given | Start from the problem and the minimal version |
+| Looking for existing pieces only in Arena | Search Isaac Lab at the pinned commit too. Arena code that repeats an Isaac Lab function or config is a finding, or a follow-up when Isaac Lab needs a change first |
 | Turning every gap into a suggested feature | Put it under Possible follow-ups, one line |
 | Filing wrong behavior for a named use case as a follow-up | It is a finding |
 | Running `git log` without using it | Fill in "Past decisions checked" |
