@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Simulation tests for the Newton DROID differential IK embodiment."""
+"""Simulation tests for DROID controls and joint resets."""
 
 from __future__ import annotations
 
@@ -296,7 +296,7 @@ def _test_droid_arm_joint_noise_setting(simulation_app) -> bool:
     assert mdp2_reset.params["std"] == manager_reset.params["std"] == 0.037
 
     droid.arm_joint_noise_std = 0.0
-    assert droid.get_events_cfg().randomize_franka_joint_state is None
+    assert droid.get_events_cfg().randomize_franka_joint_state.params["std"] == 0.0
     assert "randomize_robot_joints" not in droid.get_mdp2_task_cfg().events
     return True
 
@@ -304,3 +304,56 @@ def _test_droid_arm_joint_noise_setting(simulation_app) -> bool:
 @pytest.mark.with_newton
 def test_droid_arm_joint_noise_setting():
     assert run_function_with_persistent_simulation_app(_test_droid_arm_joint_noise_setting)
+
+
+def _test_droid_zero_noise_reset(simulation_app) -> bool:
+    """Zero arm noise still restores joint states and targets in each resetting world."""
+    import torch
+
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
+    from isaaclab_arena_environments.pick_and_place_maple_table_environment import (
+        PickAndPlaceMapleTableEnvironment,
+        PickAndPlaceMapleTableEnvironmentCfg,
+    )
+
+    # Pick-and-place leaves the robot reset to the embodiment.
+    arena = PickAndPlaceMapleTableEnvironment().build(PickAndPlaceMapleTableEnvironmentCfg(enable_cameras=False))
+    arena.embodiment.arm_joint_noise_std = 0.0
+    cfg = ArenaEnvBuilderCfg(num_envs=2, placement_seed=42, resolve_on_reset=False)
+    env = ArenaEnvBuilder(arena, cfg).make_registered()
+    try:
+        env.reset()
+        base = env.unwrapped
+        robot = base.scene["robot"]
+        joint_ids, _ = robot.find_joints(["panda_joint1", "finger_joint"])
+        default_pos = robot.data.default_joint_pos.torch
+        default_vel = robot.data.default_joint_vel.torch
+        pos, vel = default_pos.clone(), default_vel.clone()
+        pos[:, joint_ids] += 0.2
+        vel[:, joint_ids] += 0.1
+        robot.write_joint_position_to_sim_index(position=pos)
+        robot.write_joint_velocity_to_sim_index(velocity=vel)
+        targets = robot.actuators.target_command
+        targets.set_position_index(value=pos)
+        targets.set_velocity_index(value=vel)
+
+        def check_joints(expected_pos: torch.Tensor, expected_vel: torch.Tensor) -> None:
+            torch.testing.assert_close(robot.data.joint_pos.torch, expected_pos)
+            torch.testing.assert_close(robot.data.joint_vel.torch, expected_vel)
+            torch.testing.assert_close(targets.position.torch, expected_pos)
+            torch.testing.assert_close(targets.velocity.torch, expected_vel)
+
+        check_joints(pos, vel)
+        base.reset(env_ids=torch.tensor([0], device=base.device))
+        pos[0], vel[0] = default_pos[0], default_vel[0]
+        check_joints(pos, vel)
+        env.reset()
+        check_joints(default_pos, default_vel)
+    finally:
+        env.close()
+    return True
+
+
+def test_droid_zero_noise_reset():
+    assert run_function_with_persistent_simulation_app(_test_droid_zero_noise_reset)

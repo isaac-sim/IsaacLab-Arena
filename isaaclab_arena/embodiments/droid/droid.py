@@ -264,15 +264,14 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
     def get_events_cfg(self):
         """Configure the manager-based arm reset before adding any robot pose reset."""
         events = DroidEventCfg()
-        if self.arm_joint_noise_std:
-            events.randomize_franka_joint_state = EventTerm(
-                func=reset_joints_with_gaussian_offset,
-                mode="reset",
-                params={
-                    "std": self.arm_joint_noise_std,
-                    "asset_cfg": SceneEntityCfg("robot", joint_names=[_ARM_JOINTS]),
-                },
-            )
+        events.randomize_franka_joint_state = EventTerm(
+            func=reset_joints_with_gaussian_offset,
+            mode="reset",
+            params={
+                "std": self.arm_joint_noise_std,
+                "asset_cfg": SceneEntityCfg("robot", joint_names=[_ARM_JOINTS]),
+            },
+        )
         return combine_configclass_instances("EventsCfg", events, super().get_events_cfg())
 
     def _mdp2_observations(self):
