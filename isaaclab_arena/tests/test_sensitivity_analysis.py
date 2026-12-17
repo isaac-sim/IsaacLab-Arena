@@ -102,6 +102,23 @@ def test_npe_recovers_three_continuous_effects():
     assert _factor_samples(analyzer, samples, "camera_distance").mean() < _midpoint(CAMERA_DISTANCE)
 
 
+def test_npe_draws_a_factor_without_effect_flat():
+    """With no effect planted on light (NPE), about half of its success-conditioned samples fall in the middle half."""
+    dataset = make_continuous_dataset(seed=0, light_weight=0.0)
+    analyzer = SensitivityAnalyzer(dataset)
+
+    torch.manual_seed(0)
+    analyzer.fit()
+    light = _factor_samples(analyzer, analyzer.sample_posterior(num_samples=_NUM_SAMPLES), "light_intensity")
+
+    low, high = LIGHT.value_range
+    quarter = (high - low) / 4
+    middle_half_share = np.mean((light > low + quarter) & (light < high - quarter))
+    # A flat curve puts half of the samples in the middle half. On this data the spline flow puts 0.48 there,
+    # and sbi's default flow for NPE (MAF) put 0.68.
+    assert 0.40 < middle_half_share < 0.58
+
+
 def _write_jsonl(path, rows: list[dict]) -> None:
     """Write one JSON object per line to path."""
     path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
@@ -333,6 +350,24 @@ def test_analyze_runs_needs_binary_outcomes_and_a_0_or_1_observation():
         analyze_runs({"run": continuous_outcome}, torch.ones(1))
 
 
+def test_analyze_runs_needs_an_episode_matching_the_observation_in_every_run():
+    """A Run with no episode whose outcomes all equal the observation is rejected before any fit."""
+    factors = [FactorSpec("value", "continuous", range=(0.0, 3.0))]
+    theta = torch.tensor([[0.0], [1.0], [2.0], [3.0]])
+    outcome_names = ("success", "collision")
+    matching = SensitivityDataset(
+        factors, theta, torch.tensor([[1.0, 0.0], [1.0, 1.0], [0.0, 0.0], [1.0, 0.0]]), outcome_names
+    )
+    # Each outcome is 0 in some episodes and 1 in others, but no episode succeeded without a collision.
+    unmatched = SensitivityDataset(
+        factors, theta, torch.tensor([[0.0, 0.0], [1.0, 1.0], [0.0, 0.0], [1.0, 1.0]]), outcome_names
+    )
+
+    # The first Run has matching episodes, so the error names the second.
+    with pytest.raises(AssertionError, match=r"Run 'unmatched' has no episode with outcomes \[1\.0, 0\.0\]"):
+        analyze_runs({"matching": matching, "unmatched": unmatched}, torch.tensor([1.0, 0.0]))
+
+
 def _without_choice(dataset: SensitivityDataset, factor_name: str, removed_choice: str) -> SensitivityDataset:
     """The dataset's episodes that did not draw removed_choice, with that choice dropped from the factor."""
     factor = next(factor for factor in dataset.factors if factor.name == factor_name)
@@ -353,19 +388,59 @@ def _without_choice(dataset: SensitivityDataset, factor_name: str, removed_choic
     return SensitivityDataset(factors, theta, dataset.x[keep], dataset.outcome_names)
 
 
-def _stand_in_runs(datasets_by_run: dict[str, SensitivityDataset]) -> list[SensitivityRun]:
-    """Runs whose recorded factor values stand in for posterior samples."""
-    return [SensitivityRun(label, dataset, dataset.theta) for label, dataset in datasets_by_run.items()]
+_NUM_STAND_IN_SAMPLES = 100
+
+
+def _stand_in_samples(
+    dataset: SensitivityDataset, in_low_third: bool, codes_by_factor: dict[str, list[int]]
+) -> torch.Tensor:
+    """Posterior stand-ins: each continuous factor in the low or high third of its range, given categorical codes."""
+    fractions = torch.linspace(0.0, 1.0 / 3.0, _NUM_STAND_IN_SAMPLES)
+    if not in_low_third:
+        fractions = 1.0 - fractions
+    samples = torch.empty(_NUM_STAND_IN_SAMPLES, dataset.theta.shape[1])
+    for factor in dataset.factors:
+        column = dataset.factor_columns[factor.name]
+        if factor.type == "continuous":
+            low, high = factor.range
+            samples[:, column] = (low + fractions * (high - low)).unsqueeze(-1)
+        else:
+            samples[:, column] = torch.tensor(codes_by_factor[factor.name], dtype=torch.float32).unsqueeze(-1)
+    return samples
+
+
+def _curve_peak(ax, run_label: str) -> float:
+    """Factor value at which the Run's density curve in ax is highest."""
+    curve = next(line for line in ax.get_lines() if line.get_label() == run_label)
+    return float(curve.get_xdata()[np.argmax(curve.get_ydata())])
 
 
 def test_plot_marginals_draws_every_run_on_shared_axes(tmp_path):
-    """Each factor's panel draws every Run in its own color, and categorical choices line up by name."""
+    """Each factor's panel draws every Run from its own samples in its own color, with choices lined up by name."""
     import matplotlib.pyplot as plt
 
     first = make_mixed_dataset(seed=0, num_episodes=200)
     # The second Run never drew the "can" object type, so its codes differ from the first Run's.
     second = _without_choice(make_mixed_dataset(seed=1, num_episodes=200), "object_type", "can")
-    runs = _stand_in_runs({"first": first, "second": second})
+    # The Runs' continuous samples sit in opposite thirds of each range and their choice counts are uneven, so a
+    # curve drawn from the other Run's samples or a bar at the wrong choice changes what the assertions read.
+    first_samples = _stand_in_samples(
+        first,
+        in_low_third=True,
+        codes_by_factor={
+            "object_type": [0] * 60 + [1] * 30 + [2] * 10,  # cube, can, mug
+            "table_material": [0] * 20 + [1] * 30 + [2] * 50,  # oak, walnut, bamboo
+        },
+    )
+    second_samples = _stand_in_samples(
+        second,
+        in_low_third=False,
+        codes_by_factor={
+            "object_type": [0] * 25 + [1] * 75,  # cube, mug
+            "table_material": [0] * 70 + [1] * 20 + [2] * 10,
+        },
+    )
+    runs = [SensitivityRun("first", first, first_samples), SensitivityRun("second", second, second_samples)]
     output_path = tmp_path / "report.png"
 
     figure = plot_marginals(runs, first.default_observation(), output_path=str(output_path))
@@ -381,12 +456,25 @@ def test_plot_marginals_draws_every_run_on_shared_axes(tmp_path):
     second_count = f"second: {int(second.x.sum())}/{second.num_episodes} episodes"
     assert figure.get_suptitle() == f"Posterior marginals — {first_count}, {second_count} with success=1"
 
-    # Both Runs' bars sit at their choice's position among all choices, side by side.
+    # Each Run's density curve peaks in the third of the range that holds its own samples.
+    for factor in first.factors:
+        if factor.type == "continuous":
+            low, high = factor.range
+            assert _curve_peak(axes_by_factor[factor.name], "first") < low + (high - low) / 3
+            assert _curve_peak(axes_by_factor[factor.name], "second") > high - (high - low) / 3
+
+    # Both Runs' bars sit at their choice's position among all choices, side by side, as tall as each
+    # choice's share of the Run's samples.
     object_type_ax = axes_by_factor["object_type"]
     assert [label.get_text() for label in object_type_ax.get_xticklabels()] == ["cube", "can", "mug"]
     first_bars, second_bars = object_type_ax.containers
     assert [bar.get_x() + bar.get_width() / 2 for bar in first_bars] == pytest.approx([-0.2, 0.8, 1.8])
     assert [bar.get_x() + bar.get_width() / 2 for bar in second_bars] == pytest.approx([0.2, 2.2])
+    assert [bar.get_height() for bar in first_bars] == pytest.approx([0.6, 0.3, 0.1])
+    assert [bar.get_height() for bar in second_bars] == pytest.approx([0.25, 0.75])
+    first_bars, second_bars = axes_by_factor["table_material"].containers
+    assert [bar.get_height() for bar in first_bars] == pytest.approx([0.2, 0.3, 0.5])
+    assert [bar.get_height() for bar in second_bars] == pytest.approx([0.7, 0.2, 0.1])
     plt.close(figure)
 
 
