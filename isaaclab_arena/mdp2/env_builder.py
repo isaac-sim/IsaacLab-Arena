@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.envs import MDP2RLEnvCfg
+from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
@@ -95,11 +96,17 @@ def build_mdp2_task_cfg(
         runtime_variations: The enabled run-time variations in reset order.
     """
 
-    embodiment_part = build_embodiment_task_cfg(embodiment)
+    embodiment_part = embodiment.get_mdp2_task_cfg()
+    assert embodiment_part is not None, f"The embodiment '{embodiment.name}' has no MDP2 version"
     task_part = task.get_mdp2_task_cfg()
-    # Without the task's terminations and time limit, episodes would never end.
     assert task_part is not None, f"The task '{type(task).__name__}' has no MDP2 version"
-    parts = [embodiment_part, task_part]
+    terminations: dict[str, mdp2.TimeLimit | mdp2.Termination] = {
+        "time_out": mdp2.TimeLimit(episode_length_s=task.get_episode_length_s()),
+        **embodiment.get_mdp2_articulation_terminations(),
+    }
+    if _has_completion(task_part):
+        terminations["success"] = mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done})
+    parts = [embodiment_part, task_part, mdp2.TaskCfg(terminations=terminations)]
     if placement_sampler is not None:
         # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler))
@@ -110,20 +117,10 @@ def build_mdp2_task_cfg(
     return task_cfg
 
 
-def build_embodiment_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
-    """Build the partial MDP2 task config of the embodiment's actions, observations, and events.
-
-    Args:
-        embodiment: The embodiment, which must have MDP2 actions.
-    """
-
-    actions = embodiment.get_mdp2_actions()
-    assert actions is not None, f"The embodiment '{embodiment.name}' has no MDP2 version"
-    return mdp2.TaskCfg(
-        actions=actions,
-        observations=embodiment.get_mdp2_observations(),
-        events=embodiment.get_mdp2_events(),
-        terminations=embodiment.get_mdp2_terminations(),
+def _has_completion(task: mdp2.TaskCfg) -> bool:
+    """Check for a goal on the task or its subtasks, ignoring tracked events."""
+    return task.done is not None or any(
+        _has_completion(subtask) for subtask in task.subtasks.values() if not subtask.tracked
     )
 
 

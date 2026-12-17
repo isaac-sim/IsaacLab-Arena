@@ -48,7 +48,7 @@ def _make_mdp2_gear_env(
     num_envs: int = NUM_ENVS,
     enable_cameras: bool = True,
     solve_relations: bool = True,
-    enable_joint_noise: bool = False,
+    enable_joint_reset_noise: bool = False,
 ):
     """Build the registered gear insertion environment with DROID joint position actions as an MDP2 environment, with
     the variations that ``hydra_overrides`` enable."""
@@ -73,10 +73,8 @@ def _make_mdp2_gear_env(
     args.enable_cameras = enable_cameras
     args.hdr = None
     arena = build_environment_from_cli(factory_type, args)
-    if enable_joint_noise:
-        from isaaclab_arena.embodiments.droid.droid import DroidEventCfg
-
-        arena.embodiment.event_config.randomize_franka_joint_state = DroidEventCfg().randomize_franka_joint_state
+    if enable_joint_reset_noise:
+        arena.embodiment.arm_joint_reset_noise_std = 0.02
     # MDP2 captures the physics in CUDA graphs, which Isaac RTX cameras cannot take part in.
     builder_cfg = ArenaEnvBuilderCfg(
         env_type="mdp2",
@@ -104,7 +102,7 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
 
     env, arena, offset = _make_mdp2_gear_env(episode_budget=BUDGET)
     try:
-        # Gear insertion turns off DROID's joint noise, so episodes start from the approach pose.
+        # Gear insertion turns off DROID's joint reset noise, so episodes start from the approach pose.
         assert "randomize_robot_joints" not in env.cfg.task.events
         obs, _ = env.reset()
         policy, cameras = obs["policy"], obs["camera_obs"]
@@ -429,12 +427,12 @@ def _test_mdp2_disappearance_reset(simulation_app, solve_relations: bool) -> boo
     return True
 
 
-def _test_mdp2_mass_preserves_joint_noise(simulation_app) -> bool:
+def _test_mdp2_mass_preserves_joint_reset_noise(simulation_app) -> bool:
     """Enabling mass variation preserves the arm's random reset after just one world finishes."""
 
     def reset_arm(overrides: list[str]) -> list[float]:
         env, _, _ = _make_mdp2_gear_env(
-            episode_budget=4, hydra_overrides=overrides, enable_cameras=False, enable_joint_noise=True
+            episode_budget=4, hydra_overrides=overrides, enable_cameras=False, enable_joint_reset_noise=True
         )
         try:
             env.reset()
@@ -445,7 +443,10 @@ def _test_mdp2_mass_preserves_joint_noise(simulation_app) -> bool:
             _drop_gears(env, [1])
             _, _, terminated, _, _ = env.step(actions)
             assert terminated.tolist() == [False, True]
-            joints = env.scene["robot"].data.joint_pos.torch[1, :7].tolist()
+            robot = env.scene["robot"].data
+            joints = robot.joint_pos.torch[1, :7].tolist()
+            assert joints != robot.default_joint_pos.torch[1, :7].tolist()
+            assert robot.joint_pos.torch[1, 7:].tolist() == robot.default_joint_pos.torch[1, 7:].tolist()
             if overrides:
                 current = gear.data.body_mass.torch[:, 0].tolist()
                 assert current[0] == initial[0] and current[1] != initial[1]
@@ -533,8 +534,8 @@ def test_mdp2_disappearance_reset(solve_relations):
 
 
 @pytest.mark.with_newton
-def test_mdp2_mass_preserves_joint_noise():
-    assert run_function_with_persistent_simulation_app(_test_mdp2_mass_preserves_joint_noise)
+def test_mdp2_mass_preserves_joint_reset_noise():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_mass_preserves_joint_reset_noise)
 
 
 def test_mdp2_gear_insertion_seated_thresholds():
