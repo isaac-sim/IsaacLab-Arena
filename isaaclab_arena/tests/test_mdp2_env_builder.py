@@ -18,8 +18,6 @@ def _builder(**cfg_options) -> SimpleNamespace:
     return SimpleNamespace(
         resolved_physics_backend=PhysicsBackend.NEWTON,
         arena_env=SimpleNamespace(embodiment=object(), task=object()),
-        hydra_overrides=[],
-        get_all_variations=lambda: {},
         cfg=ArenaEnvBuilderCfg(**cfg_options),
     )
 

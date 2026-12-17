@@ -81,8 +81,9 @@ def _test_support(simulation_app, force, speed, offset, expected):
     from isaaclab_arena.mdp2.pick_and_place_terms import _on_destination
 
     T_W_D = torch.tensor([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]])
-    T_W_C = T_W_D.clone()
-    T_W_C[:, 2] = 0.1
+    # The root is just inside the left rim. A half-turn points the local +X
+    # offset out of the bowl. Ignoring the rotation would put the center inside.
+    T_W_C = torch.tensor([[-0.04, 0.0, 0.1, 0.0, 0.0, 1.0, 0.0]])
     supported = _on_destination(
         T_W_C,
         torch.tensor([[speed, 0.0, 0.0, 0.0, 0.0, 0.0]]),
@@ -108,7 +109,7 @@ def _test_support(simulation_app, force, speed, offset, expected):
         pytest.param([1.0, 0.0, 0.1], 0.0, 0.0, False, id="side-contact"),
         pytest.param([0.0, 0.0, -1.0], 0.0, 0.0, False, id="downward-contact"),
         pytest.param([0.0, 0.0, 1.0], 0.01, 0.0, False, id="still-moving"),
-        pytest.param([0.0, 0.0, 1.0], 0.0, 0.06, False, id="geometry-center-outside"),
+        pytest.param([0.0, 0.0, 1.0], 0.0, 0.02, False, id="geometry-center-outside"),
     ],
 )
 def test_placement_requires_stable_support(force, speed, offset, expected):
