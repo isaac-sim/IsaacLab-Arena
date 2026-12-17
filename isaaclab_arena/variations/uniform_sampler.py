@@ -47,6 +47,9 @@ class UniformSampler(ContinuousSampler):
             self.low <= self.high
         ), f"UniformSampler requires low <= high elementwise; got low={self.low}, high={self.high}."
 
+    def guarantees_minimum(self, minimum: float) -> bool:
+        return bool(torch.all(self.low >= minimum))
+
     @property
     def shape_per_sample(self) -> torch.Size:
         return self.low.shape
@@ -63,6 +66,16 @@ class UniformSampler(ContinuousSampler):
         assert torch.all(
             (values >= low) & (values <= high)
         ), f"Uniform samples must be within the configured bounds: low={self.low.tolist()}, high={self.high.tolist()}."
+
+    def sample_from_mdp2_rng(self, rng: torch.Tensor) -> torch.Tensor:
+        from isaaclab_experimental import mdp2
+
+        samples = mdp2.uniform(rng, 0.0, 1.0, shape=tuple(self.shape_per_sample))
+        per_world = samples.view(samples.shape[0], -1)
+        # Element by element with host floats, so that no host tensor is copied while a CUDA graph captures the draw.
+        for i, (low, high) in enumerate(zip(self.low.flatten().tolist(), self.high.flatten().tolist())):
+            per_world[:, i] = per_world[:, i] * (high - low) + low
+        return samples
 
     def _sample(self, num_samples: int) -> torch.Tensor:
         shape = (num_samples, *self.shape_per_sample)

@@ -42,14 +42,6 @@ def test_assert_mdp2_buildable_rejects_unsupported_environments():
     builder.arena_env.task = None
     with pytest.raises(AssertionError, match="an embodiment and a task"):
         assert_mdp2_buildable(builder)
-    builder = _builder()
-    builder.hydra_overrides = ["object.color=red"]
-    with pytest.raises(AssertionError, match="variation overrides"):
-        assert_mdp2_buildable(builder)
-    builder = _builder()
-    builder.get_all_variations = lambda: {"object": [SimpleNamespace(enabled=True, name="color")]}
-    with pytest.raises(AssertionError, match="run variations"):
-        assert_mdp2_buildable(builder)
 
 
 def _test_assert_terms_capturable(simulation_app) -> bool:
@@ -59,6 +51,7 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
 
     from isaaclab_arena.mdp2.env_builder import _assert_terms_capturable
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
+    from isaaclab_arena.mdp2.scene_events import cable_reset_event
 
     def zeros(value: torch.Tensor) -> torch.Tensor:
         return torch.zeros_like(value)
@@ -69,17 +62,17 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
     def quantity(term: mdp2.Term) -> mdp2.Quantity:
         return mdp2.Quantity(term, inputs={"value": mdp2.Entity("robot").joint_pos})
 
-    # Capturable terms pass, and so does relation placement's event, the one term allowed to run on the host.
+    # Placement and live asset resets need the IDs of the environments that reset.
     _assert_terms_capturable(
         mdp2.TaskCfg(
             quantities={"zeros": quantity(capturable), "removed": None},
             terminations={"time_out": mdp2.TimeLimit(episode_length_s=1.0)},
-            events={LAYOUT_EVENT_NAME: mdp2.Event(not_capturable)},
+            events={LAYOUT_EVENT_NAME: mdp2.Event(not_capturable), "cable": cable_reset_event("cable")},
         )
     )
     rejected_task_cfgs = [
         mdp2.TaskCfg(quantities={"host_zeros": quantity(not_capturable)}),
-        mdp2.TaskCfg(events={"host_event": mdp2.Event(not_capturable)}),
+        mdp2.TaskCfg(events={"cable": mdp2.Event(not_capturable)}),
         mdp2.TaskCfg(observations={"policy": {"host_zeros": mdp2.Observation(not_capturable)}}),
         mdp2.TaskCfg(subtasks={"lift": mdp2.TaskCfg(quantities={"host_zeros": quantity(not_capturable)})}),
         # The exception covers the layout event only, not other terms with its name.
@@ -94,3 +87,50 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
 def test_assert_terms_capturable():
     # Isaac Lab's MDP2 module loads USD, which must not be imported before the SimulationApp starts.
     assert run_function_with_persistent_simulation_app(_test_assert_terms_capturable)
+
+
+def _test_mdp2_episode_terminations(simulation_app) -> bool:
+    from isaaclab.assets import ArticulationCfg
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
+    from isaaclab_arena.mdp2.env_builder import build_mdp2_task_cfg
+    from isaaclab_arena.scene.scene import Scene
+
+    class TestEmbodiment(EmbodimentBase):
+        registry_name = "test_embodiment"
+
+        def get_mdp2_task_cfg(self):
+            return mdp2.TaskCfg()
+
+    embodiment = TestEmbodiment()
+
+    def build(part):
+        task = SimpleNamespace(
+            get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5, get_tracked_events=list
+        )
+        return build_mdp2_task_cfg(Scene(), embodiment, task, placement_sampler=None, runtime_variations=[])
+
+    timeout_only = build(mdp2.TaskCfg())
+    assert timeout_only.terminations == {"time_out": mdp2.TimeLimit(episode_length_s=12.5)}
+    tracked = mdp2.Milestone(mdp2.quantities.drop, tracked=True)
+    assert "success" not in build(mdp2.compose(drop=tracked)).terminations
+    goal = mdp2.Milestone(mdp2.quantities.seated)
+    for part in (goal, mdp2.compose(insert=goal, drop=tracked)):
+        terms = build(part).terminations
+        assert terms["success"].inputs == {"value": mdp2.progress.done}
+        assert terms["time_out"].episode_length_s == 12.5
+    with pytest.raises(ValueError, match="terminations.time_out"):
+        build(timeout_only)
+
+    # The builder checks every articulation even when the embodiment supplies no terminations.
+    embodiment.scene_config = SimpleNamespace(left=ArticulationCfg(), right=ArticulationCfg(), camera=None)
+    terms = build(goal).terminations
+    assert set(terms) == {"time_out", "success", "left_state_non_finite", "right_state_non_finite"}
+    for name in ("left", "right"):
+        assert terms[f"{name}_state_non_finite"].inputs["joint_pos"] == mdp2.Entity(name).joint_pos
+    return True
+
+
+def test_mdp2_episode_terminations():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_episode_terminations)

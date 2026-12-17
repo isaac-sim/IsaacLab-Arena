@@ -18,8 +18,9 @@ from typing import TYPE_CHECKING
 from isaaclab.utils.configclass import configclass
 from isaaclab.utils.math import quat_from_angle_axis
 
+from isaaclab_arena.variations.light_variation_base import LightVariationBase
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
-from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, VariationBaseCfg
+from isaaclab_arena.variations.variation_base import VariationBaseCfg
 
 if TYPE_CHECKING:
     from isaaclab_arena.assets.object_library import DirectionalLight, DomeLight
@@ -70,7 +71,7 @@ class LightDirectionVariationCfg(VariationBaseCfg):
     """
 
 
-class LightDirectionVariation(BuildTimeVariationBase):
+class LightDirectionVariation(LightVariationBase):
     """Sample a continuous orientation and apply it to a DirectionalLight.
 
     Args:
@@ -80,6 +81,7 @@ class LightDirectionVariation(BuildTimeVariationBase):
     """
 
     cfg: LightDirectionVariationCfg
+    _light: DirectionalLight
 
     def __init__(
         self,
@@ -87,8 +89,7 @@ class LightDirectionVariation(BuildTimeVariationBase):
         cfg: LightDirectionVariationCfg | None = None,
         name: str = "direction",
     ):
-        super().__init__(cfg=cfg if cfg is not None else LightDirectionVariationCfg(), name=name)
-        self._light = light
+        super().__init__(light=light, cfg=cfg if cfg is not None else LightDirectionVariationCfg(), name=name)
         self._dome_light: DomeLight | None = None
 
     def set_dome_light(self, dome_light: DomeLight) -> None:

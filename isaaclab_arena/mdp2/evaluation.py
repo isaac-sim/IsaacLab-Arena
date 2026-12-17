@@ -33,7 +33,7 @@ from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
 from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, EmbodimentCamerasCfg
 from isaaclab_arena.environments.arena_environment_factory import LabMDP2EnvironmentCfg
-from isaaclab_arena.mdp2.episode_progress import MDP2EpisodeProgress, tasks_with_paths
+from isaaclab_arena.mdp2.episode_progress import MDP2EpisodeProgress, needs_progress_before_reset, tasks_with_paths
 from isaaclab_arena.mdp2.trajectories import MDP2Trajectories, dataset_recorder_cfg, requires_physics_step_recording
 from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport_visualizer, wrap_env_for_video
 
@@ -111,14 +111,11 @@ def _add_recording_observations(cfg: MDP2RLEnvCfg) -> bool:
 
 
 class MDP2EpisodeState:
-    """Keep Arena's episode counters and results for all parallel environments in one rollout.
+    """Expose Lab's episode state to Arena policies, recorders and reports.
 
-    Arena's manager-based environment provides this information directly. With MDP2 the
-    evaluation wrapper owns it, so a standard Lab environment needs no Arena subclass.
-
-    Lab can finish one episode and reset the scene for the next inside a single step().
-    before_reset() captures the outgoing episode's values. after_step() joins them with
-    Lab's result and advances the episode index only after the recorders have used it.
+    Lab schedules the episodes and records their outcomes. Arena captures any extra
+    metrics before the automatic reset and writes the result after step() returns.
+    Only step-limited runs need local episode IDs because Lab allocates no budget.
     """
 
     def __init__(
@@ -136,13 +133,10 @@ class MDP2EpisodeState:
         self.metrics = metrics
         self.trajectories = trajectories
         self.log = log
-        self.completed_episode_count = 0
-        self.episode_indices = [0] * env.num_envs
         self.reset_env_ids = torch.empty(0, device=env.device, dtype=torch.long)
         self.progress = MDP2EpisodeProgress(env)
         self.terminal_metrics: dict[int, dict] = {}
         self.terminal_progress: dict[int, dict] = {}
-        self.step_records: list[dict] = []
         self.quantity_names = [op.name.split(".", 1)[1] for op in env.mdp.ops[mdp2.Phase.QUANTITIES] if op.record]
         # Lab stores recorded quantities alongside the episode identity and duration.
         # By the time Arena reads a row, a duplicate key has already replaced the original value.
@@ -163,12 +157,25 @@ class MDP2EpisodeState:
             ),
             None,
         )
-        # Lab 3.1 updates this mask in place and has no public accessor for it yet.
-        self.active_episode_mask = (
-            env._active
-            if env.cfg.episode_budget is not None
-            else torch.ones(env.num_envs, device=env.device, dtype=torch.bool)
-        )
+        self._budgeted = env.cfg.episode_budget is not None
+        if self._budgeted:
+            # TODO: Use public Lab accessors when available. These are live views of
+            # Lab's buffers, including the decision to retire or restart a world.
+            self.active_episode_mask = env._active
+            self._restart_mask = env._resets.torch
+            self._episode_indices = env._episode_index
+        else:
+            # Lab 3.1 has no episode records or per-world indices for step-limited runs.
+            self.active_episode_mask = torch.ones(env.num_envs, device=env.device, dtype=torch.bool)
+            self._step_limited_indices = [0] * env.num_envs
+            self._step_records: list[dict] = []
+
+    @property
+    def completed_episode_count(self) -> int:
+        """Number of episodes Lab has finished across all environments."""
+        if self._budgeted:
+            return self.env.episodes_completed
+        return sum(self._step_limited_indices)
 
     def configure_episode_limit(self, num_episodes: int) -> None:
         """Check the requested limit against the budget Lab used to allocate its episode buffers."""
@@ -178,7 +185,16 @@ class MDP2EpisodeState:
         return self.instruction
 
     def get_episode_index(self, env_id: int) -> int:
-        return self.episode_indices[env_id]
+        """Return the current episode index within this environment."""
+        if self._budgeted:
+            return int(self._episode_indices[env_id])
+        return self._step_limited_indices[env_id]
+
+    def recording_episode_index(self, env_id: int) -> int:
+        """Identify the transition being recorded, including a clip that ends on its first frame."""
+        # Lab increments the index at evaluation, before reset and video callbacks run.
+        index = self.get_episode_index(env_id)
+        return index - int(self.env.transition.done.torch[env_id]) if self._budgeted else index
 
     def reset(self) -> None:
         """Start recording after the rollout's initial reset. Lab handles later resets inside step()."""
@@ -192,53 +208,55 @@ class MDP2EpisodeState:
         if self.trajectories:
             self.trajectories.before_reset(lab)
         done = lab.transition.done.torch
-        if self.progress.repeated_paths:
+        if self.progress.repeated_paths and not self.progress.use_lab_events:
             self.progress.record_occurrences(lab, self.active_episode_mask, done)
         if self.metrics:
             self.metrics.post_step()
 
         # A budgeted Lab run already stores terminal quantities and milestone timestamps on the GPU.
-        if not self.metrics and not self.progress.needs_terminal_values and lab.cfg.episode_budget is not None:
+        if self._budgeted and not self.metrics and not self.progress.needs_terminal_values:
             return
         ended = done.nonzero().flatten()
         if not len(ended):
             return
         if self.metrics:
             for env_id in ended.tolist():
-                self.terminal_metrics[env_id] = self.metrics.term_values(env_id, self.episode_indices[env_id])
+                self.terminal_metrics[env_id] = self.metrics.term_values(env_id, self.recording_episode_index(env_id))
             self.metrics.reset(ended)
         if self.progress.needs_terminal_values:
             for env_id in ended.tolist():
                 self.terminal_progress[env_id] = self.progress.terminal_values(lab, env_id)
-        if lab.cfg.episode_budget is None:
-            self.step_records = _step_limited_records(lab, ended, self.progress)
+        if not self._budgeted:
+            self._step_records = _step_limited_records(lab, ended, self.progress, self._step_limited_indices)
 
-    def after_step(self, terminated: torch.Tensor, truncated: torch.Tensor) -> None:
+    def after_step(self) -> None:
         """Write each finished episode and tell the rollout which policy instances to reset."""
-        done = terminated | truncated
-        # An environment that just used its last episode still needs a result, but no new policy state.
-        self.reset_env_ids = (done & self.active_episode_mask).nonzero().flatten()
-        if not done.any():
+        ended = self.env.transition.done.torch.nonzero().flatten()
+        if not len(ended):
+            self.reset_env_ids = ended
             return
-        if self.env.cfg.episode_budget is None:
-            rows, self.step_records = self.step_records, []
+        if self._budgeted:
+            # The final episode of a world still gets a result, but no new policy state.
+            self.reset_env_ids = self._restart_mask.nonzero().flatten()
+            # Lab appends one row per completed world in step order. Transfer only this step.
+            rows = _rows({key: col[-len(ended) :] for key, col in self.env.episode_records().items()})
         else:
-            # Lab accumulates records across the run. Only copy the new rows back from the device.
-            records = self.env.episode_records()
-            rows = _rows({key: col[self.completed_episode_count :] for key, col in records.items()})
-        assert len(rows) == int(done.sum()), "Each completed environment must have one episode record"
+            self.reset_env_ids = ended
+            rows, self._step_records = self._step_records, []
+        assert len(rows) == len(ended), "Each completed environment must have one episode record"
+        if self.progress.use_lab_events:
+            self.progress.read_episode_events(self.env.episode_events(), rows)
         for raw in rows:
             env_id = int(raw["world"])
-            episode = self.episode_indices[env_id]
-            assert int(raw.get("episode", episode)) == episode
+            episode = int(raw["episode"])
             raw.update(self.terminal_progress.pop(env_id, {}))
             row = self._report_row(raw, env_id, episode)
             if self.trajectories:
                 self.trajectories.finish(env_id, episode, row["success"])
             self.log.write(json.dumps(row, allow_nan=False) + "\n")
-            self.episode_indices[env_id] += 1
+            if not self._budgeted:
+                self._step_limited_indices[env_id] += 1
         self.log.flush()
-        self.completed_episode_count += len(rows)
         if self.trajectories:
             self.trajectories.start(self.active_episode_mask, self.reset_env_ids)
 
@@ -282,8 +300,8 @@ class MDP2EpisodeState:
 class MDP2Evaluation(gym.Wrapper):
     """Expose Arena's episode state while delegating simulation to the wrapped Lab environment.
 
-    Keep this wrapper outside the video recorder so it can finish the outgoing clip before
-    the episode index advances. Only the policy sees observations with recording-only images removed.
+    The video recorder sees the final frame before Arena exports the episode.
+    Only the policy sees observations with recording-only images removed.
     """
 
     def __init__(self, env: gym.Env, state: MDP2EpisodeState, resources: ExitStack, hide_recording_images: bool):
@@ -307,14 +325,16 @@ class MDP2Evaluation(gym.Wrapper):
 
     def step(self, actions):
         obs, reward, terminated, truncated, info = self.env.step(actions)
-        self.arena_episode_state.after_step(terminated, truncated)
+        self.arena_episode_state.after_step()
         return self._policy_observations(obs), reward, terminated, truncated, info
 
     def close(self) -> None:
         self._resources.close()
 
 
-def _step_limited_records(lab: MDP2RLEnv, ended: torch.Tensor, progress: MDP2EpisodeProgress) -> list[dict]:
+def _step_limited_records(
+    lab: MDP2RLEnv, ended: torch.Tensor, progress: MDP2EpisodeProgress, indices: list[int]
+) -> list[dict]:
     """Read the same fields as episode_records() for runs without a fixed episode budget.
 
     Lab only allocates episode_records() when the number of episodes is known. Read the current
@@ -335,7 +355,10 @@ def _step_limited_records(lab: MDP2RLEnv, ended: torch.Tensor, progress: MDP2Epi
         columns["progress/" + (path or "task")] = lab.state.arrays[mdp2.progress_field(path, "done_at")].torch[ended]
     if "" in progress.completed_paths:
         columns["progress/score"] = lab.state.arrays[mdp2.progress_field("", "score")].torch[ended]
-    return _rows(columns)
+    rows = _rows(columns)
+    for row in rows:
+        row["episode"] = indices[row["world"]]
+    return rows
 
 
 def _rows(columns: dict[str, torch.Tensor]) -> list[dict[str, Any]]:
@@ -429,10 +452,7 @@ def build_evaluation_env(
 
     metric_cfg = _episode_metrics(builder, cfg)
     dataset = dataset_recorder_cfg(run, builder, results_path, rebuild)
-    needs_progress = (
-        any(task.repeat or task.hold > 1 for _, task in tasks_with_paths(cfg.task)) or len(cfg.task.subtasks) > 1
-    )
-    if dataset or num_episodes is None or metric_cfg or needs_progress:
+    if dataset or num_episodes is None or metric_cfg or needs_progress_before_reset(cfg):
         # A step stage runs every control step, even when no environment resets.
         # Place it before RESET to read the state that ended each episode.
         cfg.step = list(cfg.step)
@@ -473,7 +493,7 @@ def build_evaluation_env(
             camera_options = dict(
                 rgb_names=rgb,
                 active_mask=state.active_episode_mask,
-                episode_index=state.get_episode_index,
+                episode_index=state.recording_episode_index,
                 fps=round(1 / lab.step_dt),
             )
         env = wrap_env_for_video(env, video, num_steps, num_episodes, camera_options=camera_options)

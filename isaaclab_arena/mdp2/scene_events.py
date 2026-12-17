@@ -21,6 +21,7 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import TermContext
 from isaaclab_experimental.mdp2.rng import uniform
 
+from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.terms.events import BackgroundPhysics, reset_cable_segments, reset_deformable_nodes
 from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 from isaaclab_arena.utils.velocity import Velocity
@@ -100,12 +101,14 @@ def scene_reset_event(bind: Callable[[InteractiveScene], Callable[[torch.Tensor]
     def init(ctx: TermContext) -> None:
         ctx.cache["reset"] = bind(ctx.scene_data.scene)
 
-    def reset(mask: torch.Tensor, cache: dict) -> None:
-        env_ids = mask.nonzero().flatten()
-        if env_ids.numel():
-            cache["reset"](env_ids)
+    return mdp2.Event(mdp2.Term(init=init, torch=reset_selected_assets, capturable=False))
 
-    return mdp2.Event(mdp2.Term(init=init, torch=reset, capturable=False))
+
+def reset_selected_assets(mask: torch.Tensor, cache: dict) -> None:
+    """Pass the resetting environments to the live scene operation bound at startup."""
+    env_ids = mask.nonzero().flatten()
+    if env_ids.numel():
+        cache["reset"](env_ids)
 
 
 def background_physics_event(scene: Scene) -> mdp2.Event:
@@ -113,6 +116,12 @@ def background_physics_event(scene: Scene) -> mdp2.Event:
     prim_paths = scene.get_background_physics_prim_paths()
     physics_paths = scene.get_background_physics_paths()
     referenced_paths = scene.get_background_physics_referenced_paths()
+    for name, paths in physics_paths.items():
+        for path, kind in paths.items():
+            assert kind in (
+                ObjectType.RIGID,
+                ObjectType.ARTICULATION,
+            ), f"MDP2 cannot reset {kind} at '{path}' in background '{name}'"
 
     def bind(live_scene: InteractiveScene):
         background = BackgroundPhysics(prim_paths, physics_paths, referenced_paths)

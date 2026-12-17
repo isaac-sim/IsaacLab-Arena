@@ -10,20 +10,23 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.envs import MDP2RLEnvCfg
+from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
+
+from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
-from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg
-    from isaaclab_experimental import mdp2
-    from isaaclab_experimental.envs import MDP2RLEnvCfg
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.task_base import TaskBase
+    from isaaclab_arena.variations.variation_base import RunTimeVariationBase
 
 
 def build_mdp2_env_cfg(
@@ -32,45 +35,45 @@ def build_mdp2_env_cfg(
     task: TaskBase,
     scene_cfg: Any,
     placement_sampler: PlacementSampler | None,
+    runtime_variations: list[RunTimeVariationBase],
     seed: int | None,
     env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
+    env_cfg_override: dict[str, Any] | None = None,
 ) -> MDP2RLEnvCfg:
     """Build the MDP2 environment config from the configured embodiment, task, and merged scene config.
 
     Args:
-        scene: The Arena scene.
+        scene: The Arena scene, after its build-time variations.
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         scene_cfg: The merged scene config of the scene, embodiment, and task.
         placement_sampler: The live placement sampler, or None when no relations place objects.
+        runtime_variations: The enabled run-time variations in reset order.
         seed: The environment seed.
         env_cfg_callback: The environment's callback that tunes the config, or None.
+        env_cfg_override: Experiment settings applied after the environment callback.
 
     Returns:
         The environment config for ``MDP2RLEnv``, after ``env_cfg_callback`` tunes it.
     """
-    from isaaclab_experimental.envs import MDP2RLEnvCfg
     from isaaclab_newton.physics import NewtonCfg
 
-    from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
-
-    _assert_scene_resets_supported(scene)
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
-        task=build_mdp2_task_cfg(embodiment, task, placement_sampler),
+        task=build_mdp2_task_cfg(scene, embodiment, task, placement_sampler, runtime_variations),
+        # All random terms share this policy. Toggling a variation must preserve other terms' streams.
+        episode_streams=True,
         decimation=ARENA_DECIMATION,
         seed=seed,
     )
-    from isaaclab_arena.mdp2.arena_resets import add_arena_reset_events
-
-    env_cfg.task = add_arena_reset_events(env_cfg.task, scene)
     if env_cfg_callback is not None:
         env_cfg = env_cfg_callback(env_cfg)
         assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment callback changed the physics away from Newton."
+    if env_cfg_override:
+        env_cfg = apply_env_cfg_override(env_cfg, env_cfg_override)
+        assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment overrides changed the physics away from Newton."
     _assert_cameras_can_be_captured(env_cfg.scene)
-    # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance.
-    configure_arena_newton_warp_renderer(env_cfg.scene)
     return env_cfg
 
 
@@ -84,20 +87,25 @@ def build_mdp2_sim_cfg() -> SimulationCfg:
 
 
 def build_mdp2_task_cfg(
-    embodiment: EmbodimentBase, task: TaskBase, placement_sampler: PlacementSampler | None
+    scene: Scene,
+    embodiment: EmbodimentBase,
+    task: TaskBase,
+    placement_sampler: PlacementSampler | None,
+    runtime_variations: list[RunTimeVariationBase],
 ) -> mdp2.TaskCfg:
-    """Build the MDP2 task config by merging the embodiment's, the task's, and relation placement's parts, in order.
+    """Combine the MDP2 task parts in the order their reset events should run.
 
     Args:
+        scene: The scene supplying asset reset events.
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         placement_sampler: The live placement sampler, or None when no relations place objects.
+        runtime_variations: The enabled run-time variations in reset order.
     """
-    from isaaclab_experimental import mdp2
 
-    embodiment_part = build_embodiment_task_cfg(embodiment)
+    embodiment_part = embodiment.get_mdp2_task_cfg()
+    assert embodiment_part is not None, f"The embodiment '{embodiment.name}' has no MDP2 version"
     task_part = task.get_mdp2_task_cfg()
-    # Without the task's terminations and time limit, episodes would never end.
     assert task_part is not None, f"The task '{type(task).__name__}' has no MDP2 version"
     # Catch recurring events omitted when porting a manager-based task to MDP2.
     for event in task.get_tracked_events():
@@ -105,30 +113,28 @@ def build_mdp2_task_cfg(
         assert (
             native_event and native_event.tracked and native_event.repeat
         ), f"Define an MDP2 tracked event for '{event.name}' to record this Arena event during an MDP2 rollout"
-    parts = [embodiment_part, task_part]
+
+    terminations: dict[str, mdp2.TimeLimit | mdp2.Termination] = {
+        "time_out": mdp2.TimeLimit(episode_length_s=task.get_episode_length_s()),
+        **embodiment.get_mdp2_articulation_terminations(),
+    }
+    if _has_completion(task_part):
+        terminations["success"] = mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done})
+    parts = [scene.get_mdp2_task_cfg(), embodiment_part, task_part, mdp2.TaskCfg(terminations=terminations)]
     if placement_sampler is not None:
-        # Last, so that it places the assets after the reset events that set their defaults.
+        # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler))
+    # Apply variations last so placement cannot move a disappeared object back into the scene.
+    parts.extend(variation.get_mdp2_task_cfg() for variation in runtime_variations)
     task_cfg = mdp2.compose(*parts)
     _assert_terms_capturable(task_cfg)
     return task_cfg
 
 
-def build_embodiment_task_cfg(embodiment: EmbodimentBase) -> mdp2.TaskCfg:
-    """Build the partial MDP2 task config of the embodiment's actions, observations, and events.
-
-    Args:
-        embodiment: The embodiment, which must have MDP2 actions.
-    """
-    from isaaclab_experimental import mdp2
-
-    actions = embodiment.get_mdp2_actions()
-    assert actions is not None, f"The embodiment '{embodiment.name}' has no MDP2 version"
-    return mdp2.TaskCfg(
-        actions=actions,
-        observations=embodiment.get_mdp2_observations(),
-        events=embodiment.get_mdp2_events(),
-        terminations=embodiment.get_mdp2_terminations(),
+def _has_completion(task: mdp2.TaskCfg) -> bool:
+    """Check for a goal on the task or its subtasks, ignoring tracked events."""
+    return task.done is not None or any(
+        _has_completion(subtask) for subtask in task.subtasks.values() if not subtask.tracked
     )
 
 
@@ -138,7 +144,6 @@ def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCf
     Args:
         placement_sampler: The live placement sampler, which gives each reset world its next solved layout.
     """
-    from isaaclab_experimental import mdp2
 
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, make_layout_event
 
@@ -154,40 +159,14 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
         arena_env.embodiment is not None and arena_env.task is not None
     ), "An MDP2 environment needs an embodiment and a task"
     # MDP2 builds do not apply these yet. Reject them rather than build an environment without them.
-    # TODO(xyao, 2026-12-14): Remove once MDP2 builds apply variation overrides.
-    assert not builder.hydra_overrides, "MDP2 builds do not apply variation overrides yet"
-    # TODO(xyao, 2026-12-14): Remove once MDP2 builds run variations.
-    assert not get_enabled_variations_by_key(builder.get_all_variations()), "MDP2 builds do not run variations yet"
     # TODO(xyao, 2026-12-14): Remove once MDP2 builds replay recorded variation samples.
     assert builder.cfg.recorded_variation_samples_path is None, "MDP2 builds do not replay recorded variations yet"
 
 
-def _assert_scene_resets_supported(scene: Scene) -> None:
-    """Reject unsupported background roots before starting the simulation."""
-    from isaaclab_arena.assets.object_type import ObjectType
-
-    for name, paths in scene.get_background_physics_paths().items():
-        for path, kind in paths.items():
-            assert kind in (
-                ObjectType.RIGID,
-                ObjectType.ARTICULATION,
-            ), f"MDP2 cannot reset {kind} at '{path}' in background '{name}'"
-
-
-def apply_mdp2_env_cfg_override(env_cfg: MDP2RLEnvCfg, override: dict[str, Any]) -> None:
-    """Apply run overrides after the environment callback and validate the resulting Newton config."""
-    from isaaclab_newton.physics import NewtonCfg
-
-    from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
-
-    apply_env_cfg_override(env_cfg, override)
-    assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment overrides changed the physics away from Newton."
-    _assert_cameras_can_be_captured(env_cfg.scene)
-
-
 def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
-    """Assert that MDP2 can capture every term of the task config in CUDA graphs, except relation placement's event."""
+    """Allow host callbacks only for relation placement and live scene resets."""
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
+    from isaaclab_arena.mdp2.scene_events import reset_selected_assets
 
     uses_by_name = {}
     for kind in ("actions", "commands", "quantities", "rewards", "terminations", "events"):
@@ -203,8 +182,12 @@ def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
     for name, use in uses_by_name.items():
         # Direct actions and time limits have no term; MDP2 generates their kernels.
         term = getattr(use, "term", None)
-        if term is not None and not term.capturable and name not in known_exceptions:
-            not_capturable.append(name)
+        if term is None or term.capturable or name in known_exceptions:
+            continue
+        # Asset names are user-defined. Identify the reset by the callback that needs explicit environment IDs.
+        if isinstance(use, mdp2.Event) and term.torch is not None and term.torch.compute is reset_selected_assets:
+            continue
+        not_capturable.append(name)
     for subtask in task_cfg.subtasks.values():
         _assert_terms_capturable(subtask)
     assert not not_capturable, f"MDP2 runs the terms {not_capturable} on the host between the CUDA graphs"

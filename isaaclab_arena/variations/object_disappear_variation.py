@@ -8,10 +8,9 @@
 Typical use is thinning out distractor clutter, so a policy sees a different subset of
 non-task objects from episode to episode.
 
-Each resetting environment draws independently, so parallel envs disagree and an object that was
-gone last episode can be back this one. Coming back relies on something else restoring the pose:
-relation placement, or the object's own pose reset event. An object with neither stays away once
-it has drawn "gone".
+Each resetting environment draws independently. A draw of zero leaves the object where it is.
+To bring a parked object back, configure relation placement or a pose reset for the object.
+Without either, it stays away in both manager-based and MDP2 environments.
 
 Parking is realized in a reset event rather than a spawn pose because relation placement rewrites
 every non-anchor object's pose on reset, and per-object pose events restore their own. Variation
@@ -26,10 +25,14 @@ from typing import TYPE_CHECKING
 
 from isaaclab.managers import EventTermCfg, SceneEntityCfg
 from isaaclab.utils.configclass import configclass
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import State, Term
 
 from isaaclab_arena.terms.events import set_object_pose
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
+from isaaclab_arena.variations.mdp2_variation import recorded_state
+from isaaclab_arena.variations.sampler_base import SamplerBase
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
@@ -109,3 +112,49 @@ class ObjectDisappearVariation(RunTimeVariationBase):
                 },
             ),
         )
+
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+        assert len(self.cfg.away_position_xyz) == 3, "away_position_xyz must hold three values"
+        event = f"{self.asset_name}_{self.name}"
+        park = Term(
+            torch=_park_object_in_mdp2,
+            random=True,
+            state={"value": State(persistent=True)},
+        )
+        entity = mdp2.Entity(self.asset_name)
+        event_cfg = mdp2.Event(
+            park,
+            inputs={"env_origins": mdp2.Entity("scene").env_origins},
+            outputs={"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w},
+            params={
+                "sampler": self.sampler,
+                "away_position_xyz": tuple(map(float, self.cfg.away_position_xyz)),
+            },
+        )
+        return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
+
+
+def _park_object_in_mdp2(
+    mask: torch.Tensor,
+    env_origins: torch.Tensor,
+    root_link_pose_w: torch.Tensor,
+    root_com_vel_w: torch.Tensor,
+    value: torch.Tensor,
+    rng: torch.Tensor,
+    *,
+    sampler: SamplerBase,
+    away_position_xyz: tuple[float, float, float],
+) -> None:
+    """MDP2 reset event: move the object, at rest, to ``away_position_xyz`` in its world's frame in the episodes whose
+    draw from ``sampler`` is 1, and keep the draw, 1 or 0, as the state ``value``."""
+    drawn = sampler.sample_from_mdp2_rng(rng)
+    value.copy_(torch.where(mask, drawn, value))
+    away = (mask & (value > 0.5))[:, None]
+    # The away position in each world's frame, unrotated: element by element, so that no host data is copied while a
+    # graph captures the step.
+    T_W_A = torch.zeros_like(root_link_pose_w)
+    for axis in range(3):
+        T_W_A[:, axis] = env_origins[:, axis] + away_position_xyz[axis]
+    T_W_A[:, 6] = 1.0
+    root_link_pose_w.copy_(torch.where(away, T_W_A, root_link_pose_w))
+    root_com_vel_w.copy_(torch.where(away, torch.zeros_like(root_com_vel_w), root_com_vel_w))
