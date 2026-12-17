@@ -253,7 +253,7 @@ jobs:
   test:
     name: Run tests
     runs-on: [self-hosted, gpu-arena]
-    timeout-minutes: 100
+    timeout-minutes: 180
     needs: [build_and_push_image]
     env:
       ARENA_INFERENCE_ENDPOINT: public

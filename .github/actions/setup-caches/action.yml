@@ -16,6 +16,7 @@ description: |
 
                   RESTORED      SAVED
     PREMERGE:        yes         no
+    PR #1905:        yes         once per cache key
     POSTMERGE:       yes         yes
     NIGHTLY:         no          yes
 
@@ -67,7 +68,7 @@ runs:
     # PREMERGE: Restore the newest cache id
     - id: restore_caches
       name: Restore caches
-      if: github.ref != 'refs/heads/main'
+      if: github.ref != 'refs/heads/main' && github.ref != 'refs/pull/1905/merge'
       uses: actions/cache/restore@v4 # Only restore. no save
       with:
         path: ${{ steps.cache_paths.outputs.paths }}
@@ -75,15 +76,15 @@ runs:
         restore-keys: |
           ci-caches-${{ steps.runtime.outputs.version }}-${{ inputs.cache-name }}-
 
-    # POSTMERGE/NIGHTLY: Restore and save cache
+    # Temporarily allow PR #1905 to seed its own cache after a successful cold run.
     - id: restore_and_save_caches
       name: Restore caches and save them at the end of the job
-      if: github.ref == 'refs/heads/main'
+      if: github.ref == 'refs/heads/main' || github.ref == 'refs/pull/1905/merge'
       uses: actions/cache@v4 # Default: restore and saves
       with:
         path: ${{ steps.cache_paths.outputs.paths }}
-        # Key for new saved cache
-        key: ci-caches-${{ steps.runtime.outputs.version }}-${{ inputs.cache-name }}-${{ github.run_id }}
+        # A stable PR key avoids uploading the same archive on every update.
+        key: ci-caches-${{ steps.runtime.outputs.version }}-${{ inputs.cache-name }}-${{ github.event.pull_request.number && 'pr-seed' || github.run_id }}
         # Key from previous run
         restore-keys: ${{ github.event_name != 'schedule' && format('ci-caches-{0}-{1}-', steps.runtime.outputs.version, inputs.cache-name) || '' }}
 
