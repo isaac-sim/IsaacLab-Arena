@@ -390,22 +390,67 @@ def test_analyze_runs_needs_binary_outcomes_and_a_0_or_1_observation():
         analyze_runs({"run": continuous_outcome}, torch.ones(1))
 
 
-def test_analyze_runs_needs_an_episode_matching_the_observation_in_every_run():
-    """A Run with no episode whose outcomes all equal the observation is rejected before any fit."""
-    factors = [FactorSpec("value", "continuous", range=(0.0, 3.0))]
-    theta = torch.tensor([[0.0], [1.0], [2.0], [3.0]])
+def test_analyze_runs_needs_five_matching_episodes_in_every_run():
+    """A Run with fewer than five episodes whose outcomes all equal the observation is rejected before any fit."""
+    factors = [FactorSpec("value", "continuous", range=(0.0, 9.0))]
+    theta = torch.arange(10.0).unsqueeze(-1)
     outcome_names = ("success", "collision")
+    # Five episodes succeeded without a collision, which is enough.
     matching = SensitivityDataset(
-        factors, theta, torch.tensor([[1.0, 0.0], [1.0, 1.0], [0.0, 0.0], [0.0, 1.0]]), outcome_names
+        factors, theta, torch.tensor([[1.0, 0.0]] * 5 + [[1.0, 1.0]] * 3 + [[0.0, 0.0]] * 2), outcome_names
     )
-    # Each outcome is 0 in some episodes and 1 in others, but no episode succeeded without a collision.
-    unmatched = SensitivityDataset(
-        factors, theta, torch.tensor([[0.0, 0.0], [1.0, 1.0], [0.0, 0.0], [1.0, 1.0]]), outcome_names
+    # Four did. Every other episode succeeded or had no collision, which matches only one of the two outcomes.
+    too_few = SensitivityDataset(
+        factors, theta, torch.tensor([[1.0, 0.0]] * 4 + [[1.0, 1.0]] * 3 + [[0.0, 0.0]] * 3), outcome_names
     )
 
-    # The first Run has one matching episode, which is enough, so the error names the second.
-    with pytest.raises(AssertionError, match=r"Run 'unmatched' has no episode with outcomes \[1\.0, 0\.0\]"):
-        analyze_runs({"matching": matching, "unmatched": unmatched}, torch.tensor([1.0, 0.0]))
+    with pytest.raises(AssertionError, match=r"Run 'too_few' has outcomes \[1\.0, 0\.0\] in 4 of its 10 episodes"):
+        analyze_runs({"matching": matching, "too_few": too_few}, torch.tensor([1.0, 0.0]))
+
+
+def test_analyze_runs_needs_five_episodes_per_choice_in_every_run():
+    """A Run with a categorical choice drawn in fewer than five episodes is rejected before any fit."""
+    factors = [
+        FactorSpec("camera.offset", "continuous", range=(0.0, 1.0)),
+        FactorSpec("light.hdr_image", "categorical", choices=["kitchen", "office", "workshop"]),
+    ]
+    offsets = torch.linspace(0.0, 1.0, 15)
+    successes = torch.ones(15, 1)
+    # Each choice was drawn in five episodes, which is enough.
+    balanced = SensitivityDataset(
+        factors, torch.stack([offsets, torch.tensor([0.0] * 5 + [1.0] * 5 + [2.0] * 5)], 1), successes
+    )
+    rare = SensitivityDataset(
+        factors, torch.stack([offsets, torch.tensor([0.0] * 6 + [1.0] * 5 + [2.0] * 4)], 1), successes
+    )
+
+    with pytest.raises(
+        AssertionError,
+        match=(
+            r"Run 'rare' has categorical choices drawn in fewer than 5 episodes: \{'light\.hdr_image': \{'workshop':"
+            r" 4\}\}"
+        ),
+    ):
+        analyze_runs({"balanced": balanced, "rare": rare}, torch.ones(1))
+
+
+def test_analyze_runs_fits_a_rare_failure_and_a_rare_choice():
+    """Five failures among 200 episodes, and a background drawn five times: the fit runs and samples at failure."""
+    generator = torch.Generator().manual_seed(0)
+    hdr_codes = torch.tensor([0.0] * 100 + [1.0] * 95 + [2.0] * 5)
+    offsets = torch.rand(200, generator=generator)
+    successes = torch.ones(200, 1)
+    successes[torch.randperm(200, generator=generator)[:5]] = 0.0
+    factors = [
+        FactorSpec("camera.offset", "continuous", range=(0.0, 1.0)),
+        FactorSpec("light.hdr_image", "categorical", choices=["kitchen", "office", "workshop"]),
+    ]
+    dataset = SensitivityDataset(factors, torch.stack([offsets, hdr_codes], 1), successes)
+
+    (run,) = analyze_runs({"rare": dataset}, torch.zeros(1))
+
+    assert tuple(run.posterior_samples.shape) == (_NUM_SAMPLES, 2)
+    assert run.num_observed_episodes(torch.zeros(1)) == 5
 
 
 def _without_choice(dataset: SensitivityDataset, factor_name: str, removed_choice: str) -> SensitivityDataset:
