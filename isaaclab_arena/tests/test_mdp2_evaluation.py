@@ -146,3 +146,38 @@ def _test_invalid_native_options(simulation_app, options, message):
 )
 def test_native_environment_rejects_arena_scene_options(options, message):
     assert run_function_with_persistent_simulation_app(_test_invalid_native_options, options=options, message=message)
+
+
+def _test_recording_observations(simulation_app):
+    import gymnasium as gym
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from isaaclab.sensors import CameraCfg
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.mdp2.evaluation import MDP2Evaluation, _add_recording_observations
+
+    cfg = SimpleNamespace(scene=SimpleNamespace(wrist=CameraCfg(data_types=["rgb"])), task=mdp2.TaskCfg())
+    obs = {"policy": object(), "camera_obs": {"wrist": object()}}
+    env = Mock(spec=gym.Env)
+    env.reset.return_value = (obs, {})
+    env.step.return_value = (obs, 0, False, False, {})
+
+    # The first call adds a recording-only group. The second sees a task that
+    # already exposes camera observations to its policy.
+    for expected in ({"policy": obs["policy"]}, obs):
+        added = _add_recording_observations(cfg)
+        group = cfg.task.observations["camera_obs"]
+        assert group.terms["wrist"].inputs["image"] == mdp2.Entity("wrist").rgb
+        with MDP2Evaluation(env, Mock(), ExitStack(), added) as evaluation:
+            initial, _ = evaluation.reset()
+            after_step, *_ = evaluation.step(None)
+            assert initial == after_step == expected
+            assert "camera_obs" in obs
+    return True
+
+
+def test_native_camera_recording_preserves_policy_observations():
+    assert run_function_with_persistent_simulation_app(_test_recording_observations)

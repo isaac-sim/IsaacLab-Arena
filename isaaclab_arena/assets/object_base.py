@@ -59,7 +59,7 @@ class ObjectBase(PlaceableAsset, ABC):
         return [(self.name, event)] if event is not None else []
 
     def get_mdp2_events(self):
-        """Subclasses must declare their MDP2 resets, returning an empty mapping if none are needed."""
+        """Override this method to supply MDP2 reset events or return {} if the asset needs none."""
         raise NotImplementedError(f"Define MDP2 events for {type(self).__name__}")
 
 
