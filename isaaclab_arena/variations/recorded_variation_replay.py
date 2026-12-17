@@ -31,7 +31,6 @@ if TYPE_CHECKING:
 def configure_recorded_variation_replay(
     source: str | Path,
     variations: dict[str, list[VariationBase]],
-    *,
     for_mdp2: bool = False,
 ) -> VariationReplayScheduler:
     """Bind recorded variation samples and return their shared episode scheduler.
