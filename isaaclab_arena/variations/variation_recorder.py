@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
+from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, get_enabled_variations_by_key
 
 if TYPE_CHECKING:
     from isaaclab_arena.variations.sampler_base import SamplerBase
@@ -34,8 +34,8 @@ class VariationRecord:
         self.cfg = cfg
         # Run-time draw, one per (env id, episode index).
         self._samples_by_env_episode: dict[EnvEpisodeKey, Any] = {}
-        # Build-time (all-envs) draw; applies to every episode of every env.
-        self._build_time_sample: Any = None
+        self.build_time_sample: Any = None
+        """Sample shared by every episode in this build, or None for a run-time variation."""
 
     def record_runtime_sample(self, sample: Any, env_ids: Sequence[int], episode_indices: Sequence[int]) -> None:
         """Record each row of ``sample`` against the (env id, episode index) it was drawn for.
@@ -59,7 +59,7 @@ class VariationRecord:
         assert (
             len(sample) == 1
         ), f"Variation '{self.name}' build-time draw expected a single sample for all envs; got {len(sample)}."
-        self._build_time_sample = sample[0]
+        self.build_time_sample = sample[0]
 
     def sample_for_episode(self, env_id: int, episode_idx: int) -> Any:
         """Return the value drawn for ``env_id``'s ``episode_idx``, or ``None`` if none was drawn.
@@ -70,7 +70,7 @@ class VariationRecord:
         key = EnvEpisodeKey(env_id, episode_idx)
         if key in self._samples_by_env_episode:
             return self._samples_by_env_episode[key]
-        return self._build_time_sample
+        return self.build_time_sample
 
     def clear_runtime_samples(self) -> None:
         """Discard per-episode samples while retaining the build-time draw."""
@@ -114,9 +114,20 @@ class VariationRecorder:
         if self.placement_record is not None:
             self.placement_record.release_episode(env_id, episode_idx)
 
-    def attach(self, variations: dict[str, list[VariationBase]]) -> None:
-        """Attach every enabled variation in ``variations`` under "{asset_name}.{variation_name}"."""
+    def build_time_samples(self) -> dict[str, Any]:
+        """Return the build-time draws in the JSON format of an episode's ``variations`` field."""
+        samples = {}
+        for key, record in self.records.items():
+            value = record.build_time_sample
+            if value is not None:
+                samples[key] = value.tolist() if isinstance(value, torch.Tensor) else value
+        return samples
+
+    def attach(self, variations: dict[str, list[VariationBase]], *, build_time_only: bool = False) -> None:
+        """Attach enabled variations by key, optionally restricting recording to build-time draws."""
         for variation_key, variation in get_enabled_variations_by_key(variations).items():
+            if build_time_only and not isinstance(variation, BuildTimeVariationBase):
+                continue
             assert (
                 variation_key not in self.records
             ), f"VariationRecorder: variation '{variation_key}' is already attached."

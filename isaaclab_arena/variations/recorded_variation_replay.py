@@ -31,17 +31,25 @@ if TYPE_CHECKING:
 def configure_recorded_variation_replay(
     source: str | Path,
     variations: dict[str, list[VariationBase]],
+    *,
+    build_time_only: bool = False,
 ) -> VariationReplayScheduler:
     """Bind recorded variation samples and return their shared episode scheduler.
 
     Args:
         source: Episode-result JSONL containing recorded samples.
         variations: Variations available in the environment.
+        build_time_only: Reject recorded layouts and run-time samples before binding any replay sampler.
 
     Returns:
         Scheduler configured to assign and replay the loaded sample records.
     """
     variation_record = load_validated_variation_record(source, variations)
+    if build_time_only:
+        assert not variation_record.has_placement_samples, "MDP2 cannot replay recorded placement yet."
+        assert not any(
+            record.runtime_samples for record in variation_record.episode_records
+        ), "MDP2 can replay build-time variations only. Remove recorded run-time samples from the replay file."
     scheduler = VariationReplayScheduler(variation_record)
     _bind_variation_replay_samplers(get_enabled_variations_by_key(variations), variation_record, scheduler)
     return scheduler
