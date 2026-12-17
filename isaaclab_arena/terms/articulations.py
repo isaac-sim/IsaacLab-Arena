@@ -30,19 +30,17 @@ def joint_positions_with_gaussian_offset(
     default_joint_pos: torch.Tensor,
     soft_joint_pos_limits: torch.Tensor,
     standard_normal: torch.Tensor,
-    mean: float,
     std: float,
 ) -> torch.Tensor:
-    """Offset the selected joints' defaults with Gaussian noise and clamp them to their soft limits.
+    """Add zero-mean Gaussian noise to the selected joints' defaults and clamp to their soft limits.
 
     Args:
         default_joint_pos: Default positions for the selected joints in each world.
         soft_joint_pos_limits: Lower and upper bounds for each position.
         standard_normal: One standard normal draw per selected joint and world.
-        mean: Mean offset in joint units.
         std: Standard deviation of the offset in joint units.
     """
-    positions = default_joint_pos + mean + std * standard_normal
+    positions = default_joint_pos + std * standard_normal
     return positions.clamp(soft_joint_pos_limits[..., 0], soft_joint_pos_limits[..., 1])
 
 
@@ -60,7 +58,6 @@ def reset_joints_with_gaussian_offset(
             defaults,
             robot.data.soft_joint_pos_limits.torch[env_ids][:, ids],
             torch.randn_like(defaults),
-            mean=0.0,
             std=std,
         )
     robot.actuators.target_command.set_position_index(value=joint_pos, env_ids=env_ids)

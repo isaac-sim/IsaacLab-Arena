@@ -319,7 +319,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         }
         if self.arm_joint_noise_std:
             events["randomize_robot_joints"] = embodiment_terms.randomize_joints_by_gaussian_offset_event(
-                robot, _ARM_JOINTS, mean=0.0, std=self.arm_joint_noise_std
+                robot, _ARM_JOINTS, std=self.arm_joint_noise_std
             )
         return events
 
