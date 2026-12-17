@@ -250,7 +250,7 @@ def test_direction_variation_lights_injected_directional_light():
 
 def _test_graph_parses_asset_poses(simulation_app):
     from isaaclab_arena.assets.registries import AssetRegistry
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     spec = ArenaEnvGraphSpec.from_yaml(TEST_DATA_DIR / "pick_and_place_maple_table_env_graph.yaml")
     posed_assets = [spec.embodiment, *spec.objects]

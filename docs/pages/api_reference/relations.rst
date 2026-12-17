@@ -4,7 +4,7 @@ Relations Reference
 The page documents the spatial relations available in Isaac Lab - Arena.
 For the placement checks named in each *Validation* section, see :doc:`/pages/concepts/object_placement/validation`.
 
-.. currentmodule:: isaaclab_arena.relations.relations
+.. currentmodule:: isaaclab_arena_relations.relations
 
 Summary
 -------
@@ -48,13 +48,13 @@ Enum parameters take their string values, for example ``side: positive_x``.
    :undoc-members:
    :member-order: bysource
 
-.. autoclass:: isaaclab_arena.relations.axis.Axis
+.. autoclass:: isaaclab_arena_relations.axis.Axis
    :members:
    :undoc-members:
    :member-order: bysource
    :exclude-members: index
 
 .. py:class:: PlaceableObject
-   :module: isaaclab_arena.relations.placeable_object
+   :module: isaaclab_arena_relations.placeable_object
 
    An object that relations can place. In YAML, a relation's ``parent`` is its ``reference`` node.

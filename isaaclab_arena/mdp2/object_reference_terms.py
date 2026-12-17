@@ -13,7 +13,7 @@ from isaaclab_experimental.mdp2 import Term
 from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg, ObjectReference
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.utils.math import pose_in_env_to_world, pose_in_frame_to_world
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils.pose import Pose
 
 _pose_in_frame_to_world = Term(torch=pose_in_frame_to_world, shape=("worlds", 7))
 _pose_in_env_to_world = Term(torch=pose_in_env_to_world, shape=("worlds", 7))

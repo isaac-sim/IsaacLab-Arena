@@ -9,22 +9,22 @@ from pathlib import Path
 
 import pytest
 
-from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-from isaaclab_arena.relations.placement_diagnostics import (
+from isaaclab_arena.tests.dummy_object import DummyObject
+from isaaclab_arena.tests.utils.constants import TestConstants
+from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
+from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+from isaaclab_arena_relations.placement_diagnostics import (
     AggregatedPlacementDiagnostics,
     BatchValidationDiagnostics,
     PlacementDiagnostics,
     Rejection,
     ValidationCheckDiagnostics,
 )
-from isaaclab_arena.relations.pooled_object_placer import PlacementPoolFillError, PooledObjectPlacer
-from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-from isaaclab_arena.relations.relations import IsAnchor, On
-from isaaclab_arena.tests.dummy_object import DummyObject
-from isaaclab_arena.tests.utils.constants import TestConstants
-from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.pooled_object_placer import PlacementPoolFillError, PooledObjectPlacer
+from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+from isaaclab_arena_relations.relations import IsAnchor, On
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
 
 _GRAPH = Path(TestConstants.test_data_dir) / "pick_and_place_maple_table_env_graph.yaml"
 
@@ -187,9 +187,9 @@ def test_fill_failure_names_the_failing_relation_and_object():
 
 def test_next_to_validator_records_the_relation_and_its_violation():
     """A NextTo rejection is recorded under the subject, reference and side, with the measured violation."""
-    from isaaclab_arena.relations.relations import NextTo, Side
-    from isaaclab_arena.relations.validation.pre_physics import NextToValidator
     from isaaclab_arena.tests.dummy_object import make_candidate_batch
+    from isaaclab_arena_relations.relations import NextTo, Side
+    from isaaclab_arena_relations.validation.pre_physics import NextToValidator
 
     desk, box = _desk_and_box(box_width_m=0.2)
     plate = DummyObject(name="plate", bounding_box=AxisAlignedBoundingBox((0.0, 0.0, 0.0), (0.1, 0.1, 0.02)))
@@ -210,8 +210,8 @@ def test_next_to_validator_records_the_relation_and_its_violation():
 
 def test_on_validator_records_an_edge_margin_wider_than_the_free_space():
     """An On edge margin wider than the support leaves around the child is a rejection of its own, with both margins."""
-    from isaaclab_arena.relations.validation.pre_physics import OnRelationValidator
     from isaaclab_arena.tests.dummy_object import make_candidate_batch
+    from isaaclab_arena_relations.validation.pre_physics import OnRelationValidator
 
     desk, _ = _desk_and_box(box_width_m=0.9)
     box = DummyObject(name="box", bounding_box=AxisAlignedBoundingBox((0.0, 0.0, 0.0), (0.9, 0.9, 0.2)))
@@ -234,8 +234,8 @@ def test_on_validator_records_an_edge_margin_wider_than_the_free_space():
 
 def test_no_overlap_validator_records_how_far_boxes_fall_short_of_the_clearance():
     """A box pair closer than the clearance is a rejection with its shortfall, whether the boxes are apart or not."""
-    from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
     from isaaclab_arena.tests.dummy_object import make_candidate_batch
+    from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
 
     first = DummyObject(name="first", bounding_box=AxisAlignedBoundingBox((0.0, 0.0, 0.0), (0.2, 0.2, 0.2)))
     second = DummyObject(name="second", bounding_box=AxisAlignedBoundingBox((0.0, 0.0, 0.0), (0.2, 0.2, 0.2)))
@@ -283,9 +283,9 @@ def test_each_batch_prints_its_rejection_causes_without_verbose(capsys):
 
 def test_verbose_prints_at_most_the_configured_rejections_per_cause(capsys):
     """Verbose prints the first rejections of each cause and counts the rest, while the diagnostics keep them all."""
-    from isaaclab_arena.relations.validation.placement_validation_runner import PlacementValidationRunner
-    from isaaclab_arena.relations.validation.pre_physics import PrePhysicsPlacementValidator
     from isaaclab_arena.tests.dummy_object import make_candidate_batch
+    from isaaclab_arena_relations.validation.placement_validation_runner import PlacementValidationRunner
+    from isaaclab_arena_relations.validation.pre_physics import PrePhysicsPlacementValidator
 
     class ManyRejections(PrePhysicsPlacementValidator):
         check = "many_rejections"

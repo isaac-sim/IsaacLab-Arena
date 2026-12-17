@@ -23,8 +23,8 @@ from isaaclab_arena.assets.simready_constants import (
     SIMREADY_USD_OBJECT_REGISTRY_NAME,
 )
 from isaaclab_arena.assets.sources.simready_central import SimReadyCentralUsdSource, is_central_asset_url
-from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.variants import usd_variant_selections_to_dict
+from isaaclab_arena_relations.utils.pose import Pose
 
 _NON_IDENTIFIER_CHARACTERS = re.compile(r"[^a-z0-9]+")
 

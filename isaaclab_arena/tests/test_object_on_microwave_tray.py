@@ -24,7 +24,7 @@ def _make_microwave_tray_environment():
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     args_cli = get_isaaclab_arena_cli_parser().parse_args(["--num_envs", str(NUM_ENVS)])
 

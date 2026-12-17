@@ -13,18 +13,18 @@ import torch
 
 import pytest
 
-from isaaclab_arena.relations.geometry.bounding_box_helpers import build_per_env_bounding_boxes
-from isaaclab_arena.relations.object_placer import ObjectPlacer
-from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-from isaaclab_arena.relations.placement_result import PlacementResult
-from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
-from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-from isaaclab_arena.relations.relations import IsAnchor, On
-from isaaclab_arena.relations.validation.types import PlacementValidationResults
 from isaaclab_arena.tests.dummy_object import DummyObject
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.geometry.bounding_box_helpers import build_per_env_bounding_boxes
+from isaaclab_arena_relations.object_placer import ObjectPlacer
+from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+from isaaclab_arena_relations.placement_result import PlacementResult
+from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
+from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+from isaaclab_arena_relations.relations import IsAnchor, On
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
+from isaaclab_arena_relations.validation.types import PlacementValidationResults
 
 
 def _checklist(passed: bool) -> PlacementValidationResults:
@@ -940,7 +940,7 @@ def test_real_rigid_object_set_through_pooled_placer():
     from isaaclab_arena.assets.object_set import RigidObjectSet
     from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
-    from isaaclab_arena.relations.geometry.bounding_box_helpers import has_heterogeneous_objects
+    from isaaclab_arena_relations.geometry.bounding_box_helpers import has_heterogeneous_objects
 
     desk = _make_desk()
 

@@ -42,9 +42,6 @@ from isaaclab_arena.progress_tracking.task_progress_cfg import TaskProgressCfg
 from isaaclab_arena.recording.common_terms import PlacementEpisodeRecorderTermCfg, VariationEpisodeRecorderTermCfg
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
 from isaaclab_arena.recording.progress_terms import ProgressEpisodeRecorderTermCfg
-from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-from isaaclab_arena.relations.placement_diagnostics import PlacementDiagnostics
-from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
 from isaaclab_arena.relations.runtime.placement_events import PLACEMENT_RESET_EVENT_NAME
 from isaaclab_arena.relations.runtime.placement_sampler import (
     PlacementSampler,
@@ -66,6 +63,9 @@ from isaaclab_arena.variations.recorded_variation_replay import configure_record
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBase, get_enabled_variations_by_key
 from isaaclab_arena.variations.variation_recorder import VariationRecorder
 from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
+from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+from isaaclab_arena_relations.placement_diagnostics import PlacementDiagnostics
+from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
 
 if TYPE_CHECKING:
     from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg

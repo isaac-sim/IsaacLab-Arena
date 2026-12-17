@@ -12,7 +12,7 @@ import torch
 import isaaclab.utils.math as math_utils
 
 from isaaclab_arena.utils.device import resolve_cuda_device
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils.pose import Pose
 
 # Top-down grasp orientation (gripper approach axis pointing -Z) in the robot base frame, (x, y, z, w).
 DOWN_FACING_QUAT_XYZW = (0.0, 1.0, 0.0, 0.0)

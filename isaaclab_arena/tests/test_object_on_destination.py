@@ -316,7 +316,7 @@ def _test_object_on_destination(_simulation_app) -> bool:
     import isaaclab_arena.tasks.predicates.spatial as spatial
     from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     _check_bounds_center_over_destination(spatial, AxisAlignedBoundingBox)
     _check_upward_support_force(spatial)
@@ -355,7 +355,7 @@ def _test_rotated_destination_footprint(simulation_app, angles_deg):
     from isaaclab.utils.math import quat_apply, quat_from_euler_xyz
 
     from isaaclab_arena.tasks.predicates.spatial import object_bounds_center_over_destination
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     angles = torch.deg2rad(torch.tensor(angles_deg))
     q_W_D = quat_from_euler_xyz(*angles).reshape(1, 4)
@@ -390,7 +390,7 @@ def _test_destination_footprint_excludes_world_aabb_corners(simulation_app):
     import torch
 
     from isaaclab_arena.tasks.predicates.spatial import object_bounds_center_over_destination
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     T_W_D = torch.tensor([[0.0, 0.0, 0.0, 0.0, 0.0, math.sin(math.pi / 8), math.cos(math.pi / 8)]])
     bounds_D = AxisAlignedBoundingBox(min_point=(-1.0, -0.1, -0.1), max_point=(1.0, 0.1, 0.1))

@@ -178,6 +178,10 @@ def setup(app):
     # autodoc imports isaaclab_arena from the checkout being documented, ahead of any installed copy.
     # sphinx-multiversion builds every version with this conf.py, so use the source tree, not this file.
     sys.path.insert(0, os.path.dirname(os.path.abspath(app.srcdir)))
+    # The isaaclab_arena_relations package sits in its own distribution folder.
+    sys.path.insert(
+        0, os.path.join(os.path.dirname(os.path.abspath(app.srcdir)), "packages", "isaaclab_arena_relations")
+    )
 
     def register_filters(app):
         app.builder.templates.environment.filters["version_sort"] = version_sort

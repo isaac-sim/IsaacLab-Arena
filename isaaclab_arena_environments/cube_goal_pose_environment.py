@@ -39,7 +39,7 @@ class CubeGoalPoseEnvironment(ArenaEnvironmentFactory[CubeGoalPoseEnvironmentCfg
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.goal_pose_task import GoalPoseTask
-        from isaaclab_arena.utils.pose import Pose
+        from isaaclab_arena_relations.utils.pose import Pose
 
         # Add the asset registry from the arena migration package
         background = self.asset_registry.get_asset_by_name(cfg.background)()

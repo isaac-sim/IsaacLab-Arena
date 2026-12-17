@@ -86,7 +86,7 @@ def _test_cable_scene_export(_, output_path: pathlib.Path) -> bool:
 
     from isaaclab_arena.assets.cable import Cable
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     positions = ((0.0, 0.0, 0.0), (0.1, 0.05, 0.0), (0.2, 0.0, 0.0))
     initial_pose = Pose(
@@ -140,10 +140,10 @@ def test_cable_asset_config():
     from isaaclab_arena.assets.cable import Cable
     from isaaclab_arena.assets.object_base import ObjectBase
     from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.relations.relations import IsAnchor
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.terms.events import reset_cable_to_default
-    from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
+    from isaaclab_arena_relations.relations import IsAnchor
+    from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv, PoseRange
 
     initial_pose = Pose(position_xyz=(0.1, 0.2, 0.3))
     cable = Cable(

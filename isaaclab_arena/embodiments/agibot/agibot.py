@@ -23,7 +23,7 @@ from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
 from isaaclab_arena.embodiments.franka.franka import FrankaMimicEnv
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils.pose import Pose
 
 
 @register_asset

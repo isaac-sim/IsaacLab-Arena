@@ -23,9 +23,9 @@ if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
 
     from isaaclab_arena.relations.placement_asset import PlaceableAsset
-    from isaaclab_arena.relations.placement_diagnostics import PlacementDiagnostics
-    from isaaclab_arena.relations.placement_result import PlacementResult
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
+    from isaaclab_arena_relations.placement_diagnostics import PlacementDiagnostics
+    from isaaclab_arena_relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
 
 # Name of the reset event term that owns the placement sampler.
 PLACEMENT_RESET_EVENT_NAME = "placement_reset"

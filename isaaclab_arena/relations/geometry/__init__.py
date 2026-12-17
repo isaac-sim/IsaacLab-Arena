@@ -3,4 +3,4 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Collision geometry for placement: collision objects, fixed obstacles, per-environment bounds and Warp meshes."""
+"""Collision objects that Arena scenes add to placement: the fixed background obstacle and passive scene assets."""

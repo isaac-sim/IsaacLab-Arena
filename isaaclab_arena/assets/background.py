@@ -18,9 +18,9 @@ from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.physics_spawner import deactivate_physics_scenes
 from isaaclab_arena.assets.sources.base import UsdSource
 from isaaclab_arena.terms.events import deactivate_lights_outside_first_env
-from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import get_stage_wide_light_paths_relative_to_default_prim
 from isaaclab_arena.utils.usd.prim_tree import load_usd_physics_roots
+from isaaclab_arena_relations.utils.pose import Pose
 
 if TYPE_CHECKING:
     from pxr import Usd

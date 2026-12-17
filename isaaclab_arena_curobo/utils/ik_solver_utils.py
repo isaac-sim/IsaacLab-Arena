@@ -19,8 +19,8 @@ from curobo.types import JointState
 
 from isaaclab_arena.assets.object_base import ObjectBase
 from isaaclab_arena.utils.device import resolve_cuda_device
-from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena_curobo.utils.frame_utils import world_pose_to_robot_frame
+from isaaclab_arena_relations.utils.pose import Pose
 
 if TYPE_CHECKING:
     from curobo.inverse_kinematics import InverseKinematics

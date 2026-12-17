@@ -10,14 +10,14 @@ import torch
 
 import pytest
 
-from isaaclab_arena.relations.geometry.bounding_box_helpers import rotate_candidate_bboxes
-from isaaclab_arena.relations.object_placer import ObjectPlacer
-from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-from isaaclab_arena.relations.relations import NextTo, NotNextTo, On, RotateAroundSolution, Side
-from isaaclab_arena.relations.validation.pre_physics import NextToValidator, NotNextToValidator, OnRelationValidator
-from isaaclab_arena.relations.validation.types import PlacementCheck
 from isaaclab_arena.tests.dummy_object import DummyObject, make_candidate_batch
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.geometry.bounding_box_helpers import rotate_candidate_bboxes
+from isaaclab_arena_relations.object_placer import ObjectPlacer
+from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+from isaaclab_arena_relations.relations import NextTo, NotNextTo, On, RotateAroundSolution, Side
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.validation.pre_physics import NextToValidator, NotNextToValidator, OnRelationValidator
+from isaaclab_arena_relations.validation.types import PlacementCheck
 
 
 def _make_box(name: str, size: float = 0.2) -> DummyObject:
@@ -169,7 +169,7 @@ def test_rotate_candidate_bboxes_encloses_marker_plus_sampled_yaw():
 @pytest.mark.parametrize("include_orientation", [False, True])
 def test_marker_yaw_expands_bounds_without_extra_rotation(marker_yaw, include_orientation):
     """Marker-only rotation must enclose the offset_box even when its extra yaw is exactly zero."""
-    from isaaclab_arena.utils.yaw import yaw_from_quat_xyzw
+    from isaaclab_arena_relations.utils.yaw import yaw_from_quat_xyzw
 
     # An elongated box makes errors in the rotated XY extents visible.
     half_x, half_y, half_z = 0.011783, 0.075, 0.006801

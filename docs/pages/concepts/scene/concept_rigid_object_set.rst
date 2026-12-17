@@ -63,7 +63,7 @@ it to the task as the pick object:
       .. code-block:: python
 
          from isaaclab_arena.assets.object_set import RigidObjectSet
-         from isaaclab_arena.relations.relations import On
+         from isaaclab_arena_relations.relations import On
          from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
 
          members = [

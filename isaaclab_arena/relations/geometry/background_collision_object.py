@@ -11,13 +11,13 @@ import trimesh
 from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.relations.collision_mode import CollisionMode
-from isaaclab_arena.relations.geometry.fixed_collision_object import FixedCollisionObject
-from isaaclab_arena.utils.pose import Pose
-from isaaclab_arena.utils.trimesh import mesh_in_world_frame
+from isaaclab_arena_relations.collision_mode import CollisionMode
+from isaaclab_arena_relations.geometry.fixed_collision_object import FixedCollisionObject
+from isaaclab_arena_relations.utils.pose import Pose
+from isaaclab_arena_relations.utils.trimesh import mesh_in_world_frame
 
 if TYPE_CHECKING:
-    from isaaclab_arena.relations.geometry.collision_object import CollisionObject
+    from isaaclab_arena_relations.geometry.collision_object import CollisionObject
 
 
 def make_fixed_collision_objects(
@@ -70,7 +70,7 @@ def _combine_fixed_meshes(
     excluded_prim_paths_by_object: Mapping[CollisionObject, Collection[str]] | None = None,
 ) -> tuple[trimesh.Trimesh | None, list[CollisionObject]]:
     from isaaclab_arena.assets.background import Background
-    from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
+    from isaaclab_arena_relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
 
     manager = WarpMeshAndSphereCache(device="cpu")
     excluded_prim_paths_by_object = excluded_prim_paths_by_object or {}

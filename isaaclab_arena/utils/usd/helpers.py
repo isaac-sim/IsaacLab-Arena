@@ -14,7 +14,6 @@ from contextlib import contextmanager
 from pxr import Gf, Usd, UsdGeom, UsdLux, UsdPhysics
 
 from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.usd.articulation import (
     adjust_prismatic_joint_positions_for_spawn_scale,
     articulation_joint_prims,
@@ -22,6 +21,7 @@ from isaaclab_arena.utils.usd.articulation import (
     resolve_joint_pos_patterns,
     resolve_prim_world_delta,
 )
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
 _POSED_GEOMETRY_CACHE_SIZE = 16
 """Distinct (USD, joint positions, scale) combinations to keep posed geometry for.

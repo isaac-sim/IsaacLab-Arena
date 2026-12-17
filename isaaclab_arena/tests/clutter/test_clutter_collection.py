@@ -27,7 +27,7 @@ def _test_settling_rejects_object_sets_before_reset(simulation_app, tmp_path):
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.offline_placement.settled_placement import collect_settled_placements
-    from isaaclab_arena.relations.relations import ClutterOn, get_relation
+    from isaaclab_arena_relations.relations import ClutterOn, get_relation
 
     arena_env = _make_primitive_clutter_scene(tmp_path)
     assets = arena_env.get_placement_assets()
@@ -136,9 +136,9 @@ def _test_clutter_collection_uses_shared_batches(simulation_app, tmp_path, backe
     from isaaclab_arena.offline_placement.clutter_validators import default_clutter_validators
     from isaaclab_arena.offline_placement.settled_placement import collect_settled_placements
     from isaaclab_arena.offline_placement.settled_placement_params import SettledPlacementParams
-    from isaaclab_arena.relations.relations import ClutterOn, RequiresReachability, get_relation
     from isaaclab_arena.relations.runtime.placement_events import get_placement_pool
     from isaaclab_arena.utils.physics_settle import step_physics
+    from isaaclab_arena_relations.relations import ClutterOn, RequiresReachability, get_relation
 
     arena_env = _make_primitive_clutter_scene(tmp_path)
     arena_env.placer_params.min_unique_layouts_per_env = 2
@@ -228,7 +228,6 @@ def _test_clutter_recording_replays_movable_supports(simulation_app, tmp_path, b
     from isaaclab_arena.offline_placement.post_physics_validation import evaluate_settled_batch
     from isaaclab_arena.offline_placement.settled_placement import collect_settled_placements
     from isaaclab_arena.offline_placement.settled_placement_params import SettledPlacementParams
-    from isaaclab_arena.relations.relations import ClutterOn, On, get_relation
     from isaaclab_arena.relations.runtime.placement_events import get_placement_pool
     from isaaclab_arena.relations.runtime.placement_poses import get_pose_from_layout
     from isaaclab_arena.relations.runtime.placement_sampler import (
@@ -236,6 +235,7 @@ def _test_clutter_recording_replays_movable_supports(simulation_app, tmp_path, b
         placement_samples_to_pose_columns,
     )
     from isaaclab_arena.scripts.record_placement_layouts import record_placements_to_jsonl
+    from isaaclab_arena_relations.relations import ClutterOn, On, get_relation
 
     arena_env = _make_primitive_clutter_scene(tmp_path, movable_supports=True)
     fixture_keys = ["table", "tray"]
@@ -376,7 +376,6 @@ def _test_movable_bowl_recording_and_replay(simulation_app, tmp_path):
     from isaaclab_arena.offline_placement.clutter_validators import default_clutter_validators
     from isaaclab_arena.offline_placement.post_physics_validation import evaluate_settled_batch
     from isaaclab_arena.offline_placement.recording_config import PlacementRecordingCfg
-    from isaaclab_arena.relations.relations import On, get_relation
     from isaaclab_arena.relations.runtime.placement_poses import get_pose_from_layout
     from isaaclab_arena.relations.runtime.placement_sampler import (
         deserialize_placement_samples,
@@ -384,6 +383,7 @@ def _test_movable_bowl_recording_and_replay(simulation_app, tmp_path):
     )
     from isaaclab_arena.scripts.record_placement_layouts import record_settled_placement_layouts
     from isaaclab_arena.tests.utils.constants import TestConstants
+    from isaaclab_arena_relations.relations import On, get_relation
 
     source = Path(TestConstants.arena_environments_dir) / "clutter/franka_three_cubes_in_bowl_no_task.yaml"
     output = tmp_path / "three_cubes_in_bowl.jsonl"
@@ -468,8 +468,8 @@ def _test_raised_support_requires_explicit_surface(simulation_app, tmp_path):
     from isaaclab_arena.offline_placement.clutter_validators import default_clutter_validators
     from isaaclab_arena.offline_placement.settled_placement import collect_settled_placements
     from isaaclab_arena.offline_placement.settled_placement_params import SettledPlacementParams
-    from isaaclab_arena.relations.relations import ClutterOn, IsAnchor, get_relation
     from isaaclab_arena.utils.physics_settle import step_physics
+    from isaaclab_arena_relations.relations import ClutterOn, IsAnchor, get_relation
 
     params = SettledPlacementParams(num_steps=480, validators=default_clutter_validators())
     for support_kind in ("whole_table", "unprepared_tabletop", "tabletop", "configured_table"):
@@ -541,10 +541,10 @@ def _test_bowl_collection_uses_local_resting_height(simulation_app, tmp_path):
     from isaaclab_arena.offline_placement.clutter_validators import default_clutter_validators
     from isaaclab_arena.offline_placement.settled_placement import collect_settled_placements
     from isaaclab_arena.offline_placement.settled_placement_params import SettledPlacementParams
-    from isaaclab_arena.relations.relations import ClutterOn, IsAnchor
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.utils.physics_settle import step_physics
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.relations import ClutterOn, IsAnchor
+    from isaaclab_arena_relations.utils.pose import Pose
 
     arena_env = _make_primitive_clutter_scene(tmp_path)
     floor = next(asset for asset in arena_env.get_placement_assets() if asset.name == "floor")

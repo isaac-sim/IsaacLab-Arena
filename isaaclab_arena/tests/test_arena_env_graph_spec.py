@@ -17,13 +17,13 @@ from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry, TaskRegistry
 from isaaclab_arena.environment_spec.arena_env_graph_spec import ArenaEnvGraphSpec
 from isaaclab_arena.environment_spec.arena_env_graph_types import CliOverrideSpec, TaskCompositionType
-from isaaclab_arena.relations.relations import AtPosition, IsAnchor, On, PositionLimitsBox, PositionLimitsCylindrical
 from isaaclab_arena.tests.utils.arena_plugins import (
     EXAMPLE_PLUGIN_MODULE,
     environment_variables_with_python_path,
     write_installed_plugin_metadata,
 )
 from isaaclab_arena.tests.utils.constants import TestConstants
+from isaaclab_arena_relations.relations import AtPosition, IsAnchor, On, PositionLimitsBox, PositionLimitsCylindrical
 
 TEST_DATA_DIR = Path(__file__).parent / "test_data"
 _GRAPH = TEST_DATA_DIR / "pick_and_place_maple_table_env_graph.yaml"
@@ -191,7 +191,7 @@ def test_placer_params_null_fields_are_treated_as_omitted():
 
 def test_graph_spec_converts_serialized_placer_param_types():
     from isaaclab_arena.environment_spec.placer_params_cfg_override import build_placer_params_from_override
-    from isaaclab_arena.relations.collision_mode import CollisionMode
+    from isaaclab_arena_relations.collision_mode import CollisionMode
 
     data = _minimal_env_graph_data()
     data["placer_params"] = {
@@ -743,8 +743,8 @@ def test_graph_spec_leaves_shipped_envs_out_of_the_debug_view():
 
 
 def test_every_named_relation_is_registered():
-    import isaaclab_arena.relations.relations as relations_module
-    from isaaclab_arena.relations.relations import RelationBase
+    import isaaclab_arena_relations.relations as relations_module
+    from isaaclab_arena_relations.relations import RelationBase
 
     registry = ObjectRelationLibraryRegistry()
     for relation_class in vars(relations_module).values():
@@ -760,7 +760,7 @@ def test_relation_registered_before_arena_loads_does_not_replace_a_built_in_rela
     script = """
 from isaaclab_arena.assets.register import register_object_relation
 from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry
-from isaaclab_arena.relations.relations import On, Relation
+from isaaclab_arena_relations.relations import On, Relation
 
 
 @register_object_relation

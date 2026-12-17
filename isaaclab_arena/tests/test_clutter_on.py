@@ -10,24 +10,24 @@ import torch
 
 import pytest
 
-from isaaclab_arena.relations.object_placer import ObjectPlacer
-from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-from isaaclab_arena.relations.optimization.losses.relation_loss_strategies import ClutterOnLossStrategy
-from isaaclab_arena.relations.optimization.placement_candidate_batch import PlacementCandidate, PlacementCandidateBatch
-from isaaclab_arena.relations.optimization.placement_candidate_generator import PlacementCandidateGenerator
-from isaaclab_arena.relations.placement_diagnostics import ValidationCheckDiagnostics
-from isaaclab_arena.relations.relations import ClutterOn, IsAnchor, On, RotateAroundSolution
-from isaaclab_arena.relations.validation.placement_validation_runner import PlacementValidationRunner
-from isaaclab_arena.relations.validation.pre_physics import (
+from isaaclab_arena.tests.dummy_object import DummyObject, make_candidate_batch
+from isaaclab_arena_relations.object_placer import ObjectPlacer
+from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+from isaaclab_arena_relations.optimization.losses.relation_loss_strategies import ClutterOnLossStrategy
+from isaaclab_arena_relations.optimization.placement_candidate_batch import PlacementCandidate, PlacementCandidateBatch
+from isaaclab_arena_relations.optimization.placement_candidate_generator import PlacementCandidateGenerator
+from isaaclab_arena_relations.placement_diagnostics import ValidationCheckDiagnostics
+from isaaclab_arena_relations.relations import ClutterOn, IsAnchor, On, RotateAroundSolution
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
+from isaaclab_arena_relations.validation.placement_validation_runner import PlacementValidationRunner
+from isaaclab_arena_relations.validation.pre_physics import (
     ClutterOnRelationValidator,
     NoOverlapValidator,
     OnRelationValidator,
     PrePhysicsPlacementValidator,
 )
-from isaaclab_arena.relations.validation.types import PlacementCheck
-from isaaclab_arena.tests.dummy_object import DummyObject, make_candidate_batch
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.validation.types import PlacementCheck
 
 
 def test_release_loss_and_validation_use_centered_spread():

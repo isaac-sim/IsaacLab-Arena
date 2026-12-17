@@ -9,17 +9,17 @@ import torch
 
 import pytest
 
-from isaaclab_arena.relations.optimization.losses.relation_loss_strategies import (
+from isaaclab_arena.tests.dummy_object import DummyObject
+from isaaclab_arena_relations.optimization.losses.relation_loss_strategies import (
     NextToLossStrategy,
     NotNextToLossStrategy,
     OnLossStrategy,
 )
-from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-from isaaclab_arena.relations.relations import IsAnchor, NextTo, NotNextTo, On, Side
-from isaaclab_arena.tests.dummy_object import DummyObject
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+from isaaclab_arena_relations.relations import IsAnchor, NextTo, NotNextTo, On, Side
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
 
 
 def _create_table():

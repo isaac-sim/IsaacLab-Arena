@@ -28,7 +28,7 @@ def _test_object_on_destination_termination(simulation_app) -> bool:
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
     from isaaclab_arena.tests.utils.pick_and_place import lift_settled_objects_once
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     args_parser = get_isaaclab_arena_cli_parser()
     args_cli = args_parser.parse_args([])

@@ -36,7 +36,7 @@ class Gr1TurnStandMixerKnobEnvironment(ArenaEnvironmentFactory[Gr1TurnStandMixer
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.turn_knob_task import TurnKnobTask
-        from isaaclab_arena.utils.pose import Pose
+        from isaaclab_arena_relations.utils.pose import Pose
 
         background = self.asset_registry.get_asset_by_name("kitchen")()
         stand_mixer = self.asset_registry.get_asset_by_name("stand_mixer")()

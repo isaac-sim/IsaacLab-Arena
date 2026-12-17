@@ -16,16 +16,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_arena.relations.runtime.placement_poses import get_scene_root_poses_from_layout
-from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.sampler_base import SamplerBase
+from isaaclab_arena_relations.utils.pose import Pose
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from isaaclab_arena.relations.placement_asset import PlaceableAsset
-    from isaaclab_arena.relations.placement_result import PlacementResult
-    from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
     from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
+    from isaaclab_arena_relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.pooled_object_placer import PooledObjectPlacer
 
 
 # -----------------------------------------------------------------------------
@@ -277,7 +277,7 @@ def supports_recorded_placement(assets: list[PlaceableAsset]) -> bool:
     Pose-only records do not identify the variant that an asset with variants, such as an object set, chose for
     each environment, so such assets are not supported.
     """
-    from isaaclab_arena.relations.geometry.bounding_box_helpers import has_heterogeneous_objects
+    from isaaclab_arena_relations.geometry.bounding_box_helpers import has_heterogeneous_objects
 
     return not has_heterogeneous_objects(assets)
 

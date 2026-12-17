@@ -22,7 +22,7 @@ from isaaclab_tasks.contrib.stack.mdp import ee_frame_pose_in_base_frame, franka
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils.pose import Pose
 
 # PD gains are taken from the vendor-provided Galbot USD (authoritative source).
 # These relatively high gains favor stiff joint tracking (pose holding / fast setpoint tracking).

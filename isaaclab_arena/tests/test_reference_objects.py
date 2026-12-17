@@ -13,8 +13,8 @@ from types import SimpleNamespace
 import pytest
 
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
 
 NUM_STEPS = 100
 HEADLESS = True
@@ -76,8 +76,8 @@ def test_object_reference_world_bbox_applies_parent_yaw():
     ],
 )
 def test_reference_anchor_bounds_do_not_reapply_prim_rotation(parent_pose, expected_lower, expected_upper):
-    from isaaclab_arena.relations.geometry.bounding_box_helpers import build_per_env_bounding_boxes
-    from isaaclab_arena.relations.relations import IsAnchor
+    from isaaclab_arena_relations.geometry.bounding_box_helpers import build_per_env_bounding_boxes
+    from isaaclab_arena_relations.relations import IsAnchor
 
     reference = _object_reference_with_cached_bbox(
         parent_pose,
@@ -387,11 +387,11 @@ def _test_object_placed_on_floor_of_open_drawer(simulation_app, tmp_path, collid
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_reference import ObjectReference
     from isaaclab_arena.assets.object_type import ObjectType
-    from isaaclab_arena.relations.object_placer import ObjectPlacer
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-    from isaaclab_arena.relations.relations import IsAnchor, On
     from isaaclab_arena.tests.dummy_object import DummyObject
+    from isaaclab_arena_relations.object_placer import ObjectPlacer
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+    from isaaclab_arena_relations.relations import IsAnchor, On
 
     # The cabinet is scaled by 2, and its drawer joint targets a collider below the drawer body.
     usd_path = tmp_path / "cabinet.usda"

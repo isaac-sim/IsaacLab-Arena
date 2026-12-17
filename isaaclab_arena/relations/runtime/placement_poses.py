@@ -10,15 +10,15 @@ from __future__ import annotations
 import torch
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.relations.relations import RotateAroundSolution, get_anchor_objects, get_relation
-from isaaclab_arena.utils.pose import Pose
-from isaaclab_arena.utils.yaw import rotate_quat_by_yaw, yaw_from_quat_xyzw
+from isaaclab_arena_relations.relations import RotateAroundSolution, get_anchor_objects, get_relation
+from isaaclab_arena_relations.utils.pose import Pose
+from isaaclab_arena_relations.utils.yaw import rotate_quat_by_yaw, yaw_from_quat_xyzw
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
 
     from isaaclab_arena.relations.placement_asset import PlaceableAsset
-    from isaaclab_arena.relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.placement_result import PlacementResult
 
 
 IDENTITY_ROTATION_XYZW = (0.0, 0.0, 0.0, 1.0)

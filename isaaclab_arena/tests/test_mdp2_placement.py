@@ -21,7 +21,7 @@ class _FakeSampler:
 
     def sample(self, num_samples: int, env_ids: torch.Tensor) -> list:
         from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample
-        from isaaclab_arena.utils.pose import Pose
+        from isaaclab_arena_relations.utils.pose import Pose
 
         env_id_list = env_ids.tolist()
         assert num_samples == len(env_id_list)

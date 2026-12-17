@@ -13,10 +13,10 @@ from isaaclab.sim.spawners.shapes import CableCfg
 
 from isaaclab_arena.assets.object_base import ObjectBase
 from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.relations.relations import RelationBase
 from isaaclab_arena.terms.events import reset_cable_to_default
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
+from isaaclab_arena_relations.relations import RelationBase
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv, PoseRange
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg

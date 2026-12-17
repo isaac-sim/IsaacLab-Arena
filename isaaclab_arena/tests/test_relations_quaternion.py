@@ -8,8 +8,8 @@ import torch
 
 import pytest
 
-from isaaclab_arena.utils import quaternion
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils import quaternion
+from isaaclab_arena_relations.utils.pose import Pose
 
 DEVICES = ["cpu"] + (["cuda"] if torch.cuda.is_available() else [])
 """Devices to compare on."""

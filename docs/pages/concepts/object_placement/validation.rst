@@ -328,7 +328,7 @@ limits.
    * - Unsupported support orientation or tilted mesh release
      - Keep supports upright at multiples of 90 degrees in yaw. For clutter
        with roll or pitch, set the object's ``collision_mode="bbox"``; see
-       :class:`ClutterOn settings <isaaclab_arena.relations.relations.ClutterOn>`.
+       :class:`ClutterOn settings <isaaclab_arena_relations.relations.ClutterOn>`.
    * - Release footprint cannot fit
      - Compare the rotated object bounds with ``spread`` and ``edge_margin_m``.
        Enlarge the release region or use smaller objects; also inspect neighboring
@@ -417,9 +417,9 @@ layouts with any object origin above 1.5 metres:
 
 .. code-block:: python
 
-   from isaaclab_arena.relations.placement_diagnostics import Rejection
-   from isaaclab_arena.relations.validation.pre_physics import PrePhysicsPlacementValidator
-   from isaaclab_arena.relations.validation.registry import register_validator
+   from isaaclab_arena_relations.placement_diagnostics import Rejection
+   from isaaclab_arena_relations.validation.pre_physics import PrePhysicsPlacementValidator
+   from isaaclab_arena_relations.validation.registry import register_validator
 
    @register_validator
    class MaxOriginHeightValidator(PrePhysicsPlacementValidator):
@@ -467,7 +467,7 @@ to the local environment origin:
        PostPhysicsPlacementValidator,
    )
    from isaaclab_arena.offline_placement.settled_batch import SettledBatch
-   from isaaclab_arena.relations.validation.types import PlacementValidatorReport
+   from isaaclab_arena_relations.validation.types import PlacementValidatorReport
 
    @dataclass
    class MaxRootHeightValidator(PostPhysicsPlacementValidator):

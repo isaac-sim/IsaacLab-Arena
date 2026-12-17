@@ -14,7 +14,7 @@ from enum import Enum
 from typing import Any, get_args, get_type_hints
 
 from isaaclab_arena.assets.registries import AssetRegistry, ObjectRelationLibraryRegistry, TaskRegistry
-from isaaclab_arena.relations.relations import RelationBase
+from isaaclab_arena_relations.relations import RelationBase
 
 # Keep the default prompt vocabulary limited to the previously tested tasks and relations.
 _TASK_CATALOGUE_INCLUDED_NAMES = frozenset({"CloseDoorTask", "OpenDoorTask", "PickAndPlaceTask"})
