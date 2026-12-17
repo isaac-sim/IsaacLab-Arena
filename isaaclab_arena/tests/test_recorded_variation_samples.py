@@ -402,18 +402,21 @@ def test_replay_validation_checks_build_time_bounds(tmp_path):
     assert exc_info.value.__notes__ == ["Recorded values of variation 'asset.value'"]
 
 
-@pytest.mark.parametrize(
-    "record, message",
-    [
-        ({"variations": {"asset.build": [1.0], "asset.runtime": [2.0]}}, "run-time samples"),
-        ({"variations": {"asset.build": [1.0]}, "placement": {"layout_id": "layout_0"}}, "placement"),
-    ],
-)
-def test_build_time_only_replay_rejects_per_episode_data(tmp_path, record, message):
-    variations = {"asset": [_BuildTimeTestVariation("build", 1.0), _RunTimeTestVariation("runtime", 2.0)]}
+def test_device_replay_validates_runtime_samples_without_binding_python_callbacks(tmp_path):
+    runtime = _RunTimeTestVariation("runtime", 2.0)
+    variations = {"asset": [_BuildTimeTestVariation("build", 1.0), runtime]}
+    original_replay = Mock(return_value=[[2.0]])
+    runtime.set_replay_sampler(original_replay)
+    record = {"variations": {"asset.build": [1.0], "asset.runtime": [2.0]}}
     path = _write_jsonl(tmp_path, [record])
-    with pytest.raises(AssertionError, match=message):
-        configure_recorded_variation_replay(path, variations, build_time_only=True)
+    scheduler = configure_recorded_variation_replay(path, variations, bind_runtime_samplers=False)
+    assert scheduler.variation_record.episode_records[0].runtime_samples == {"asset.runtime": [2.0]}
+    assert runtime.sampler.sample(1).item() == 2.0
+    original_replay.assert_called_once_with(1, None)
+
+    record["variations"]["asset.runtime"] = [3.0]
+    with pytest.raises(AssertionError, match="within the configured bounds"):
+        configure_recorded_variation_replay(_write_jsonl(tmp_path, [record]), variations, bind_runtime_samplers=False)
 
 
 @pytest.mark.parametrize("hdr_names", [[], ["studio"]])

@@ -107,7 +107,7 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
 
     def build(part):
         task = SimpleNamespace(get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5)
-        return build_mdp2_task_cfg(embodiment, task, placement_sampler=None, runtime_variations=[])
+        return build_mdp2_task_cfg(embodiment, task, placement_sampler=None, runtime_variations={})
 
     timeout_only = build(mdp2.TaskCfg())
     assert timeout_only.terminations == {"time_out": mdp2.TimeLimit(episode_length_s=12.5)}

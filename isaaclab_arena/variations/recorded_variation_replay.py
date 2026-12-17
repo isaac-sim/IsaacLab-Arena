@@ -32,25 +32,22 @@ def configure_recorded_variation_replay(
     source: str | Path,
     variations: dict[str, list[VariationBase]],
     *,
-    build_time_only: bool = False,
+    bind_runtime_samplers: bool = True,
 ) -> VariationReplayScheduler:
     """Bind recorded variation samples and return their shared episode scheduler.
 
     Args:
         source: Episode-result JSONL containing recorded samples.
         variations: Variations available in the environment.
-        build_time_only: Reject recorded layouts and run-time samples before binding any replay sampler.
+        bind_runtime_samplers: Bind per-episode callbacks for manager-based resets. MDP2 reads the validated
+            samples directly on the simulation device.
 
     Returns:
         Scheduler configured to assign and replay the loaded sample records.
     """
     variation_record = load_validated_variation_record(source, variations)
     enabled = get_enabled_variations_by_key(variations)
-    if build_time_only:
-        assert not variation_record.has_placement_samples, "MDP2 cannot replay recorded placement yet."
-        assert not any(
-            record.runtime_samples for record in variation_record.episode_records
-        ), "MDP2 can replay build-time variations only. Remove recorded run-time samples from the replay file."
+    if not bind_runtime_samplers:
         enabled = {
             key: variation for key, variation in enabled.items() if isinstance(variation, BuildTimeVariationBase)
         }

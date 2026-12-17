@@ -4,7 +4,7 @@ Record and Replay Experiments
 Recording
 ---------
 
-Variation recording is automatic during a normal live Experiment Runner
+Variation recording is automatic during a manager-based Experiment Runner
 evaluation. Each rebuild writes ``episode_results_rebuild<N>.jsonl`` in the
 Run's output directory. Every completed-episode row can contain:
 
@@ -47,6 +47,22 @@ Replay follows these rules:
 
 These rules prevent a component from switching between recorded and live values
 within one rebuild.
+
+
+Replay in an MDP2 environment
+-----------------------------
+
+Set ``ArenaEnvBuilderCfg.env_type`` to ``"mdp2"`` and pass the JSONL path
+through ``recorded_variation_samples_path``. After ``build_env_cfg()``,
+``builder.build_time_variation_samples`` contains the values shared by all
+worlds, including any sampled live. The MDP2 builder leaves writing this
+snapshot to the evaluation workflow.
+
+At reset, MDP2 uses the Isaac Lab episode number modulo the number of rows
+to select recorded masses, disappearance flags, camera offsets and placement
+poses together. For example, with three rows, episode 4 uses row 1 even if
+only one world resets. A reset with a seed restarts numbering at zero.
+``env.reset(options={"episode_number": 4})`` starts directly at episode 4.
 
 
 One Replay File and One Rebuild

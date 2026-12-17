@@ -364,7 +364,7 @@ class ArenaEnvBuilder:
                 variation_replay_scheduler = configure_recorded_variation_replay(
                     self.cfg.recorded_variation_samples_path,
                     variations,
-                    build_time_only=is_mdp2,
+                    bind_runtime_samplers=not is_mdp2,
                 )
 
             variation_recorder = VariationRecorder()
@@ -376,7 +376,7 @@ class ArenaEnvBuilder:
                     seed=self.cfg.seed, variation_key=key, rebuild_index=self.rebuild_index
                 )
 
-        runtime_variations = [v for v in enabled_variations.values() if isinstance(v, RunTimeVariationBase)]
+        runtime_variations = {k: v for k, v in enabled_variations.items() if isinstance(v, RunTimeVariationBase)}
         placement_sampler = self._prepare_relation_placement(variation_replay_scheduler)
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
 
@@ -391,13 +391,16 @@ class ArenaEnvBuilder:
                 runtime_variations,
                 self.cfg.seed,
                 self.arena_env.env_cfg_callback,
+                episode_records=(
+                    variation_replay_scheduler.variation_record.episode_records if variation_replay_scheduler else ()
+                ),
             )
         else:
             # A RigidObjectSet's selected member is absent from pose-only samples, so skip unreplayable records.
             if placement_sampler is not None and supports_recorded_placement(self.arena_env.get_placement_assets()):
                 variation_recorder.attach_placement_sampler(placement_sampler, serialize_placement_samples)
             env_cfg = self._build_manager_based_env_cfg(
-                embodiment, task, scene_cfg, placement_sampler, runtime_variations
+                embodiment, task, scene_cfg, placement_sampler, list(runtime_variations.values())
             )
             env_kwargs = {
                 "variation_recorder": variation_recorder,
