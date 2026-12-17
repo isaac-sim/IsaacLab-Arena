@@ -68,7 +68,7 @@ def _test_progress(simulation_app, steps):
             mdp2.evaluate(mdp, state, transition)
             episodes.before_reset(lab)
             mdp2.reset(mdp, state, transition.done)
-            episodes.after_step(transition.terminated.torch, transition.truncated.torch)
+            episodes.after_step()
 
     rows = [json.loads(line) for line in log.getvalue().splitlines()]
     assert [row["episode_in_env"] for row in rows] == [0, 1]

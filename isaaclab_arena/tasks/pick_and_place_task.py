@@ -270,16 +270,13 @@ class PickAndPlaceTask(TaskBase):
             ),
         }
         terminations = {
-            "time_out": mdp2.TimeLimit(episode_length_s=self.episode_length_s),
-            "success": mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done}),
             "object_dropped": mdp2.Termination(
                 mdp2_mdp.root_height_below_minimum,
                 inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
                 params={"minimum_height": self.background_scene.object_min_z},
             ),
         }
-        # pick_and_place is the only required subtask, so completing it sets the parent
-        # progress.done read by the success termination above.
+        # The builder ends the episode successfully when this sequence completes.
         return mdp2.compose(
             mdp2.TaskCfg(quantities=quantities, terminations=terminations),
             pick_and_place=mdp2.sequence(

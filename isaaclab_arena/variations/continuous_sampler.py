@@ -33,6 +33,10 @@ class ContinuousSampler(SamplerBase):
     ``(num_samples, *shape_per_sample)``.
     """
 
+    def guarantees_minimum(self, minimum: float) -> bool:
+        """Return whether every sample is guaranteed to be at least ``minimum`` in every dimension."""
+        return False
+
     def validate_samples(self, samples: list[Any] | torch.Tensor) -> None:
         """Check that numeric samples fit the configured per-sample shape.
 
