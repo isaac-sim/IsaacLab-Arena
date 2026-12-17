@@ -39,7 +39,7 @@ The review has these parts, in this order:
 1. **Verdict:** one sentence.
 2. **Minimal version:** two to four lines.
 3. **Core scope:** only when step 6 applies. One row per new core symbol: callers outside tests, existing source of the same facts, drift (yes/no with the example), verdict (keep in core, move to the module, or derive in the module). Below the table, one **Precedent** line: where other extension modules keep similar helpers, and which similar metadata core already holds.
-4. **Findings:** at most six, the ones that most change the design first. Each has a label (Blocking, Design, Question, or Suggestion (non-blocking)), `file:line` at the pinned commit, what the code does now, why it matters, and a concrete suggestion, in about 100 words plus an optional short code block.
+4. **Findings:** at most six, the ones that most change the design first. Each has a label (Design, Question, or Suggestion), `file:line` at the pinned commit, what the code does now, why it matters, and a concrete suggestion, in about 100 words plus an optional short code block.
 5. **Nits:** one short list.
 6. **Possible follow-ups:** capabilities that no named use case needs yet, one line each.
 
