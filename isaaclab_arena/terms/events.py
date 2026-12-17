@@ -335,15 +335,6 @@ def write_root_velocity_to_sim(
         velocity: World-frame velocities with shape ``(len(env_ids), 6)``.
         env_ids: Environment indices corresponding to the velocity rows.
     """
-    _write_root_velocity(scene=env.scene, asset=asset, velocity=velocity, env_ids=env_ids)
-
-
-def _write_root_velocity(
-    scene: InteractiveScene,
-    asset: BaseRigidObject | BaseArticulation,
-    velocity: torch.Tensor,
-    env_ids: torch.Tensor,
-) -> None:
     if isinstance(asset, BaseRigidObject):
         # Resolve the same instances and ordering as the velocity write, independent of config regex spelling.
         view = asset.root_view
@@ -356,7 +347,7 @@ def _write_root_velocity(
             prim_paths = [view.model.articulation_label[index] for index in articulation_ids]
         dynamic_rows = []
         for row, prim_path in enumerate(prim_paths):
-            rigid_prim = scene.stage.GetPrimAtPath(prim_path)
+            rigid_prim = env.scene.stage.GetPrimAtPath(prim_path)
             assert rigid_prim.IsValid() and is_rigid_body(rigid_prim), f"Missing rigid body at '{prim_path}'"
             if is_enabled_dynamic_rigid_body(rigid_prim):
                 dynamic_rows.append(row)
@@ -374,26 +365,21 @@ def set_object_pose(
     pose: Pose,
     velocity: Velocity | None = None,
 ) -> None:
-    """Apply a manager reset term's pose to the selected instances of a scene asset."""
-    if env_ids is not None:
-        set_scene_object_pose(env.scene, env_ids, asset_cfg.name, pose, velocity)
-
-
-def set_scene_object_pose(
-    scene: InteractiveScene,
-    env_ids: torch.Tensor,
-    asset_name: str,
-    pose: Pose,
-    velocity: Velocity | None = None,
-) -> None:
-    """Write an environment-local pose and world-frame velocity to selected instances."""
-    asset = scene[asset_name]
-    device = scene.env_origins.device
-    T_W_O = pose.to_tensor(device=device).repeat(len(env_ids), 1)
-    T_W_O[:, :3] += scene.env_origins[env_ids]
-    asset.write_root_pose_to_sim(T_W_O, env_ids=env_ids)
-    vel_W = (velocity or Velocity.zero()).to_tensor(device=device).expand(len(env_ids), -1)
-    _write_root_velocity(scene, asset, vel_W, env_ids)
+    if env_ids is None:
+        return
+    # Grab the object
+    asset = env.scene[asset_cfg.name]
+    num_envs = len(env_ids)
+    # Convert the pose to the env frame
+    pose_t_xyz_q_xyzw = pose.to_tensor(device=env.device).repeat(num_envs, 1)
+    pose_t_xyz_q_xyzw[:, :3] += env.scene.env_origins[env_ids]
+    # Set the pose and velocity
+    asset.write_root_pose_to_sim(pose_t_xyz_q_xyzw, env_ids=env_ids)
+    if velocity is not None:
+        vel = velocity.to_tensor(device=env.device).unsqueeze(0).expand(num_envs, -1)
+        write_root_velocity_to_sim(env, asset, vel, env_ids)
+    else:
+        write_root_velocity_to_sim(env, asset, torch.zeros(num_envs, 6, device=env.device), env_ids)
 
 
 def reset_cable_to_default(

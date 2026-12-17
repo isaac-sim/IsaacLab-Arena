@@ -7,21 +7,30 @@ from types import SimpleNamespace
 
 import pytest
 
+from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
 from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
 
-def _builder() -> SimpleNamespace:
-    """Return the inputs required for an Arena-built Newton environment."""
+def _builder(**cfg_options) -> SimpleNamespace:
+    """Return a stand-in builder of a Newton environment with an embodiment and a task, and the given options."""
     return SimpleNamespace(
         resolved_physics_backend=PhysicsBackend.NEWTON,
         arena_env=SimpleNamespace(embodiment=object(), task=object()),
+        hydra_overrides=[],
+        get_all_variations=lambda: {},
+        cfg=ArenaEnvBuilderCfg(**cfg_options),
     )
 
 
 def test_assert_mdp2_buildable_accepts_default_options():
     assert_mdp2_buildable(_builder())
+
+
+def test_assert_mdp2_buildable_rejects_recorded_variations():
+    with pytest.raises(AssertionError, match="replay recorded variations"):
+        assert_mdp2_buildable(_builder(recorded_variation_samples_path="samples.jsonl"))
 
 
 def test_assert_mdp2_buildable_rejects_unsupported_environments():
@@ -32,6 +41,14 @@ def test_assert_mdp2_buildable_rejects_unsupported_environments():
     builder = _builder()
     builder.arena_env.task = None
     with pytest.raises(AssertionError, match="an embodiment and a task"):
+        assert_mdp2_buildable(builder)
+    builder = _builder()
+    builder.hydra_overrides = ["object.color=red"]
+    with pytest.raises(AssertionError, match="variation overrides"):
+        assert_mdp2_buildable(builder)
+    builder = _builder()
+    builder.get_all_variations = lambda: {"object": [SimpleNamespace(enabled=True, name="color")]}
+    with pytest.raises(AssertionError, match="run variations"):
         assert_mdp2_buildable(builder)
 
 

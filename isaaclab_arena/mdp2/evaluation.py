@@ -40,7 +40,6 @@ from isaaclab_arena.video.video_recording import VideoRecordingCfg, add_viewport
 if TYPE_CHECKING:
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
-    from isaaclab_arena.mdp2.arena_resets import EpisodeSamples
     from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderManager
 
 
@@ -127,7 +126,6 @@ class MDP2EpisodeState:
         env: MDP2RLEnv,
         run: ArenaRunCfg,
         instruction: str | None,
-        samples: EpisodeSamples | None,
         metrics: EpisodeRecorderManager | None,
         trajectories: MDP2Trajectories | None,
         log: TextIO,
@@ -135,7 +133,6 @@ class MDP2EpisodeState:
         self.env = env
         self.job = run.name
         self.instruction = instruction
-        self.samples = samples
         self.metrics = metrics
         self.trajectories = trajectories
         self.log = log
@@ -246,7 +243,7 @@ class MDP2EpisodeState:
             self.trajectories.start(self.active_episode_mask, self.reset_env_ids)
 
     def _report_row(self, raw: dict, env_id: int, episode: int) -> dict:
-        """Combine Lab's episode record with Arena metrics, sampled variations and task progress."""
+        """Combine Lab's episode record with Arena metrics and task progress."""
         lab = self.env
         # A Lab task may terminate for several reasons. Without an explicit success term the outcome is unknown.
         success = raw.get("termination/success")
@@ -268,7 +265,7 @@ class MDP2EpisodeState:
         if self.timeout_name and raw["truncated"] and row["episode_length"] >= lab.max_episode_length:
             reasons.append(self.timeout_name)
         row["termination_reasons"] = reasons
-        reserved = set(row) | {"progress", "placement", "variations", "replay_source_record_index"}
+        reserved = set(row) | {"progress"}
         for key in self.quantity_names:
             assert key not in reserved, f"Recorded quantity '{key}' would replace an Arena episode field"
             row[key] = raw[key] if math.isfinite(raw[key]) else None
@@ -276,8 +273,6 @@ class MDP2EpisodeState:
         collisions = (reserved | row.keys()) & metrics.keys()
         assert not collisions, f"Duplicate episode metrics: {collisions}"
         row.update(metrics)
-        if self.samples:
-            row.update(self.samples.episode_samples(env_id, episode))
         progress = self.progress.episode_result(raw, env_id, lab.step_dt)
         if progress is not None:
             row["progress"] = progress
@@ -399,7 +394,6 @@ def build_evaluation_env(
     options = run.environment_builder
     assert not options.mimic, "Mimic data generation requires its manager-based environment."
     instruction = options.language_instruction
-    samples = None
     if builder is None:
         gym_id, cfg = _load_lab_environment(run)
     else:
@@ -409,7 +403,6 @@ def build_evaluation_env(
         cfg = copy(cfg)
         if instruction is None:
             instruction = builder.arena_env.task.get_task_description()
-        samples = builder.mdp2_episode_samples
     cfg.episode_budget = num_episodes
     hide_recording_images = video.record_camera_video and _add_recording_observations(cfg)
     # Ordinary observations can already show the next episode. Enable the extra render
@@ -468,7 +461,7 @@ def build_evaluation_env(
             trajectories = MDP2Trajectories(dataset, lab)
             resources.callback(trajectories.close)
         metrics = EpisodeRecorderManager(metric_cfg, lab) if metric_cfg else None
-        state = MDP2EpisodeState(lab, run, instruction, samples, metrics, trajectories, log)
+        state = MDP2EpisodeState(lab, run, instruction, metrics, trajectories, log)
         # The wrapper owns the state. Stages on the Lab environment must not keep it alive after close.
         stage_state = weakref.proxy(state)
         camera_options = None

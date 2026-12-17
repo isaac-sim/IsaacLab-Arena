@@ -264,18 +264,14 @@ class EmbodimentBase(PlaceableAsset):
         return combine_configclass_instances("EventsCfg", self.event_config, pose_reset_cfg)
 
     def get_mdp2_actions(self) -> dict[str, mdp2.Action | mdp2.DirectAction] | None:
-        """Define how Lab maps the policy's action vector to robot commands.
-
-        Keep the terms in the order the policy supplies them. Returning None means
-        this embodiment does not yet support MDP2.
-        """
+        """Return the embodiment's MDP2 actions by name, or None if the embodiment has no MDP2 version."""
 
     def get_mdp2_observations(self) -> dict[str, mdp2.ObservationGroup]:
-        """Return the named observation groups the policy and camera recorder can read."""
+        """Return the embodiment's MDP2 observation groups by name; none by default."""
         return {}
 
     def get_mdp2_events(self) -> dict[str, mdp2.Event]:
-        """Return robot-specific events such as restoring joint positions and actuator targets."""
+        """Return the embodiment's MDP2 events by name, such as the resets of its joints; none by default."""
         return {}
 
     def get_mdp2_terminations(self) -> dict[str, mdp2.Termination]:

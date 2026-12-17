@@ -9,14 +9,15 @@ Adds a small sampler-drawn translation to a camera's nominal local position so
 its observed pose drifts from the calibrated reference, modelling a mounting or
 calibration error.
 
-Offsets use the camera's ROS optical frame (+X right, +Y down, +Z forward).
+Sampled decalibration vectors are expressed in the camera's ROS optical frame:
++X right, +Y down, +Z forward. See :class:`CameraExtrinsicsVariationCfg` for the
+sampler axis convention.
 """
 
 from __future__ import annotations
 
 import torch
 from dataclasses import field
-from functools import partial
 from typing import TYPE_CHECKING
 
 import warp as wp
@@ -31,7 +32,6 @@ from isaaclab_arena.variations.variation_base import RunTimeVariationBase, Varia
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-    from isaaclab.scene import InteractiveScene
 
 
 @configclass
@@ -82,9 +82,6 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
         super().__init__(cfg=cfg, name=name)
         self.camera_name = camera_name
 
-    def bind_reset(self, scene: InteractiveScene):
-        return partial(_CameraExtrinsicsReset(scene, self.camera_name, self.sampler), sampler=self.sampler)
-
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
         assert self._sampler is not None, (
             f"CameraExtrinsicsVariation on '{self.camera_name}' is enabled but no sampler is set; "
@@ -113,27 +110,14 @@ class apply_camera_extrinsics_from_sampler(ManagerTermBase):
 
     def __init__(self, cfg: EventTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
-        asset_cfg = cfg.params["asset_cfg"]
-        self._apply = _CameraExtrinsicsReset(env.scene, asset_cfg.name, cfg.params["sampler"])
 
-    def __call__(
-        self,
-        env: ManagerBasedEnv,  # noqa: ARG002
-        env_ids: torch.Tensor,
-        asset_cfg: SceneEntityCfg,  # noqa: ARG002
-        sampler: ContinuousSampler,
-    ):
-        self._apply(env_ids, sampler)
+        asset_cfg: SceneEntityCfg = cfg.params["asset_cfg"]
+        sampler: ContinuousSampler = cfg.params["sampler"]
 
-
-class _CameraExtrinsicsReset:
-    """Offset the original camera mount on each reset so repeated draws do not drift."""
-
-    def __init__(self, scene: InteractiveScene, asset_name: str, sampler: ContinuousSampler):
-        camera = scene[asset_name]
+        camera = env.scene[asset_cfg.name]
         assert isinstance(camera, (Camera, TiledCamera)), (
             "apply_camera_extrinsics_from_sampler expects a Camera or TiledCamera at "
-            f"scene['{asset_name}']; got {type(camera).__name__}."
+            f"scene['{asset_cfg.name}']; got {type(camera).__name__}."
         )
         assert tuple(sampler.shape_per_sample) == (3,), (
             "apply_camera_extrinsics_from_sampler expects a sampler with shape_per_sample (3,) over XYZ; "
@@ -145,7 +129,13 @@ class _CameraExtrinsicsReset:
         self._t_parent_C_in_parent: torch.Tensor | None = None
         self._q_parent_C_xyzw: torch.Tensor | None = None
 
-    def __call__(self, env_ids: torch.Tensor, sampler: ContinuousSampler) -> None:
+    def __call__(
+        self,
+        env: ManagerBasedEnv,  # noqa: ARG002
+        env_ids: torch.Tensor,
+        asset_cfg: SceneEntityCfg,  # noqa: ARG002
+        sampler: ContinuousSampler,
+    ):
         view = self._camera._view
         assert view is not None, "Camera view was not initialized."
         if self._t_parent_C_in_parent is None:
