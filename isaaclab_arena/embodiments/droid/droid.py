@@ -485,7 +485,6 @@ class DroidAbsoluteJointPositionEmbodiment(DroidEmbodimentBase):
             actions=actions,
             observations=self._mdp2_observations(),
             events=self._mdp2_events(),
-            terminations=self._mdp2_articulation_terminations(),
         )
 
 
