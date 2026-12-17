@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_experimental import mdp2
@@ -15,6 +15,7 @@ from isaaclab_experimental.envs import MDP2RLEnvCfg
 from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
+from isaaclab_arena.mdp2.episode_replay import REPLAY_EVENT, EpisodeReplay, bind_episode_numbers
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
 if TYPE_CHECKING:
@@ -22,9 +23,10 @@ if TYPE_CHECKING:
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
-    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
+    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler, RecordedPlacementSampler
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.task_base import TaskBase
+    from isaaclab_arena.variations.recorded_variation_samples import EpisodeVariationRecord
     from isaaclab_arena.variations.variation_base import RunTimeVariationBase
 
 
@@ -33,10 +35,11 @@ def build_mdp2_env_cfg(
     embodiment: EmbodimentBase,
     task: TaskBase,
     scene_cfg: Any,
-    placement_sampler: PlacementSampler | None,
-    runtime_variations: list[RunTimeVariationBase],
+    placement_sampler: PlacementSampler | RecordedPlacementSampler | None,
+    runtime_variations: dict[str, RunTimeVariationBase],
     seed: int | None,
     env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
+    episode_records: Sequence[EpisodeVariationRecord] = (),
 ) -> MDP2RLEnvCfg:
     """Build the MDP2 environment config from the configured embodiment, task, and merged scene config.
 
@@ -45,21 +48,23 @@ def build_mdp2_env_cfg(
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         scene_cfg: The merged scene config of the scene, embodiment, and task.
-        placement_sampler: The live placement sampler, or None when no relations place objects.
-        runtime_variations: The enabled run-time variations in reset order.
+        placement_sampler: The live or recorded placement sampler, or None when no relations place objects.
+        runtime_variations: Enabled run-time variations by key, in reset order.
+        episode_records: Validated replay rows, empty for live sampling.
         seed: The environment seed.
         env_cfg_callback: The environment's callback that tunes the config, or None.
 
     Returns:
         The environment config for ``MDP2RLEnv``, after ``env_cfg_callback`` tunes it.
     """
+    from isaaclab_experimental.envs import Stage
     from isaaclab_newton.physics import NewtonCfg
 
     _assert_scene_resets_supported(scene)
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
-        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, runtime_variations),
+        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, runtime_variations, episode_records),
         # All random terms share this policy. Toggling a variation must preserve other terms' streams.
         episode_streams=True,
         decimation=ARENA_DECIMATION,
@@ -68,6 +73,9 @@ def build_mdp2_env_cfg(
     if env_cfg_callback is not None:
         env_cfg = env_cfg_callback(env_cfg)
         assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment callback changed the physics away from Newton."
+    if REPLAY_EVENT in env_cfg.task.events:
+        assert env_cfg.episode_streams, "MDP2 replay requires Isaac Lab episode numbering"
+        env_cfg.reset_step = [Stage(bind_episode_numbers), *env_cfg.reset_step]
     _assert_cameras_can_be_captured(env_cfg.scene)
     return env_cfg
 
@@ -84,16 +92,18 @@ def build_mdp2_sim_cfg() -> SimulationCfg:
 def build_mdp2_task_cfg(
     embodiment: EmbodimentBase,
     task: TaskBase,
-    placement_sampler: PlacementSampler | None,
-    runtime_variations: list[RunTimeVariationBase],
+    placement_sampler: PlacementSampler | RecordedPlacementSampler | None,
+    runtime_variations: dict[str, RunTimeVariationBase],
+    episode_records: Sequence[EpisodeVariationRecord] = (),
 ) -> mdp2.TaskCfg:
     """Build the MDP2 task config by merging the parts of the embodiment, task, relation placement, and variations.
 
     Args:
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
-        placement_sampler: The live placement sampler, or None when no relations place objects.
-        runtime_variations: The enabled run-time variations in reset order.
+        placement_sampler: The live or recorded placement sampler, or None when no relations place objects.
+        runtime_variations: Enabled run-time variations by key, in reset order.
+        episode_records: Validated replay rows, empty for live sampling.
     """
 
     embodiment_part = embodiment.get_mdp2_task_cfg()
@@ -107,11 +117,21 @@ def build_mdp2_task_cfg(
     if _has_completion(task_part):
         terminations["success"] = mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done})
     parts = [embodiment_part, task_part, mdp2.TaskCfg(terminations=terminations)]
+    replay = EpisodeReplay(episode_records)
+    reset_parts = []
     if placement_sampler is not None:
-        # After the reset events that set the defaults of the assets.
-        parts.append(build_placement_task_cfg(placement_sampler))
-    # Apply variations last so placement cannot move a disappeared object back into the scene.
-    parts.extend(variation.get_mdp2_task_cfg() for variation in runtime_variations)
+        from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, make_layout_event
+
+        event = make_layout_event(placement_sampler, replay)
+        reset_parts.append(mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: event}))
+    # Apply variations after placement so it cannot move a disappeared object back into the scene.
+    for key, variation in runtime_variations.items():
+        sample = replay.variation_input(key)
+        part = variation.get_mdp2_task_cfg() if sample is None else variation.get_mdp2_task_cfg(replay_sample=sample)
+        reset_parts.append(part)
+    if replay.tables:
+        parts.append(mdp2.TaskCfg(events={REPLAY_EVENT: replay.event()}))
+    parts.extend(reset_parts)
     task_cfg = mdp2.compose(*parts)
     _assert_terms_capturable(task_cfg)
     return task_cfg
@@ -122,18 +142,6 @@ def _has_completion(task: mdp2.TaskCfg) -> bool:
     return task.done is not None or any(
         _has_completion(subtask) for subtask in task.subtasks.values() if not subtask.tracked
     )
-
-
-def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCfg:
-    """Build the partial MDP2 task config of relation placement: a reset event that places each reset world's assets.
-
-    Args:
-        placement_sampler: The live placement sampler, which gives each reset world its next solved layout.
-    """
-
-    from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, make_layout_event
-
-    return mdp2.TaskCfg(events={LAYOUT_EVENT_NAME: make_layout_event(placement_sampler)})
 
 
 def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
