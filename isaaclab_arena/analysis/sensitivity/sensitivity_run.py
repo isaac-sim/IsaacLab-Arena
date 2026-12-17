@@ -13,6 +13,14 @@ from dataclasses import dataclass
 from isaaclab_arena.analysis.sensitivity.analyzer import SensitivityAnalyzer
 from isaaclab_arena.analysis.sensitivity.dataset import SensitivityDataset
 
+MIN_EPISODES_TO_FIT = 5
+"""Fewest episodes that must match the observation, and that each categorical choice must have, in a Run.
+
+sbi trains on a random 90% of the episodes and holds out the rest for validation, so an outcome or
+choice in fewer episodes can be missing from training, which stalls or breaks the fit. With five
+episodes, the chance that all of them are held out is at most about 1 in 100,000.
+"""
+
 
 @dataclass(frozen=True)
 class SensitivityRun:
@@ -37,15 +45,30 @@ def _num_matching_episodes(dataset: SensitivityDataset, observation: torch.Tenso
     return int(torch.all(dataset.x == observation.to(dataset.x), dim=1).sum())
 
 
+def _rare_choices(dataset: SensitivityDataset) -> dict[str, dict[str, int]]:
+    """Categorical choices drawn in fewer than MIN_EPISODES_TO_FIT episodes, with their counts, by factor name."""
+    rare_choices_by_factor = {}
+    for factor in dataset.factors:
+        if factor.type != "categorical":
+            continue
+        codes = dataset.theta[:, dataset.factor_columns[factor.name]].squeeze(-1).long()
+        counts = torch.bincount(codes, minlength=len(factor.choices)).tolist()
+        rare_choices = {choice: count for choice, count in zip(factor.choices, counts) if count < MIN_EPISODES_TO_FIT}
+        if rare_choices:
+            rare_choices_by_factor[factor.name] = rare_choices
+    return rare_choices_by_factor
+
+
 def analyze_runs(
     datasets_by_run: dict[str, SensitivityDataset], observation: torch.Tensor, seed: int | None = 0
 ) -> list[SensitivityRun]:
     """Fit each Run's posterior and sample it, conditioned on one observation.
 
     Each Run's posterior is fitted on its own episodes. The Runs must vary the same factors and
-    record binary (0/1) outcomes, observation needs a 0 or 1 for each outcome, and every Run needs
-    at least one episode whose outcomes equal observation. These are checked before the first fit,
-    so invalid input fails before any slow training.
+    record binary (0/1) outcomes, and observation needs a 0 or 1 for each outcome. In every Run, at
+    least MIN_EPISODES_TO_FIT episodes must have outcomes equal to observation, and each categorical
+    choice must be drawn in at least that many episodes. These are checked before the first fit, so
+    invalid input fails before any slow training.
 
     Args:
         datasets_by_run: Each Run's episodes, keyed by the Run's label, in report order.
@@ -68,11 +91,21 @@ def analyze_runs(
         assert set(dataset.x.flatten().tolist()).issubset(
             {0.0, 1.0}
         ), f"Run {label!r} has outcomes other than 0 and 1; the analysis needs binary outcomes."
-        # Sampling the posterior at an observation no episode recorded accepts almost no draws and never ends.
-        assert _num_matching_episodes(dataset, observation) > 0, (
-            f"Run {label!r} has no episode with outcomes {observation.tolist()} among its {dataset.num_episodes}"
-            " episodes, so its posterior at that observation can't be sampled. Leave the Run out or condition on"
-            " outcomes it recorded."
+        # If no training episode has the observed outcomes, sampling the posterior there accepts almost no draws and
+        # never ends.
+        num_matching_episodes = _num_matching_episodes(dataset, observation)
+        assert num_matching_episodes >= MIN_EPISODES_TO_FIT, (
+            f"Run {label!r} has outcomes {observation.tolist()} in {num_matching_episodes} of its"
+            f" {dataset.num_episodes} episodes, and its posterior needs at least {MIN_EPISODES_TO_FIT}: the fit"
+            " trains on a random 90% of the episodes and can miss rarer ones. Look at those episodes directly, or"
+            " leave the Run out."
+        )
+        # A categorical choice missing from the training episodes breaks the fit.
+        rare_choices_by_factor = _rare_choices(dataset)
+        assert not rare_choices_by_factor, (
+            f"Run {label!r} has categorical choices drawn in fewer than {MIN_EPISODES_TO_FIT} episodes:"
+            f" {rare_choices_by_factor}. The fit trains on a random 90% of the episodes and fails when a choice is"
+            " missing from them. Leave the factor out with --factors, or leave out the episodes with those choices."
         )
 
     runs = []

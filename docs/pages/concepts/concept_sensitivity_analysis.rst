@@ -88,7 +88,9 @@ would count its episodes twice.
 A build-time variation (see :ref:`build-time-run-time-variations`), such as light intensity or the HDR
 background, draws one value per rebuild. With K rebuilds it takes only K values across the joined
 episodes, and with a single rebuild it is constant and dropped. Build-time variations change together
-from one rebuild to the next, so their effects can be told apart only with many rebuilds.
+from one rebuild to the next, so their effects can be told apart only with many rebuilds. With few
+rebuilds, analyze only one of the variations that change together, selected with ``--factors``. With
+both, their curves and bars can be far from the truth and change from one fit to the next.
 
 Choice of estimator
 -------------------
@@ -135,6 +137,12 @@ since outcomes are binary, use ``1`` for success or ``0`` for failure; it defaul
 (success). ``--factors`` restricts the analysis to a subset of the recorded variations (by
 their ``variations``-block names; a vector variation keeps all its components); by default
 every recorded variation is analyzed.
+
+The report stops before fitting unless at least five episodes match the observation, and each choice of
+a categorical factor was drawn in at least five episodes. The fit trains on a random 90% of the
+episodes, and an outcome or choice missing from them stalls or breaks it. If fewer than five episodes
+failed, look at those episodes directly. :doc:`../example_workflows/analysis/recorded_variations`
+shows how to record each episode's variations and replay them.
 
 Trying it on synthetic data
 ---------------------------
