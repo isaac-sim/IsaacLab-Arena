@@ -21,7 +21,7 @@ Build this JSON, save it locally (e.g. `/tmp/<repo>-pr<N>-review/pending_review.
   "body": "_AI-drafted (<agent name>), reviewed by me._\n\n<short verdict>. <whether anything was run, e.g. 'Everything below comes from reading the code at `abc1234`; nothing was run.'>\n\n<index of the inline comments, most important first>\n\n<points that have no line in the diff>",
   "comments": [
     {"path": "pkg/builder.py", "line": 339, "side": "RIGHT",
-     "body": "_AI-drafted (<agent name>), reviewed by me._\n\n**Blocking: <title>**\n\n<what the code does now and why it matters, in one or two sentences>\n\n<the change you ask for, or a question when the author should decide>"},
+     "body": "_AI-drafted (<agent name>), reviewed by me._\n\n**Design: <title>**\n\n<what the code does now and why it matters, in one or two sentences>\n\n<the change you ask for, or a question when the author should decide>"},
     {"path": "pkg/builder.py", "start_line": 304, "line": 331, "start_side": "RIGHT", "side": "RIGHT",
      "body": "_AI-drafted (<agent name>), reviewed by me._\n\n**Design: <title>**\n\n..."},
     {"path": "tests/test_replay.py", "line": 253, "side": "LEFT",
@@ -35,7 +35,7 @@ Build this JSON, save it locally (e.g. `/tmp/<repo>-pr<N>-review/pending_review.
 - Refer to code by its name (class, function, method, variable), with file:line when the reader would not find it quickly.
 - Write each comment so the author, or an agent working for them, can act on it, in about 60 to 90 words: what the code does now and why that matters, then the change you ask for. Give one option, or ask a question when the author should decide. Leave out evidence the reader can check in the code, such as restated docstrings or which test fails, and keep it in the local review folder in case the author disagrees. Put lists of items in bullets.
 - `side: RIGHT` takes new-file line numbers of added or context lines; `side: LEFT` takes old-file line numbers of deleted lines. A range must stay inside one hunk. Points without a diff line go in the summary.
-- Label each comment **Blocking**, **Design**, **Question** or **Suggestion (non-blocking)**, and order them that way.
+- Label each comment **Design**, **Question** or **Suggestion**, and order them that way. Don't call a comment blocking or non-blocking; the reviewer decides that when submitting the review.
 
 ## Steps
 
