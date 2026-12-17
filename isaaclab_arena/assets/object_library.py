@@ -158,7 +158,7 @@ class Microwave(LibraryObject, Openable):
     # Openable affordance parameters
     openable_joint_name = "microjoint"
     # TODO(qianl, 2026-12-15): Remove this calibration when Microwave039 authors viscous friction in USD.
-    asset_cfg_addon = {"actuators": get_fixture_joint_actuators({openable_joint_name: 0.0003})}
+    asset_cfg_addon = {"actuators": get_fixture_joint_actuators({openable_joint_name: 0.0})}
     openable_threshold = 0.5  # Bistate threshold (open > threshold, closed <= threshold)
 
     def __init__(self, name: str | None = None, prim_path: str | None = None, initial_pose: Pose | None = None):

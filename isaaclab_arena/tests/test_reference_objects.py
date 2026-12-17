@@ -895,7 +895,8 @@ def _test_articulation_link_reference_matches_simulated_link(simulation_app) -> 
         articulation = env.unwrapped.scene[microwave.name]
         door_joint_index = articulation.data.joint_names.index("microjoint")
         friction = articulation.data.joint_viscous_friction_coeff.torch[:, door_joint_index]
-        torch.testing.assert_close(friction, torch.full_like(friction, 0.0003))
+        expected_friction = microwave.object_cfg.actuators[microwave.openable_joint_name].viscous_friction
+        torch.testing.assert_close(friction, torch.full_like(friction, expected_friction))
         articulation.write_joint_position_to_sim_index(
             position=torch.full((2, 1), door_angle, device=env.unwrapped.device), joint_ids=[door_joint_index]
         )
