@@ -8,6 +8,7 @@ from __future__ import annotations
 import torch
 
 from sbi.inference import MNPE, NPE
+from sbi.neural_nets import posterior_nn
 from sbi.utils import BoxUniform
 
 from isaaclab_arena.analysis.sensitivity.dataset import SensitivityDataset
@@ -18,7 +19,8 @@ class SensitivityAnalyzer:
 
     Picks the sbi estimator from the schema:
 
-    - MNPE when any factor is categorical (it handles mixed continuous + categorical theta).
+    - MNPE when any factor is categorical (it handles mixed continuous + categorical theta, and needs at
+      least one continuous factor).
     - NPE when every factor is continuous.
 
     Following sbi's convention, ``theta`` is the per-episode factor values (the inputs the
@@ -40,6 +42,11 @@ class SensitivityAnalyzer:
         # SensitivityDataset and defined by its factor_columns — so the leading
         # self._num_continuous columns are the continuous factors that _normalize/_denormalize slice.
         self._num_continuous = len(continuous_factors)
+        assert self._num_continuous > 0, (
+            f"Every factor is categorical ({', '.join(factor.name for factor in dataset.factors)}), but sbi's"
+            " mixed estimator (MNPE) needs at least one continuous factor. Analyze them together with a"
+            " continuous factor, or compare the success rate of each choice directly."
+        )
         for factor in continuous_factors:
             assert factor.range is not None, (
                 f"Continuous factor {factor.name!r} has no range to normalize against. Set a range on"
@@ -94,7 +101,14 @@ class SensitivityAnalyzer:
             # drew a hump in the middle of the range for a factor that does not affect success.
             inference = NPE(prior=self._normalized_prior(), density_estimator="nsf")
         else:
-            inference = inference_class(prior=self._normalized_prior())
+            # Without these counts, sbi treats every whole-number column as categorical, so a continuous factor
+            # that took two values (0 and 1 after normalizing) made the fit fail.
+            categorical_codes = self.dataset.theta[:, self._num_continuous :]
+            num_categories = torch.tensor([column.unique().numel() for column in categorical_codes.T])
+            inference = MNPE(
+                prior=self._normalized_prior(),
+                density_estimator=posterior_nn("mnpe", num_categories_per_variable=num_categories),
+            )
         inference.append_simulations(self._normalize(self.dataset.theta), self.dataset.x)
         density_estimator = inference.train(training_batch_size=training_batch_size)
         self.posterior = inference.build_posterior(density_estimator)
