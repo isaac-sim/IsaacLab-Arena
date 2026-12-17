@@ -111,7 +111,8 @@ def build_mdp2_task_cfg(
     task_part = task.get_mdp2_task_cfg()
     assert task_part is not None, f"The task '{type(task).__name__}' has no MDP2 version"
     terminations: dict[str, mdp2.TimeLimit | mdp2.Termination] = {
-        "time_out": mdp2.TimeLimit(episode_length_s=task.get_episode_length_s())
+        "time_out": mdp2.TimeLimit(episode_length_s=task.get_episode_length_s()),
+        **embodiment.get_mdp2_articulation_terminations(),
     }
     if _has_completion(task_part):
         terminations["success"] = mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done})

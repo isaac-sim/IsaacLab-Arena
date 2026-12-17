@@ -265,7 +265,7 @@ class EmbodimentBase(PlaceableAsset):
     def get_mdp2_task_cfg(self) -> mdp2.TaskCfg | None:
         """Return the embodiment's MDP2 task config, or None for an unsupported control mode."""
 
-    def _mdp2_articulation_terminations(self) -> dict[str, mdp2.Termination]:
+    def get_mdp2_articulation_terminations(self) -> dict[str, mdp2.Termination]:
         """End episodes when an articulation's state is non-finite, as in the manager-based environment."""
         from isaaclab_experimental import mdp2
 
