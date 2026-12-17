@@ -34,8 +34,8 @@ class VariationRecord:
         self.cfg = cfg
         # Run-time draw, one per (env id, episode index).
         self._samples_by_env_episode: dict[EnvEpisodeKey, Any] = {}
+        # Sample shared by every episode in this build, or None for a run-time variation.
         self.build_time_sample: Any = None
-        """Sample shared by every episode in this build, or None for a run-time variation."""
 
     def record_runtime_sample(self, sample: Any, env_ids: Sequence[int], episode_indices: Sequence[int]) -> None:
         """Record each row of ``sample`` against the (env id, episode index) it was drawn for.
