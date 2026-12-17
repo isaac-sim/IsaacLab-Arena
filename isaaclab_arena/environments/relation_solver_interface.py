@@ -38,6 +38,20 @@ if TYPE_CHECKING:
     from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
 
 
+def _assign_object_set_members(assets: list[PlaceableAsset], num_envs: int, placement_seed: int | None) -> None:
+    """Assign one member to each environment of every object set in assets, before placement reads their bounds.
+
+    A seeded assignment adds each set's index among the sets to the seed, so the sets draw different sequences.
+    """
+    # Import after SimulationApp starts to avoid preloading USD before Kit.
+    from isaaclab_arena.assets.object_set import RigidObjectSet
+
+    object_sets = [asset for asset in assets if isinstance(asset, RigidObjectSet)]
+    for set_index, object_set in enumerate(object_sets):
+        variant_seed = None if placement_seed is None else placement_seed + set_index
+        object_set.assign_variants(num_envs, variant_seed=variant_seed)
+
+
 def prepare_live_relation_placement(
     assets: list[PlaceableAsset],
     num_envs: int,
@@ -86,6 +100,7 @@ def prepare_live_relation_placement(
         collision_objects = get_placement_collision_objects(
             assets, scene_assets, placer_params.solver_params.collision_mode
         )
+    _assign_object_set_members(assets, num_envs, placer_params.placement_seed)
     placement_pool = PooledObjectPlacer(
         objects=assets,
         placer_params=placer_params,

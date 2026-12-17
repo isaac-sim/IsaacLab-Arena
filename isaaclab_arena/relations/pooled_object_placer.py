@@ -109,8 +109,6 @@ class PooledObjectPlacer:
         self._allow_best_loss_fallbacks = placer_params.allow_best_loss_fallbacks
         self._base_placement_seed = placer_params.placement_seed
         self._num_seeded_solves = 0
-        # Per-env (min, max) corners of each object with variants at the first solve; stored layouts assume them.
-        self._first_variant_corners: dict[PlaceableObject, tuple[torch.Tensor, torch.Tensor]] | None = None
         # Per-env sampling RNG keyed by (placement_seed, env_id): env i's draws are reproducible
         # and independent of other envs.
         self._env_rngs = get_rngs(self._num_envs, placer_params.placement_seed)
@@ -211,27 +209,8 @@ class PooledObjectPlacer:
                 results_per_env=layouts_per_env,
                 collision_objects=self._collision_objects,
             )
-        self._check_variant_geometry_unchanged()
 
         return ranked_results_per_env, layouts_per_env
-
-    def _check_variant_geometry_unchanged(self) -> None:
-        """Assert that every object with variants keeps the per-env geometry it had at the pool's first solve."""
-        variant_objects = [obj for obj in self._objects if obj.has_variants]
-        corners = {}
-        for obj in variant_objects:
-            bbox = obj.get_bounding_box_per_env(self._num_envs)
-            corners[obj] = (bbox.min_point.clone(), bbox.max_point.clone())
-        if self._first_variant_corners is None:
-            self._first_variant_corners = corners
-            return
-        for obj, (min_point, max_point) in corners.items():
-            first_min_point, first_max_point = self._first_variant_corners[obj]
-            assert torch.equal(min_point, first_min_point) and torch.equal(max_point, first_max_point), (
-                f"Object '{obj.name}' changed its per-environment geometry between placement pool solves, which"
-                " invalidates layouts already in the pool. assign_variants must keep the first assignment for the"
-                " same num_envs."
-            )
 
     def _store_env_matched_results(
         self,

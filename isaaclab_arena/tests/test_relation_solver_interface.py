@@ -132,6 +132,46 @@ def test_static_prepare_live_relation_placement_reuses_object_only_placement():
     assert not box.has_pose_reset_event()
 
 
+def test_prepare_live_relation_placement_places_each_env_for_its_object_set_member():
+    from unittest.mock import patch
+
+    from isaaclab_arena.assets.object import Object
+    from isaaclab_arena.assets.object_set import RigidObjectSet
+    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
+    from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
+    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena.relations.relations import On
+    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+
+    desk = _make_desk()
+    object_sets = []
+    for set_name in ("cans", "bottles"):
+        # One member's bottom is at its root and the other's 0.2 below, so the root height shows which one was placed.
+        low = Object(name=f"{set_name}_low", object_type=ObjectType.RIGID, usd_path=f"/tmp/{set_name}_low.usd")
+        low.bounding_box = AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(0.1, 0.1, 0.1))
+        high = Object(name=f"{set_name}_high", object_type=ObjectType.RIGID, usd_path=f"/tmp/{set_name}_high.usd")
+        high.bounding_box = AxisAlignedBoundingBox(min_point=(0.0, 0.0, -0.2), max_point=(0.1, 0.1, -0.1))
+        # The members' USD paths are placeholders, so contact-body discovery must not open them.
+        with patch.object(SpawnCfgGeometry, "get_contact_body_path", return_value="/rigid"):
+            object_set = RigidObjectSet(name=set_name, objects=[low, high], random_choice=True)
+        object_set.add_relation(On(desk, clearance_m=0.01))
+        object_sets.append(object_set)
+
+    num_envs = 4
+    params = ObjectPlacerParams(placement_seed=7, resolve_on_reset=False)
+    sampler = prepare_live_relation_placement([desk, *object_sets], num_envs=num_envs, placer_params=params)
+
+    assert sampler is not None
+    for object_set in object_sets:
+        assert len(object_set.variant_indices_by_env) == num_envs
+        for env_index, pose in enumerate(object_set.get_initial_pose().poses):
+            member = object_set.objects[object_set.variant_indices_by_env[env_index]]
+            # Desk top 0.1 plus clearance 0.01.
+            bottom_z = pose.position_xyz[2] + member.get_bounding_box().min_point[0, 2].item()
+            assert abs(bottom_z - 0.11) < 0.01, f"{object_set.name} env {env_index}: bottom z={bottom_z:.4f}"
+
+
 def test_construction_pose_rejects_layout_missing_non_anchor():
     from isaaclab_arena.environments.relation_solver_interface import _seed_spawn_config_from_layouts
 

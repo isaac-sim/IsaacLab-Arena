@@ -10,11 +10,7 @@ import torch
 from typing import TYPE_CHECKING
 
 from isaaclab_arena.relations.collision_mode import object_uses_mesh_collision
-from isaaclab_arena.relations.geometry.bounding_box_helpers import (
-    assign_variants_for_envs,
-    build_per_env_bounding_boxes,
-    update_candidate_bounds,
-)
+from isaaclab_arena.relations.geometry.bounding_box_helpers import build_per_env_bounding_boxes, update_candidate_bounds
 from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
 from isaaclab_arena.relations.optimization.placement_candidate_batch import PlacementCandidateBatch
 from isaaclab_arena.relations.optimization.placement_candidate_generator import PlacementCandidateGenerator
@@ -159,6 +155,7 @@ class ObjectPlacer:
         """Validate placement inputs and allocate an RNG seeded per candidate later."""
         object_set = set(objects)
         for obj in objects:
+            assert isinstance(getattr(obj, "name", None), str), f"{type(obj).__name__} must set name before placement."
             assert obj.get_relations(), (
                 f"Object '{obj.name}' has no relations. All objects passed to place() must have "
                 "at least one relation (e.g., On(), NextTo(), or IsAnchor())."
@@ -217,8 +214,6 @@ class ObjectPlacer:
         candidate is never compared against another env's geometry.
         """
         collision_objects = collision_objects or []
-        # Variant assignment fixes the env-to-variant mapping before bbox expansion.
-        assign_variants_for_envs(objects, num_envs, placement_seed=self.params.placement_seed)
         num_candidates = num_envs * candidates_per_env
         env_bboxes = build_per_env_bounding_boxes(objects, num_envs).get_bounding_boxes_for_all_envs()
         batch = self._candidate_generator.generate_candidates(

@@ -3,7 +3,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Quaternion and frame-transform math on batched tensors, with quaternions in (x, y, z, w) order."""
+"""Quaternion and frame-transform math on batched tensors, with quaternions in (x, y, z, w) order.
+
+The functions copy those of the same names in isaaclab.utils.math and return the same results. Unlike Isaac Lab's,
+quat_mul broadcasts leading dimensions where Isaac Lab requires equal shapes, and parameters are named after their
+frames, so keyword calls written for Isaac Lab's parameter names fail.
+"""
 
 from __future__ import annotations
 
@@ -45,8 +50,10 @@ def _sqrt_positive_part(x: torch.Tensor) -> torch.Tensor:
 def quat_from_matrix(R_A_B: torch.Tensor) -> torch.Tensor:
     """Return the unit quaternions q_A_B, shape (..., 4), of rotation matrices R_A_B, shape (..., 3, 3).
 
-    Of the two quaternions of a rotation, it returns the one whose largest-magnitude component is positive.
+    Of the two quaternions of a rotation, it returns the one whose largest-magnitude component is positive. Rows
+    that do not give a unit quaternion, such as those of scaled or singular matrices, are NaN.
     """
+    assert R_A_B.shape[-2:] == (3, 3), f"Expected rotation matrices of shape (..., 3, 3), got {tuple(R_A_B.shape)}."
     m00, m01, m02, m10, m11, m12, m20, m21, m22 = R_A_B.reshape(R_A_B.shape[:-2] + (9,)).unbind(-1)
     # Twice the magnitudes of w, x, y and z, from the diagonal.
     twice_magnitudes = _sqrt_positive_part(
@@ -69,7 +76,10 @@ def quat_from_matrix(R_A_B: torch.Tensor) -> torch.Tensor:
     candidates = scaled_candidates / (2.0 * twice_magnitudes.clamp_min(0.1)).unsqueeze(-1)
     # The row of the largest component is the best conditioned.
     largest = twice_magnitudes.argmax(dim=-1)
-    return torch.take_along_dim(candidates, largest[..., None, None], dim=-2).squeeze(-2)
+    q_A_B = torch.take_along_dim(candidates, largest[..., None, None], dim=-2).squeeze(-2)
+    # A rotation gives a unit quaternion. The tolerance is twice the float32 error accumulated above, as in Isaac Lab.
+    is_not_rotation = (q_A_B.norm(dim=-1, keepdim=True) - 1.0).abs() > 2e-5
+    return torch.where(is_not_rotation, torch.full_like(q_A_B, float("nan")), q_A_B)
 
 
 def quat_mul(q_A_B: torch.Tensor, q_B_C: torch.Tensor) -> torch.Tensor:

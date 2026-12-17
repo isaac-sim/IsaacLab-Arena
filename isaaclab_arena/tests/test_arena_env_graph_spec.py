@@ -754,3 +754,25 @@ def test_every_named_relation_is_registered():
             and "name" in vars(relation_class)
         ):
             assert registry.get_object_relation_by_name(relation_class.name) is relation_class, relation_class.name
+
+
+def test_relation_registered_before_arena_loads_does_not_replace_a_built_in_relation():
+    script = """
+from isaaclab_arena.assets.register import register_object_relation
+from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry
+from isaaclab_arena.relations.relations import On, Relation
+
+
+@register_object_relation
+class ProjectOn(Relation):
+    name = "on"
+
+
+# Arena's first registry lookup imports this module; the lookup itself would also load assets, which need Isaac Sim.
+import isaaclab_arena.relations.relation_registration
+
+assert ObjectRelationLibraryRegistry()._components["on"] is On
+"""
+    # A new process starts with an empty registry.
+    result = subprocess.run([TestConstants.python_path, "-c", script], capture_output=True, text=True, timeout=600)
+    assert result.returncode == 0, result.stderr

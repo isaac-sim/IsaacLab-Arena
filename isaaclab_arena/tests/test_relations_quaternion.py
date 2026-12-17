@@ -95,7 +95,31 @@ def test_quat_from_matrix_has_finite_gradients_at_tie_and_half_turn_quaternions(
     assert torch.isfinite(q_A_B.grad).all()
 
 
+@pytest.mark.parametrize("device", DEVICES)
+def test_quat_from_matrix_returns_nan_like_isaac_lab_for_non_rotations(device):
+    import isaaclab.utils.math as lab_math
+
+    R_A_B = lab_math.matrix_from_quat(_unit_quaternions().to(device))
+    for not_rotations in (2.0 * R_A_B, torch.zeros_like(R_A_B)):
+        q_A_B = quaternion.quat_from_matrix(not_rotations)
+        assert torch.isnan(q_A_B).all()
+        torch.testing.assert_close(q_A_B, lab_math.quat_from_matrix(not_rotations), equal_nan=True)
+
+
+def test_quat_from_matrix_rejects_matrices_that_are_not_3x3():
+    with pytest.raises(AssertionError, match="shape"):
+        quaternion.quat_from_matrix(torch.eye(4))
+
+
 def test_pose_to_transform_matrix_keeps_float64_position():
     t_A_B = torch.tensor((1.0000000005, 0.0, 0.0), dtype=torch.float64)
     T_A_B = Pose(position_xyz=tuple(t_A_B.numpy())).to_transform_matrix("cpu")
     torch.testing.assert_close(T_A_B[:3, 3], t_A_B, rtol=0, atol=0)
+
+
+def test_pose_to_transform_matrix_keeps_rotation_for_integer_position():
+    pose = Pose(position_xyz=(1, 2, 3), rotation_xyzw=(0.0, 0.0, math.sin(math.pi / 8), math.cos(math.pi / 8)))
+    T_A_B = pose.to_transform_matrix("cpu")
+    assert T_A_B.dtype == torch.get_default_dtype()
+    torch.testing.assert_close(T_A_B[:3, :3], quaternion.matrix_from_quat(torch.tensor(pose.rotation_xyzw)))
+    torch.testing.assert_close(T_A_B[:3, 3], torch.tensor((1.0, 2.0, 3.0)))

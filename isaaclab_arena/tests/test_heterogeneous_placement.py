@@ -59,17 +59,6 @@ class HeterogeneousDummyObject(DummyObject):
         return AxisAlignedBoundingBox(min_point=min_pts, max_point=max_pts)
 
 
-class ReassigningVariantObject(HeterogeneousDummyObject):
-    """HeterogeneousDummyObject whose assign_variants changes the assignment on every call.
-
-    It breaks the assign_variants contract, which requires a call with the same num_envs to keep the first assignment.
-    """
-
-    def assign_variants(self, num_envs: int, variant_seed: int | None = None) -> None:
-        """Rotate the variants, so each environment gets a different one than before."""
-        self._per_env_bboxes = self._per_env_bboxes[1:] + self._per_env_bboxes[:1]
-
-
 def _make_desk() -> DummyObject:
     desk = DummyObject(
         name="desk",
@@ -445,16 +434,6 @@ def test_pooled_placer_refill_keeps_stable_variant_geometry():
     assert result.success
     bottom_z = result.positions[hetero][2] + variants[1].min_point[0, 2].item()
     assert abs(bottom_z - 0.11) < 0.01, f"bottom z={bottom_z:.4f}, expected ~0.11"
-
-
-def test_pooled_placer_refill_rejects_changed_variant_geometry():
-    """A refill fails when the variant assignment changes under the layouts already in the pool."""
-    hetero = ReassigningVariantObject(name="hetero", bboxes=_make_tall_and_offset_short_variants())
-    pool = _make_refilling_pool(hetero)
-
-    pool.sample_for_envs([0])
-    with pytest.raises(AssertionError, match="changed its per-environment geometry"):
-        pool.sample_for_envs([0])
 
 
 def test_pooled_placer_env_specific_layouts_sample_from_fixed_env_order():
@@ -982,6 +961,7 @@ def test_real_rigid_object_set_through_pooled_placer():
     solver_params = RelationSolverParams(max_iters=200, convergence_threshold=1e-3, verbose=False)
     placer_params = ObjectPlacerParams(solver_params=solver_params, placement_seed=42)
 
+    obj_set.assign_variants(num_envs, variant_seed=42)
     pool = PooledObjectPlacer(objects=[desk, obj_set], placer_params=placer_params, pool_size=20, num_envs=num_envs)
 
     assert pool.remaining > 0

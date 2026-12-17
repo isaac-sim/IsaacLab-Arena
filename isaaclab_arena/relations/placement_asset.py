@@ -69,6 +69,24 @@ class PlaceableAsset(Asset, PlaceableObject):
         reset override this to return the concrete ``EventTermCfg``.
         """
 
+    @staticmethod
+    def _collapse_pose_to_single(pose: Pose | PoseRange | PosePerEnv | None) -> Pose | None:
+        """Collapse a configured pose to a single ``Pose`` for construction and bounds.
+
+        ``PosePerEnv`` collapses to env 0, ``PoseRange`` to its midpoint, and ``None`` stays ``None``.
+        """
+        if pose is None:
+            return None
+        if isinstance(pose, PosePerEnv):
+            return pose.poses[0]
+        if isinstance(pose, PoseRange):
+            return pose.get_midpoint()
+        return pose
+
+    def _get_initial_pose_as_pose(self) -> Pose | None:
+        """Return the resolved root pose (relation- or reference-derived) as a single ``Pose``."""
+        return self._collapse_pose_to_single(self.get_initial_pose())
+
     def get_scene_root_keys(self) -> tuple[str, ...]:
         """Return the scene root names owned by this asset."""
         return (self.get_scene_key(),)

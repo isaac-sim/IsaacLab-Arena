@@ -7,6 +7,7 @@
 rest of Arena or Isaac Lab."""
 
 import ast
+import importlib.util
 import json
 import subprocess
 import sys
@@ -51,6 +52,7 @@ ALLOWED_NON_STANDARD_MODULES = (
 """Modules outside the standard library and Arena that the core may import, with their submodules."""
 
 _PLACEMENT_WITHOUT_ISAAC_LAB_SCRIPT = """
+import importlib
 import json
 import sys
 
@@ -86,6 +88,9 @@ mug.add_relation(On(table, clearance_m=0.01))
 x, y, z = result.positions[mug]
 assert result.success, result.validation_results
 assert 0.0 <= x <= 0.9 and 0.0 <= y <= 0.9 and z >= 0.1, result.positions[mug]
+# Placing objects loads only some core modules, so import the rest too.
+for module in json.loads(sys.argv[1]):
+    importlib.import_module(module)
 print(json.dumps(sorted(name for name in sys.modules if name.split(".")[0] == "isaaclab_arena")))
 """
 
@@ -127,14 +132,34 @@ def _get_arena_module_file(name: str) -> Path | None:
 
 
 def _get_imported_names(path: Path) -> set[str]:
-    """Return the names a file imports by absolute name, at any scope, as module or module.attribute."""
+    """Return the names a file imports, at any scope, as absolute module or module.attribute names."""
+    module = _module_name(path)
+    package = module if path.name == "__init__.py" else module.rpartition(".")[0]
     imported_names = set()
     for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
         if isinstance(node, ast.Import):
             imported_names.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.level == 0:
-            imported_names.update(f"{node.module}.{alias.name}" for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            imported_module = importlib.util.resolve_name("." * node.level + (node.module or ""), package)
+            imported_names.update(f"{imported_module}.{alias.name}" for alias in node.names)
     return imported_names
+
+
+def _get_dynamic_import_uses(path: Path) -> list[str]:
+    """Return where a file names __import__ or import_module, as file:line, including imports under another name."""
+    uses = []
+    for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+        if isinstance(node, ast.Name):
+            names = [node.id]
+        elif isinstance(node, ast.Attribute):
+            names = [node.attr]
+        elif isinstance(node, ast.ImportFrom):
+            names = [alias.name for alias in node.names]
+        else:
+            continue
+        if any(name in ("__import__", "import_module") for name in names):
+            uses.append(f"{path.relative_to(REPOSITORY_ROOT)}:{node.lineno}")
+    return uses
 
 
 def _is_allowed_import(name: str, core_files: set[Path]) -> bool:
@@ -159,15 +184,24 @@ def test_core_imports_only_core_modules_and_dependencies():
     )
 
 
+def test_core_imports_modules_only_with_import_statements():
+    dynamic_import_uses = [use for path in _get_core_files() for use in _get_dynamic_import_uses(path)]
+    assert (
+        not dynamic_import_uses
+    ), "The relation solver's core imports modules dynamically, which the import check cannot follow:\n" + "\n".join(
+        dynamic_import_uses
+    )
+
+
 def test_core_places_objects_without_isaac_lab_or_other_arena_modules():
+    core_modules = sorted(_module_name(path) for path in _get_core_files())
     result = subprocess.run(
-        [TestConstants.python_path, "-c", _PLACEMENT_WITHOUT_ISAAC_LAB_SCRIPT],
+        [TestConstants.python_path, "-c", _PLACEMENT_WITHOUT_ISAAC_LAB_SCRIPT, json.dumps(core_modules)],
         capture_output=True,
         text=True,
         timeout=600,
     )
     assert result.returncode == 0, result.stderr
-    core_modules = {_module_name(path) for path in _get_core_files()}
     loaded_modules = json.loads(result.stdout.strip().splitlines()[-1])
     other_modules = [name for name in loaded_modules if name not in core_modules and name not in ANCESTOR_PACKAGES]
-    assert not other_modules, f"Placing objects loaded Arena modules outside the core: {other_modules}"
+    assert not other_modules, f"Importing the core and placing objects loaded Arena modules outside it: {other_modules}"

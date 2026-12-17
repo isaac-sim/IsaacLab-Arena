@@ -33,7 +33,8 @@ class PlaceableObject(ABC):
     has_variants: bool = False
     """Whether the object picks one of several geometries for each environment, as an object set picks a member.
 
-    An object with variants overrides assign_variants() and get_bounding_box_per_env().
+    An object with variants overrides get_bounding_box_per_env(). Its owner picks the geometries before placement, and
+    they must stay fixed while a placement pool keeps layouts solved for them.
     """
 
     def __init__(
@@ -90,44 +91,14 @@ class PlaceableObject(ABC):
         """
         self.initial_pose = pose
 
-    @staticmethod
-    def _collapse_pose_to_single(pose: Pose | PoseRange | PosePerEnv | None) -> Pose | None:
-        """Collapse a configured pose to a single ``Pose`` for construction and bounds.
-
-        ``PosePerEnv`` collapses to env 0, ``PoseRange`` to its midpoint, and ``None`` stays ``None``.
-        """
-        if pose is None:
-            return None
-        if isinstance(pose, PosePerEnv):
-            return pose.poses[0]
-        if isinstance(pose, PoseRange):
-            return pose.get_midpoint()
-        return pose
-
-    def _get_initial_pose_as_pose(self) -> Pose | None:
-        """Return the resolved root pose (relation- or reference-derived) as a single ``Pose``."""
-        return self._collapse_pose_to_single(self.get_initial_pose())
-
     @abstractmethod
     def get_bounding_box(self) -> AxisAlignedBoundingBox:
         """Return root-relative axis-aligned bounds."""
 
-    def assign_variants(self, num_envs: int, variant_seed: int | None = None) -> None:
-        """Assign one geometry to each environment; an object without variants has none to assign.
-
-        The placer calls this before every solve, and a placement pool passes a new seed for each refill. A later
-        call with the same num_envs must keep the first assignment, because the pool keeps layouts solved for it.
-
-        Args:
-            num_envs: Number of environments.
-            variant_seed: Seed for a random assignment, or None for an unseeded one.
-        """
-
     def get_bounding_box_per_env(self, num_envs: int) -> AxisAlignedBoundingBox:
         """Return root-relative bounds with one row per environment, of shape (num_envs, 3).
 
-        An object without variants repeats its bounds in every row. One with variants needs
-        assign_variants(num_envs) first.
+        An object without variants repeats its bounds in every row.
 
         Args:
             num_envs: Number of environments.

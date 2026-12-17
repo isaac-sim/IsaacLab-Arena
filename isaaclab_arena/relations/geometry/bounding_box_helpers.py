@@ -27,22 +27,6 @@ def has_heterogeneous_objects(objects: list[PlaceableObject]) -> bool:
     return any(obj.has_variants for obj in objects)
 
 
-def assign_variants_for_envs(objects: list[PlaceableObject], num_envs: int, placement_seed: int | None = None) -> None:
-    """Assign per-env variants on every object with variants in the list.
-
-    Placers call this once they know the real environment count, before
-    requesting per-env bounding boxes. Objects without variants are skipped.
-    Seeded assignments offset each object by its index among those with variants
-    so they do not reuse the same random sequence.
-    """
-    variant_set_idx = 0
-    for obj in objects:
-        if obj.has_variants:
-            variant_seed = None if placement_seed is None else placement_seed + variant_set_idx
-            obj.assign_variants(num_envs, variant_seed=variant_seed)
-            variant_set_idx += 1
-
-
 @dataclass(frozen=True)
 class PerEnvBoundingBoxes:
     """Object bounds for N environments."""
