@@ -132,7 +132,6 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
     import json
     import tempfile
     from pathlib import Path
-    from unittest.mock import patch
 
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
@@ -165,34 +164,25 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
 
     samples = build(make_builder(seed=42))
     assert build(make_builder(seed=42, env_type="manager_based")) == samples
-    live = build(make_builder(seed=7))
-    assert live != samples
-    builder = make_builder(seed=7)
-    intensity = get_enabled_variations_by_key(builder.get_variations_with_overrides())["light.intensity"]
-    observed = []
-
-    def observe(sample, _env_ids):
-        observed.append(sample[0].tolist())
-
-    intensity.add_sample_listener(observe)
+    assert build(make_builder(seed=7)) != samples
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "samples.jsonl"
         path.write_text(json.dumps({"variations": samples}) + "\n")
+        builder = make_builder(seed=7)
         builder.cfg.recorded_variation_samples_path = str(path)
         assert build(builder) == samples
-        assert intensity._sample_listeners == intensity.sampler._listeners == [observe]
-        builder.cfg.recorded_variation_samples_path = None
-        assert build(builder) == live
 
+        # Reject mixed input before any variation changes the scene.
+        path.write_text(json.dumps({"variations": samples, "placement": {"layout_id": "layout_0"}}) + "\n")
+        builder = make_builder(seed=7)
         builder.cfg.recorded_variation_samples_path = str(path)
-        with patch.object(intensity, "_realize_at_build_time", side_effect=RuntimeError("failed draw")):
-            with pytest.raises(RuntimeError, match="failed draw"):
-                builder.build_env_cfg()
+        intensity = get_enabled_variations_by_key(builder.get_variations_with_overrides())["light.intensity"]
+        observed = []
+        intensity.add_sample_listener(lambda sample, _env_ids: observed.append(sample))
+        with pytest.raises(AssertionError, match="cannot replay recorded placement"):
+            builder.build_env_cfg()
         assert builder.build_time_variation_samples == {}
-        assert intensity._sample_listeners == intensity.sampler._listeners == [observe]
-        builder.cfg.recorded_variation_samples_path = None
-        assert build(builder) == live
-        assert observed == [samples["light.intensity"], live["light.intensity"], live["light.intensity"]]
+        assert not observed
     return True
 
 

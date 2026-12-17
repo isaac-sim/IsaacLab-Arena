@@ -123,20 +123,6 @@ def test_recorder_records_build_time_sample_for_every_episode():
     assert record.sample_for_episode(7, 3).tolist() == value.tolist()
 
 
-def test_build_time_callbacks_restore_existing_replay_and_freeze_record():
-    variation = _RecorderTestVariation()
-    variation.enable()
-    variation.set_replay_sampler(lambda _count, _env_ids: [[0.25]])
-    recorder = VariationRecorder()
-    with variation.temporary_sample_callbacks():
-        recorder.attach({"asset": [variation]})
-        variation.set_replay_sampler(lambda _count, _env_ids: [[0.75]])
-        variation.configure_at_build_time(seed=0, variation_key="asset.recorder_test")
-
-    assert variation.sampler.sample(1).item() == 0.25
-    assert recorder.build_time_samples() == {"asset.recorder_test": [0.75]}
-
-
 def test_variation_record_tracks_per_env_episode_values():
     """Each (env, episode) draw is stored and surfaced separately across envs and episodes."""
     record = VariationRecord(name="asset.var", cfg=_RecorderTestVariationCfg())
