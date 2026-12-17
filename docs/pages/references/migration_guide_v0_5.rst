@@ -134,3 +134,16 @@ An OSMO workflow in which every Run failed now ends ``FAILED``. The ``collect-ex
 still uploads the Experiment output with its report, then exits with status 1. Before, every task
 ended ``COMPLETED``, and failed Runs showed only in the report and the collector log. A workflow in
 which only some Runs failed still ends ``COMPLETED``.
+
+
+Object physics
+--------------
+
+Rigid objects spawned from a USD file now limit how fast PhysX pushes them out of an overlap with another
+body to 0.3 m/s (``RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY`` in ``isaaclab_arena.assets.object``). Most
+asset USDs leave this limit unset, and the PhysX default of 3 m/s can fling an object that the gripper
+releases while pressing it into a container. The limit replaces a value set in the USD and also applies to
+the object's contacts with the robot. An object that sets ``rigid_props`` in its ``spawn_cfg_addon`` keeps
+its own settings and gets no limit from Arena.
+
+Results of tasks with rigid objects can differ from v0.4.

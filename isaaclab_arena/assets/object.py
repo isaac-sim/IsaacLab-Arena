@@ -8,6 +8,7 @@ import torch
 from copy import deepcopy
 from typing import Any
 
+import isaaclab.sim as sim_utils
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg, RigidObjectCfg
 from isaaclab.sensors.contact_sensor.contact_sensor_cfg import ContactSensorCfg
 from isaaclab.sim.spawners.from_files import spawn_from_usd
@@ -28,6 +29,15 @@ from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import has_light, open_stage
 from isaaclab_arena.utils.usd.rigid_bodies import read_asset_rigid_body_paths
 from isaaclab_arena.variations.rigid_asset_selection_variation import RigidAssetSelectionVariation
+
+RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY = 0.3
+"""Highest speed, in m/s, at which PhysX pushes a rigid object out of an overlap with another body.
+
+Applies to rigid objects spawned from USD whose spawn configuration sets no rigid body properties, and replaces a value
+set in the USD. Asset USDs usually leave this limit unset, and PhysX's 3 m/s default can fling an object that is
+released while pressed into a container. PhysX uses the lower limit of the two bodies in a contact, so this also limits
+contacts with the robot.
+"""
 
 
 class Object(RootedObjectBase):
@@ -209,9 +219,19 @@ class Object(RootedObjectBase):
 
     def _generate_rigid_cfg(self) -> RigidObjectCfg:
         assert self.object_type == ObjectType.RIGID
+        spawn_cfg = self._get_spawn_cfg(activate_contact_sensors=True)
+        # Only USD spawn configurations without rigid body properties get the default, so an object's own settings win.
+        # A multi-asset spawner is skipped: its rigid_props would replace every member's settings, and its members
+        # already carry the default from their own objects.
+        if isinstance(spawn_cfg, UsdFileCfg) and spawn_cfg.rigid_props is None:
+            spawn_cfg = spawn_cfg.replace(
+                rigid_props=sim_utils.RigidBodyPropertiesCfg(
+                    max_depenetration_velocity=RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY
+                )
+            )
         object_cfg = RigidObjectCfg(
             prim_path=self.prim_path,
-            spawn=self._get_spawn_cfg(activate_contact_sensors=True),
+            spawn=spawn_cfg,
             **self.asset_cfg_addon,
         )
         return self._add_initial_pose_to_cfg(object_cfg)
