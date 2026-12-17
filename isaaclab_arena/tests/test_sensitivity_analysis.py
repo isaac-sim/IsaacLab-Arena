@@ -124,6 +124,46 @@ def _write_jsonl(path, rows: list[dict]) -> None:
     path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
 
 
+def test_mnpe_fits_lighting_drawn_once_per_rebuild(tmp_path):
+    """Two joined rebuilds, so light intensity took two values: MNPE fits and recovers the camera effect."""
+    generator = torch.Generator().manual_seed(0)
+    rows = []
+    for intensity, hdr_image in [(1000.0, "home_office"), (3000.0, "billiard_hall")]:
+        for _ in range(200):
+            camera_offset = torch.rand(1, generator=generator).item()
+            # A closer camera (smaller offset) raises success.
+            success = torch.rand(1, generator=generator).item() < 0.9 - 0.8 * camera_offset
+            variations = {
+                "light.intensity": [intensity],
+                "light.hdr_image": hdr_image,
+                "camera.offset": [camera_offset],
+            }
+            rows.append({"success": success, "variations": variations})
+    jsonl = tmp_path / "sensitivity_input.jsonl"
+    _write_jsonl(jsonl, rows)
+    dataset = dataset_from_episode_results(jsonl, outcome_names=["success"])
+    analyzer = SensitivityAnalyzer(dataset)
+
+    torch.manual_seed(0)
+    analyzer.fit()
+    samples = analyzer.sample_posterior(num_samples=_NUM_SAMPLES)
+
+    assert tuple(samples.shape) == (_NUM_SAMPLES, 3)
+    # Under this success rule, the offsets of successful episodes average about 0.37 on [0, 1].
+    assert _factor_samples(analyzer, samples, "camera.offset[0]").mean() < 0.5
+
+
+def test_analyzer_needs_a_continuous_factor():
+    """MNPE can't fit categorical factors alone, so the analyzer stops before any fit."""
+    factors = [FactorSpec("light.hdr_image", "categorical", choices=["billiard_hall", "home_office"])]
+    dataset = SensitivityDataset(
+        factors, torch.tensor([[0.0], [1.0], [0.0], [1.0]]), torch.tensor([[1.0], [0.0], [0.0], [1.0]])
+    )
+
+    with pytest.raises(AssertionError, match=r"Every factor is categorical \(light\.hdr_image\)"):
+        SensitivityAnalyzer(dataset)
+
+
 def test_from_episode_results_splits_vector_variation_into_scalar_factors(tmp_path):
     """from_episode_results discovers a continuous factor per component of a vector variation draw."""
     jsonl = tmp_path / "episode_results.jsonl"
@@ -356,14 +396,14 @@ def test_analyze_runs_needs_an_episode_matching_the_observation_in_every_run():
     theta = torch.tensor([[0.0], [1.0], [2.0], [3.0]])
     outcome_names = ("success", "collision")
     matching = SensitivityDataset(
-        factors, theta, torch.tensor([[1.0, 0.0], [1.0, 1.0], [0.0, 0.0], [1.0, 0.0]]), outcome_names
+        factors, theta, torch.tensor([[1.0, 0.0], [1.0, 1.0], [0.0, 0.0], [0.0, 1.0]]), outcome_names
     )
     # Each outcome is 0 in some episodes and 1 in others, but no episode succeeded without a collision.
     unmatched = SensitivityDataset(
         factors, theta, torch.tensor([[0.0, 0.0], [1.0, 1.0], [0.0, 0.0], [1.0, 1.0]]), outcome_names
     )
 
-    # The first Run has matching episodes, so the error names the second.
+    # The first Run has one matching episode, which is enough, so the error names the second.
     with pytest.raises(AssertionError, match=r"Run 'unmatched' has no episode with outcomes \[1\.0, 0\.0\]"):
         analyze_runs({"matching": matching, "unmatched": unmatched}, torch.tensor([1.0, 0.0]))
 

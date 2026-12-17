@@ -77,12 +77,18 @@ single value across all episodes carries no information and is dropped.
 
 The Experiment Runner writes one ``episode_results_rebuild<N>.jsonl`` per rebuild of a Run, so a Run
 with the default single rebuild has one file. For a Run with several rebuilds, join its files first,
-so that the analysis reads all of the Run's episodes. A variation drawn once per rebuild, such as an
-HDR background, then varies across the joined episodes instead of being dropped as constant:
+so that the analysis reads all of the Run's episodes. Don't name the joined file
+``episode_results.jsonl``: Arena's result tools read that name as one of the Run's result files and
+would count its episodes twice.
 
 .. code-block:: bash
 
-   cat eval/pi0_run/episode_results_rebuild*.jsonl > eval/pi0_run/episode_results.jsonl
+   cat eval/pi0_run/episode_results_rebuild*.jsonl > eval/pi0_run/sensitivity_input.jsonl
+
+A build-time variation (see :ref:`build-time-run-time-variations`), such as light intensity or the HDR
+background, draws one value per rebuild. With K rebuilds it takes only K values across the joined
+episodes, and with a single rebuild it is constant and dropped. Build-time variations change together
+from one rebuild to the next, so their effects can be told apart only with many rebuilds.
 
 Choice of estimator
 -------------------
@@ -98,7 +104,8 @@ Choice of estimator
      - Notes
    * - Any categorical factor
      - MNPE
-     - Mixed density estimator; handles continuous + categorical factors together.
+     - Mixed density estimator; handles continuous + categorical factors together. Needs at least one
+       continuous factor.
    * - All continuous factors
      - NPE
      - Models the joint posterior over the continuous factors.
@@ -184,17 +191,17 @@ factor caused the outcome.
 Comparing Runs
 --------------
 
-Pass one ``episode_results.jsonl`` per Run, with a Run's rebuild files joined as described under
-Input, to draw several Runs in one report, for example two policies evaluated on the same sweep, or
-one policy whose camera images come from two renderers.
+Pass one results file per Run, with a Run's rebuild files joined as described under Input, to draw
+several Runs in one report, for example two policies evaluated on the same sweep, or one policy whose
+camera images come from two renderers.
 Label each Run as ``label=path``. A bare path is labelled with its parent directory, which Arena
 names after the Run:
 
 .. code-block:: bash
 
    python -m isaaclab_arena.analysis.sensitivity.generate_report \
-     --episode_results pi0=eval/pi0_run/episode_results.jsonl \
-                       gr00t=eval/gr00t_run/episode_results.jsonl \
+     --episode_results pi0=eval/pi0_run/sensitivity_input.jsonl \
+                       gr00t=eval/gr00t_run/sensitivity_input.jsonl \
      --outcome success \
      --output eval/sensitivity_comparison.png
 
