@@ -92,6 +92,10 @@ class SamplerBase(ABC):
         """Register ``listener``, called as ``listener(sample, env_ids)`` for every sample drawn."""
         self._listeners.append(listener)
 
+    def remove_listener(self, listener: Callable[[Any, torch.Tensor | None], None]) -> None:
+        """Stop notifying a previously registered listener."""
+        self._listeners.remove(listener)
+
     def _notify(self, sample: Any, env_ids: torch.Tensor | None = None) -> None:
         """Forward ``sample`` (and the ``env_ids`` it was drawn for) to every registered listener.
 
