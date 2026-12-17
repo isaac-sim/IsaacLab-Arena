@@ -30,7 +30,11 @@ Not for bug hunting or style review; use a code-review skill for those.
 8. **Scope.** List the separate features in the change and split them: this PR is the minimal version, follow-ups are the rest, each tied to the use case that would justify it.
 9. **Expressiveness.** One term per concept, no clash with existing terms, the common case is the shortest to write, defaults match similar APIs in the codebase.
 10. **Docs and tests.** Docs open with what a user can do and show the common case. Tests check behavior, not internal structure such as constructor counts or private attributes.
-11. **Verify.** Re-check every claim against the code at a pinned commit. Read existing review comments, including bots, so you neither repeat nor contradict them without saying so.
+11. **Verify.** Re-check every claim against the code at a pinned commit. Read existing review comments, including bots, so you neither repeat nor contradict them without saying so. Then argue against each finding before you keep it:
+    - Look for where the PR already handles or acknowledges it: the description, its own docs and docstrings, the author's replies, and the author's stacked or follow-up PRs.
+    - Name what the finding costs and when: the case that breaks, or the code and concepts that could go. Word the finding no stronger than that. When the cost appears only after a later event, such as a rebase or a library update, name that event.
+    - If the PR already covers the problem, report only the part that is still missing, or drop the finding. If you can name no cost, drop it.
+    - Ask a Question only about a decision the PR leaves open. If the description, docs or docstrings already state the choice, report only what still contradicts it, such as stale docs.
 
 ## Output
 
@@ -57,6 +61,7 @@ To post the findings as a pending PR review, use [draft-pr-review](../draft-pr-r
 | Filing wrong behavior for a named use case as a follow-up | It is a finding |
 | Running `git log` without using it | A change that undoes a past decision is a finding that links the PR |
 | Fifteen findings of equal weight | Six ranked findings plus a nit list |
+| Wording a finding by how sure you are that its facts are true | Check where the PR already covers it, then word it by the cost it names |
 | Praising reuse that adds a layer | Name the feature that forces the layer |
 | Objecting that something is "in core" | Check precedent, then report the drift or breakage it causes |
 | One finding lumping all core changes together | One Core scope row per symbol, each with a verdict |
