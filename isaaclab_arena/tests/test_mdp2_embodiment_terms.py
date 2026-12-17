@@ -30,7 +30,6 @@ def _test_randomize_joints_by_gaussian_offset(simulation_app) -> bool:
         soft_joint_pos_limits,
         joint_ids=torch.tensor([0, 2]),
         rng=torch.arange(num_worlds, dtype=torch.int32),
-        mean=0.0,
         std=std,
     )
 

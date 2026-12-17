@@ -39,6 +39,11 @@ class BernoulliSampler(SamplerBase):
         """
         assert all(isinstance(value, bool) for value in samples), "Bernoulli samples must be booleans."
 
+    def sample_from_mdp2_rng(self, rng: torch.Tensor) -> torch.Tensor:
+        from isaaclab_experimental import mdp2
+
+        return (mdp2.uniform(rng, 0.0, 1.0) < self.probability).float()
+
     def sample(self, num_samples: int, env_ids: torch.Tensor | None = None) -> list[bool]:
         """Draw ``num_samples`` independent booleans, ``True`` with probability ``self.probability``.
 

@@ -12,8 +12,9 @@ from typing import TYPE_CHECKING
 
 from isaaclab.utils.configclass import configclass
 
+from isaaclab_arena.variations.light_variation_base import LightVariationBase
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
-from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, VariationBaseCfg
+from isaaclab_arena.variations.variation_base import VariationBaseCfg
 
 if TYPE_CHECKING:
     from isaaclab_arena.assets.object_library import LightBase
@@ -27,7 +28,7 @@ class LightColorTemperatureVariationCfg(VariationBaseCfg):
     """Uniform distribution over color temperature in Kelvin, from warm (low) to cool (high)."""
 
 
-class LightColorTemperatureVariation(BuildTimeVariationBase):
+class LightColorTemperatureVariation(LightVariationBase):
     """Sample a color temperature and apply it to a light at build time.
 
     Args:
@@ -44,8 +45,7 @@ class LightColorTemperatureVariation(BuildTimeVariationBase):
         cfg: LightColorTemperatureVariationCfg | None = None,
         name: str = "color_temperature",
     ):
-        super().__init__(cfg=cfg if cfg is not None else LightColorTemperatureVariationCfg(), name=name)
-        self._light = light
+        super().__init__(light=light, cfg=cfg if cfg is not None else LightColorTemperatureVariationCfg(), name=name)
 
     def _realize_at_build_time(self) -> None:
         assert self.sampler is not None, "LightColorTemperatureVariation: sampler not set."

@@ -532,13 +532,16 @@ def test_experiment_runner_loads_native_mdp2_by_gym_id(tmp_path):
 
 @pytest.mark.with_subprocess
 @pytest.mark.with_newton
-def test_mdp2_experiment_records_cube_progress_and_videos(tmp_path):
-    """Link the two complete episodes in the report and discard the unfinished third clip."""
-    source = Path(TestConstants.repo_root) / "isaaclab_arena_examples/unified_mdp2/cube_into_bowl.yaml"
+@pytest.mark.parametrize("budgeted", [False, True], ids=["partial-final-episode", "single-frame-episodes"])
+def test_mdp2_experiment_records_cube_progress_and_videos(tmp_path, budgeted):
+    """Match video filenames to episode IDs across step limits and immediate automatic resets."""
+    source = Path(TestConstants.repo_root) / "isaaclab_arena_examples/mdp2/cube_into_bowl.yaml"
     run = yaml.safe_load(source.read_text(encoding="utf-8"))["runs"]["cube_into_bowl"]
     run["policy"] = {"type": "zero_action"}
-    run["environment"]["episode_length_s"] = 0.2  # Three steps at 15 Hz.
-    run["rollout_limit"] = {"num_steps": 7}
+    # At 15 Hz the first case ends mid-episode. In the other, Lab increments the
+    # episode index before the camera recorder even opens the outgoing clip.
+    run["environment"]["episode_length_s"] = 0.05 if budgeted else 0.2
+    run["rollout_limit"] = {"num_episodes": 2} if budgeted else {"num_steps": 7}
     builder = run["environment_builder"]
     builder["cameras"]["resolution_mode"] = "embodiment_default"
     cameras = ("external_camera", "external_camera_2", "wrist_camera")
@@ -556,14 +559,15 @@ def test_mdp2_experiment_records_cube_progress_and_videos(tmp_path):
 
     assert read_run_statuses(output) == {name: "completed"}
     rows = read_episode_records(output / name / "episode_results_rebuild0.jsonl")
-    assert len(rows) == 2
+    assert [row["episode_in_env"] for row in rows] == [0, 1]
     overview = (output / "index.html").read_text(encoding="utf-8")
     assert f"report/task_{name}.html" in overview
     assert f"job_{name}.html" in (output / "report" / f"task_{name}.html").read_text(encoding="utf-8")
     report = (output / "report" / f"job_{name}.html").read_text(encoding="utf-8")
     assert len(list((output / name).glob("*.mp4"))) == len(rows) * len(cameras)
     for row in rows:
-        assert row["episode_length"] == 3 and row["termination_reasons"] == ["time_out"]
+        assert row["episode_length"] == (1 if budgeted else 3)
+        assert row["termination_reasons"] == ["time_out"]
         assert "pick_and_place" in row["progress"]["criteria_by_name"]
         for camera in cameras:
             filename = f"robot-cam-rebuild0-env{row['env_id']}-{camera}_rgb-episode-{row['episode_in_env']}.mp4"

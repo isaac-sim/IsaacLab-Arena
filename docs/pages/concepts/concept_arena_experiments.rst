@@ -154,7 +154,7 @@ with the default pi05 checkpoint on port 8000, then run this command from the re
 .. code-block:: bash
 
    isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
-     --experiment_config isaaclab_arena_examples/unified_mdp2/cube_into_bowl.yaml \
+     --experiment_config isaaclab_arena_examples/mdp2/cube_into_bowl.yaml \
      --viz kit --record_camera_video
 
 The example runs three episodes and enables HDF5 trajectory recording. Open
@@ -164,6 +164,17 @@ Use ``--viz none`` to run headless. Omit ``--record_camera_video`` to skip encod
 and set ``environment_builder.record_trajectories`` to ``false`` to skip trajectory recording.
 The policy still receives its camera observations. Recording a trajectory saves the actions and
 scene states. MDP2 runs do not support replaying recorded variation samples or layouts yet.
+
+**Episode results and tracked events**
+
+With ``num_episodes``, Lab assigns episode IDs and records outcomes, quantities and milestone
+times. With ``num_steps``, Arena captures those values before each automatic reset. Only completed
+episodes appear in the report.
+
+For repeated events, Arena normally reads Lab's occurrence flags and keeps the timestamps for
+the current episodes. If the environment enables ``record_episode_events`` with an episode budget
+and time limit, Arena reads Lab's event history instead. Lab reserves 12 bytes per possible
+step per episode for each repeating task, so large evaluations can benefit from the default.
 
 **Use a registered Isaac Lab environment**
 
