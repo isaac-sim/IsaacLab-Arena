@@ -256,8 +256,7 @@ def _test_partial_fixture_friction(simulation_app, tmp_path: pathlib.Path, actua
     from isaaclab.actuators import ImplicitActuatorCfg
     from pxr import Sdf, Usd
 
-    from isaaclab_arena.assets.object import Object
-    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena.assets.object_reference import ArticulationObjectReference
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
@@ -271,14 +270,18 @@ def _test_partial_fixture_friction(simulation_app, tmp_path: pathlib.Path, actua
     other_joint.CreateAttribute("physxJointAxis:linear:viscousFrictionCoefficient", Sdf.ValueTypeNames.Float).Set(0.25)
     stage.GetRootLayer().Save()
 
-    cabinet = Object(name="cabinet", usd_path=str(path), object_type=ObjectType.ARTICULATION)
-    cabinet.object_cfg.actuators = {
-        "drawers": ImplicitActuatorCfg(
-            joint_names_expr=[".*_joint"], stiffness=None, damping=None, viscous_friction=actuator_friction
+    workbench = background_from_usd_path("workbench", path, Pose.identity())
+    workbench.fixture_joint_viscous_friction = {"Cabinet": {"drawer_joint": 0.03}}
+    cabinet = ArticulationObjectReference(
+        name="cabinet",
+        prim_path="{ENV_REGEX_NS}/workbench/Cabinet",
+        parent_asset=workbench,
+    )
+    if actuator_friction is not None:
+        cabinet.object_cfg.actuators["other"] = ImplicitActuatorCfg(
+            joint_names_expr=["other_joint"], stiffness=None, damping=None, viscous_friction=actuator_friction
         )
-    }
-    cabinet.joint_viscous_friction = {"drawer_joint": 0.03}
-    arena_env = IsaacLabArenaEnvironment(name="partial_fixture_friction", scene=Scene(assets=[cabinet]))
+    arena_env = IsaacLabArenaEnvironment(name="partial_fixture_friction", scene=Scene(assets=[workbench, cabinet]))
     env = ArenaEnvBuilder(arena_env, ArenaEnvBuilderCfg(num_envs=2)).make_registered()
     try:
         drawers = env.unwrapped.scene["cabinet"]
@@ -300,6 +303,36 @@ def test_partial_fixture_friction(tmp_path, actuator_friction):
     assert run_function_with_persistent_simulation_app(
         _test_partial_fixture_friction, tmp_path=tmp_path, actuator_friction=actuator_friction
     )
+
+
+def _test_background_fixture_friction_overrides(simulation_app, tmp_path: pathlib.Path):
+    from isaaclab_arena.assets.object_reference import ArticulationObjectReference
+
+    path = tmp_path / "cabinets.usda"
+    _write_scaled_drawer_articulation(path, "prismatic", second_joint_name="other_joint", sibling_cabinet=True)
+    background = background_from_usd_path("workbench", path, Pose.identity())
+    background.fixture_joint_viscous_friction = {"Cabinet": {"drawer_joint": 0.03, "other_joint": 0.25}}
+
+    def actuators_for(prim_path, overrides=None):
+        reference = ArticulationObjectReference(
+            name="fixture",
+            prim_path=f"{background.get_prim_path()}/{prim_path}",
+            parent_asset=background,
+            joint_viscous_friction=overrides,
+        )
+        return reference.object_cfg.actuators
+
+    overridden = actuators_for("Cabinet", {"drawer_joint": 0.0})
+    assert overridden["drawer_joint"].viscous_friction == 0.0
+    assert overridden["other_joint"].viscous_friction == 0.25
+    assert actuators_for("Cabinet")["drawer_joint"].viscous_friction == 0.03
+    assert actuators_for("SiblingCabinet") == {}
+    return True
+
+
+def test_background_fixture_friction_overrides(tmp_path):
+    """A reference overrides only named joints and leaves other references' defaults intact."""
+    assert run_function_with_persistent_simulation_app(_test_background_fixture_friction_overrides, tmp_path=tmp_path)
 
 
 def _drawer_reference(
@@ -513,12 +546,10 @@ def _test_articulation_reference_graph_construction(
     from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.environment_spec.arena_env_graph_conversion_utils import _instantiate_object_reference
     from isaaclab_arena.environment_spec.arena_env_graph_types import ObjectReferenceSpec
-    from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
     usd_path = tmp_path / "articulation_reference.usda"
     joint_type = "revolute" if "turnable_joint_name" in affordance_params else "prismatic"
-    _write_scaled_drawer_articulation(usd_path, joint_type)
+    _write_scaled_drawer_articulation(usd_path, joint_type, second_joint_name="drawer_other")
     workbench = Object(name="workbench", usd_path=str(usd_path), object_type=ObjectType.BASE)
 
     params = dict(affordance_params)
@@ -545,17 +576,18 @@ def _test_articulation_reference_graph_construction(
     for name, value in affordance_params.items():
         if name.endswith("_joint_name"):
             assert getattr(reference, name) == value
-    scene = Scene(assets=[workbench, reference])
-    term = scene.get_events_cfg(PhysicsBackend.OVPHYSX).set_cabinet_joint_viscous_friction
-    assert term.mode == "startup"
-    assert term.params == {"asset_name": "cabinet", "joint_viscous_friction": {"drawer_joint": 0.03}}
-    assert not hasattr(scene.get_events_cfg(PhysicsBackend.NEWTON), "set_cabinet_joint_viscous_friction")
+    actuators = reference.object_cfg.actuators
+    actuator = actuators["drawer_joint"]
+    assert actuator.joint_names_expr == ["drawer_joint"]
+    assert actuator.viscous_friction == 0.03
     if "add_passive_actuators_joint_names" in affordance_params:
-        [actuator] = reference.object_cfg.actuators.values()
-        assert actuator.joint_names_expr == [affordance_params["add_passive_actuators_joint_names"]]
         assert actuator.stiffness == 0.0 and actuator.friction > 0.0
+        other = actuators["drawer_other"]
+        assert other.joint_names_expr == ["drawer_other"]
+        assert other.friction == actuator.friction and other.viscous_friction is None
     else:
-        assert reference.object_cfg.actuators == {}
+        assert "drawer_other" not in actuators
+        assert actuator.stiffness is None and actuator.damping is None
     return True
 
 
@@ -854,6 +886,8 @@ def _test_articulation_link_reference_matches_simulated_link(simulation_app) -> 
         world = env.unwrapped.arena_world
         articulation = env.unwrapped.scene[microwave.name]
         door_joint_index = articulation.data.joint_names.index("microjoint")
+        friction = articulation.data.joint_viscous_friction_coeff.torch[:, door_joint_index]
+        torch.testing.assert_close(friction, torch.full_like(friction, 0.0003))
         articulation.write_joint_position_to_sim_index(
             position=torch.full((2, 1), door_angle, device=env.unwrapped.device), joint_ids=[door_joint_index]
         )

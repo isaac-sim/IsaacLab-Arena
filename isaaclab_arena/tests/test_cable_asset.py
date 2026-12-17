@@ -22,7 +22,6 @@ def _test_cable_reset_event_runtime(_, device: str):
     from isaaclab_arena.assets.cable import Cable
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.utils.configclass import combine_configclass_instances
-    from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
     cable_asset = Cable(
         name="test_cable",
@@ -62,7 +61,7 @@ def _test_cable_reset_event_runtime(_, device: str):
         cable.write_segment_velocity_to_sim_index(segment_velocity=moved_velocity, env_ids=all_env_ids)
         cable.update(0.0)
 
-        event_cfg = arena_scene.get_events_cfg(PhysicsBackend.NEWTON).test_cable
+        event_cfg = arena_scene.get_events_cfg().test_cable
         reset_env_ids = torch.tensor([1], device=sim.device, dtype=torch.int32)
         event_cfg.func(SimpleNamespace(scene=scene), reset_env_ids, **event_cfg.params)
         cable.update(0.0)

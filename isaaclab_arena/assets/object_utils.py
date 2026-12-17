@@ -4,6 +4,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 
+import math
+import re
+
 import isaaclab.sim as sim_utils
 from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets import ArticulationCfg
@@ -112,6 +115,17 @@ EMPTY_ARTICULATION_INIT_STATE_CFG = ArticulationCfg.InitialStateCfg(
     joint_pos={},
     joint_vel={},
 )
+
+
+def get_fixture_joint_actuators(joint_viscous_friction: dict[str, float]) -> dict[str, ImplicitActuatorCfg]:
+    """Set viscous friction only on named joints, retaining their USD drive gains."""
+    actuators = {}
+    for name, value in joint_viscous_friction.items():
+        assert math.isfinite(value) and value >= 0, f"Invalid viscous friction for {name}: {value}"
+        actuators[name] = ImplicitActuatorCfg(
+            joint_names_expr=[re.escape(name)], stiffness=None, damping=None, viscous_friction=float(value)
+        )
+    return actuators
 
 
 def get_passive_joint_actuators(

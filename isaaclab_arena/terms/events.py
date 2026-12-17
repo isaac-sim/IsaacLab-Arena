@@ -3,7 +3,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import math
 import torch
 from dataclasses import dataclass
 from typing import Any
@@ -24,22 +23,6 @@ from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import is_enabled_dynamic_rigid_body, is_rigid_body
 from isaaclab_arena.utils.usd.prim_tree import exclude_referenced_physics_roots, find_nested_physics_roots
 from isaaclab_arena.utils.velocity import Velocity
-
-
-def set_fixture_joint_viscous_friction(
-    env: ManagerBasedEnv, env_ids: torch.Tensor | None, asset_name: str, joint_viscous_friction: dict[str, float]
-) -> None:
-    """Override the named joints after Lab initializes friction from USD and actuator settings."""
-    articulation = env.scene[asset_name]
-    for joint_name, value in joint_viscous_friction.items():
-        assert math.isfinite(value) and value >= 0, f"Invalid viscous friction for {asset_name}.{joint_name}: {value}"
-        assert (
-            joint_name in articulation.joint_names
-        ), f"{asset_name} has no joint '{joint_name}'; joints: {articulation.joint_names}"
-        joint_id = articulation.joint_names.index(joint_name)
-        articulation.write_joint_viscous_friction_coefficient_to_sim_index(
-            joint_viscous_friction_coeff=float(value), joint_ids=[joint_id], env_ids=env_ids
-        )
 
 
 def _deformable_nodal_state_for_pose(

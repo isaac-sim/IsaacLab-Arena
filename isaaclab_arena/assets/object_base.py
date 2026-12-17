@@ -26,9 +26,6 @@ from isaaclab_arena.variations.object_mass_variation import ObjectMassVariation
 class ObjectBase(PlaceableAsset, ABC):
     """Parent class for Arena scene objects."""
 
-    joint_viscous_friction: dict[str, float] | None = None
-    """OVPhysX fixture calibration by joint name, in N·m·s/rad or N·s/m."""
-
     def __init__(
         self,
         name: str,

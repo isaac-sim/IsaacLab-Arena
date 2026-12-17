@@ -470,7 +470,7 @@ class ArenaEnvBuilder:
             "EventsCfg",
             background_physics_events_cfg,
             embodiment.get_events_cfg(),
-            self.arena_env.scene.get_events_cfg(resolved_physics_backend),
+            self.arena_env.scene.get_events_cfg(),
             task.get_events_cfg(),
             placement_event_cfg,
             variations_event_cfg,

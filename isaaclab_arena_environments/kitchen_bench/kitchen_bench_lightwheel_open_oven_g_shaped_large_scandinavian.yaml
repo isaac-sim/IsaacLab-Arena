@@ -30,8 +30,6 @@ object_references:
   object_type: articulation
   params:
     openable_joint_name: door_joint
-    joint_viscous_friction:
-      door_joint: 0.5
 relations:
 - kind: is_anchor
   subject: floor

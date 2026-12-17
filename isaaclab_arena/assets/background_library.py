@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+from copy import deepcopy
 from typing import Any
 
 import isaaclab.sim as sim_utils
@@ -156,6 +157,31 @@ class OfficeTableBackground(LibraryBackground):
         super().__init__(scale=self.scale, **kwargs)
 
 
+# Lightwheel (layout_id, style_id) -> relative fixture prim path -> joint name.
+# TODO(qianl, 2026-12-15): Remove these defaults when the USD assets author viscous friction.
+_LIGHTWHEEL_FIXTURE_FRICTION = {
+    (1, 1): {  # One-wall coastal
+        "fridge_main_group": {"fridge_door_joint": 0.06},
+        "microwave_main_group": {"microjoint": 0.0003},
+    },
+    (1, 2): {  # One-wall farmhouse 1
+        "fridge_main_group": {"fridge_door_joint": 0.03},
+    },
+    (3, 8): {  # L-shaped Scandinavian
+        "microwave_right_group": {"microjoint": 0.0003},
+    },
+    (7, 10): {  # U-shaped with island farmhouse 2
+        "cab_main_main_group": {"left_door_joint": 0.1},
+        "fridge_right_group": {"fridge_door_joint": 0.06},
+    },
+    (9, 8): {  # G-shaped large Scandinavian
+        "fridge_right_group": {"fridge_door_joint": 0.01, "freezer_door_joint": 0.01},
+        "microwave_right_group": {"microjoint": 0.0003},
+        "oven_right_group": {"door_joint": 0.5},
+    },
+}
+
+
 @register_asset
 class LightwheelKitchenBackground(LibraryBackground):
     """
@@ -188,6 +214,7 @@ class LightwheelKitchenBackground(LibraryBackground):
             backend="robocasa",
         )
         super().__init__(**kwargs)
+        self.fixture_joint_viscous_friction = deepcopy(_LIGHTWHEEL_FIXTURE_FRICTION.get((layout_id, style_id), {}))
 
     def get_viewer_cfg(self) -> ViewerCfg:
         # Looking in through the open front.

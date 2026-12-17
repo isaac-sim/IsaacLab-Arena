@@ -87,9 +87,10 @@ Arena now runs OVPhysX and OVRTX outside Kit. Existing ``--presets physx`` and
 * **Headset teleoperation.** The standard install includes :ref:`OVXR support <arena-ovxr-runtime>`. Add
   ``--ovxr`` to ``isaaclab teleop run`` or ``isaaclab teleop record`` for OVPhysX and OVRTX.
 * **Fixture friction.** OVPhysX ignores the legacy USD ``physxJoint:jointFriction`` coefficient.
-  Arena applies calibrated viscous friction to the library microwave and selected kitchen fixtures
-  on OVPhysX only. For custom articulation references, set ``joint_viscous_friction`` by joint name
-  in N·m·s/rad for revolute joints or N·s/m for prismatic joints.
+  On both backends, Arena sets ``ImplicitActuatorCfg.viscous_friction`` for the library microwave
+  and selected Lightwheel kitchen fixtures. Articulation references inherit the background's defaults.
+  To override individual joints, set ``joint_viscous_friction`` by joint name in N·m·s/rad for
+  revolute joints or N·s/m for prismatic joints.
 * **DROID gripper.** OVPhysX and Newton now default to a ``joint_effort_limit`` of 1.0 N·m on
   ``finger_joint``, including in the deformable pick-and-place example.
 

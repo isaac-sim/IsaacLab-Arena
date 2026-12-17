@@ -162,11 +162,6 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
             parent_asset=kitchen_background,
             openable_joint_name="fridge_door_joint",
             openable_threshold=0.5,
-            joint_viscous_friction=(
-                {"fridge_door_joint": 0.03}
-                if cfg.kitchen_background == "lightwheel_kitchen_one_wall_farmhouse1"
-                else None
-            ),
         )
 
         if cfg.kitchen_background == "lightwheel_kitchen_one_wall_farmhouse1":

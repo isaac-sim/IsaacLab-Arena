@@ -31,8 +31,6 @@ object_references:
   object_type: articulation
   params:
     openable_joint_name: left_door_joint
-    joint_viscous_friction:
-      left_door_joint: 0.1
 - id: shelf
   parent_id: kitchen
   prim_path: shelves_main_group/corpus/board_0

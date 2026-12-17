@@ -46,6 +46,8 @@ class Background(Object):
     ):
         # Whether to de-instance and reset physics nested in the USD.
         self.reset_nested_physics = reset_nested_physics
+        self.fixture_joint_viscous_friction: dict[str, dict[str, float]] = {}
+        """Viscous friction defaults for articulation references, keyed by relative prim path and joint name."""
         # Whole-stage lights, such as dome and distant lights, relative to the background root, shared by all environments.
         self.shared_light_prim_paths = list(shared_light_prim_paths or [])
         # Height, in the background root's frame, of a ground plane spawned once for all environments, or None.

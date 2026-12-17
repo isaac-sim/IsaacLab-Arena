@@ -30,8 +30,6 @@ object_references:
   object_type: articulation
   params:
     openable_joint_name: microjoint
-    joint_viscous_friction:
-      microjoint: 0.0003
 # Sample within alignment bands instead of pulling each layout to a single offset.
 relations:
 - kind: is_anchor

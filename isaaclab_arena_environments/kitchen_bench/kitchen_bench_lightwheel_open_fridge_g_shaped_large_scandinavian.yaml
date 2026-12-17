@@ -30,8 +30,6 @@ object_references:
   object_type: articulation
   params:
     openable_joint_name: fridge_door_joint
-    joint_viscous_friction:
-      fridge_door_joint: 0.01
 relations:
 - kind: is_anchor
   subject: floor

@@ -18,14 +18,11 @@ from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.assets.background import Background
 from isaaclab_arena.assets.cable import Cable
 from isaaclab_arena.assets.object import Object
-from isaaclab_arena.assets.object_base import ObjectBase
 from isaaclab_arena.assets.object_reference import ObjectReference
 from isaaclab_arena.assets.object_set import RigidObjectSet
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.relations.placement_asset import PlaceableAsset
-from isaaclab_arena.terms.events import set_fixture_joint_viscous_friction
 from isaaclab_arena.utils.configclass import make_configclass
-from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.utils.phyx_utils import add_contact_report
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.variation_base import VariationBase
@@ -128,23 +125,12 @@ class Scene:
     def get_observation_cfg(self) -> Any:
         return self.observation_cfg
 
-    def get_events_cfg(self, physics_backend: PhysicsBackend) -> Any:
+    def get_events_cfg(self) -> Any:
         # Combine the configs into a configclass.
         fields: list[tuple[str, type, EventTermCfg]] = []
         for asset in self.assets.values():
             for event_cfg_name, event_cfg in asset.get_event_cfgs():
                 fields.append((event_cfg_name, type(event_cfg), event_cfg))
-            if (
-                physics_backend is PhysicsBackend.OVPHYSX
-                and isinstance(asset, ObjectBase)
-                and asset.joint_viscous_friction
-            ):
-                calibration = EventTermCfg(
-                    func=set_fixture_joint_viscous_friction,
-                    mode="startup",
-                    params={"asset_name": asset.name, "joint_viscous_friction": asset.joint_viscous_friction},
-                )
-                fields.append((f"set_{asset.name}_joint_viscous_friction", EventTermCfg, calibration))
         EventCfg = make_configclass("EventCfg", fields)
         event_cfg = EventCfg()
         return event_cfg
