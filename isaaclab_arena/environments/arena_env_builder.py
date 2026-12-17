@@ -27,17 +27,12 @@ from isaaclab_arena.embodiments.no_embodiment import NoEmbodiment
 from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
 from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode, EnvType
 from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
-    ArenaPhysicsCfg,
-    IsaacArenaManagerBasedMimicEnvCfg,
-    IsaacLabArenaManagerBasedRLEnvCfg,
-    apply_arena_global_settings,
-)
 from isaaclab_arena.environments.relation_solver_interface import (
     make_placement_event,
     prepare_live_relation_placement,
     prepare_recorded_relation_placement,
 )
+from isaaclab_arena.environments.simulation import ArenaPhysicsCfg, apply_arena_global_settings
 from isaaclab_arena.progress_tracking.task_progress_cfg import TaskProgressCfg
 from isaaclab_arena.recording.common_terms import PlacementEpisodeRecorderTermCfg, VariationEpisodeRecorderTermCfg
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
@@ -71,6 +66,7 @@ if TYPE_CHECKING:
     from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
+    from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
     from isaaclab_arena.policy.policy_base import PolicyCfg
     from isaaclab_arena.tasks.task_base import TaskBase
 
@@ -331,6 +327,15 @@ class ArenaEnvBuilder:
         Returns:
             An (env_cfg, env_kwargs) tuple, with constructor arguments to forward to gym.make.
         """
+        env_cfg, env_kwargs = self._build_env_cfg()
+        if self.cfg.env_type is EnvType.MDP2 and self.cfg.env_cfg_override:
+            from isaaclab_arena.mdp2.env_builder import apply_mdp2_env_cfg_override
+
+            apply_mdp2_env_cfg_override(env_cfg, self.cfg.env_cfg_override)
+        return env_cfg, env_kwargs
+
+    def _build_env_cfg(self) -> tuple[IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg, dict[str, Any]]:
+        """Build the environment and run its callback before applying experiment settings."""
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
         self.build_time_variation_samples = {}
@@ -530,7 +535,11 @@ class ArenaEnvBuilder:
 
         demo_recorder_config = ArenaEnvRecorderManagerCfg() if embodiment.enable_cameras else None
 
-        # Build the environment configuration
+        from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
+            IsaacArenaManagerBasedMimicEnvCfg,
+            IsaacLabArenaManagerBasedRLEnvCfg,
+        )
+
         if not self.cfg.mimic:
             env_cfg = IsaacLabArenaManagerBasedRLEnvCfg(
                 observations=observation_cfg,
