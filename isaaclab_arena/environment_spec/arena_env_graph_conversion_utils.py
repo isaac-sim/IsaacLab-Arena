@@ -23,8 +23,8 @@ from isaaclab_arena.environment_spec.arena_env_graph_task_conversion_utils impor
 from isaaclab_arena.environment_spec.arena_env_graph_types import ObjectReferenceSpec, SpatialRelationSpec
 from isaaclab_arena.relations.placement_asset import PlaceableAsset
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
-from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import has_light, open_stage
+from isaaclab_arena_relations.utils.pose import Pose
 
 _DEFAULT_DOME_LIGHT_ASSET_NAME = "light"
 _DEFAULT_DOME_LIGHT_NODE_ID = "auto_dome_light"

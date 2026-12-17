@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=66.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "isaaclab_arena_relations"
+version = "0.1.0"
+description = "Isaac Lab - Arena relation solver, which places objects so that they satisfy spatial relations."
+requires-python = ">=3.12,<3.13"
+license = { text = "Apache-2.0" }
+# In MESH collision mode, trimesh needs scipy for convex hulls and rtree for proximity queries.
+dependencies = [
+    "numpy",
+    "rtree",
+    "scipy",
+    "torch",
+    "trimesh",
+    "warp-lang",
+]
+
+[project.optional-dependencies]
+# The placement visualizer imports the Rerun SDK when it is first used.
+visualization = ["rerun-sdk>=0.29.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["isaaclab_arena_relations*"]
+namespaces = false

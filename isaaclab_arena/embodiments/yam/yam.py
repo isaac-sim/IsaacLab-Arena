@@ -29,9 +29,9 @@ from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.embodiment_base import ArticulationGeometrySpec, EmbodimentBase
 from isaaclab_arena.embodiments.yam.cameras import BASE_PRIM_SUFFIX, LINK_SIX_PRIM_SUFFIX, YamBimanualCameraCfg
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
-from isaaclab_arena.utils.pose import Pose, PosePerEnv
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv
 
 if TYPE_CHECKING:
     import trimesh

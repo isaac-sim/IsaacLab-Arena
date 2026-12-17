@@ -25,7 +25,11 @@ def _get_named_relation_classes() -> set[type]:
     """Return the relation classes in the documented snapshot that have a YAML name."""
     # Imported here, not at module level: Sphinx loads this extension before conf.py's setup()
     # puts the documented checkout first on sys.path.
-    from isaaclab_arena.relations import relations
+    try:
+        # Releases from before the isaaclab_arena_relations package keep the relations in isaaclab_arena.
+        from isaaclab_arena.relations import relations
+    except ImportError:
+        from isaaclab_arena_relations import relations
 
     # Registry enumeration loads every asset, including older embodiments incompatible with the build's Lab version.
     named_relation_classes = set()
@@ -83,7 +87,7 @@ def check_all_relations_documented(app: Sphinx, env: BuildEnvironment) -> None:
     Skipped when no page documents any relation, as in older versions built by sphinx-multiversion.
     """
     documented_names = env.get_domain("py").objects
-    if not any(name.startswith("isaaclab_arena.relations.relations.") for name in documented_names):
+    if not any(name.startswith("isaaclab_arena_relations.relations.") for name in documented_names):
         return
     for relation_cls in _get_named_relation_classes():
         if f"{relation_cls.__module__}.{relation_cls.__qualname__}" not in documented_names:

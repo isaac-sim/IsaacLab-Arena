@@ -53,7 +53,7 @@ def _test_maple_table_shares_one_ground_plane(simulation_app, cli_options) -> bo
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     background = AssetRegistry().get_asset_by_name("maple_table_robolab")()
     background.set_initial_pose(Pose(position_xyz=(0.0, 0.0, MAPLE_TABLE_RAISE_Z), rotation_xyzw=(0.0, 0.0, 0.0, 1.0)))

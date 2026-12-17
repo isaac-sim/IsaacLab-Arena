@@ -23,7 +23,7 @@ from isaaclab_physx.sim.spawners.materials import PhysxDeformableBodyMaterialCfg
 
 from isaaclab_arena.assets.deformable_object import DeformableObject
 from isaaclab_arena.assets.register import register_asset
-from isaaclab_arena.utils.pose import Pose, PosePerEnv
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv
 
 _DEFORMABLE_CUBE_TETMESH_USD_PATH = (
     f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/deformable/deformable_cube_tetmesh.usda"

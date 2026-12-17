@@ -42,7 +42,7 @@ def _test_apple_in_microwave(_simulation_app):
     from isaaclab_arena.tasks.object_in_task import ObjectInTask
     from isaaclab_arena.tasks.predicates.spatial import object_in_contact_with_target, object_in_target_aabb
     from isaaclab_arena.tests.utils.simulation import step_zeros_and_call
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     registry = AssetRegistry()
     # Keep the door at its authored closed pose. The background root provides a

@@ -67,7 +67,7 @@ Each Run of an :doc:`Arena Experiment <../concept_arena_experiments>` writes
   failed, that fill.
 
 ``AggregatedPlacementDiagnostics.load()`` in
-``isaaclab_arena.relations.placement_diagnostics`` reads the file. The
+``isaaclab_arena_relations.placement_diagnostics`` reads the file. The
 :doc:`./placement_success_benchmark` computes its metrics from these files.
 
 Acting on Rejections

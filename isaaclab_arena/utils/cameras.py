@@ -21,7 +21,7 @@ from isaaclab.utils.images import is_depth_like, is_normals_like, is_rgb_like
 from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
 from isaaclab_arena.utils.configclass import make_configclass
-from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv, PoseRange
 
 
 class ArenaCameraCfg:

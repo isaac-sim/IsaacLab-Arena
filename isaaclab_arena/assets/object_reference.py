@@ -21,9 +21,6 @@ from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_base import ObjectBase, RootedObjectBase
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.object_utils import get_passive_joint_actuators
-from isaaclab_arena.relations.relations import IsAnchor, RelationBase
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.articulation import (
     adjust_prismatic_joint_positions_for_spawn_scale,
     articulation_joint_prims,
@@ -37,6 +34,9 @@ from isaaclab_arena.utils.usd.helpers import (
     extract_trimesh_from_prim,
 )
 from isaaclab_arena.utils.usd.pose import get_prim_pose_in_default_prim_frame
+from isaaclab_arena_relations.relations import IsAnchor, RelationBase
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
 
 
 @configclass

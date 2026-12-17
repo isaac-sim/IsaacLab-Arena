@@ -35,7 +35,7 @@ from isaaclab_arena.assets.simready_constants import SIMREADY_CENTRAL_PHYSICS_VA
 from isaaclab_arena.assets.sources.base import UsdSource
 from isaaclab_arena.assets.sources.lightwheel import LightwheelObjectUsdSource
 from isaaclab_arena.assets.sources.simready_central import SimReadyCentralUsdSource
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils.pose import Pose
 
 
 class LibraryObject(Object):

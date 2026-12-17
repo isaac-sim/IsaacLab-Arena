@@ -13,7 +13,7 @@ import pytest
 
 def test_resting_containment_uses_rotated_bounds():
     from isaaclab_arena.offline_placement.clutter_validators import _check_resting_pose
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, quaternion_to_90_deg_z_quarters
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox, quaternion_to_90_deg_z_quarters
 
     support = AxisAlignedBoundingBox((-0.5, -0.2, -0.1), (0.5, 0.2, 0))
     half_yaw = math.radians(90.5) / 2
@@ -35,11 +35,11 @@ def test_resting_containment_uses_rotated_bounds():
 def test_only_clutter_roots_are_exempt_from_shift_limits():
     from isaaclab_arena.offline_placement.post_physics_validation import PoseShiftValidator
     from isaaclab_arena.offline_placement.settled_batch import SettledBatch
-    from isaaclab_arena.relations.placement_result import PlacementResult
-    from isaaclab_arena.relations.relations import ClutterOn, IsAnchor
-    from isaaclab_arena.relations.validation.types import PlacementValidationResults
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.relations import ClutterOn, IsAnchor
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.validation.types import PlacementValidationResults
 
     bounds = AxisAlignedBoundingBox((-0.05, -0.05, -0.05), (0.05, 0.05, 0.05))
     table = DummyObject("table", bounds, relations=[IsAnchor()])
@@ -59,9 +59,9 @@ def test_only_clutter_roots_are_exempt_from_shift_limits():
 
 def test_clutter_preparation_is_noop_without_clutter():
     from isaaclab_arena.offline_placement.clutter_preparation import prepare_clutter_settling
-    from isaaclab_arena.relations.relations import RequiresReachability
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.relations import RequiresReachability
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     target = DummyObject("target", AxisAlignedBoundingBox((-1, -1, -1), (1, 1, 1)), relations=[RequiresReachability()])
     # No scene access or clutter-specific reachability restriction applies to an ordinary scene.
@@ -70,7 +70,7 @@ def test_clutter_preparation_is_noop_without_clutter():
 
 def test_container_height_keeps_footprint_and_fall_through_checks():
     from isaaclab_arena.offline_placement.clutter_validators import _check_resting_pose
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     support = AxisAlignedBoundingBox((-0.5, -0.2, -0.1), (0.5, 0.2, 0.2))
     support_bounds = support.rotated_90_around_z(1).translated((1, 2, 3))
@@ -99,12 +99,12 @@ def test_minimum_resting_height_accepts_both_bounds(height):
 
     from isaaclab_arena.offline_placement.clutter_validators import SupportContainmentValidator
     from isaaclab_arena.offline_placement.settled_batch import SettledBatch, SettledGeometry
-    from isaaclab_arena.relations.placement_result import PlacementResult
-    from isaaclab_arena.relations.relations import ClutterOn, IsAnchor
-    from isaaclab_arena.relations.validation.types import PlacementCheck, PlacementValidationResults
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.relations import ClutterOn, IsAnchor
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
+    from isaaclab_arena_relations.validation.types import PlacementCheck, PlacementValidationResults
 
     support_bounds = AxisAlignedBoundingBox((-0.5, -0.5, 0.1), (0.5, 0.5, 0.7))
     support_pose = Pose((1, 2, 3))

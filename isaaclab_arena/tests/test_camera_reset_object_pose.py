@@ -35,7 +35,7 @@ def _write_target_pose(env, env_ids, t_E, deformable):
     from isaaclab.managers import SceneEntityCfg
 
     from isaaclab_arena.terms.events import set_deformable_object_pose, set_object_pose
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     write_pose = set_deformable_object_pose if deformable else set_object_pose
     write_pose(env, env_ids, SceneEntityCfg("target"), Pose(position_xyz=t_E))
@@ -63,7 +63,7 @@ def _build_pose_environment(backend, deformable):
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.utils.cameras import make_camera_observation_cfg
     from isaaclab_arena.utils.configclass import make_configclass
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     red = sim_utils.PreviewSurfaceCfg(diffuse_color=(1.0, 0.0, 0.0), emissive_color=(0.5, 0.0, 0.0))
     if deformable:

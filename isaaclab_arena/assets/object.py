@@ -25,12 +25,12 @@ from isaaclab_arena.assets.object_utils import detect_object_type
 from isaaclab_arena.assets.physics_spawner import deactivate_physics_scenes, make_usd_spawn_cfg_with_addons
 from isaaclab_arena.assets.sources.base import UsdSource
 from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry, get_geometry_key
-from isaaclab_arena.relations.relations import RelationBase
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import extract_trimesh_from_usd, has_light, open_stage
 from isaaclab_arena.utils.usd.rigid_bodies import read_asset_rigid_body_paths
 from isaaclab_arena.variations.rigid_asset_selection_variation import RigidAssetSelectionVariation
+from isaaclab_arena_relations.relations import RelationBase
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
 
 
 @dataclass(frozen=True)

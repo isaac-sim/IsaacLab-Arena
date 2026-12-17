@@ -41,8 +41,8 @@ def run_isaac_sim_object_placer_demo(
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder, ArenaEnvBuilderCfg
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-    from isaaclab_arena.relations.relations import AtPosition, IsAnchor, NextTo, On, Side
     from isaaclab_arena.scene.scene import Scene
+    from isaaclab_arena_relations.relations import AtPosition, IsAnchor, NextTo, On, Side
 
     asset_registry = AssetRegistry()
     ground_plane = asset_registry.get_asset_by_name("ground_plane")()

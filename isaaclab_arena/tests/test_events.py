@@ -40,7 +40,7 @@ def _test_set_object_pose_per_env_event(simulation_app):
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
     from isaaclab_arena.terms.events import set_object_pose_per_env
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     asset_registry = AssetRegistry()
 
@@ -126,8 +126,8 @@ def _test_object_moves_with_initial_velocity(simulation_app):
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose
     from isaaclab_arena.utils.velocity import Velocity
+    from isaaclab_arena_relations.utils.pose import Pose
 
     asset_registry = AssetRegistry()
     no_gravity_cfg = sim_utils.SphereCfg(
@@ -206,8 +206,8 @@ def _test_pose_writes_skip_kinematic_velocities(simulation_app, backend, path_ex
 
     from isaaclab_arena.relations.runtime.placement_poses import write_scene_poses_to_sim
     from isaaclab_arena.terms.events import set_object_pose
-    from isaaclab_arena.utils.pose import Pose
     from isaaclab_arena.utils.velocity import Velocity
+    from isaaclab_arena_relations.utils.pose import Pose
 
     stage = Usd.Stage.CreateInMemory()
     env_prim_paths = [f"/World/envs/env_{index}" for index in range(3)]
@@ -300,7 +300,7 @@ def _test_articulation_reset_restores_initial_joint_positions(simulation_app):
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
+    from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv, PoseRange
 
     microwave_type = AssetRegistry().get_asset_by_name("microwave")
     # Each kind of initial pose selects its own root reset; without one, no event resets the root.

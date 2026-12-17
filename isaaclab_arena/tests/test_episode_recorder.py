@@ -113,7 +113,7 @@ def create_recorder_env(
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
     from isaaclab_arena.terms.events import set_object_pose_per_env
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     asset_registry = AssetRegistry()
     background = asset_registry.get_asset_by_name("kitchen_with_open_drawer")()

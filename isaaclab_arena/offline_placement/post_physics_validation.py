@@ -14,8 +14,8 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, ClassVar
 
 from isaaclab_arena.relations.physics_settle_params import PhysicsSettleParams
-from isaaclab_arena.relations.validation.base import PlacementValidator
-from isaaclab_arena.relations.validation.types import PlacementValidatorReport
+from isaaclab_arena_relations.validation.base import PlacementValidator
+from isaaclab_arena_relations.validation.types import PlacementValidatorReport
 
 if TYPE_CHECKING:
     import torch
@@ -114,7 +114,7 @@ class PoseShiftValidator(PostPhysicsPlacementValidator):
         ), "max_rotation_deg must be finite and non-negative"
 
     def validate(self, data: SettledBatch) -> list[PlacementValidatorReport]:
-        from isaaclab_arena.relations.relations import ClutterOn, get_relation
+        from isaaclab_arena_relations.relations import ClutterOn, get_relation
 
         clutter_keys = set()
         for layout in data.source_layouts.values():

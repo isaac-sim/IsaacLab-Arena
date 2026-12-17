@@ -85,9 +85,11 @@ COPY --parents \
     isaaclab_arena_environments \
     isaaclab_arena_examples \
     osmo \
+    packages \
     ${WORKDIR}/
 RUN --mount=type=bind,source=docker/setup/repair_venv_permissions.sh,target=/tmp/repair_venv_permissions.sh \
-    uv pip install --no-deps --no-build-isolation --editable "${WORKDIR}" && \
+    uv pip install --no-deps --no-build-isolation \
+        --editable "${WORKDIR}/packages/isaaclab_arena_relations" --editable "${WORKDIR}" && \
     bash /tmp/repair_venv_permissions.sh
 # TODO(xyao, 2026-12-12): Set these runtime variables and the EULA acceptance in the native uv setup and uv CI too.
 # Skip OmniHub, which otherwise adds about 10 s to every simulator startup.

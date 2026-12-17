@@ -112,3 +112,9 @@ def test_benchmarking_directories_with_modules_are_packages():
         if "tests" in relative_path.parts or module_path.name == "__init__.py":
             continue
         assert (module_path.parent / "__init__.py").is_file(), f"{module_path.parent} has no __init__.py"
+
+
+def test_relations_directories_with_modules_are_packages():
+    relations_root = REPOSITORY_ROOT / "packages" / "isaaclab_arena_relations" / "isaaclab_arena_relations"
+    for module_path in relations_root.rglob("*.py"):
+        assert (module_path.parent / "__init__.py").is_file(), f"{module_path.parent} has no __init__.py"

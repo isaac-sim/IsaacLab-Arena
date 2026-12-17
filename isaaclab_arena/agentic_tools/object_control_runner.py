@@ -94,7 +94,7 @@ def main() -> None:
                 recipe = load_object_control_recipe(args.commands, require_runtime_commands=not args.follow_commands)
                 builder = get_arena_builder_from_cli(args, hydra_overrides=hydra_overrides)
                 assert builder.resolved_physics_backend is PhysicsBackend.PHYSX, "object_control_runner requires PhysX"
-                from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+                from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
 
                 # This runner starts exactly one episode; unused pool layouts only add solver work.
                 builder.arena_env.placer_params = replace(

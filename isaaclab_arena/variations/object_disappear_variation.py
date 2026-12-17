@@ -29,11 +29,11 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import State, Term
 
 from isaaclab_arena.terms.events import set_object_pose
-from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
 from isaaclab_arena.variations.mdp2_variation import recorded_state
 from isaaclab_arena.variations.sampler_base import SamplerBase
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
+from isaaclab_arena_relations.utils.pose import Pose
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv

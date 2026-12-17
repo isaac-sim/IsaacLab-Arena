@@ -110,9 +110,9 @@ class DroidDeformablePickAndPlaceEnvironment(ArenaEnvironmentFactory[DroidDeform
         from isaaclab_arena.assets.object_reference import ObjectReference
         from isaaclab_arena.assets.object_type import ObjectType
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-        from isaaclab_arena.relations.relations import IsAnchor, NextTo, On, Side
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
+        from isaaclab_arena_relations.relations import IsAnchor, NextTo, On, Side
 
         assert cfg.embodiment in {"droid_abs_joint_pos", "droid_differential_ik"}, (
             "The deformable pick-and-place example supports droid_abs_joint_pos and droid_differential_ik, "

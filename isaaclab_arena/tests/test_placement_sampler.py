@@ -66,8 +66,8 @@ def test_replay_sampler_returns_native_samples_and_notifies_listener() -> None:
 
 
 def test_fixed_live_sampler_reuses_per_environment_samples() -> None:
-    from isaaclab_arena.relations.placement_result import PlacementResult
-    from isaaclab_arena.relations.validation.types import PlacementValidationResults
+    from isaaclab_arena_relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.validation.types import PlacementValidationResults
 
     asset = Mock()
     asset.get_relations.return_value = []

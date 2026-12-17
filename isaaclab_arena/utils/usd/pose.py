@@ -8,7 +8,7 @@ from collections.abc import Sequence
 
 from pxr import Gf, Usd, UsdGeom, UsdSkel
 
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.utils.pose import Pose
 
 
 def get_prim_scale_in_spawned_asset(prim: Usd.Prim, spawn_scale: Sequence[float]) -> np.ndarray:

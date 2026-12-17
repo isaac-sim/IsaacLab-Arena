@@ -11,10 +11,10 @@ import torch
 from typing import TYPE_CHECKING
 
 from isaaclab_arena.assets.asset import Asset
-from isaaclab_arena.relations.collision_mode import CollisionMode
-from isaaclab_arena.relations.placeable_object import PlaceableObject
 from isaaclab_arena.relations.runtime.placement_poses import write_scene_poses_to_sim
-from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
+from isaaclab_arena_relations.collision_mode import CollisionMode
+from isaaclab_arena_relations.placeable_object import PlaceableObject
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv, PoseRange
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv

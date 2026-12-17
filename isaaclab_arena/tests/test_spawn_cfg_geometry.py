@@ -332,8 +332,8 @@ def _test_object_geometry_follows_spawn_cfg(simulation_app, asset_dir: Path) -> 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
     from isaaclab_arena.utils.usd.helpers import compute_local_bounding_box_from_usd
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     root_path = asset_dir / "root_scaled.usda"
     nested_path = asset_dir / "nested.usda"

@@ -9,16 +9,16 @@ import torch
 
 import pytest
 
-from isaaclab_arena.relations.object_placer import ObjectPlacer
-from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-from isaaclab_arena.relations.optimization.initializers.anchor_initializer import AnchorInitializer
-from isaaclab_arena.relations.optimization.initializers.on_tree_initializer import OnTreeInitializer
-from isaaclab_arena.relations.optimization.initializers.placement_initializer_base import InitializerType
-from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-from isaaclab_arena.relations.relations import ClutterOn, IsAnchor, NextTo, On, PositionLimitsBox, Side
 from isaaclab_arena.tests.dummy_object import DummyObject
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.object_placer import ObjectPlacer
+from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+from isaaclab_arena_relations.optimization.initializers.anchor_initializer import AnchorInitializer
+from isaaclab_arena_relations.optimization.initializers.on_tree_initializer import OnTreeInitializer
+from isaaclab_arena_relations.optimization.initializers.placement_initializer_base import InitializerType
+from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+from isaaclab_arena_relations.relations import ClutterOn, IsAnchor, NextTo, On, PositionLimitsBox, Side
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose
 
 # Both initializers seed anchors, unparented objects, and On children the same way; the tests
 # that cover those shared rules run against each.

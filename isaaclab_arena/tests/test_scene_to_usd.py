@@ -18,7 +18,7 @@ def _test_scene_to_usd(simulation_app, output_path: pathlib.Path) -> bool:
 
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     # Set up a test scene
     asset_registry = AssetRegistry()

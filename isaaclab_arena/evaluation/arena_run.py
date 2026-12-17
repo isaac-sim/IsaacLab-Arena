@@ -25,7 +25,7 @@ if TYPE_CHECKING:
         ArenaExperimentResult,
         ArenaExperimentRunData,
     )
-    from isaaclab_arena.relations.placement_diagnostics import AggregatedPlacementDiagnostics
+    from isaaclab_arena_relations.placement_diagnostics import AggregatedPlacementDiagnostics
 
 
 @dataclass

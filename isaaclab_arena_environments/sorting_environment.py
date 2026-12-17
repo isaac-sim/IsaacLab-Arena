@@ -40,7 +40,7 @@ class TableTopSortCubesEnvironment(ArenaEnvironmentFactory[TableTopSortCubesEnvi
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.sorting_task import SortMultiObjectTask
-        from isaaclab_arena.utils.pose import Pose
+        from isaaclab_arena_relations.utils.pose import Pose
 
         assert (
             len(cfg.destinations) == len(cfg.objects) == 2

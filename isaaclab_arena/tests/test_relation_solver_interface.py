@@ -9,10 +9,10 @@ import pytest
 
 
 def _make_desk():
-    from isaaclab_arena.relations.relations import IsAnchor
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.relations import IsAnchor
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import Pose
 
     desk = DummyObject(
         name="desk",
@@ -25,7 +25,7 @@ def _make_desk():
 
 def _make_box(name: str = "box"):
     from isaaclab_arena.tests.dummy_object import DummyObject
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     return DummyObject(
         name=name,
@@ -52,8 +52,8 @@ class _FakePlacementPool:
 
 def _fallback_layout(positions):
     """A failed (best-loss fallback) PlacementResult: a failing required check makes success False."""
-    from isaaclab_arena.relations.placement_result import PlacementResult
-    from isaaclab_arena.relations.validation.types import PlacementCheck, PlacementValidationResults
+    from isaaclab_arena_relations.placement_result import PlacementResult
+    from isaaclab_arena_relations.validation.types import PlacementCheck, PlacementValidationResults
 
     return PlacementResult(
         validation_results=PlacementValidationResults(validation_results={PlacementCheck.NO_OVERLAP: False}),
@@ -81,7 +81,7 @@ def test_prepare_live_relation_placement_requires_unique_asset_names():
 def test_prepare_live_relation_placement_rejects_scene_name_collision():
     from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
     from isaaclab_arena.tests.dummy_embodiment import DummyEmbodiment
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     embodiment = DummyEmbodiment(
         name="droid",
@@ -95,7 +95,7 @@ def test_prepare_live_relation_placement_rejects_scene_name_collision():
 
 def test_prepare_live_relation_placement_with_only_anchors_returns_no_sampler():
     from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
 
     params = ObjectPlacerParams(placement_seed=11, resolve_on_reset=False)
     sampler = prepare_live_relation_placement(
@@ -109,9 +109,9 @@ def test_prepare_live_relation_placement_with_only_anchors_returns_no_sampler():
 
 def test_static_prepare_live_relation_placement_reuses_object_only_placement():
     from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relations import On
-    from isaaclab_arena.utils.pose import PosePerEnv
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relations import On
+    from isaaclab_arena_relations.utils.pose import PosePerEnv
 
     desk = _make_desk()
     box = _make_box()
@@ -140,9 +140,9 @@ def test_prepare_live_relation_placement_places_each_env_for_its_object_set_memb
     from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.assets.spawn_cfg_geometry import SpawnCfgGeometry
     from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relations import On
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relations import On
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
 
     desk = _make_desk()
     object_sets = []
@@ -189,8 +189,8 @@ def test_construction_pose_rejects_layout_missing_non_anchor():
 def test_placement_sampler_uses_runtime_assets(monkeypatch):
     import isaaclab_arena.environments.relation_solver_interface as interface_module
     from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.utils.pose import Pose, PosePerEnv
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv
 
     desk = _make_desk()
     box = _make_box()
@@ -230,9 +230,9 @@ def test_dynamic_spawn_pose_event_cfg_deepcopy_after_mesh_solve():
         make_placement_event,
         prepare_live_relation_placement,
     )
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams
-    from isaaclab_arena.relations.relations import On
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.relation_solver_params import CollisionMode, RelationSolverParams
+    from isaaclab_arena_relations.relations import On
 
     desk = _make_desk()
     box = _make_box()
@@ -260,10 +260,10 @@ def test_dynamic_spawn_pose_event_cfg_deepcopy_after_mesh_solve():
 def test_static_embodiment_placement_stores_per_env_poses(monkeypatch):
     import isaaclab_arena.environments.relation_solver_interface as interface_module
     from isaaclab_arena.environments.relation_solver_interface import prepare_live_relation_placement
-    from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
     from isaaclab_arena.tests.dummy_embodiment import DummyEmbodiment
-    from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-    from isaaclab_arena.utils.pose import PosePerEnv
+    from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+    from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+    from isaaclab_arena_relations.utils.pose import PosePerEnv
 
     desk = _make_desk()
     robot = DummyEmbodiment(
@@ -314,7 +314,7 @@ def test_static_initial_poses_reject_layout_missing_non_anchor():
 
 def test_set_initial_pose_create_reset_event_flag_controls_reset_event():
     """create_reset_event=False sets the construction pose only; the default also registers the reset event."""
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     box = _make_box()
     assert not box.has_pose_reset_event()

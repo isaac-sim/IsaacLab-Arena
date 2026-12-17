@@ -17,7 +17,7 @@ import torch
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.relations.validation.placement_visualizer import ROBOT_ENTITY, PlacementRerunVisualizer
+from isaaclab_arena_relations.validation.placement_visualizer import ROBOT_ENTITY, PlacementRerunVisualizer
 
 if TYPE_CHECKING:
     import trimesh

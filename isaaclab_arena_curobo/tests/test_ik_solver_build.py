@@ -73,8 +73,8 @@ def test_solved_configuration_forward_kinematics_to_the_hand_spheres(droid_solve
 
 def test_obstacle_blocks_a_collision_free_solve_until_cleared(droid_solver):
     """A cuboid around the default end-effector pose makes a collision-free solve fail until the world is cleared."""
-    from isaaclab_arena.utils.pose import Pose
     from isaaclab_arena_curobo.utils.ik_solver_utils import AABBCollisionCuboid, solve_ik_feasibility
+    from isaaclab_arena_relations.utils.pose import Pose
 
     T_B_E = _default_ee_pose(droid_solver)
     t_B_E = tuple(T_B_E[0, :3, 3].tolist())
@@ -101,8 +101,8 @@ def droid_batch_solver():
 
 def test_load_collision_worlds_gives_each_pose_its_own_world(droid_batch_solver):
     """A cuboid around the end-effector pose blocks the pose of the world holding it, not the other's."""
-    from isaaclab_arena.utils.pose import Pose
     from isaaclab_arena_curobo.utils.ik_solver_utils import AABBCollisionCuboid, solve_ik_feasibility
+    from isaaclab_arena_relations.utils.pose import Pose
 
     T_B_E = _default_ee_pose(droid_batch_solver)
     t_B_E = tuple(T_B_E[0, :3, 3].tolist())
@@ -121,8 +121,8 @@ def test_load_collision_worlds_gives_each_pose_its_own_world(droid_batch_solver)
 
 def test_load_collision_worlds_expresses_obstacles_in_each_robot_base_frame(droid_batch_solver):
     """The same world-frame cuboid blocks the end effector only for the robot base it is expressed relative to."""
-    from isaaclab_arena.utils.pose import Pose
     from isaaclab_arena_curobo.utils.ik_solver_utils import AABBCollisionCuboid, solve_ik_feasibility
+    from isaaclab_arena_relations.utils.pose import Pose
 
     T_B_E = _default_ee_pose(droid_batch_solver)
     t_B_E = tuple(T_B_E[0, :3, 3].tolist())

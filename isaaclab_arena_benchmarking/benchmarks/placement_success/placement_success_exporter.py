@@ -15,10 +15,10 @@ from isaaclab_arena.evaluation.arena_experiment_result import (
     ARENA_SINGLE_RUN_PLACEMENT_DIAGNOSTICS_FILENAME,
     ArenaExperimentResult,
 )
-from isaaclab_arena.relations.placement_diagnostics import AggregatedPlacementDiagnostics
 from isaaclab_arena.utils.git_stamp import GitStamp
 from isaaclab_arena_benchmarking.benchmarks.registry import register_kpi_exporter
 from isaaclab_arena_benchmarking.utils.influxdb_kpi_records import InfluxdbKpiExporter, InfluxdbKpiRecord
+from isaaclab_arena_relations.placement_diagnostics import AggregatedPlacementDiagnostics
 
 PLACEMENT_SUCCESS_RECORDS_FILENAME = "kpis_placement_success.json"
 """Name of the placement success KPI records file in an Experiment output directory."""

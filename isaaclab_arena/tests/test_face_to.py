@@ -15,18 +15,18 @@ from pydantic import ValidationError
 
 from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry
 from isaaclab_arena.environment_spec.arena_env_graph_types import SpatialRelationSpec
-from isaaclab_arena.relations.collision_mode import CollisionMode
-from isaaclab_arena.relations.object_placer import ObjectPlacer
-from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
-from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
-from isaaclab_arena.relations.relations import AtPosition, FaceTo, IsAnchor, RotateAroundSolution
-from isaaclab_arena.relations.validation.pre_physics import NoOverlapValidator
-from isaaclab_arena.relations.validation.types import PlacementCheck
 from isaaclab_arena.tests.dummy_object import DummyObject, make_candidate_batch
-from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
-from isaaclab_arena.utils.pose import Pose, PosePerEnv
-from isaaclab_arena.utils.yaw import wrap_angle_to_pi, yaw_from_quat_xyzw, yaw_toward_positions
+from isaaclab_arena_relations.collision_mode import CollisionMode
+from isaaclab_arena_relations.object_placer import ObjectPlacer
+from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
+from isaaclab_arena_relations.optimization.relation_solver import RelationSolver
+from isaaclab_arena_relations.relation_solver_params import RelationSolverParams
+from isaaclab_arena_relations.relations import AtPosition, FaceTo, IsAnchor, RotateAroundSolution
+from isaaclab_arena_relations.utils.bounding_box import AxisAlignedBoundingBox
+from isaaclab_arena_relations.utils.pose import Pose, PosePerEnv
+from isaaclab_arena_relations.utils.yaw import wrap_angle_to_pi, yaw_from_quat_xyzw, yaw_toward_positions
+from isaaclab_arena_relations.validation.pre_physics import NoOverlapValidator
+from isaaclab_arena_relations.validation.types import PlacementCheck
 
 if TYPE_CHECKING:
     from isaaclab_arena.assets.object_base import ObjectBase
@@ -106,7 +106,7 @@ def test_yaw_toward_positions_is_translation_invariant_and_batched():
 
 
 def test_yaw_toward_positions_rejects_near_coincident_xy():
-    from isaaclab_arena.utils.yaw import MINIMUM_FACING_DIRECTION_XY_M
+    from isaaclab_arena_relations.utils.yaw import MINIMUM_FACING_DIRECTION_XY_M
 
     epsilon = MINIMUM_FACING_DIRECTION_XY_M
     subjects = torch.zeros((3, 3))
@@ -169,7 +169,7 @@ def test_face_to_rebuilds_rotated_footprint_before_validation():
 
 
 def test_candidate_stages_update_the_same_layout():
-    from isaaclab_arena.relations.validation.types import PlacementValidationResults
+    from isaaclab_arena_relations.validation.types import PlacementValidationResults
 
     pair = _face_to_pair(target_position=(0.0, 2.0, 0.0), subject_half_extents=(0.4, 0.1, 0.1))
     pair.subject.add_relation(AtPosition(x=0.0, y=0.0, z=0.0))

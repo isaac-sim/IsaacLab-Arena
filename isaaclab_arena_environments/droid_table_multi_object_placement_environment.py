@@ -86,9 +86,9 @@ class DroidTableMultiObjectPlacementEnvironment(ArenaEnvironmentFactory[DroidTab
         from isaaclab_arena.assets.object_reference import ObjectReference
         from isaaclab_arena.assets.object_type import ObjectType
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-        from isaaclab_arena.relations.relations import IsAnchor
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.no_task import NoTask
+        from isaaclab_arena_relations.relations import IsAnchor
 
         background = self.asset_registry.get_asset_by_name("maple_table_robolab")()
         table_reference = ObjectReference(
@@ -146,7 +146,7 @@ class DroidTableMultiObjectPlacementEnvironment(ArenaEnvironmentFactory[DroidTab
 
     def _build_homogeneous_objects(self, table_reference: ObjectReference) -> list[Object]:
         """Build the same set of registered objects in every environment."""
-        from isaaclab_arena.relations.relations import On
+        from isaaclab_arena_relations.relations import On
 
         objects = self._build_registered_objects(HOMOGENEOUS_OBJECTS)
         for obj in objects:
@@ -156,7 +156,7 @@ class DroidTableMultiObjectPlacementEnvironment(ArenaEnvironmentFactory[DroidTab
     def _build_heterogeneous_objects(self, table_reference: ObjectReference) -> list[Object]:
         """Build per-environment object sets."""
         from isaaclab_arena.assets.object_set import RigidObjectSet
-        from isaaclab_arena.relations.relations import On
+        from isaaclab_arena_relations.relations import On
 
         placeable_assets = []
         for set_name, variant_names in HETEROGENEOUS_VARIANT_SETS.items():

@@ -25,9 +25,9 @@ def _test_placement_uses_geometry_set_by_build_time_variation(simulation_app):
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-    from isaaclab_arena.relations.relations import IsAnchor, On
     from isaaclab_arena.scene.scene import Scene
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.relations import IsAnchor, On
+    from isaaclab_arena_relations.utils.pose import Pose
 
     # A fixed 2 m by 2 m table, 0.1 m thick, with its top at TABLE_TOP_Z.
     table = Object(

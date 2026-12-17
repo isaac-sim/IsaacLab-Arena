@@ -1647,6 +1647,7 @@ dependencies = [
     { name = "hydra-core" },
     { name = "imageio" },
     { name = "imageio-ffmpeg" },
+    { name = "isaaclab-arena-relations" },
     { name = "isaacteleop", extra = ["cloudxr", "retargeters", "ui"] },
     { name = "lightwheel-sdk" },
     { name = "matplotlib" },
@@ -1728,6 +1729,7 @@ requires-dist = [
     { name = "hydra-core", specifier = "==1.4.0rc3" },
     { name = "imageio" },
     { name = "imageio-ffmpeg" },
+    { name = "isaaclab-arena-relations", editable = "packages/isaaclab_arena_relations" },
     { name = "isaacteleop", extras = ["retargeters", "ui", "cloudxr"], specifier = ">=1!1.6.dev0,<1!1.9", index = "https://pypi.org/simple" },
     { name = "jupyter", marker = "extra == 'dev'" },
     { name = "lightwheel-sdk" },
@@ -1790,6 +1792,31 @@ isaaclab-from-source = [
     { name = "torchvision", specifier = "==0.26.0", index = "https://download.pytorch.org/whl/cu130" },
 ]
 openpi = [{ name = "openpi-client", git = "https://github.com/Physical-Intelligence/openpi?subdirectory=packages%2Fopenpi-client&rev=c23745b5ad24e98f66967ea795a07b2588ed6c79" }]
+
+[[package]]
+name = "isaaclab-arena-relations"
+version = "0.1.0"
+source = { editable = "packages/isaaclab_arena_relations" }
+dependencies = [
+    { name = "numpy" },
+    { name = "rtree" },
+    { name = "scipy" },
+    { name = "torch" },
+    { name = "trimesh" },
+    { name = "warp-lang" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy" },
+    { name = "rerun-sdk", marker = "extra == 'visualization'", specifier = ">=0.29.0" },
+    { name = "rtree" },
+    { name = "scipy" },
+    { name = "torch" },
+    { name = "trimesh" },
+    { name = "warp-lang" },
+]
+provides-extras = ["visualization"]
 
 [[package]]
 name = "isaaclab-assets"

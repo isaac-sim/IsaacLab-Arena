@@ -42,8 +42,9 @@ def _dry_run_plan(command: list[str], cwd: Path) -> set[tuple[str, str]]:
 
 def test_install_arena_changes_nothing_in_a_synced_environment(tmp_path):
     plan = _dry_run_plan([str(SCRIPTS_DIR / "install_arena.sh")], cwd=tmp_path)
-    # uv may reinstall Arena's own editable package; every other installed package must stay.
-    changes = {(change, package) for change, package in plan if package != "isaaclab-arena"}
+    # uv may reinstall Arena's own editable packages; every other installed package must stay.
+    arena_packages = {"isaaclab-arena", "isaaclab-arena-relations"}
+    changes = {(change, package) for change, package in plan if package not in arena_packages}
     assert not changes, f"install_arena.sh would change the environment: {sorted(changes)}"
 
 

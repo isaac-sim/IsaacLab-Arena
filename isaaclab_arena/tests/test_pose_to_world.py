@@ -14,7 +14,7 @@ def _test_pose_to_world(simulation_app) -> bool:
     import torch
 
     from isaaclab_arena.utils.math import pose_in_env_to_world, pose_in_frame_to_world
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     # The x, y, z, or w component of a quaternion that turns a quarter turn.
     quarter_turn_component = math.sqrt(0.5)

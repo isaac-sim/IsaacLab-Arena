@@ -45,7 +45,7 @@ def get_test_environment(num_envs: int):
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.pick_and_place_task import G1PickAndPlaceMimicEnvCfg, PickAndPlaceTask
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     asset_registry = AssetRegistry()
     background = asset_registry.get_asset_by_name("table")()
@@ -115,7 +115,7 @@ def _teleport_apple(env, apple, position_xyz: tuple[float, float, float]) -> Non
     resets instead of reaching into the raw ``RigidObject.write_root_*`` APIs. Note the ``Pose`` quat
     convention is ``xyzw``, so ``(0, 0, 0, 1)`` is the identity quaternion (Isaac Lab 3.0).
     """
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     with torch.inference_mode():
         apple.set_object_pose(env, Pose(position_xyz=position_xyz, rotation_xyzw=(0.0, 0.0, 0.0, 1.0)))
@@ -219,7 +219,7 @@ def _test_mimic_cfg_uses_object_and_destination_names(simulation_app) -> bool:
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.embodiments.common.arm_mode import ArmMode
     from isaaclab_arena.tasks.pick_and_place_task import G1PickAndPlaceMimicEnvCfg, PickAndPlaceTask
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
     asset_registry = AssetRegistry()
     apple = asset_registry.get_asset_by_name("apple_01_objaverse_robolab")()
@@ -286,10 +286,10 @@ def _test_mimic_cfg_brown_box_preserves_legacy_datagen_name(simulation_app) -> b
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.embodiments.common.arm_mode import ArmMode
     from isaaclab_arena.tasks.pick_and_place_task import G1PickAndPlaceMimicEnvCfg, PickAndPlaceTask
-    from isaaclab_arena.utils.pose import Pose
     from isaaclab_arena_environments.galileo_g1_locomanip_pick_and_place_environment import (
         _apply_legacy_datagen_name_override,
     )
+    from isaaclab_arena_relations.utils.pose import Pose
 
     asset_registry = AssetRegistry()
     brown_box = asset_registry.get_asset_by_name("brown_box")()
@@ -349,10 +349,10 @@ def _test_mimic_cfg_brown_box_non_default_destination_is_not_legacy(simulation_a
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.embodiments.common.arm_mode import ArmMode
     from isaaclab_arena.tasks.pick_and_place_task import G1PickAndPlaceMimicEnvCfg, PickAndPlaceTask
-    from isaaclab_arena.utils.pose import Pose
     from isaaclab_arena_environments.galileo_g1_locomanip_pick_and_place_environment import (
         _apply_legacy_datagen_name_override,
     )
+    from isaaclab_arena_relations.utils.pose import Pose
 
     asset_registry = AssetRegistry()
     brown_box = asset_registry.get_asset_by_name("brown_box")()

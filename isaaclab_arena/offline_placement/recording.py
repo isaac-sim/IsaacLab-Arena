@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.offline_placement.post_physics_validation import PlacementOutcome
     from isaaclab_arena.offline_placement.settled_placement_params import SettledPlacementParams
     from isaaclab_arena.relations.placement_asset import PlaceableAsset
-    from isaaclab_arena.utils.pose import Pose
+    from isaaclab_arena_relations.utils.pose import Pose
 
 
 @dataclass
@@ -88,9 +88,9 @@ def validate_recording_assets(env: ManagerBasedEnv, assets: list[PlaceableAsset]
         env: Built environment whose writable physics roots will be recorded.
         assets: Placement and unplaced scene assets represented in the recording.
     """
-    from isaaclab_arena.relations.geometry.bounding_box_helpers import has_heterogeneous_objects
     from isaaclab_arena.relations.placement_asset import get_scene_root_owners
     from isaaclab_arena.relations.runtime.placement_sampler import validate_root_reset_for_placement_replay
+    from isaaclab_arena_relations.geometry.bounding_box_helpers import has_heterogeneous_objects
 
     env = env.unwrapped
     assert not has_heterogeneous_objects(assets), "Resolve object sets before recording reusable layouts"

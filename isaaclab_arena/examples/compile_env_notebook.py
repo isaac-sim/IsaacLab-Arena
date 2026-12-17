@@ -24,9 +24,9 @@ simulation_app = AppLauncher(args_cli)
 from isaaclab_arena.assets.registries import AssetRegistry
 from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
 from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-from isaaclab_arena.relations.relations import IsAnchor, On
 from isaaclab_arena.scene.scene import Scene
-from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena_relations.relations import IsAnchor, On
+from isaaclab_arena_relations.utils.pose import Pose
 
 asset_registry = AssetRegistry()
 

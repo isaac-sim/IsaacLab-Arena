@@ -72,7 +72,7 @@ parameters before creating the builder:
 
 .. code-block:: python
 
-   from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
+   from isaaclab_arena_relations.object_placer_params import ObjectPlacerParams
 
    arena_environment.placer_params = ObjectPlacerParams(random_yaw_init=True)
    builder = ArenaEnvBuilder(arena_environment, ArenaEnvBuilderCfg())
