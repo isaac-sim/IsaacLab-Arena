@@ -89,6 +89,7 @@ Arena now runs OVPhysX and OVRTX outside Kit. Existing ``--presets physx`` and
 * **Fixture friction.** OVPhysX ignores the legacy USD ``physxJoint:jointFriction`` coefficient.
   On both backends, Arena sets ``ImplicitActuatorCfg.viscous_friction`` for the library microwave
   and selected Lightwheel kitchen fixtures. Articulation references inherit the background's defaults.
+  The one-wall coastal microwave also sets equal static and dynamic friction efforts on its door hinge.
   To override individual joints, set ``joint_viscous_friction`` by joint name in N·m·s/rad for
   revolute joints or N·s/m for prismatic joints.
 * **DROID gripper.** OVPhysX and Newton now default to a ``joint_effort_limit`` of 1.0 N·m on

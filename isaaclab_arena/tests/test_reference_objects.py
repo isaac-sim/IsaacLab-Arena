@@ -272,6 +272,7 @@ def _test_partial_fixture_friction(simulation_app, tmp_path: pathlib.Path, actua
 
     workbench = background_from_usd_path("workbench", path, Pose.identity())
     workbench.fixture_joint_viscous_friction = {"Cabinet": {"drawer_joint": 0.03}}
+    workbench.fixture_joint_dry_friction = {"Cabinet": {"drawer_joint": 0.01}}
     cabinet = ArticulationObjectReference(
         name="cabinet",
         prim_path="{ENV_REGEX_NS}/workbench/Cabinet",
@@ -293,6 +294,10 @@ def _test_partial_fixture_friction(simulation_app, tmp_path: pathlib.Path, actua
             env.reset()
             friction = drawers.data.joint_viscous_friction_coeff.torch[:, ids]
             torch.testing.assert_close(friction, friction.new_tensor(expected).expand_as(friction))
+            static = drawers.data.joint_friction_coeff.torch[:, ids[0]]
+            dynamic = drawers.data.joint_dynamic_friction_coeff.torch[:, ids[0]]
+            torch.testing.assert_close(static, torch.full_like(static, 0.01))
+            torch.testing.assert_close(dynamic, static)
     finally:
         env.close()
     return True
@@ -312,6 +317,7 @@ def _test_background_fixture_friction_overrides(simulation_app, tmp_path: pathli
     _write_scaled_drawer_articulation(path, "prismatic", second_joint_name="other_joint", sibling_cabinet=True)
     background = background_from_usd_path("workbench", path, Pose.identity())
     background.fixture_joint_viscous_friction = {"Cabinet": {"drawer_joint": 0.03, "other_joint": 0.25}}
+    background.fixture_joint_dry_friction = {"Cabinet": {"drawer_joint": 0.01}}
 
     def actuators_for(prim_path, overrides=None):
         reference = ArticulationObjectReference(
@@ -324,6 +330,8 @@ def _test_background_fixture_friction_overrides(simulation_app, tmp_path: pathli
 
     overridden = actuators_for("Cabinet", {"drawer_joint": 0.0})
     assert overridden["drawer_joint"].viscous_friction == 0.0
+    assert overridden["drawer_joint"].friction == overridden["drawer_joint"].dynamic_friction == 0.01
+    assert overridden["other_joint"].friction is None and overridden["other_joint"].dynamic_friction is None
     assert overridden["other_joint"].viscous_friction == 0.25
     assert actuators_for("Cabinet")["drawer_joint"].viscous_friction == 0.03
     assert actuators_for("SiblingCabinet") == {}

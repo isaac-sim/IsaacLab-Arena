@@ -158,11 +158,11 @@ class OfficeTableBackground(LibraryBackground):
 
 
 # Lightwheel (layout_id, style_id) -> relative fixture prim path -> joint name.
-# TODO(qianl, 2026-12-15): Remove these defaults when the USD assets author viscous friction.
-_LIGHTWHEEL_FIXTURE_FRICTION = {
+# TODO(qianl, 2026-12-15): Remove these defaults when the USD assets author the calibrated hinge friction.
+_LIGHTWHEEL_FIXTURE_VISCOUS_FRICTION = {
     (1, 1): {  # One-wall coastal
-        "fridge_main_group": {"fridge_door_joint": 0.06},
-        "microwave_main_group": {"microjoint": 0.0003},
+        "fridge_main_group": {"fridge_door_joint": 0.006},
+        "microwave_main_group": {"microjoint": 0.000032},
     },
     (1, 2): {  # One-wall farmhouse 1
         "fridge_main_group": {"fridge_door_joint": 0.03},
@@ -180,6 +180,9 @@ _LIGHTWHEEL_FIXTURE_FRICTION = {
         "oven_right_group": {"door_joint": 0.5},
     },
 }
+
+# Equal static and dynamic efforts (N·m) fitted alongside the coastal microwave's viscous coefficient.
+_LIGHTWHEEL_FIXTURE_DRY_FRICTION = {(1, 1): {"microwave_main_group": {"microjoint": 8.1e-9}}}
 
 
 @register_asset
@@ -214,7 +217,9 @@ class LightwheelKitchenBackground(LibraryBackground):
             backend="robocasa",
         )
         super().__init__(**kwargs)
-        self.fixture_joint_viscous_friction = deepcopy(_LIGHTWHEEL_FIXTURE_FRICTION.get((layout_id, style_id), {}))
+        kitchen = (layout_id, style_id)
+        self.fixture_joint_viscous_friction = deepcopy(_LIGHTWHEEL_FIXTURE_VISCOUS_FRICTION.get(kitchen, {}))
+        self.fixture_joint_dry_friction = deepcopy(_LIGHTWHEEL_FIXTURE_DRY_FRICTION.get(kitchen, {}))
 
     def get_viewer_cfg(self) -> ViewerCfg:
         # Looking in through the open front.

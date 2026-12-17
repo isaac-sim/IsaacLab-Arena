@@ -117,13 +117,24 @@ EMPTY_ARTICULATION_INIT_STATE_CFG = ArticulationCfg.InitialStateCfg(
 )
 
 
-def get_fixture_joint_actuators(joint_viscous_friction: dict[str, float]) -> dict[str, ImplicitActuatorCfg]:
-    """Set viscous friction only on named joints, retaining their USD drive gains."""
+def get_fixture_joint_actuators(
+    joint_viscous_friction: dict[str, float], joint_dry_friction: dict[str, float] | None = None
+) -> dict[str, ImplicitActuatorCfg]:
+    """Set the specified joint friction terms, retaining USD drive gains and unspecified friction terms."""
     actuators = {}
-    for name, value in joint_viscous_friction.items():
-        assert math.isfinite(value) and value >= 0, f"Invalid viscous friction for {name}: {value}"
+    dry_friction = joint_dry_friction or {}
+    for name in joint_viscous_friction | dry_friction:
+        viscous = joint_viscous_friction.get(name)
+        dry = dry_friction.get(name)
+        for value in (dry, viscous):
+            assert value is None or (math.isfinite(value) and value >= 0), f"Invalid friction for {name}: {value}"
         actuators[name] = ImplicitActuatorCfg(
-            joint_names_expr=[re.escape(name)], stiffness=None, damping=None, viscous_friction=float(value)
+            joint_names_expr=[re.escape(name)],
+            stiffness=None,
+            damping=None,
+            friction=dry,
+            dynamic_friction=dry,
+            viscous_friction=viscous,
         )
     return actuators
 

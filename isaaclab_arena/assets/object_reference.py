@@ -425,14 +425,16 @@ class ArticulationObjectReference(ObjectReference):
         super().__init__(object_type=ObjectType.ARTICULATION, **kwargs)
         assert isinstance(self.object_cfg, ArticulationCfg)
         friction = {}
+        dry_friction = {}
         root = self.root_asset
         if isinstance(root, Background):
             relative_path = self.prim_path.removeprefix(root.get_prim_path().rstrip("/") + "/")
             friction.update(root.fixture_joint_viscous_friction.get(relative_path, {}))
+            dry_friction = root.fixture_joint_dry_friction.get(relative_path, {})
         if joint_viscous_friction:
             friction.update(joint_viscous_friction)
-        if friction:
-            self.object_cfg.actuators = get_fixture_joint_actuators(friction)
+        if friction or dry_friction:
+            self.object_cfg.actuators = get_fixture_joint_actuators(friction, dry_friction)
         if initial_joint_positions is not None:
             self.object_cfg.init_state.joint_pos = dict(initial_joint_positions)
 
@@ -508,6 +510,9 @@ class TurnableObjectReference(ArticulationObjectReference, Turnable):
             [passive] = get_passive_joint_actuators(name).values()
             if name in actuators:
                 passive.viscous_friction = actuators[name].viscous_friction
+                if actuators[name].friction is not None:
+                    passive.friction = actuators[name].friction
+                    passive.dynamic_friction = actuators[name].dynamic_friction
             actuators[name] = passive
 
 
