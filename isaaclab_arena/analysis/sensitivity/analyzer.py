@@ -88,7 +88,13 @@ class SensitivityAnalyzer:
             f" {self.dataset.num_episodes} episodes"
             f" (theta dim={self.dataset.theta.shape[1]}, x dim={self.dataset.x.shape[1]})."
         )
-        inference = self._select_inference_class()(prior=self._normalized_prior())
+        inference_class = self._select_inference_class()
+        if inference_class is NPE:
+            # A neural spline flow, as MNPE uses for its continuous factors. sbi's default flow for NPE (MAF)
+            # drew a hump in the middle of the range for a factor that does not affect success.
+            inference = NPE(prior=self._normalized_prior(), density_estimator="nsf")
+        else:
+            inference = inference_class(prior=self._normalized_prior())
         inference.append_simulations(self._normalize(self.dataset.theta), self.dataset.x)
         density_estimator = inference.train(training_batch_size=training_batch_size)
         self.posterior = inference.build_posterior(density_estimator)
