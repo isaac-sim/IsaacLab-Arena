@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Replay variation samples and scene poses by Isaac Lab episode number."""
+"""Replay variation samples by Isaac Lab episode number."""
 
 from __future__ import annotations
 
@@ -42,17 +42,13 @@ class EpisodeReplay:
         if not self._records or key not in self._records[0].runtime_samples:
             return None
         values = [record.runtime_samples[key] for record in self._records]
-        return self.add_table(torch.tensor(values, dtype=torch.float32).reshape(len(values), -1))
-
-    def add_table(self, table: torch.Tensor) -> mdp2.FieldSelector:
-        """Return the per-world input for a table whose first dimension indexes recorded episodes."""
-        assert len(table) == len(self._records), "All replay tables must have one row per episode"
+        table = torch.tensor(values, dtype=torch.float32).reshape(len(values), -1)
         name = f"sample_{len(self.tables)}"
         self.tables[name] = table
         return mdp2.term_state(f"events.{REPLAY_EVENT}", name)
 
     def event(self) -> mdp2.Event:
-        """Select the same recorded episode for placement and all replayed variations."""
+        """Select the same recorded episode for all replayed variations."""
         state = {name: mdp2.State(("worlds", *table.shape[1:]), persistent=True) for name, table in self.tables.items()}
         return mdp2.Event(
             mdp2.Term(torch=_select_samples, init=_load_tables, state=state),

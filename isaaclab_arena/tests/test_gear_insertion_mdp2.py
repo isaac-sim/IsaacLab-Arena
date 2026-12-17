@@ -476,27 +476,15 @@ def _test_mdp2_mass_preserves_joint_reset_noise(simulation_app) -> bool:
     return True
 
 
-def _test_mdp2_episode_replay(simulation_app, replay_path: str, with_placement: bool) -> bool:
+def _test_mdp2_episode_replay(simulation_app, replay_path: str) -> bool:
     """Partial resets replay one source row per Lab episode, including after graph capture and reseeding."""
     import json
     from pathlib import Path
 
-    from isaaclab_arena.utils.pose import Pose
-
     rows = []
     for index, mass in enumerate((0.015, 0.025, 0.035)):
-        variations = {MASS: [mass], DOME_INTENSITY: [777.0]}
-        row = {"variations": variations}
-        if with_placement:
-            variations[DISAPPEAR] = index == 1
-            row["placement"] = {
-                "layout_id": f"layout_{index}",
-                "poses": {
-                    GEAR_NAME: Pose(position_xyz=(0.4 + index * 0.01, 0.17, 0.15)).to_dict(),
-                    BASE_NAME: Pose(position_xyz=(0.55, -0.08, 0.15)).to_dict(),
-                },
-            }
-        rows.append(row)
+        variations = {MASS: [mass], DOME_INTENSITY: [777.0], DISAPPEAR: index == 1}
+        rows.append({"variations": variations})
     Path(replay_path).write_text("".join(json.dumps(row) + "\n" for row in rows))
     env, _, _ = _make_mdp2_gear_env(
         episode_budget=3,
@@ -510,12 +498,9 @@ def _test_mdp2_episode_replay(simulation_app, replay_path: str, with_placement: 
             row = rows[episode % len(rows)]
             gear = env.scene[GEAR_NAME].data
             assert gear.body_mass.torch[world, 0].item() == pytest.approx(row["variations"][MASS][0])
-            if with_placement:
-                origin = env.scene.env_origins[world]
-                t_E_G = gear.root_link_pose_w.torch[world, :3] - origin
-                assert t_E_G.tolist() == pytest.approx(row["placement"]["poses"][GEAR_NAME]["position_xyz"], abs=1e-5)
-                t_E_B = env.scene[BASE_NAME].data.root_link_pose_w.torch[world, :3] - origin
-                assert (t_E_B[0].item() > 900) == row["variations"][DISAPPEAR]
+            origin = env.scene.env_origins[world]
+            t_E_B = env.scene[BASE_NAME].data.root_link_pose_w.torch[world, :3] - origin
+            assert (t_E_B[0].item() > 900) == row["variations"][DISAPPEAR]
 
         assert env.cfg.scene.light.spawn.intensity == 777.0
         env.reset()
@@ -534,8 +519,7 @@ def _test_mdp2_episode_replay(simulation_app, replay_path: str, with_placement: 
         records = env.episode_records()
         assert records["episode_number"].tolist() == [1, 0, 2]
         assert records[MASS_COLUMN].tolist() == pytest.approx([0.025, 0.015, 0.035])
-        if with_placement:
-            assert records[DISAPPEAR_COLUMN].tolist() == [1, 0, 0]
+        assert records[DISAPPEAR_COLUMN].tolist() == [1, 0, 0]
 
         first = 2**24 + 1
         env.reset(seed=7, options={"episode_number": first})
@@ -550,10 +534,9 @@ def _test_mdp2_episode_replay(simulation_app, replay_path: str, with_placement: 
 
 
 @pytest.mark.with_newton
-@pytest.mark.parametrize("with_placement", [True, False], ids=["recorded_layout", "live_layout"])
-def test_mdp2_episode_replay(tmp_path, with_placement):
+def test_mdp2_episode_replay(tmp_path):
     assert run_function_with_persistent_simulation_app(
-        _test_mdp2_episode_replay, replay_path=str(tmp_path / "episodes.jsonl"), with_placement=with_placement
+        _test_mdp2_episode_replay, replay_path=str(tmp_path / "episodes.jsonl")
     )
 
 

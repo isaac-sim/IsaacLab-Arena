@@ -59,9 +59,10 @@ worlds, including any sampled live. The MDP2 builder leaves writing this
 snapshot to the evaluation workflow.
 
 At reset, MDP2 uses the Isaac Lab episode number modulo the number of rows
-to select recorded masses, disappearance flags, camera offsets and placement
-poses together. For example, with three rows, episode 4 uses row 1 even if
-only one world resets. A reset with a seed restarts numbering at zero.
+to select recorded masses, disappearance flags and camera offsets. MDP2
+uses the configured placement policy and rejects files with recorded
+placement. With three rows, episode 4 uses row 1 even if only one world
+resets. A reset with a seed restarts numbering at zero.
 ``env.reset(options={"episode_number": 4})`` starts directly at episode 4.
 
 
