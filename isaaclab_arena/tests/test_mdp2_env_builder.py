@@ -125,3 +125,53 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
 
 def test_mdp2_episode_terminations():
     assert run_function_with_persistent_simulation_app(_test_mdp2_episode_terminations)
+
+
+def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
+    """A recorded dome intensity overrides the seed for the entire build, while gear mass stays live."""
+    import json
+    import tempfile
+    from pathlib import Path
+
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena_environments.gear_insertion_environment import (
+        GearInsertionEnvironment,
+        GearInsertionEnvironmentCfg,
+    )
+
+    def build(seed: int, source: str | None = None, env_type: str = "mdp2") -> dict:
+        arena = GearInsertionEnvironment().build(
+            GearInsertionEnvironmentCfg(embodiment="droid_abs_joint_pos", enable_cameras=False, hdr=None)
+        )
+        options = ArenaEnvBuilderCfg(
+            env_type=env_type, num_envs=2, seed=seed, solve_relations=False, recorded_variation_samples_path=source
+        )
+        builder = ArenaEnvBuilder(
+            arena,
+            options,
+            hydra_overrides=["light.intensity.enabled=true", "gear_insertion_medium_gear.mass.enabled=true"],
+        )
+        cfg, kwargs = builder.build_env_cfg()
+        if env_type == "mdp2":
+            assert not kwargs
+            assert "gear_insertion_medium_gear_mass_variation" in cfg.task.events
+        else:
+            recorder = kwargs["variation_recorder"]
+            assert "gear_insertion_medium_gear.mass" in recorder
+            assert recorder["light.intensity"].sample_for_episode(1, 2).tolist() == [cfg.scene.light.spawn.intensity]
+        assert builder.build_time_variation_samples == {"light.intensity": [cfg.scene.light.spawn.intensity]}
+        return builder.build_time_variation_samples
+
+    samples = build(seed=42)
+    assert build(seed=42, env_type="manager_based") == samples
+    assert build(seed=7) != samples
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "samples.jsonl"
+        path.write_text(json.dumps({"variations": samples}) + "\n")
+        assert build(seed=7, source=str(path)) == samples
+    return True
+
+
+@pytest.mark.with_newton
+def test_mdp2_build_time_variation_replay():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_build_time_variation_replay)

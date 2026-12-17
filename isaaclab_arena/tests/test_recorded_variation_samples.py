@@ -19,6 +19,7 @@ from isaaclab_arena.variations.choice_sampler import ChoiceSampler, ChoiceSample
 from isaaclab_arena.variations.recorded_variation_replay import (
     _bind_variation_replay_samplers,
     _validate_variation_replay,
+    configure_recorded_variation_replay,
     load_validated_variation_record,
 )
 from isaaclab_arena.variations.recorded_variation_samples import (
@@ -399,6 +400,20 @@ def test_replay_validation_checks_build_time_bounds(tmp_path):
     with pytest.raises(AssertionError, match="within the configured bounds") as exc_info:
         load_validated_variation_record(path, {"asset": [variation]})
     assert exc_info.value.__notes__ == ["Recorded values of variation 'asset.value'"]
+
+
+@pytest.mark.parametrize(
+    "record, message",
+    [
+        ({"variations": {"asset.build": [1.0], "asset.runtime": [2.0]}}, "run-time samples"),
+        ({"variations": {"asset.build": [1.0]}, "placement": {"layout_id": "layout_0"}}, "placement"),
+    ],
+)
+def test_build_time_only_replay_rejects_per_episode_data(tmp_path, record, message):
+    variations = {"asset": [_BuildTimeTestVariation("build", 1.0), _RunTimeTestVariation("runtime", 2.0)]}
+    path = _write_jsonl(tmp_path, [record])
+    with pytest.raises(AssertionError, match=message):
+        configure_recorded_variation_replay(path, variations, build_time_only=True)
 
 
 @pytest.mark.parametrize("hdr_names", [[], ["studio"]])

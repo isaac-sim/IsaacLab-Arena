@@ -114,6 +114,7 @@ def test_recorder_records_build_time_sample_for_every_episode():
     variation.configure_at_build_time(seed=0, variation_key="asset.recorder_test")
 
     value = record.sample_for_episode(0, 0)
+    assert recorder.build_time_samples() == {"asset.recorder_test": value.tolist()}
     # Tensor samples are stored detached on CPU.
     assert value.device.type == "cpu"
     # A build-time draw applies to every env and episode, not just (0, 0).
@@ -272,6 +273,7 @@ def _test_hdr_variation_recorder_captures_chosen_hdr_name(simulation_app):
     value = record.sample_for_episode(0, 0)
     # The recorder must capture the chosen HDR *name*, not an index.
     assert value in pool
+    assert recorder.build_time_samples() == {"light.hdr_image": value}
     return True
 
 

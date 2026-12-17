@@ -210,18 +210,9 @@ class RunTimeVariationBase(VariationBase):
             " which does not support MDP2 random streams."
         )
 
-    def get_mdp2_task_cfg(self, replay_sample: mdp2.FieldSelector | None = None) -> mdp2.TaskCfg:
-        """Return the reset event and one recorded quantity per sample component, in sample order.
-
-        Args:
-            replay_sample: Recorded values per world from the replay event, or None to sample at reset.
-        """
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+        """Return the MDP2 reset event and recorded quantities for this variation."""
         raise NotImplementedError(f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet.")
-
-    @staticmethod
-    def mdp2_sample_from_values(values: list[float]) -> Any:
-        """Convert the recorded components to the sample format used in episode results."""
-        return values
 
 
 class BuildTimeVariationBase(VariationBase):
