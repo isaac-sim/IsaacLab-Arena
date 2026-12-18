@@ -320,20 +320,22 @@ Each Run writes its own ``episode_results_rebuild0.jsonl`` under
 ``<PATH_TO_DOWNLOAD_FOLDER>/<run_name>/``. Replace ``banana_in_bowl_pi0`` with the Run
 you want to analyze.
 
-For our experiment, the sensitivity analysis report looks like this:
+The figure below is a historical example. It comes from a run whose wrist-camera offsets stayed
+within ±5 mm, not the ±50 mm set in this experiment file:
 
 .. figure:: ../../../images/multinode_sensitivty_results_pi0_100_episodes.png
    :width: 100%
    :alt: Sensitivity analysis report for camera extrinsics variations
    :align: center
 
-   Sensitivity analysis report for camera extrinsics variations for the ``pi0.5`` policy on the ``banana_in_bowl`` task.
+   Historical example: posterior marginals for camera extrinsics variations for the ``pi0.5`` policy on
+   the ``banana_in_bowl`` task, from a run with offsets within ±5 mm.
 
 .. note::
 
-  Running sensitivity analysis on multi-policy runs is not yet supported.
-  We're working on supporting this in the future on ``main``.
-  Reach out at `Isaac Lab Arena Issues <https://github.com/isaac-sim/IsaacLab-Arena/issues>`_ if you need this now.
+  To compare several Runs, for example the Runs of different policies, pass each Run's
+  ``episode_results_rebuild0.jsonl`` to ``--episode_results``. The report draws them on the same
+  axes, as described in :ref:`sensitivity-comparing-runs`.
 
 
 Adjust the Experiment at submission time
