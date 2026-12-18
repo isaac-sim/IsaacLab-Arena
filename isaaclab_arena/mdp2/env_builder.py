@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_experimental import mdp2
@@ -15,7 +15,9 @@ from isaaclab_experimental.envs import MDP2RLEnvCfg
 from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
+from isaaclab_arena.mdp2.episode_replay import EpisodeReplay
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
+from isaaclab_arena.variations.mdp2_variation import build_runtime_variations_task_cfg
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg
@@ -25,6 +27,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.task_base import TaskBase
+    from isaaclab_arena.variations.recorded_variation_samples import EpisodeVariationRecord
     from isaaclab_arena.variations.variation_base import RunTimeVariationBase
 
 
@@ -34,9 +37,10 @@ def build_mdp2_env_cfg(
     task: TaskBase,
     scene_cfg: Any,
     placement_sampler: PlacementSampler | None,
-    runtime_variations: list[RunTimeVariationBase],
+    runtime_variations: dict[str, RunTimeVariationBase],
     seed: int | None,
     env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
+    episode_records: Sequence[EpisodeVariationRecord] = (),
 ) -> MDP2RLEnvCfg:
     """Build the MDP2 environment config from the configured embodiment, task, and merged scene config.
 
@@ -46,7 +50,8 @@ def build_mdp2_env_cfg(
         task: The task, configured for the embodiment.
         scene_cfg: The merged scene config of the scene, embodiment, and task.
         placement_sampler: The live placement sampler, or None when no relations place objects.
-        runtime_variations: The enabled run-time variations in reset order.
+        runtime_variations: Enabled run-time variations by key, in reset order.
+        episode_records: Validated replay rows, empty for live sampling.
         seed: The environment seed.
         env_cfg_callback: The environment's callback that tunes the config, or None.
 
@@ -56,10 +61,12 @@ def build_mdp2_env_cfg(
     from isaaclab_newton.physics import NewtonCfg
 
     _assert_scene_resets_supported(scene)
+    replay = EpisodeReplay(episode_records)
+    runtime_variations_cfg = build_runtime_variations_task_cfg(runtime_variations, replay)
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
-        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, runtime_variations),
+        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, runtime_variations_cfg),
         # All random terms share this policy. Toggling a variation must preserve other terms' streams.
         episode_streams=True,
         decimation=ARENA_DECIMATION,
@@ -68,6 +75,7 @@ def build_mdp2_env_cfg(
     if env_cfg_callback is not None:
         env_cfg = env_cfg_callback(env_cfg)
         assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment callback changed the physics away from Newton."
+    replay.configure_reset(env_cfg)
     _assert_cameras_can_be_captured(env_cfg.scene)
     return env_cfg
 
@@ -85,7 +93,7 @@ def build_mdp2_task_cfg(
     embodiment: EmbodimentBase,
     task: TaskBase,
     placement_sampler: PlacementSampler | None,
-    runtime_variations: list[RunTimeVariationBase],
+    runtime_variations_cfg: mdp2.TaskCfg,
 ) -> mdp2.TaskCfg:
     """Build the MDP2 task config by merging the parts of the embodiment, task, relation placement, and variations.
 
@@ -93,7 +101,7 @@ def build_mdp2_task_cfg(
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         placement_sampler: The live placement sampler, or None when no relations place objects.
-        runtime_variations: The enabled run-time variations in reset order.
+        runtime_variations_cfg: Runtime variation events and quantities to apply after placement.
     """
 
     embodiment_part = embodiment.get_mdp2_task_cfg()
@@ -110,9 +118,8 @@ def build_mdp2_task_cfg(
     if placement_sampler is not None:
         # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler))
-    # Apply variations last so placement cannot move a disappeared object back into the scene.
-    parts.extend(variation.get_mdp2_task_cfg() for variation in runtime_variations)
-    task_cfg = mdp2.compose(*parts)
+    # Apply variations after placement so it cannot move a disappeared object back into the scene.
+    task_cfg = mdp2.compose(*parts, runtime_variations_cfg)
     _assert_terms_capturable(task_cfg)
     return task_cfg
 
@@ -145,8 +152,6 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
         arena_env.embodiment is not None and arena_env.task is not None
     ), "An MDP2 environment needs an embodiment and a task"
     # MDP2 builds do not apply these yet. Reject them rather than build an environment without them.
-    # TODO(xyao, 2026-12-14): Remove once MDP2 builds replay recorded variation samples.
-    assert builder.cfg.recorded_variation_samples_path is None, "MDP2 builds do not replay recorded variations yet"
     # TODO(xyao, 2026-12-14): Remove once MDP2 builds apply env_cfg_override.
     assert not builder.cfg.env_cfg_override, "MDP2 builds do not apply env_cfg_override yet"
     # TODO(xyao, 2026-12-14): Remove once MDP2 builds record trajectories and datasets.
