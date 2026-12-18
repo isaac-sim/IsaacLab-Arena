@@ -65,3 +65,7 @@ To post the findings as a pending PR review, use [draft-pr-review](../draft-pr-r
 | Praising reuse that adds a layer | Name the feature that forces the layer |
 | Objecting that something is "in core" | Check precedent, then report the drift or breakage it causes |
 | One finding lumping all core changes together | One Core scope row per symbol, each with a verdict |
+
+## References
+
+- [Evaluation scenarios](evaluations.md)
