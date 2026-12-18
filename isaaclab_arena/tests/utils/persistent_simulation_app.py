@@ -8,9 +8,7 @@ import os
 import sys
 import traceback
 from collections.abc import Callable
-
-from isaaclab.app import AppLauncher
-from isaacsim import SimulationApp
+from typing import Any
 
 from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
 from isaaclab_arena.tests.conftest import PYTEST_SESSION
@@ -32,7 +30,7 @@ _DISABLE_CRASH_REPORTER_KIT_ARG = "--/crashreporter/enabled=false"
 _DISABLE_TELEMETRY_KIT_ARG = "--/app/extensions/excluded/0=omni.kit.telemetry"
 """Kit argument that excludes the telemetry extension from loading."""
 
-_PERSISTENT_SIM_APP_LAUNCHER: AppLauncher | None = None
+_PERSISTENT_SIM_APP_LAUNCHER = None
 _PERSISTENT_INIT_ARGS = None  # store (headless, enable_cameras) used at first init
 
 
@@ -74,7 +72,7 @@ def _close_persistent():
             _PERSISTENT_SIM_APP_LAUNCHER.app.close()
 
 
-def get_persistent_simulation_app(headless: bool, enable_cameras: bool = False) -> SimulationApp:
+def get_persistent_simulation_app(headless: bool, enable_cameras: bool = False) -> Any:
     """Create once, reuse forever (until process exit)."""
     global _PERSISTENT_SIM_APP_LAUNCHER, _PERSISTENT_INIT_ARGS
     # Create a new simulation app if it doesn't exist
@@ -92,7 +90,7 @@ def get_persistent_simulation_app(headless: bool, enable_cameras: bool = False) 
         simulation_app_args.kit_args += f" {_DISABLE_TELEMETRY_KIT_ARG}"
 
         if not headless:
-            simulation_app_args.visualizer = ["kit"]
+            simulation_app_args.visualizer = ["newton"]
         with _IsolatedArgv([]):
 
             app_launcher = get_app_launcher(simulation_app_args)

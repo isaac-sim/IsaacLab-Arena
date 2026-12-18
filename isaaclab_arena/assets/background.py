@@ -5,19 +5,20 @@
 
 from __future__ import annotations
 
+from dataclasses import fields
 from typing import TYPE_CHECKING
 
+from isaaclab.assets import AssetBaseCfg
 from isaaclab.envs.common import ViewerCfg
-from isaaclab.managers import EventTermCfg
 from isaaclab.sim.spawners.from_files import spawn_from_usd
 from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.sim.utils import clone
+from isaaclab.utils import configclass
 
 from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.physics_spawner import deactivate_physics_scenes
 from isaaclab_arena.assets.sources.base import UsdSource
-from isaaclab_arena.terms.events import deactivate_lights_outside_first_env
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import get_stage_wide_light_paths_relative_to_default_prim
 from isaaclab_arena.utils.usd.prim_tree import load_usd_physics_roots
@@ -46,7 +47,11 @@ class Background(Object):
     ):
         # Whether to de-instance and reset physics nested in the USD.
         self.reset_nested_physics = reset_nested_physics
-        # Whole-stage lights, such as dome and distant lights, relative to the background root; only env 0 keeps them.
+        self.fixture_joint_viscous_friction: dict[str, dict[str, float]] = {}
+        """Viscous friction defaults for articulation references, keyed by relative prim path and joint name."""
+        self.fixture_joint_dry_friction: dict[str, dict[str, float]] = {}
+        """Equal static and dynamic friction efforts, keyed by relative prim path and joint name."""
+        # Whole-stage lights, such as dome and distant lights, relative to the background root, shared by all environments.
         self.shared_light_prim_paths = list(shared_light_prim_paths or [])
         # Height, in the background root's frame, of a ground plane spawned once for all environments, or None.
         self.ground_plane_z = ground_plane_z
@@ -80,16 +85,17 @@ class Background(Object):
             cfg.func = _spawn_background_from_usd
         return cfg
 
-    def get_event_cfgs(self) -> list[tuple[str, EventTermCfg]]:
-        """Return this background's events."""
-        event_cfgs = super().get_event_cfgs()
-        # A background spawned once for all environments has a single copy of each light.
-        if self.shared_light_prim_paths and "{ENV_REGEX_NS}" in self.prim_path:
-            event_cfgs.append((
-                f"{self.name}_shared_lights",
-                _get_shared_lights_event_cfg(self.prim_path, self.shared_light_prim_paths),
-            ))
-        return event_cfgs
+    def get_shared_light_background_cfg(self) -> _BackgroundWithSharedLightsCfg | None:
+        """Build a background spawn config from the current selection of lights to share."""
+        light_paths = tuple(self.shared_light_prim_paths)
+        cfg = self.object_cfg
+        if not light_paths or "{ENV_REGEX_NS}" not in cfg.prim_path:
+            return None
+        return _BackgroundWithSharedLightsCfg(
+            **{field.name: getattr(cfg, field.name) for field in fields(AssetBaseCfg) if field.init},
+            shared_light_root=f"/World/ArenaSharedLights/{self.name}",
+            light_paths=light_paths,
+        )
 
     def get_mdp2_events(self):
         """Reject shared lights until Lab can deactivate duplicate prims before simulation startup."""
@@ -146,22 +152,34 @@ class Background(Object):
         """Return a custom viewer camera framing for this background, or None to auto-frame."""
 
 
-def _get_shared_lights_event_cfg(background_prim_path: str, shared_light_prim_paths: list[str]) -> EventTermCfg:
-    """Return a prestartup event that deactivates a background's shared lights outside environment 0.
+@configclass
+class _BackgroundWithSharedLightsCfg(AssetBaseCfg):
+    """Publish the prototype's stage-wide lights once before Lab replicates the background."""
 
-    Args:
-        background_prim_path: Background prim path containing ``{ENV_REGEX_NS}``.
-        shared_light_prim_paths: Light paths relative to the background root.
+    shared_light_root: str = ""
+    light_paths: tuple[str, ...] = ()
 
-    Returns:
-        The event config.
-    """
-    light_prim_paths = [f"{background_prim_path}/{path}" for path in shared_light_prim_paths]
-    return EventTermCfg(
-        func=deactivate_lights_outside_first_env,
-        mode="prestartup",
-        params={"light_prim_paths": light_prim_paths},
-    )
+    def _post_spawn(self, stage: Usd.Stage) -> None:
+        from pxr import UsdGeom
+
+        # TODO(qianl, 2026.12.18): Support shared lights for MultiUsdFileCfg backgrounds by publishing the
+        # first spawned prototype's light once and disabling its counterparts before replication.
+        background = stage.GetPrimAtPath(self.spawn.spawn_path or self.prim_path)
+        shared_root = UsdGeom.Xform.Define(stage, self.shared_light_root).GetPath()
+        transforms = UsdGeom.XformCache()
+        for relative_path in self.light_paths:
+            source = background.GetPrimAtPath(relative_path)
+            assert source, f"Missing shared light '{relative_path}' under '{background.GetPath()}'"
+            if source.IsActive():
+                # Reference the whole subtree, including light textures and authored local transforms.
+                path = shared_root.AppendPath(relative_path)
+                parent = UsdGeom.Xform.Define(stage, path.GetParentPath())
+                parent.MakeMatrixXform().Set(transforms.GetLocalToWorldTransform(source.GetParent()))
+                parent.SetResetXformStack(True)
+                shared = stage.DefinePrim(path)
+                shared.GetReferences().AddInternalReference(source.GetPath())
+                shared.SetActive(True)
+                source.SetActive(False)
 
 
 def _deinstance_nested_physics(prim: Usd.Prim) -> None:

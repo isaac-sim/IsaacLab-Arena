@@ -14,7 +14,7 @@ HEADLESS = True
 
 def _test_arena_physics_cfg_presets(simulation_app) -> bool:
     from isaaclab_newton.physics.newton_manager_cfg import NewtonCfg
-    from isaaclab_physx.physics import PhysxCfg
+    from isaaclab_ov.physics import OvPhysxCfg
 
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
         ArenaPhysicsCfg,
@@ -22,8 +22,8 @@ def _test_arena_physics_cfg_presets(simulation_app) -> bool:
     )
 
     cfg = ArenaPhysicsCfg()
-    assert isinstance(cfg.default, PhysxCfg)
-    assert isinstance(cfg.physx, PhysxCfg)
+    assert isinstance(cfg.default, OvPhysxCfg)
+    assert isinstance(cfg.physx, OvPhysxCfg)
     assert isinstance(cfg.newton, NewtonCfg)
     assert cfg.physx == cfg.default
     with pytest.raises(AttributeError):
@@ -95,10 +95,10 @@ def _build_env_cfg(
 
 def _test_builder_preset(simulation_app, presets: str | None, expected_backend: str, replicate_physics: bool):
     from isaaclab_newton.physics.newton_manager_cfg import NewtonCfg
-    from isaaclab_physx.physics import PhysxCfg
+    from isaaclab_ov.physics import OvPhysxCfg
 
     env_cfg = _build_env_cfg(presets=presets)
-    expected_type = {"physx": PhysxCfg, "newton": NewtonCfg}[expected_backend]
+    expected_type = {"physx": OvPhysxCfg, "newton": NewtonCfg}[expected_backend]
     assert isinstance(env_cfg.sim.physics, expected_type)
     assert env_cfg.scene.replicate_physics is replicate_physics
     return True
@@ -146,21 +146,21 @@ def _test_env_default_physics_backend_applies_without_cli_preset(simulation_app)
 
 
 def _test_cli_preset_physx_wins_over_newton_env_default(simulation_app) -> bool:
-    from isaaclab_physx.physics import PhysxCfg
+    from isaaclab_ov.physics import OvPhysxCfg
 
     env_cfg = _build_env_cfg(presets="physx", default_physics_backend="newton")
-    assert isinstance(env_cfg.sim.physics, PhysxCfg)
+    assert isinstance(env_cfg.sim.physics, OvPhysxCfg)
     assert env_cfg.scene.replicate_physics is False
     return True
 
 
 def _test_droid_diff_ik_physx_preset_keeps_default_spawn(simulation_app) -> bool:
-    from isaaclab_physx.physics import PhysxCfg
+    from isaaclab_ov.physics import OvPhysxCfg
 
     from isaaclab_arena.embodiments.droid.droid import DroidDifferentialIKEmbodiment, spawn_newton_droid
 
     env_cfg = _build_env_cfg(presets="physx", embodiment=DroidDifferentialIKEmbodiment())
-    assert isinstance(env_cfg.sim.physics, PhysxCfg)
+    assert isinstance(env_cfg.sim.physics, OvPhysxCfg)
     assert env_cfg.scene.robot.spawn.func is not spawn_newton_droid
     return True
 
@@ -541,7 +541,7 @@ def test_droid_newton_prim_physics():
 def _test_gear_assets_reject_incompatible_physics(simulation_app):
     from isaaclab.sim import SimulationCfg
     from isaaclab_newton.physics import NewtonCfg
-    from isaaclab_physx.physics import PhysxCfg
+    from isaaclab_ov.physics import OvPhysxCfg
 
     from isaaclab_arena.assets.object_library import GearInsertionBase, GearInsertionMediumGear
     from isaaclab_arena.scene.scene import Scene
@@ -549,7 +549,7 @@ def _test_gear_assets_reject_incompatible_physics(simulation_app):
     for asset_type in (GearInsertionBase, GearInsertionMediumGear):
         scene = Scene(assets=[asset_type()])
         scene.validate_simulation_cfg(SimulationCfg(physics=NewtonCfg()))
-        for physics in (None, PhysxCfg()):
+        for physics in (None, OvPhysxCfg()):
             with pytest.raises(AssertionError, match="requires the Newton physics backend"):
                 scene.validate_simulation_cfg(SimulationCfg(physics=physics))
     return True

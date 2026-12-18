@@ -203,6 +203,5 @@ def _assert_cameras_can_be_captured(scene_cfg: Any) -> None:
             cameras.append(name)
     assert not cameras, (
         "MDP2 captures each step, physics included, in CUDA graphs, but the cameras"
-        f" {cameras} do not render with Newton Warp. Isaac RTX synchronizes the GPU stream on every physics step to"
-        " update its transforms. Set cameras.renderer to 'newton_warp'."
+        f" {cameras} do not render with Newton Warp. Set cameras.renderer to 'newton_warp'."
     )

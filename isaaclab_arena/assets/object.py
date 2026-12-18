@@ -198,6 +198,10 @@ class Object(RootedObjectBase):
                 "spawn_cfg_addon cannot be combined with spawner_cfg. "
                 "Configure spawn options and physics on the custom spawner instead."
             )
+            # OVPhysX requires the contact report API on sensed bodies. Keep a multi-asset
+            # spawner's None setting, which preserves the member settings.
+            if activate_contact_sensors and self.spawner_cfg.activate_contact_sensors is False:
+                return self.spawner_cfg.replace(activate_contact_sensors=True)
             return self.spawner_cfg
         spawn_cfg = UsdFileCfg(
             func=_spawn_object_from_usd,

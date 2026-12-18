@@ -16,6 +16,10 @@ Before changing state, read `docs/pages/quickstart/installation.rst` from the cu
 support table, prerequisites, and commands are the source of truth. If this skill differs from the
 documentation, follow the documentation and report the mismatch.
 
+Both setup routes include the standalone OVPhysX and OVRTX backends. Use the
+[backend guide](../../../docs/pages/concepts/environment/physics_backend_selection.rst) for
+viewer and camera choices when validating the install.
+
 Honor an installation method the user already requested. Otherwise, choose the least restrictive
 supported route:
 

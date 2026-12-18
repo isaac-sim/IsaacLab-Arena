@@ -43,7 +43,7 @@ the repository root:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --record_camera_video \
      --serve_evaluation_report \
      --evaluation_report_port 8001 \

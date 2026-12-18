@@ -178,7 +178,7 @@ def find_nested_physics_roots(root_prim: Usd.Prim) -> dict[str, ObjectType]:
     Returns:
         Physics object types keyed by absolute prim path.
     """
-    from pxr import Usd
+    from pxr import Usd, UsdPhysics
 
     from isaaclab_arena.utils.usd.helpers import is_articulation_root, is_rigid_body
 
@@ -189,6 +189,11 @@ def find_nested_physics_roots(root_prim: Usd.Prim) -> dict[str, ObjectType]:
         prim_path = prim.GetPath()
         articulation_root = is_articulation_root(prim)
         if articulation_root:
+            # Some static background props retain an articulation schema after their links are removed.
+            if not prim.IsA(UsdPhysics.Joint) and not any(
+                is_rigid_body(link) for link in Usd.PrimRange(prim, Usd.TraverseInstanceProxies())
+            ):
+                continue
             articulation_paths.add(prim_path)
         if prim == root_prim:
             continue

@@ -139,7 +139,7 @@ Run the goal policy:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_vlm_goal_experiment.yaml \
      runs.droid_pnp_vlm_goal.policy.endpoint=internal  # public or openai: also set policy.model
 
@@ -175,7 +175,7 @@ For example, to run the step policy, which makes one request per simulation step
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_vlm_chunk_experiment.yaml \
      runs.droid_pnp_vlm_chunk.policy.chunk_size=1 \
      runs.droid_pnp_vlm_chunk.policy.endpoint=internal  # public or openai: also set policy.model

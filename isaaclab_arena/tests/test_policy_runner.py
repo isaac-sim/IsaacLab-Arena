@@ -124,7 +124,7 @@ def _viewport_video_policy_runner_args(output_base_dir: Path, extra_args: list[s
 
 @pytest.mark.with_subprocess
 def test_record_viewport_video_writes_a_rendered_mp4(tmp_path):
-    """Without --viz or --enable_cameras, record the viewport from a headless Kit visualizer."""
+    """Without --viz or --enable_cameras, record the viewport from a headless Newton visualizer."""
     run_subprocess(_viewport_video_policy_runner_args(tmp_path))
 
     video_paths = list(tmp_path.rglob("*.mp4"))

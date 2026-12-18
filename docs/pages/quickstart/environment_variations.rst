@@ -52,7 +52,7 @@ Then run the example:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_variations_experiment.yaml
 
 The viewport will show the environment being rebuilt with different backgrounds and light

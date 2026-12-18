@@ -8,8 +8,10 @@ from typing import TYPE_CHECKING, Any, Union
 
 from isaaclab.assets import AssetBaseCfg, RigidObjectCfg
 from isaaclab.assets.articulation.articulation_cfg import ArticulationCfg
+from isaaclab.managers import EventTermCfg
 from isaaclab.sensors.contact_sensor.contact_sensor_cfg import ContactSensorCfg
 from isaaclab.sim import GroundPlaneCfg, SimulationCfg
+from isaaclab.utils.assets import retrieve_file_path
 from pxr import Gf, Usd, UsdGeom
 
 from isaaclab_arena.assets.asset import Asset
@@ -86,14 +88,19 @@ class Scene:
         referenced_paths_by_background: dict[Background, dict[str, ObjectType]] = {}
         for asset in self.assets.values():
             asset_cfg_name, asset_cfg = asset.get_object_cfg()
-            fields.append((asset_cfg_name, type(asset_cfg), asset_cfg))
             if isinstance(asset, Background):
                 backgrounds.append(asset)
+                background_cfg = asset.get_shared_light_background_cfg()
+                if background_cfg is not None:
+                    asset_cfg = background_cfg
+                    lights = AssetBaseCfg(prim_path=background_cfg.shared_light_root, spawn=None, cloning_contexts=())
+                    fields.append((f"{asset_cfg_name}_shared_lights", AssetBaseCfg, lights))
             elif isinstance(asset, ObjectReference) and isinstance(asset.parent_asset, Background):
                 # Matching rigid and articulation references own complete reset
                 # events and are excluded from private background views. BASE
                 # references are observational and do not transfer reset ownership.
                 referenced_paths_by_background.setdefault(asset.parent_asset, {})[asset.prim_path] = asset.object_type
+            fields.append((asset_cfg_name, type(asset_cfg), asset_cfg))
 
         for background in backgrounds:
             if background.ground_plane_z is not None:
@@ -128,7 +135,7 @@ class Scene:
 
     def get_events_cfg(self) -> Any:
         # Combine the configs into a configclass.
-        fields: list[tuple[str, type, AssetCfg]] = []
+        fields: list[tuple[str, type, EventTermCfg]] = []
         for asset in self.assets.values():
             for event_cfg_name, event_cfg in asset.get_event_cfgs():
                 fields.append((event_cfg_name, type(event_cfg), event_cfg))
@@ -279,7 +286,7 @@ def _create_prim_from_asset(stage: Usd.Stage, asset: Asset) -> None:
     spawned_asset = asset.get_spawned_asset()
     # Create the prim and reference the asset USD file.
     prim = stage.DefinePrim(asset_path, "Xform")
-    prim.GetReferences().AddReference(spawned_asset.usd_path)
+    prim.GetReferences().AddReference(retrieve_file_path(spawned_asset.usd_path))
     # Apply a contact reporter API this is a rigid object
     if asset.object_type == ObjectType.RIGID:
         add_contact_report(prim)

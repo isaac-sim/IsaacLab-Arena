@@ -73,10 +73,9 @@ def main():
     if "--record_viewport_video" in unknown:
         assert_viz_allows_viewport_recording(args_cli.visualizer)
 
-    # --record_camera_video requires cameras to be enabled at sim startup, before SimulationAppContext.
-    # --record_viewport_video needs the renderer that enabling cameras loads; the full parse below resets
-    # enable_cameras, so the environment gets no cameras unless --enable_cameras is passed.
-    if "--record_camera_video" in unknown or "--record_viewport_video" in unknown:
+    # Viewport recording needs Kit rendering, but only camera recording adds embodiment cameras.
+    args_cli.record_viewport_video = "--record_viewport_video" in unknown
+    if "--record_camera_video" in unknown:
         args_cli.enable_cameras = True
 
     with SimulationAppContext(args_cli):

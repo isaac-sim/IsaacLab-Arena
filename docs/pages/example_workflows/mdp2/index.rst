@@ -67,7 +67,7 @@ command from the repository root.
 
    isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
      --experiment_config isaaclab_arena_examples/mdp2/cube_into_bowl.yaml \
-     --viz kit --record_camera_video
+     --viz newton --record_camera_video
 
 Use ``--viz none`` to run headless. After the three episodes finish, open
 ``outputs/<timestamp>/index.html`` to compare the lift and placement times with the videos
@@ -106,6 +106,9 @@ Arena imports ``isaaclab_tasks_experimental`` to register Cartpole before loadin
 The registered environment defines the scene and cameras. Use
 ``environment_builder.env_cfg_override`` to change its settings. Arena's placement solver
 requires an Arena-built scene.
+
+The example uses Cartpole's default Newton physics. Set ``environment_builder.presets`` to
+``physx`` to run it with OVPhysX. The registered task must support the selected backend.
 
 If the task has no termination named ``success``, Arena reports the outcome as unknown
 and includes any quantities the task records.

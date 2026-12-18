@@ -46,17 +46,24 @@ def load_lab_environment(run: ArenaRunCfg) -> tuple[str, MDP2RLEnvCfg]:
     A Lab registration supplies the whole scene. Without an Arena builder there is no
     placement pool, variation catalogue or embodiment camera config to customize.
     """
-    from isaaclab.app import validate_launch
     from isaaclab_experimental.envs import MDP2RLEnvCfg
+    from isaaclab_newton.physics import NewtonCfg
+    from isaaclab_ov.physics import OvPhysxCfg
     from isaaclab_tasks.utils.hydra import resolve_presets
     from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 
     from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, EmbodimentCamerasCfg
+    from isaaclab_arena.utils.isaaclab_utils.simulation_app import (
+        configure_simulation_launch,
+        prepare_standalone_runtime,
+    )
+    from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
     assert isinstance(run.environment, LabMDP2EnvironmentCfg)
     module, _, gym_id = run.environment.gym_id.rpartition(":")
     assert gym_id, "A lab_mdp2 environment requires environment.gym_id."
+    prepare_standalone_runtime()
     if module:
         importlib.import_module(module)
     options = run.environment_builder
@@ -71,7 +78,9 @@ def load_lab_environment(run: ArenaRunCfg) -> tuple[str, MDP2RLEnvCfg]:
     ), f"{gym_id} declares its cameras in its Lab scene config. Use env_cfg_override to configure them."
     cfg = deepcopy(load_cfg_from_registry(gym_id, "env_cfg_entry_point"))
     assert isinstance(cfg, MDP2RLEnvCfg), f"{gym_id} must supply a Lab MDP2RLEnvCfg"
-    cfg = resolve_presets(cfg, [options.presets] if options.presets else [])
+    # Lab calls the standalone PhysX preset "ovphysx". Unmatched names silently select the task default.
+    preset = "ovphysx" if options.presets is PhysicsBackend.PHYSX else options.presets
+    cfg = resolve_presets(cfg, [preset] if preset else [])
     if options.env_cfg_override:
         apply_env_cfg_override(cfg, options.env_cfg_override)
     cfg.scene.num_envs = options.num_envs
@@ -81,8 +90,12 @@ def load_lab_environment(run: ArenaRunCfg) -> tuple[str, MDP2RLEnvCfg]:
     if options.env_spacing != ArenaEnvBuilderCfg.env_spacing:
         cfg.scene.env_spacing = options.env_spacing
     cfg.seed = options.seed
-    if options.visualizer is not None:
-        validate_launch(cfg, {"visualizer": options.visualizer, "require_kit": True})
+    configure_simulation_launch(cfg, visualizer=options.visualizer, device=options.device)
+    if options.presets is not None:
+        expected = OvPhysxCfg if options.presets is PhysicsBackend.PHYSX else NewtonCfg
+        assert isinstance(
+            cfg.sim.physics, expected
+        ), f"{gym_id} requested {options.presets} physics but resolved to {type(cfg.sim.physics).__name__}."
     return gym_id, cfg
 
 

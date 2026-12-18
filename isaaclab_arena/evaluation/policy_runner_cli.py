@@ -97,7 +97,7 @@ def add_policy_runner_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         default=False,
         help=(
-            "Record an mp4 video of the rollout viewport from a visualizer. Without --viz, a headless Kit"
+            "Record an mp4 video of the rollout viewport from a visualizer. Without --viz, a headless Newton"
             " visualizer is added; --viz none is not supported."
         ),
     )

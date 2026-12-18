@@ -14,6 +14,9 @@ task:
   - kind: PickAndPlaceTask
     params:
       pick_up_object: spring_clamp
+      # TODO(qianl, 2026-12-16): Investigate clamp penetration on Kit PhysX and OVPhysX.
+      # In a 21 cm drop at 120 Hz, the clamp crosses the thin bin floor in one step.
+      # The table then supports the clamp while the bin pushes down, so placement fails.
       destination_location: bin_b04
       background_scene: table_oak_robolab
       episode_length_s: 60.0
