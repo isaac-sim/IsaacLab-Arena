@@ -103,10 +103,8 @@ def _make_usd_background():
 def test_background_collision_object_combines_meshes():
     """Multiple fixed background meshes are represented as one collision-only object."""
     from isaaclab_arena.relations.collision_mode import CollisionMode
-    from isaaclab_arena.relations.geometry.background_collision_object import (
-        FixedCollisionObject,
-        make_fixed_collision_objects,
-    )
+    from isaaclab_arena.relations.geometry.background_collision_object import make_fixed_collision_objects
+    from isaaclab_arena.relations.geometry.fixed_collision_object import FixedCollisionObject
 
     left = _mesh_box("left_cabinet", (0.2, 0.2, 0.2), (-1.0, 0.0, 0.0))
     right = _mesh_box("right_cabinet", (0.2, 0.2, 0.2), (1.0, 0.0, 0.0))
@@ -186,7 +184,7 @@ def test_warp_mesh_cache_caches_unsupported_usd_geometry(monkeypatch):
         calls["count"] += 1
         raise UnsupportedCollisionGeometryError("Unsupported non-mesh geometry in /tmp/kitchen.usd: /World/cube")
 
-    monkeypatch.setattr("isaaclab_arena.utils.usd.helpers.extract_trimesh_from_usd", fail_extract)
+    monkeypatch.setattr("isaaclab_arena.assets.object.extract_trimesh_from_usd", fail_extract)
     manager = WarpMeshAndSphereCache(device="cpu")
 
     assert manager.get_collision_mesh(obj) is None
@@ -219,7 +217,7 @@ def test_warp_mesh_cache_keys_exclusions(monkeypatch):
         calls.append(tuple(excluded_prim_paths))
         return _mesh_box("mesh", (0.2, 0.2, 0.2), (0.0, 0.0, 0.0)).get_collision_mesh()
 
-    monkeypatch.setattr("isaaclab_arena.utils.usd.helpers.extract_trimesh_from_usd", fake_extract)
+    monkeypatch.setattr("isaaclab_arena.assets.object.extract_trimesh_from_usd", fake_extract)
     manager = WarpMeshAndSphereCache(device="cpu")
 
     manager.get_collision_mesh(obj, excluded_prim_paths=["/Kitchen/counter"])
@@ -246,7 +244,7 @@ def test_warp_mesh_cache_follows_spawn_cfg(monkeypatch):
         extent = extents_by_path[usd_path]
         return _mesh_box("mesh", (extent, extent, extent), (0.0, 0.0, 0.0)).get_collision_mesh()
 
-    monkeypatch.setattr("isaaclab_arena.utils.usd.helpers.extract_trimesh_from_usd", fake_extract)
+    monkeypatch.setattr("isaaclab_arena.assets.object.extract_trimesh_from_usd", fake_extract)
     obj = Object.__new__(Object)
     obj.name = "box"
     obj.usd_path = "/tmp/declared.usda"
@@ -285,7 +283,7 @@ def test_background_anchor_exclusions_can_remove_all_meshes(monkeypatch):
     def fake_extract(usd_path, scale, excluded_prim_paths=()):
         assert excluded_prim_paths == ("/Kitchen",)
 
-    monkeypatch.setattr("isaaclab_arena.utils.usd.helpers.extract_trimesh_from_usd", fake_extract)
+    monkeypatch.setattr("isaaclab_arena.assets.object.extract_trimesh_from_usd", fake_extract)
 
     assert (
         make_fixed_collision_objects(
@@ -308,7 +306,7 @@ def test_background_exclusions_preserve_unsupported_geometry_error(monkeypatch):
     def fail_extract(usd_path, scale, excluded_prim_paths=()):
         raise UnsupportedCollisionGeometryError("unsupported geometry remains")
 
-    monkeypatch.setattr("isaaclab_arena.utils.usd.helpers.extract_trimesh_from_usd", fail_extract)
+    monkeypatch.setattr("isaaclab_arena.assets.object.extract_trimesh_from_usd", fail_extract)
 
     with pytest.raises(AssertionError, match="whole-scene Background"):
         make_fixed_collision_objects(
@@ -453,10 +451,8 @@ def test_collision_objects_add_no_overlap_loss():
 
 def test_fixed_collision_object_from_factory_adds_mesh_loss():
     """Factory-built fixed meshes participate in MESH no-overlap loss."""
-    from isaaclab_arena.relations.geometry.background_collision_object import (
-        FixedCollisionObject,
-        make_fixed_collision_objects,
-    )
+    from isaaclab_arena.relations.geometry.background_collision_object import make_fixed_collision_objects
+    from isaaclab_arena.relations.geometry.fixed_collision_object import FixedCollisionObject
     from isaaclab_arena.relations.optimization.relation_solver import RelationSolver
     from isaaclab_arena.relations.optimization.relation_solver_state import RelationSolverState
     from isaaclab_arena.relations.relation_solver_params import CollisionMode, RelationSolverParams

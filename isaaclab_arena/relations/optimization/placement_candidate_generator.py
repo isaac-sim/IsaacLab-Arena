@@ -22,7 +22,7 @@ from isaaclab_arena.utils.yaw import wrap_angle_to_pi, yaw_from_quat_xyzw
 if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 
 class PlacementCandidateGenerator:
@@ -34,9 +34,9 @@ class PlacementCandidateGenerator:
 
     def generate_candidates(
         self,
-        objects: list[PlaceableAsset],
-        anchor_objects: set[PlaceableAsset],
-        env_bboxes: list[dict[PlaceableAsset, AxisAlignedBoundingBox]],
+        objects: list[PlaceableObject],
+        anchor_objects: set[PlaceableObject],
+        env_bboxes: list[dict[PlaceableObject, AxisAlignedBoundingBox]],
         candidates_per_env: int,
         generator: torch.Generator | None,
         collision_objects: list[CollisionObject],
@@ -84,7 +84,7 @@ class PlacementCandidateGenerator:
 
     @staticmethod
     def _validate_alignment_headings(
-        objects: list[PlaceableAsset], bounds: dict[PlaceableAsset, AxisAlignedBoundingBox]
+        objects: list[PlaceableObject], bounds: dict[PlaceableObject, AxisAlignedBoundingBox]
     ) -> None:
         """Reject horizontal alignment when a later FaceTo turn can move either box centre."""
         for subject in objects:
@@ -105,11 +105,11 @@ class PlacementCandidateGenerator:
 
     def generate_positions(
         self,
-        objects: list[PlaceableAsset],
-        anchor_objects: set[PlaceableAsset],
-        env_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        objects: list[PlaceableObject],
+        anchor_objects: set[PlaceableObject],
+        env_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
         generator: torch.Generator | None = None,
-    ) -> dict[PlaceableAsset, tuple[float, float, float]]:
+    ) -> dict[PlaceableObject, tuple[float, float, float]]:
         """Generate initial positions for all objects, using the configured initializer.
 
         Args:
@@ -124,16 +124,16 @@ class PlacementCandidateGenerator:
 
     def generate_orientations(
         self,
-        objects: list[PlaceableAsset],
-        anchor_objects: set[PlaceableAsset],
+        objects: list[PlaceableObject],
+        anchor_objects: set[PlaceableObject],
         generator: torch.Generator | None = None,
-    ) -> dict[PlaceableAsset, float]:
+    ) -> dict[PlaceableObject, float]:
         """Sample world Z headings, including marker yaw, for non-anchor objects without FaceTo.
 
         ClutterOn.random_yaw controls clutter sampling; random_yaw_init controls other objects.
         Ordinary objects with tilted markers keep their authored orientation.
         """
-        orientations: dict[PlaceableAsset, float] = {}
+        orientations: dict[PlaceableObject, float] = {}
         for obj in objects:
             marker = get_relation(obj, RotateAroundSolution)
             clutter = get_relation(obj, ClutterOn)
@@ -155,8 +155,8 @@ class PlacementCandidateGenerator:
 
     def initialize_clutter_positions(
         self,
-        positions: dict[PlaceableAsset, tuple[float, float, float]],
-        bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        positions: dict[PlaceableObject, tuple[float, float, float]],
+        bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
         collision_bboxes: list[AxisAlignedBoundingBox],
         generator: torch.Generator | None = None,
     ) -> None:
@@ -217,7 +217,7 @@ class PlacementCandidateGenerator:
         return (xy[0], xy[1], bottom - float(box.min_point[0, 2]))
 
     def get_clutter_collision_bounds(
-        self, objects: list[PlaceableAsset], collision_objects: list[CollisionObject]
+        self, objects: list[PlaceableObject], collision_objects: list[CollisionObject]
     ) -> list[AxisAlignedBoundingBox]:
         """Fixed BBOX obstacles that clutter release seeds must clear vertically."""
         if not any(get_relation(obj, ClutterOn) is not None for obj in objects):

@@ -20,7 +20,7 @@ from isaaclab_arena.utils.bounding_box import CachedOverlapVolumeUpperBound
 if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
     from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 _MIN_LOSS_HALF_EXTENT_M = 1e-3
 """Smallest box half-extent in the oriented loss, so a zero-thickness box has an overlap volume to reduce."""
@@ -33,9 +33,9 @@ _MIN_VOLUME_SUM_M3 = 1e-12
 class NoOverlapPair:
     """One directed penalty, with gradients applied only to the subject."""
 
-    subject: PlaceableAsset
+    subject: PlaceableObject
     """Asset whose position receives this penalty's gradient."""
-    obstacle: PlaceableAsset | CollisionObject
+    obstacle: PlaceableObject | CollisionObject
     """Object treated as fixed for this directed penalty."""
 
 
@@ -88,7 +88,7 @@ def compute_no_overlap_loss_bbox(
     return total, len(cache.box_pairs) + len(cache.mesh_fallback_pairs)
 
 
-def get_on_linked_pairs(objects: list[PlaceableAsset]) -> set[tuple[int, int]]:
+def get_on_linked_pairs(objects: list[PlaceableObject]) -> set[tuple[int, int]]:
     """Return (id(a), id(b)) for both orders of every On-linked object pair."""
     on_pairs = set()
     for obj in objects:
@@ -251,7 +251,7 @@ def _compute_oriented_pair_losses(
 
 def _fixed_pair_is_covered_by_mesh_collision(
     state: RelationSolverState,
-    subject: PlaceableAsset,
+    subject: PlaceableObject,
     obstacle: CollisionObject,
     mesh_manager: WarpMeshAndSphereCache,
     default_collision_mode: CollisionMode,
@@ -269,8 +269,8 @@ def _fixed_pair_is_covered_by_mesh_collision(
 
 def _dynamic_pair_is_covered_by_mesh_collision(
     state: RelationSolverState,
-    a: PlaceableAsset,
-    b: PlaceableAsset,
+    a: PlaceableObject,
+    b: PlaceableObject,
     mesh_manager: WarpMeshAndSphereCache,
     default_collision_mode: CollisionMode,
 ) -> bool:
@@ -286,7 +286,7 @@ def _dynamic_pair_is_covered_by_mesh_collision(
 
 def _has_mesh_or_invariant_bbox(
     state: RelationSolverState,
-    obj: PlaceableAsset,
+    obj: PlaceableObject,
     mesh_manager: WarpMeshAndSphereCache,
     default_collision_mode: CollisionMode,
 ) -> bool:

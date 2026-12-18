@@ -397,7 +397,8 @@ class ArenaEnvBuilder:
                 ),
             )
         else:
-            # A RigidObjectSet's selected member is absent from pose-only samples, so skip unreplayable records.
+            # Pose-only samples omit the variant an asset with variants chose, such as an object set's member, so skip
+            # unreplayable records.
             if placement_sampler is not None and supports_recorded_placement(self.arena_env.get_placement_assets()):
                 variation_recorder.attach_placement_sampler(placement_sampler, serialize_placement_samples)
             env_cfg = self._build_manager_based_env_cfg(

@@ -27,7 +27,7 @@ from isaaclab_arena.relations.relations import get_anchor_objects
 
 if TYPE_CHECKING:
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
 LAYOUT_TIMELINE = "layout"
@@ -263,10 +263,10 @@ class PlacementRerunVisualizer:
     def log_layout(
         self,
         layout_index_across_batch: int,
-        positions: dict[PlaceableAsset, tuple[float, float, float]],
-        orientations: dict[PlaceableAsset, float],
-        bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
-        anchors: set[PlaceableAsset],
+        positions: dict[PlaceableObject, tuple[float, float, float]],
+        orientations: dict[PlaceableObject, float],
+        bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
+        anchors: set[PlaceableObject],
     ) -> None:
         """Draw one solved layout as boxes in the world frame.
 
@@ -314,9 +314,9 @@ class PlacementRerunVisualizer:
 
     def start_new_batch(
         self,
-        positions: list[dict[PlaceableAsset, tuple[float, float, float]]],
-        orientations: list[dict[PlaceableAsset, float]],
-        bboxes: list[dict[PlaceableAsset, AxisAlignedBoundingBox]],
+        positions: list[dict[PlaceableObject, tuple[float, float, float]]],
+        orientations: list[dict[PlaceableObject, float]],
+        bboxes: list[dict[PlaceableObject, AxisAlignedBoundingBox]],
     ) -> None:
         """Give every solved layout of a new batch its own frame, and make that batch the current one.
 

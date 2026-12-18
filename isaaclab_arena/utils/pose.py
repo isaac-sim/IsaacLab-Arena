@@ -9,6 +9,13 @@ import torch
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from isaaclab_arena.utils.quaternion import (
+    matrix_from_quat,
+    quat_from_euler_xyz,
+    quat_from_matrix,
+    subtract_frame_transforms,
+)
+
 
 @dataclass
 class Pose:
@@ -74,8 +81,6 @@ class Pose:
         Returns:
             This object's pose T_P_O in parent frame P.
         """
-        from isaaclab.utils.math import subtract_frame_transforms
-
         t_P_O, q_P_O = subtract_frame_transforms(
             torch.tensor(T_D_P.position_xyz),
             torch.tensor(T_D_P.rotation_xyzw),
@@ -93,10 +98,13 @@ class Pose:
 
     def to_transform_matrix(self, device: torch.device) -> torch.Tensor:
         """Convert the pose to a 4x4 homogeneous transform matrix."""
-        import isaaclab.utils.math as math_utils
-
-        rotation = math_utils.matrix_from_quat(torch.tensor(self.rotation_xyzw, device=device))
-        return math_utils.make_pose(torch.tensor(self.position_xyz, device=device), rotation)
+        t_A_B = torch.tensor(self.position_xyz, device=device)
+        if not t_A_B.is_floating_point():
+            t_A_B = t_A_B.to(torch.get_default_dtype())
+        T_A_B = torch.eye(4, dtype=t_A_B.dtype, device=device)
+        T_A_B[:3, :3] = matrix_from_quat(torch.tensor(self.rotation_xyzw, device=device))
+        T_A_B[:3, 3] = t_A_B
+        return T_A_B
 
 
 def compose_poses(T_C_B: Pose, T_B_A: Pose) -> Pose:
@@ -109,8 +117,6 @@ def compose_poses(T_C_B: Pose, T_B_A: Pose) -> Pose:
     Returns:
         The pose taking points from A to C.
     """
-    from isaaclab.utils.math import matrix_from_quat, quat_from_matrix
-
     R_B_A = matrix_from_quat(torch.tensor(T_B_A.rotation_xyzw))
     R_C_B = matrix_from_quat(torch.tensor(T_C_B.rotation_xyzw))
     # Compose the rotations
@@ -168,8 +174,6 @@ class PoseRange:
         }
 
     def get_midpoint(self) -> Pose:
-        from isaaclab.utils.math import quat_from_euler_xyz
-
         roll = torch.tensor((self.rpy_min[0] + self.rpy_max[0]) / 2)
         pitch = torch.tensor((self.rpy_min[1] + self.rpy_max[1]) / 2)
         yaw = torch.tensor((self.rpy_min[2] + self.rpy_max[2]) / 2)

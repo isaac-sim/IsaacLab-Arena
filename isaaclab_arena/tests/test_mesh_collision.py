@@ -1352,7 +1352,7 @@ def test_mesh_mode_queries_aabb_subject_against_mesh_background():
 @requires_warp
 def test_mesh_mode_scores_background_collision_object():
     """Aggregated background meshes participate in MESH-mode solve and validation."""
-    from isaaclab_arena.relations.geometry.background_collision_object import FixedCollisionObject
+    from isaaclab_arena.relations.geometry.fixed_collision_object import FixedCollisionObject
     from isaaclab_arena.relations.object_placer import ObjectPlacer
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
 
@@ -1410,7 +1410,7 @@ def test_mesh_mode_scores_mixed_mesh_aabb_placed_pair():
 @requires_warp
 def test_batched_mesh_loss_matches_test_only_serial_oracle():
     """Batched mesh loss matches the former serial calculation for losses and position gradients."""
-    from isaaclab_arena.relations.geometry.background_collision_object import FixedCollisionObject
+    from isaaclab_arena.relations.geometry.fixed_collision_object import FixedCollisionObject
     from isaaclab_arena.relations.optimization.losses.no_overlap_mesh import compute_no_overlap_loss_mesh
     from isaaclab_arena.relations.optimization.relation_solver_state import RelationSolverState
 

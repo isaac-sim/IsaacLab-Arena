@@ -32,7 +32,7 @@ from isaaclab_arena.relations.relations import (
     get_relation,
 )
 from isaaclab_arena.relations.validation import base
-from isaaclab_arena.relations.validation.registry import PlacementValidatorRegistry, register_validator
+from isaaclab_arena.relations.validation.registry import VALIDATOR_CLASSES_BY_CHECK, register_validator
 from isaaclab_arena.relations.validation.types import PlacementCheck
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.yaw import centers_in_target_frame, yaw_from_quat_xyzw, yaw_toward_positions
@@ -41,7 +41,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
     from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
     from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
     from isaaclab_arena.relations.validation.placement_visualizer import PlacementRerunVisualizer
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
@@ -100,7 +100,7 @@ class PrePhysicsPlacementValidator(base.PlacementValidator):
 
 def get_build_time_checks() -> tuple[str, ...]:
     """Registered build-time check names, in registration order."""
-    return tuple(PlacementValidatorRegistry().get_all_keys())
+    return tuple(VALIDATOR_CLASSES_BY_CHECK)
 
 
 def build_validators(
@@ -117,7 +117,6 @@ def build_validators(
         visualizer: The caller's debug view, injected into each validator so a check can draw its
             own visualization layer on it; None when the run has no view.
     """
-    registry = PlacementValidatorRegistry()
     registered_checks = get_build_time_checks()
 
     enabled_checks = params.enabled_checks
@@ -126,7 +125,7 @@ def build_validators(
 
     validators: list[PrePhysicsPlacementValidator] = []
     for check in registered_checks:
-        validator_cls = registry.get_validator_by_name(check)
+        validator_cls = VALIDATOR_CLASSES_BY_CHECK[check]
         if validator_cls.is_available(params):
             validators.append(validator_cls(params, visualizer))
     return validators
@@ -145,8 +144,8 @@ class OnRelationValidator(PrePhysicsPlacementValidator):
 
     def _validate(
         self,
-        positions: dict[PlaceableAsset, tuple[float, float, float]],
-        env_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        positions: dict[PlaceableObject, tuple[float, float, float]],
+        env_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
         rejections: list[Rejection],
     ) -> bool:
         """Check support relations against the same bounds as their loss strategies.
@@ -184,7 +183,7 @@ class OnRelationValidator(PrePhysicsPlacementValidator):
 
     @staticmethod
     def _record_height_failure(
-        rejections: list[Rejection], obj: PlaceableAsset, relation: On, bottom_z: float, top_z: float
+        rejections: list[Rejection], obj: PlaceableObject, relation: On, bottom_z: float, top_z: float
     ) -> None:
         """Record a rejection for a child bottom outside the contact band above the support top."""
         rejections.append(
@@ -196,7 +195,7 @@ class OnRelationValidator(PrePhysicsPlacementValidator):
 
     @staticmethod
     def _record_margin_failure(
-        rejections: list[Rejection], obj: PlaceableAsset, relation: On, margin: float, feasible_margin: float
+        rejections: list[Rejection], obj: PlaceableObject, relation: On, margin: float, feasible_margin: float
     ) -> None:
         """Record a rejection for an edge margin wider than the support leaves around the child."""
         rejections.append(
@@ -207,7 +206,7 @@ class OnRelationValidator(PrePhysicsPlacementValidator):
         )
 
     @staticmethod
-    def _record_footprint_failure(rejections: list[Rejection], obj: PlaceableAsset, relation: On) -> None:
+    def _record_footprint_failure(rejections: list[Rejection], obj: PlaceableObject, relation: On) -> None:
         """Record a rejection for a child footprint outside the support footprint."""
         rejections.append(
             Rejection(f"'{obj.name}' {relation.name}({relation.parent.name}): footprint outside the support")
@@ -271,8 +270,8 @@ class AlignWithValidator(PrePhysicsPlacementValidator):
 
     def _validate(
         self,
-        positions: dict[PlaceableAsset, tuple[float, float, float]],
-        env_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        positions: dict[PlaceableObject, tuple[float, float, float]],
+        env_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
         rejections: list[Rejection],
     ) -> bool:
         """Check every alignment against the same geometry as the solver objective."""
@@ -294,7 +293,7 @@ class AlignWithValidator(PrePhysicsPlacementValidator):
 
     @staticmethod
     def _record_failure(
-        rejections: list[Rejection], obj: PlaceableAsset, relation: AlignWith, center_error_m: float
+        rejections: list[Rejection], obj: PlaceableObject, relation: AlignWith, center_error_m: float
     ) -> None:
         """Record a rejection for a bounding-box centre outside the alignment tolerance."""
         rejections.append(
@@ -318,8 +317,8 @@ class NextToValidator(PrePhysicsPlacementValidator):
 
     def _validate(
         self,
-        positions: dict[PlaceableAsset, tuple[float, float, float]],
-        env_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        positions: dict[PlaceableObject, tuple[float, float, float]],
+        env_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
         rejections: list[Rejection],
     ) -> bool:
         """Validate each NextTo relation: child on the requested side, facing edge within the
@@ -351,7 +350,7 @@ class NextToValidator(PrePhysicsPlacementValidator):
 
     @staticmethod
     def _record_failure(
-        rejections: list[Rejection], obj: PlaceableAsset, relation: NextTo, half_plane_m: float, distance_m: float
+        rejections: list[Rejection], obj: PlaceableObject, relation: NextTo, half_plane_m: float, distance_m: float
     ) -> None:
         """Record a NextTo rejection, reporting the wrong side before the gap error."""
         cause = f"'{obj.name}' next_to({relation.parent.name}, {relation.side.value})"
@@ -381,8 +380,8 @@ class NotNextToValidator(PrePhysicsPlacementValidator):
 
     def _validate(
         self,
-        positions: dict[PlaceableAsset, tuple[float, float, float]],
-        env_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        positions: dict[PlaceableObject, tuple[float, float, float]],
+        env_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
         rejections: list[Rejection],
     ) -> bool:
         """Validate each NotNextTo relation: child has cleared the keep-out zone beside the parent
@@ -418,7 +417,7 @@ class NotNextToValidator(PrePhysicsPlacementValidator):
     @staticmethod
     def _record_failure(
         rejections: list[Rejection],
-        obj: PlaceableAsset,
+        obj: PlaceableObject,
         relation: NotNextTo,
         remaining_side_m: float,
         remaining_cross_m: float,
@@ -454,8 +453,8 @@ class FaceToValidator(PrePhysicsPlacementValidator):
 
     def _validate(
         self,
-        positions: dict[PlaceableAsset, tuple[float, float, float]],
-        orientations: dict[PlaceableAsset, float] | None,
+        positions: dict[PlaceableObject, tuple[float, float, float]],
+        orientations: dict[PlaceableObject, float] | None,
         rejections: list[Rejection],
     ) -> bool:
         """Validate that every FaceTo subject has a defined direction and computed yaw."""
@@ -475,7 +474,7 @@ class FaceToValidator(PrePhysicsPlacementValidator):
         return True
 
     @staticmethod
-    def _record_failure(rejections: list[Rejection], obj: PlaceableAsset, relation: FaceTo, reason: str) -> None:
+    def _record_failure(rejections: list[Rejection], obj: PlaceableObject, relation: FaceTo, reason: str) -> None:
         """Record a FaceTo rejection with the reason the facing yaw is missing."""
         rejections.append(Rejection(f"'{obj.name}' face_to({relation.parent.name}): {reason}"))
 
@@ -574,7 +573,7 @@ class NoOverlapValidator(PrePhysicsPlacementValidator):
 
     def _should_validate_mesh(
         self,
-        positions: dict[PlaceableAsset, tuple[float, float, float]],
+        positions: dict[PlaceableObject, tuple[float, float, float]],
         collision_objects: list[CollisionObject] | None,
     ) -> bool:
         """Return True when any object in this validation uses mesh collision."""
@@ -586,7 +585,7 @@ class NoOverlapValidator(PrePhysicsPlacementValidator):
 
     @staticmethod
     def _collect_skip_pairs(
-        positions: dict[PlaceableAsset, tuple[float, float, float]],
+        positions: dict[PlaceableObject, tuple[float, float, float]],
     ) -> tuple[set[tuple], set[int]]:
         """Build On-pair skip set and anchor ID set from positioned objects.
 
@@ -607,9 +606,9 @@ class NoOverlapValidator(PrePhysicsPlacementValidator):
 
     def _non_skip_pairs(
         self,
-        positions: dict[PlaceableAsset, tuple[float, float, float]],
+        positions: dict[PlaceableObject, tuple[float, float, float]],
         skip_mesh_pairs: bool = False,
-    ) -> Iterator[tuple[PlaceableAsset, PlaceableAsset]]:
+    ) -> Iterator[tuple[PlaceableObject, PlaceableObject]]:
         """Yield non-relation object pairs, optionally skipping pairs handled by mesh collision."""
         on_pairs, anchor_ids = self._collect_skip_pairs(positions)
         mesh_manager = self._get_cpu_mesh_manager() if skip_mesh_pairs else None
@@ -648,10 +647,10 @@ class NoOverlapValidator(PrePhysicsPlacementValidator):
 
     def _validate_no_overlap_mesh(
         self,
-        positions: dict[PlaceableAsset, tuple[float, float, float]],
-        env_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        positions: dict[PlaceableObject, tuple[float, float, float]],
+        env_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
         rejections: list[Rejection],
-        orientations: dict[PlaceableAsset, float] | None = None,
+        orientations: dict[PlaceableObject, float] | None = None,
         collision_objects: list[CollisionObject] | None = None,
     ) -> bool:
         """Check sphere-to-SDF overlap; pairs without meshes use the preceding bounding-box check."""
@@ -772,19 +771,19 @@ class NoOverlapValidator(PrePhysicsPlacementValidator):
 
     def _spheres_penetrate_mesh(
         self,
-        source: PlaceableAsset,
+        source: PlaceableObject,
         source_mesh: trimesh.Trimesh,
-        source_sphere_cache_obj: PlaceableAsset | None,
+        source_sphere_cache_obj: PlaceableObject | None,
         source_applies_yaw: bool,
         source_uses_pose_yaw: bool,
         source_pos: torch.Tensor,
-        target: PlaceableAsset | CollisionObject,
+        target: PlaceableObject | CollisionObject,
         target_mesh: trimesh.Trimesh,
         target_pos: torch.Tensor,
         target_uses_pose_yaw: bool,
         mesh_manager: WarpMeshAndSphereCache,
         tolerance: float,
-        orientations: dict[PlaceableAsset, float] | None,
+        orientations: dict[PlaceableObject, float] | None,
         rejections: list[Rejection],
     ) -> bool:
         """True if source's spheres penetrate target's mesh or if BVH returns no-face sentinel.
@@ -821,8 +820,8 @@ class NoOverlapValidator(PrePhysicsPlacementValidator):
     @staticmethod
     def _record_mesh_overlap(
         rejections: list[Rejection],
-        source: PlaceableAsset | CollisionObject,
-        target: PlaceableAsset | CollisionObject,
+        source: PlaceableObject | CollisionObject,
+        target: PlaceableObject | CollisionObject,
         max_clearance_shortfall_m: float | None,
         clearance_m: float,
     ) -> None:
@@ -846,13 +845,13 @@ class NoOverlapValidator(PrePhysicsPlacementValidator):
 
     @staticmethod
     def _effective_yaw(
-        obj: PlaceableAsset | CollisionObject,
-        orientations: dict[PlaceableAsset, float] | None,
+        obj: PlaceableObject | CollisionObject,
+        orientations: dict[PlaceableObject, float] | None,
         use_pose_yaw: bool,
     ) -> float:
         """Resolve effective Z-yaw from sampled orientations or, when allowed, fixed initial pose."""
         if orientations is not None and obj in orientations:
-            return orientations[cast("PlaceableAsset", obj)]
+            return orientations[cast("PlaceableObject", obj)]
         if not use_pose_yaw:
             return 0.0
         pose = obj.get_initial_pose()
@@ -863,11 +862,11 @@ class NoOverlapValidator(PrePhysicsPlacementValidator):
     @staticmethod
     def _centers_in_target_frame(
         centers_local: torch.Tensor,
-        source_obj: PlaceableAsset,
-        target_obj: PlaceableAsset | CollisionObject,
+        source_obj: PlaceableObject,
+        target_obj: PlaceableObject | CollisionObject,
         source_pos: torch.Tensor,
         target_pos: torch.Tensor,
-        orientations: dict[PlaceableAsset, float] | None,
+        orientations: dict[PlaceableObject, float] | None,
         source_applies_yaw: bool = True,
         source_uses_pose_yaw: bool = True,
         target_uses_pose_yaw: bool = True,

@@ -104,6 +104,9 @@ def register_environment(cls):
 
 # Decorator to register a RelationBase subclass with the ObjectRelationLibraryRegistry.
 def register_object_relation(cls):
+    # Register Arena's own relations first, so a relation registered elsewhere never takes one of their names.
+    import isaaclab_arena.relations.relation_registration  # noqa: F401
+
     registry = ObjectRelationLibraryRegistry()
     if registry.is_registered(cls.name, ensure_loaded=False):
         print(f"WARNING: Object relation {cls.name} is already registered. Doing nothing.")

@@ -10,10 +10,11 @@ from typing import TYPE_CHECKING
 
 from isaaclab_arena.relations.relations import get_anchor_objects
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, BoundingBox
+from isaaclab_arena.utils.quaternion import matrix_from_quat
 
 if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 
 class RelationSolverState:
@@ -28,12 +29,12 @@ class RelationSolverState:
 
     def __init__(
         self,
-        objects: list[PlaceableAsset],
-        initial_positions: list[dict[PlaceableAsset, tuple[float, float, float]]],
+        objects: list[PlaceableObject],
+        initial_positions: list[dict[PlaceableObject, tuple[float, float, float]]],
         device: torch.device | None = None,
-        env_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox] | None = None,
+        env_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox] | None = None,
         collision_objects: list[CollisionObject] | None = None,
-        collision_bboxes: dict[PlaceableAsset, BoundingBox] | None = None,
+        collision_bboxes: dict[PlaceableObject, BoundingBox] | None = None,
     ):
         """Initialize optimization state.
 
@@ -55,7 +56,7 @@ class RelationSolverState:
         assert len(anchor_objects) > 0, "No anchor object found in objects list."
 
         self._all_objects = objects
-        self._anchor_objects: set[PlaceableAsset] = set(anchor_objects)
+        self._anchor_objects: set[PlaceableObject] = set(anchor_objects)
         self._optimizable_objects = [obj for obj in objects if obj not in self._anchor_objects]
         self._collision_objects: list[CollisionObject] = list(collision_objects) if collision_objects else []
         assert not (set(self._collision_objects) & set(objects)), (
@@ -64,7 +65,7 @@ class RelationSolverState:
         )
 
         # Build object-to-index mapping
-        self._obj_to_idx: dict[PlaceableAsset, int] = {obj: i for i, obj in enumerate(objects)}
+        self._obj_to_idx: dict[PlaceableObject, int] = {obj: i for i, obj in enumerate(objects)}
 
         self._device = device or torch.device("cpu")
         self._batch_size = len(initial_positions)
@@ -113,16 +114,16 @@ class RelationSolverState:
 
         # Anchors and background collision objects are fixed, so their world bounding boxes are
         # constant during the solve. Cache them once instead of recomputing every gradient step.
-        self._fixed_obstacle_world_bboxes: dict[PlaceableAsset | CollisionObject, AxisAlignedBoundingBox] = {
+        self._fixed_obstacle_world_bboxes: dict[PlaceableObject | CollisionObject, AxisAlignedBoundingBox] = {
             obj: obj.get_world_bounding_box().to(self._device)
             for obj in (*self._anchor_objects, *self._collision_objects)
         }
 
         self._build_collision_bboxes(collision_bboxes)
 
-    def _build_collision_bboxes(self, collision_bboxes: dict[PlaceableAsset, BoundingBox] | None) -> None:
+    def _build_collision_bboxes(self, collision_bboxes: dict[PlaceableObject, BoundingBox] | None) -> None:
         """Store movable-object collision bounds, defaulting omitted entries to get_bbox, and precompute geometry."""
-        self._collision_bboxes: dict[PlaceableAsset, BoundingBox] = {}
+        self._collision_bboxes: dict[PlaceableObject, BoundingBox] = {}
         """Collision bounds relative to each movable object's origin."""
         for obj in self._optimizable_objects:
             bounds = collision_bboxes.get(obj) if collision_bboxes is not None else None
@@ -141,11 +142,11 @@ class RelationSolverState:
         """Whether every collision box uses environment-aligned min/max bounds."""
         return self._collision_boxes_axis_aligned
 
-    def get_collision_bbox(self, obj: PlaceableAsset) -> BoundingBox:
+    def get_collision_bbox(self, obj: PlaceableObject) -> BoundingBox:
         """Return collision bounds relative to a movable object's origin."""
         return self._collision_bboxes[obj]
 
-    def get_collision_center_W(self, obj: PlaceableAsset | CollisionObject) -> torch.Tensor:
+    def get_collision_center_W(self, obj: PlaceableObject | CollisionObject) -> torch.Tensor:
         """Return the collision box centers in W at the current positions, shape (B, 3)."""
         center, _, _ = self.get_collision_geometry(obj)
         # Movable geometry stores centers relative to the object origin; fixed geometry stores world centers.
@@ -154,12 +155,10 @@ class RelationSolverState:
         return center
 
     def get_collision_geometry(
-        self, obj: PlaceableAsset | CollisionObject
+        self, obj: PlaceableObject | CollisionObject
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """Return cached center offsets (B, 3), half-lengths (B, 3), and axes (B, 3, 3)."""
         if obj not in self._collision_geometry:
-            from isaaclab.utils.math import matrix_from_quat
-
             box = (
                 self._collision_bboxes[obj] if obj in self._collision_bboxes else self._fixed_obstacle_world_bboxes[obj]
             )
@@ -192,12 +191,12 @@ class RelationSolverState:
         return self._optimizable_positions
 
     @property
-    def optimizable_objects(self) -> list[PlaceableAsset]:
+    def optimizable_objects(self) -> list[PlaceableObject]:
         """List of optimizable objects (excludes anchors)."""
         return self._optimizable_objects
 
     @property
-    def anchor_objects(self) -> set[PlaceableAsset]:
+    def anchor_objects(self) -> set[PlaceableObject]:
         """Set of anchor objects (fixed during optimization)."""
         return self._anchor_objects
 
@@ -206,7 +205,7 @@ class RelationSolverState:
         """Copy of the collision-only fixed obstacles (constant world pose, no relation constraints)."""
         return list(self._collision_objects)
 
-    def get_position(self, obj: PlaceableAsset) -> torch.Tensor:
+    def get_position(self, obj: PlaceableObject) -> torch.Tensor:
         """Get current position for an object.
 
         Args:
@@ -227,14 +226,14 @@ class RelationSolverState:
         opt_idx = self._global_to_opt_idx[idx]
         return self._optimizable_positions[:, opt_idx, :]
 
-    def get_fixed_obstacle_world_bbox(self, obj: PlaceableAsset | CollisionObject) -> AxisAlignedBoundingBox:
+    def get_fixed_obstacle_world_bbox(self, obj: PlaceableObject | CollisionObject) -> AxisAlignedBoundingBox:
         """Return the cached constant world bounding box for an anchor or collision object."""
         assert (
             obj in self._fixed_obstacle_world_bboxes
         ), f"'{obj.name}' is not a fixed obstacle (anchor or collision object) tracked by this state."
         return self._fixed_obstacle_world_bboxes[obj]
 
-    def get_bbox(self, obj: PlaceableAsset) -> AxisAlignedBoundingBox:
+    def get_bbox(self, obj: PlaceableObject) -> AxisAlignedBoundingBox:
         """Return the local bounding box for obj, moved to the state's device."""
         if self._env_bboxes is not None and obj in self._env_bboxes:
             return self._env_bboxes[obj].to(self._device)
@@ -248,7 +247,7 @@ class RelationSolverState:
         """
         return [tuple(self.get_position(obj)[0].detach().tolist()) for obj in self._all_objects]
 
-    def get_final_positions(self) -> list[dict[PlaceableAsset, tuple[float, float, float]]]:
+    def get_final_positions(self) -> list[dict[PlaceableObject, tuple[float, float, float]]]:
         """Get final positions as a list of dicts, one per env.
 
         Returns:

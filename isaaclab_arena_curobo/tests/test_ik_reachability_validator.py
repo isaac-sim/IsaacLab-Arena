@@ -492,7 +492,7 @@ def _make_two_wall_background():
     """Return a fixed background of two wall slabs around a base at the origin, 0.6 m and 3 m away."""
     import trimesh
 
-    from isaaclab_arena.relations.geometry.background_collision_object import FixedCollisionObject
+    from isaaclab_arena.relations.geometry.fixed_collision_object import FixedCollisionObject
 
     near_wall = trimesh.creation.box(extents=(0.1, 0.5, 0.5))
     near_wall.apply_translation((0.6, 0.0, 0.25))
