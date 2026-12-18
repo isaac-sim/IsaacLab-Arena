@@ -20,9 +20,8 @@ import warp as wp
 from isaaclab.envs.mdp.recorders.recorders_cfg import InitialStateRecorderCfg, PostStepStatesRecorderCfg
 from isaaclab.managers import RecorderManager, RecorderManagerBaseCfg, RecorderTerm, RecorderTermCfg
 from isaaclab.utils import configclass
-from isaaclab_experimental import mdp2
-from isaaclab_experimental.mdp2 import mdp
 
+from isaaclab_arena.mdp2.embodiment_terms import action_joint_targets
 from isaaclab_arena.terms.recorders import EndEffectorPosesRecorderCfg
 from isaaclab_arena.utils.configclass import combine_configclass_instances
 
@@ -32,61 +31,33 @@ if TYPE_CHECKING:
 
 
 class MDP2ActionRecorder(RecorderTerm):
-    """Record what the policy requested and, where available, what the controller commanded.
-
-    A binary gripper command may be 1 while its target is a joint angle in radians.
-    Keep the original action for replay and read the resulting target from the scene.
-    """
+    """Record raw policy actions and any joint targets exposed by the embodiment."""
 
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
         # Bind once. These buffers hold the targets actually written after scaling and clipping.
         self.target_fields = []
-        self.grippers = {}
+        self.kinematics = {}
         self.all_targets_known = True
         for slot in env.mdp.action_slots:
             action = env.cfg.task.actions.get(slot.name)
-            if isinstance(action, mdp2.DirectAction):
-                target, subset = action.target, action.subset
-            elif isinstance(action, mdp2.Action) and action.term is mdp.binary_joint_position:
-                target, subset = action.outputs["joint_pos_target"], action.inputs["joint_ids"]
-            else:
-                # Arbitrary Lab terms can write several fields or change them conditionally.
+            fields = action_joint_targets(env, action)
+            if fields is None:
                 self.all_targets_known = False
                 continue
-            ids = slice(None)
-            if subset is not None:
-                if subset.dim != "joints":
-                    self.all_targets_known = False
-                    continue
-                ids = env.scene[subset.entity].find_joints(list(subset.patterns))[0]
-            targets = env.scene_data.data(target.entity, target.field).torch
+            targets, ids, read_state = fields
             self.target_fields.append((targets, ids))
-            if isinstance(action, mdp2.Action):
-                positions = env.scene_data.data(target.entity, "joint_pos").torch
-                self.grippers[slot.name] = (positions, targets, ids, action.params)
-
-    def _gripper_states(self, env_ids=None) -> dict:
-        """Express measured finger positions on the same open (0) to closed (1) scale across robots."""
-        values = {}
-        for name, (positions, targets, ids, params) in self.grippers.items():
-            opened, closed = params["open_position"], params["close_position"]
-            assert closed != opened, "Binary gripper open and close commands must be distinct"
-            position = (positions[:, ids] - opened) / (closed - opened)
-            state = {"position": position if env_ids is None else position[env_ids]}
-            if env_ids is None:
-                state["is_commanded_open"] = (targets[:, ids] == opened).all(dim=-1)
-            values[name] = state
-        return values
+            if read_state is not None:
+                self.kinematics[slot.name] = read_state
 
     def record_pre_step(self):
         return "actions", self._env.actions.torch
 
     def record_post_step(self):
-        return "states/kinematics", self._gripper_states()
+        return "states/kinematics", {name: read(None) for name, read in self.kinematics.items()}
 
     def record_post_reset(self, env_ids):
-        return "initial_state/kinematics", self._gripper_states(env_ids)
+        return "initial_state/kinematics", {name: read(env_ids) for name, read in self.kinematics.items()}
 
     def processed_actions(self) -> torch.Tensor | None:
         """Omit processed_actions if any target is unknown so the remaining columns cannot shift."""

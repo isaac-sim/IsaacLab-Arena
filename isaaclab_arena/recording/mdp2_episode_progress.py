@@ -11,6 +11,7 @@ build the same timelines and per-criterion summaries as a manager-based run.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterator
 
 from isaaclab_experimental import mdp2
@@ -29,7 +30,7 @@ def needs_progress_before_reset(cfg) -> bool:
     for _, task in tasks_with_paths(cfg.task):
         if task.hold > 1 or (task.repeat and not records_events):
             return True
-    return sum(not subtask.tracked for subtask in cfg.task.subtasks.values()) > 1
+    return any(_milestone_paths(cfg.task)) or sum(not child.tracked for child in cfg.task.subtasks.values()) > 1
 
 
 def _milestone_paths(task: mdp2.TaskCfg, path: str = "") -> Iterator[str]:
@@ -62,10 +63,10 @@ class MDP2EpisodeProgress:
         self.use_lab_events = (
             bool(self.repeated_paths) and lab.cfg.episode_budget is not None and lab.cfg.record_episode_events
         )
-        self.leaves = tuple(_milestone_paths(lab.cfg.task))
-        self.sequences = {}
+        self.milestones = {}
+        indices = Counter()
         tasks = dict(tasks_with_paths(lab.cfg.task))
-        for path in self.leaves:
+        for path in _milestone_paths(lab.cfg.task):
             criterion = path.split(".", 1)[0]
             parent, _, predicate = path.rpartition(".")
             if parent and tasks[parent].mode is mdp2.TaskMode.SEQUENCE:
@@ -74,11 +75,12 @@ class MDP2EpisodeProgress:
             else:
                 # Sibling milestones in a parallel Lab task can progress independently.
                 sequence_name = path.partition(".")[2] or predicate
-            self.sequences[path] = (criterion, sequence_name)
-        self.holds = {
-            path: task.hold for path, task in tasks_with_paths(lab.cfg.task) if path in self.leaves and task.hold > 1
-        }
-        self.tracked_once = [path for path, task in tasks_with_paths(lab.cfg.task) if task.tracked and not task.repeat]
+            # Reports key a signal by criterion and index. Two nested sequences can both
+            # start at zero, so give each leaf a stable index across its whole criterion.
+            self.milestones[path] = (criterion, sequence_name, predicate, indices[criterion])
+            indices[criterion] += 1
+        self.holds = {path: tasks[path].hold for path in self.milestones if tasks[path].hold > 1}
+        self.tracked_once = [path for path, task in tasks.items() if task.tracked and not task.repeat]
 
     def read_episode_events(self, events: dict, rows: list[dict]) -> None:
         """Join Lab's event history to the episodes that finished on this step."""
@@ -101,12 +103,14 @@ class MDP2EpisodeProgress:
 
     @property
     def needs_terminal_values(self) -> bool:
-        """Lab's episode records include the root score but omit per-child scores and partial holds."""
-        return bool(self.holds) or len(self.criteria) > 1
+        """Lab's episode records include the root score but omit activation, per-child scores and partial holds."""
+        return bool(self.milestones) or len(self.criteria) > 1
 
     def terminal_values(self, lab, world: int) -> dict:
-        """Capture partial holds and criterion scores before Lab clears them for the next episode."""
+        """Read activation, partial holds and criterion scores before Lab resets the task."""
         row = {}
+        for path in self.milestones:
+            row[f"progress/{path}/active"] = bool(lab.state.arrays[mdp2.progress_field(path, "active")].torch[world])
         for path in self.holds:
             row["progress/" + path + "/streak"] = int(
                 lab.state.arrays[mdp2.progress_field(path, "streak")].torch[world]
@@ -126,22 +130,18 @@ class MDP2EpisodeProgress:
         milestones = []
         streaks = []
         active_predicates = {}
-        sequence_indices = {}
-        # Lab records -1 for an unfinished milestone. The first unfinished predicate in
-        # each sequence is the one the report shows as active when the episode ended.
-        for path in self.leaves:
-            criterion, sequence = self.sequences[path]
-            sequence_key = (criterion, sequence)
-            index = sequence_indices.get(sequence_key, 0)
-            sequence_indices[sequence_key] = index + 1
+        unfinished = set()
+        for path, (criterion, sequence, predicate, index) in self.milestones.items():
             step = int(raw.get("progress/" + path, -1))
-            predicate = path.rsplit(".", 1)[-1]
             active = active_predicates.setdefault(criterion, {})
             active.setdefault(sequence, None)
-            if step < 0 and active[sequence] is None:
-                active[sequence] = predicate
+            # A downstream sequence can be waiting even when all its leaves are unfinished.
+            if step < 0:
+                unfinished.add((criterion, sequence))
+                if raw[f"progress/{path}/active"]:
+                    active[sequence] = predicate
             if path in self.holds:
-                status = "completed" if step >= 0 else "active" if active[sequence] == predicate else "waiting"
+                status = "completed" if step >= 0 else "active" if raw[f"progress/{path}/active"] else "waiting"
                 streaks.append(
                     dict(
                         criteria_name=criterion,
@@ -160,7 +160,7 @@ class MDP2EpisodeProgress:
                         step=step,
                         criteria_name=criterion,
                         sequence_name=sequence,
-                        predicate_name=path.rsplit(".", 1)[-1],
+                        predicate_name=predicate,
                         predicate_index=index,
                     )
                 )
@@ -189,7 +189,8 @@ class MDP2EpisodeProgress:
                         is_complete=raw[key] >= 0,
                         active_predicates=active,
                         total_sequences=len(active),
-                        completed_sequences=sum(predicate is None for predicate in active.values()),
+                        completed_sequences=sum((name, sequence) not in unfinished for sequence in active),
+                        max_score=1.0,
                     )
             progress.update(overall_score=score, all_complete=complete, criteria_by_name=criteria)
         return progress

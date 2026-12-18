@@ -58,16 +58,16 @@ class EmbodimentCamerasCfg:
 
 
 class EnvType(str, Enum):
-    """Select the Lab environment class for an Arena-authored scene."""
+    """Which kind of Isaac Lab environment the builder builds."""
 
     MANAGER_BASED = "manager_based"
     """A manager-based environment, whose managers compute the MDP's terms in Python on every step."""
 
     MDP2 = "mdp2"
-    """Build Lab's experimental MDP2RLEnv using Newton.
+    """An Isaac Lab MDP2 environment, ``MDP2RLEnv``, whose step replays as CUDA graphs.
 
-    Both the embodiment and task must supply MDP2 terms. Lab can replay the parts
-    of the step that run entirely on the GPU as CUDA graphs.
+    Experimental: the embodiment and the task must declare MDP2 terms, and Arena builds it on Newton only, although
+    Isaac Lab also runs MDP2 on OvPhysX.
     """
 
     def __str__(self) -> str:
@@ -97,15 +97,16 @@ class ArenaEnvBuilderCfg:
     presets: PhysicsBackend | None = None
     device: str = "cuda:0"
     language_instruction: str | None = None
+    """Instruction for the policy. In MDP2 this requires the Experiment Runner."""
     record_trajectories: bool = False
-    """Whether to extend the recorder manager with per-step trajectory terms."""
+    """Save episode trajectories to HDF5. In MDP2 this requires the Experiment Runner."""
     recorder_dataset_export_dir_path: str | None = None
     """If set, overrides the recorder manager's dataset export directory."""
     recorder_dataset_filename: str | None = None
     """If set, overrides the recorder manager's dataset filename."""
 
     recorded_variation_samples_path: str | None = None
-    """Episode-result JSONL containing variation samples to replay; relative to the working directory."""
+    """Episode-result JSONL path relative to the working directory. MDP2 accepts variation samples without placement."""
 
     cameras: EmbodimentCamerasCfg = field(default_factory=EmbodimentCamerasCfg)
     """Image size and renderer of the embodiment cameras."""

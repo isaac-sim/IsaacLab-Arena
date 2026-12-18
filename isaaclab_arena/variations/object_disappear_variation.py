@@ -26,13 +26,12 @@ from typing import TYPE_CHECKING
 from isaaclab.managers import EventTermCfg, SceneEntityCfg
 from isaaclab.utils.configclass import configclass
 from isaaclab_experimental import mdp2
-from isaaclab_experimental.mdp2 import State, Term
+from isaaclab_experimental.mdp2 import State
 
 from isaaclab_arena.terms.events import set_object_pose
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
 from isaaclab_arena.variations.mdp2_variation import recorded_state
-from isaaclab_arena.variations.sampler_base import SamplerBase
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
@@ -113,42 +112,33 @@ class ObjectDisappearVariation(RunTimeVariationBase):
             ),
         )
 
-    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+    def get_mdp2_task_cfg(self, replay_sample: mdp2.FieldSelector | None = None) -> mdp2.TaskCfg:
         assert len(self.cfg.away_position_xyz) == 3, "away_position_xyz must hold three values"
         event = f"{self.asset_name}_{self.name}"
-        park = Term(
-            torch=_park_object_in_mdp2,
-            random=True,
-            state={"value": State(persistent=True)},
-        )
         entity = mdp2.Entity(self.asset_name)
-        event_cfg = mdp2.Event(
-            park,
+        event_cfg = self.sampler.mdp2_reset_event(
+            _park_object_in_mdp2,
+            replay_sample,
+            state={"value": State(persistent=True)},
             inputs={"env_origins": mdp2.Entity("scene").env_origins},
             outputs={"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w},
-            params={
-                "sampler": self.sampler,
-                "away_position_xyz": tuple(map(float, self.cfg.away_position_xyz)),
-            },
+            params={"away_position_xyz": tuple(map(float, self.cfg.away_position_xyz))},
         )
         return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
 
 
 def _park_object_in_mdp2(
     mask: torch.Tensor,
+    sample: torch.Tensor,
     env_origins: torch.Tensor,
     root_link_pose_w: torch.Tensor,
     root_com_vel_w: torch.Tensor,
     value: torch.Tensor,
-    rng: torch.Tensor,
-    *,
-    sampler: SamplerBase,
     away_position_xyz: tuple[float, float, float],
+    **_,
 ) -> None:
-    """MDP2 reset event: move the object, at rest, to ``away_position_xyz`` in its world's frame in the episodes whose
-    draw from ``sampler`` is 1, and keep the draw, 1 or 0, as the state ``value``."""
-    drawn = sampler.sample_from_mdp2_rng(rng)
-    value.copy_(torch.where(mask, drawn, value))
+    """Park the object at rest in each resetting world whose flag is true."""
+    value.copy_(torch.where(mask, sample[:, 0], value))
     away = (mask & (value > 0.5))[:, None]
     # The away position in each world's frame, unrotated: element by element, so that no host data is copied while a
     # graph captures the step.

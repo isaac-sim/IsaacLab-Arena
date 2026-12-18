@@ -113,8 +113,8 @@ class CameraObsVideoRecorder(gym.Wrapper):
     """Record batched RGB images from ``obs['camera_obs']`` independently for each environment.
 
     Each clip is named ``<name_prefix>-env<N>-<camera_name>-episode-<E>.mp4``.
-    Manager-based environments expose the camera names and episode state directly.
-    For MDP2 the evaluation wrapper supplies the names, live mask and episode index callback.
+    A supplied episode index callback identifies the outgoing clip after an automatic reset.
+    Set hide_camera_obs when the extra images should be visible only to the recorder.
     """
 
     def __init__(
@@ -127,6 +127,7 @@ class CameraObsVideoRecorder(gym.Wrapper):
         rgb_names: set[str] | None = None,
         active_mask: torch.Tensor | None = None,
         episode_index: Callable[[int], int] | None = None,
+        hide_camera_obs: bool = False,
     ):
         super().__init__(env)
         os.makedirs(video_folder, exist_ok=True)
@@ -136,10 +137,20 @@ class CameraObsVideoRecorder(gym.Wrapper):
         self._rgb_camera_observation_names = _get_rgb_camera_observation_names(env) if rgb_names is None else rgb_names
         self._active_mask = active_mask
         self._episode_index = episode_index
+        self._hide_camera_obs = hide_camera_obs
 
         # camera_name -> one entry per env, holding that env's open encoder for its current
         # episode, or None while no episode is in progress.
         self.writers: dict[str, list[EpisodeVideoWriter | None]] = {}
+
+    def _policy_observations(self, obs):
+        if self._hide_camera_obs:
+            return {name: value for name, value in obs.items() if name != CAMERA_OBS_GROUP_KEY}
+        return obs
+
+    def reset(self, **kwargs):
+        obs, info = self.env.reset(**kwargs)
+        return self._policy_observations(obs), info
 
     def step(self, action):
         result = self.env.step(action)
@@ -179,7 +190,7 @@ class CameraObsVideoRecorder(gym.Wrapper):
                 with Timer("record_camera_finalize"):
                     self._finish_envs(completed_env_ids)
 
-        return result
+        return self._policy_observations(obs), *result[1:]
 
     def _write_frame(self, camera_name: str, env_idx: int, frame: np.ndarray) -> None:
         """Append one frame to this (env, camera)'s episode video, opening the encoder if needed."""

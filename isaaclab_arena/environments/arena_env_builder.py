@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import gymnasium as gym
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
 from isaaclab.devices.device_base import DevicesCfg
@@ -27,12 +28,17 @@ from isaaclab_arena.embodiments.no_embodiment import NoEmbodiment
 from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
 from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode, EnvType
 from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
+from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
+    ArenaPhysicsCfg,
+    IsaacArenaManagerBasedMimicEnvCfg,
+    IsaacLabArenaManagerBasedRLEnvCfg,
+    apply_arena_global_settings,
+)
 from isaaclab_arena.environments.relation_solver_interface import (
     make_placement_event,
     prepare_live_relation_placement,
     prepare_recorded_relation_placement,
 )
-from isaaclab_arena.environments.simulation import ArenaPhysicsCfg, apply_arena_global_settings
 from isaaclab_arena.progress_tracking.task_progress_cfg import TaskProgressCfg
 from isaaclab_arena.recording.common_terms import PlacementEpisodeRecorderTermCfg, VariationEpisodeRecorderTermCfg
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
@@ -58,7 +64,12 @@ from isaaclab_arena.utils.multiprocess import get_local_rank
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations import variations_hydra, variations_printing
 from isaaclab_arena.variations.recorded_variation_replay import configure_recorded_variation_replay
-from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBase, get_enabled_variations_by_key
+from isaaclab_arena.variations.variation_base import (
+    BuildTimeVariationBase,
+    RunTimeVariationBase,
+    VariationBase,
+    get_enabled_variations_by_key,
+)
 from isaaclab_arena.variations.variation_recorder import VariationRecorder
 from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
 
@@ -66,7 +77,6 @@ if TYPE_CHECKING:
     from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
-    from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
     from isaaclab_arena.policy.policy_base import PolicyCfg
     from isaaclab_arena.tasks.task_base import TaskBase
 
@@ -106,6 +116,12 @@ class ArenaEnvBuilder:
         # How live relation placement filled its pool in the last build_env_cfg(), or None when that build solved no
         # relations or failed.
         self.placement_diagnostics: PlacementDiagnostics | None = None
+        self._build_time_variation_samples: dict[str, Any] = {}
+
+    @property
+    def build_time_variation_samples(self) -> dict[str, Any]:
+        """Return an independent JSON-ready copy of the last build's samples keyed by ``<asset>.<variation>``."""
+        return deepcopy(self._build_time_variation_samples)
 
     def _apply_camera_resolution_mode(self) -> None:
         """Resize the embodiment camera rig as selected by ``cfg.cameras.resolution_mode``."""
@@ -327,6 +343,7 @@ class ArenaEnvBuilder:
         """
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
+        self._build_time_variation_samples = {}
         is_mdp2 = self.cfg.env_type is EnvType.MDP2
         if is_mdp2:
             from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg
@@ -343,19 +360,24 @@ class ArenaEnvBuilder:
         variation_replay_scheduler = None
         if self.cfg.recorded_variation_samples_path is not None:
             variation_replay_scheduler = configure_recorded_variation_replay(
-                self.cfg.recorded_variation_samples_path,
-                variations,
+                self.cfg.recorded_variation_samples_path, variations, for_mdp2=is_mdp2
             )
 
-        # Only manager-based environments bind Arena's recorder. MDP2 records samples as task quantities.
-        if not is_mdp2:
-            variation_recorder = VariationRecorder()
-            variation_recorder.attach(variations)
+        listener_variations = variations
+        if is_mdp2:
+            # Only build-time draws use Arena's sampler listeners in MDP2.
+            # Isaac Lab draws runtime samples on the device and records them as task quantities.
+            listener_variations = {}
+            for asset_name, asset_variations in variations.items():
+                listener_variations[asset_name] = [v for v in asset_variations if isinstance(v, BuildTimeVariationBase)]
+        variation_recorder = VariationRecorder()
+        variation_recorder.attach(listener_variations)
 
         # Build-time variations can change geometry. Apply them before placement and scene construction.
         for key, variation in enabled_variations.items():
             variation.configure_at_build_time(seed=self.cfg.seed, variation_key=key, rebuild_index=self.rebuild_index)
-        runtime_variations = [v for v in enabled_variations.values() if isinstance(v, RunTimeVariationBase)]
+
+        runtime_variations = {k: v for k, v in enabled_variations.items() if isinstance(v, RunTimeVariationBase)}
         placement_sampler = self._prepare_relation_placement(variation_replay_scheduler)
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
 
@@ -371,13 +393,16 @@ class ArenaEnvBuilder:
                 self.cfg.seed,
                 self.arena_env.env_cfg_callback,
                 env_cfg_override=self.cfg.env_cfg_override,
+                episode_records=(
+                    variation_replay_scheduler.variation_record.episode_records if variation_replay_scheduler else ()
+                ),
             )
         else:
             # A RigidObjectSet's selected member is absent from pose-only samples, so skip unreplayable records.
             if placement_sampler is not None and supports_recorded_placement(self.arena_env.get_placement_assets()):
                 variation_recorder.attach_placement_sampler(placement_sampler, serialize_placement_samples)
             env_cfg = self._build_manager_based_env_cfg(
-                embodiment, task, scene_cfg, placement_sampler, runtime_variations
+                embodiment, task, scene_cfg, placement_sampler, list(runtime_variations.values())
             )
             env_kwargs = {
                 "variation_recorder": variation_recorder,
@@ -388,6 +413,7 @@ class ArenaEnvBuilder:
         configure_arena_newton_warp_renderer(env_cfg.scene)
         self._apply_visualizer_selection(env_cfg)
         self._set_placement_diagnostics(placement_sampler)
+        self._build_time_variation_samples = variation_recorder.build_time_samples()
         return env_cfg, env_kwargs
 
     def _build_manager_based_env_cfg(
@@ -522,11 +548,7 @@ class ArenaEnvBuilder:
 
         demo_recorder_config = ArenaEnvRecorderManagerCfg() if embodiment.enable_cameras else None
 
-        from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
-            IsaacArenaManagerBasedMimicEnvCfg,
-            IsaacLabArenaManagerBasedRLEnvCfg,
-        )
-
+        # Build the environment configuration
         if not self.cfg.mimic:
             env_cfg = IsaacLabArenaManagerBasedRLEnvCfg(
                 observations=observation_cfg,
@@ -763,6 +785,14 @@ class ArenaEnvBuilder:
         Returns:
             A tuple containing the environment and the environment configuration.
         """
+        # Only the experiment runner attaches recorders and passes instructions to a policy.
+        if self.cfg.env_type is EnvType.MDP2:
+            assert not (
+                self.cfg.record_trajectories
+                or self.cfg.recorder_dataset_filename is not None
+                or self.cfg.recorder_dataset_export_dir_path is not None
+                or self.cfg.language_instruction is not None
+            ), "Use the Experiment Runner for MDP2 trajectory recording or language instructions."
         name, cfg, _ = self.build_registered(env_cfg, env_kwargs)
         env = gym.make(name, cfg=cfg, render_mode=render_mode)
         return env, cfg

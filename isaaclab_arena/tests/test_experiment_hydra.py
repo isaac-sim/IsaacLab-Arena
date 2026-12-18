@@ -29,6 +29,7 @@ from isaaclab_arena.policy.replay_action_policy import ReplayActionPolicyCfg
 from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
 from isaaclab_arena.tests.utils.constants import TestConstants
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
+from isaaclab_arena_environments.gear_insertion_environment import GearInsertionEnvironmentCfg
 from isaaclab_arena_environments.kitchen_pick_and_place_environment import KitchenPickAndPlaceEnvironmentCfg
 from isaaclab_arena_environments.pick_and_place_maple_table_environment import PickAndPlaceMapleTableEnvironmentCfg
 
@@ -49,6 +50,7 @@ def _load_experiment(config_path: str | Path | None, overrides: list[str] | None
     return build_typed_experiment(
         read_untyped_experiment(config_path, overrides),
         environment_cfg_types={
+            "gear_insertion": GearInsertionEnvironmentCfg,
             "kitchen_pick_and_place": KitchenPickAndPlaceEnvironmentCfg,
             "lab_mdp2": LabMDP2EnvironmentCfg,
             "pick_and_place_maple_table": PickAndPlaceMapleTableEnvironmentCfg,
@@ -333,8 +335,8 @@ shared:
 runs:
   baseline:
     environment: {type: pick_and_place_maple_table}
-  cube:
-    environment: {type: pick_and_place_maple_table}
+  gear:
+    environment: {type: gear_insertion, embodiment: droid_abs_joint_pos}
     environment_builder:
       env_type: mdp2
       presets: newton
@@ -345,10 +347,10 @@ runs:
       gym_id: isaaclab_tasks_experimental:Isaac-Cartpole-MDP2
 """,
     )
-    experiment = _load_experiment(path, ["runs.cube.environment_builder.num_envs=2"])
+    experiment = _load_experiment(path, ["runs.gear.environment_builder.num_envs=2"])
     assert experiment.runs["baseline"].environment_builder.env_type is EnvType.MANAGER_BASED
-    assert experiment.runs["cube"].environment_builder.env_type is EnvType.MDP2
-    assert experiment.runs["cube"].environment_builder.num_envs == 2
+    assert experiment.runs["gear"].environment_builder.env_type is EnvType.MDP2
+    assert experiment.runs["gear"].environment_builder.num_envs == 2
     assert experiment.runs["balance"].environment == LabMDP2EnvironmentCfg(
         gym_id="isaaclab_tasks_experimental:Isaac-Cartpole-MDP2"
     )
