@@ -25,15 +25,10 @@ def build_runtime_variations_task_cfg(
     for key, variation in runtime_variations.items():
         part = variation.get_mdp2_task_cfg(replay_sample=replay.variation_input(key))
         parts.append(part)
-    return mdp2.compose(replay.task_cfg(), *parts)
+    return mdp2.compose(replay.build_sample_selection_task_cfg(), *parts)
 
 
 def recorded_state(event: str, state: str) -> mdp2.Quantity:
     """Return a quantity that holds the state ``state`` of the event ``event``, which every episode record holds."""
 
     return mdp2.Quantity(mdp2_mdp.value, inputs={"value": mdp2.term_state(f"events.{event}", state)}, record=True)
-
-
-def replay_inputs(sample: mdp2.FieldSelector | None) -> dict[str, mdp2.FieldSelector]:
-    """Bind a recorded sample when replaying a variation."""
-    return {} if sample is None else {"replay_sample": sample}

@@ -214,7 +214,7 @@ class RunTimeVariationBase(VariationBase):
         """Return the reset event and one recorded quantity per sample component, in sample order.
 
         Args:
-            replay_sample: Recorded values per world from the replay event, or None to sample at reset.
+            replay_sample: Field to pass to ``sampler.mdp2_reset_event`` for replay, or None for live draws.
         """
         raise NotImplementedError(f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet.")
 

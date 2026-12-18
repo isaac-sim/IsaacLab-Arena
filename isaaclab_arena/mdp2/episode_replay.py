@@ -26,7 +26,7 @@ _REPLAY_USE = f"events.{REPLAY_EVENT}"
 def bind_episode_numbers(env: MDP2RLEnv) -> None:
     """Give the replay event a view of the episode numbers that Isaac Lab updates before reset events."""
     # TODO(xyao, 2026-12-17): When Lab exposes mdp2.episode_number as a FieldSelector, bind it directly
-    # in task_cfg() and remove this reset stage, the cache lookup and the episode_length dependency.
+    # in build_sample_selection_task_cfg() and remove this stage, the cache lookup and the episode_length dependency.
     # Keep a view of Lab's device buffer so captured resets and explicit episode offsets share the same counter.
     env.state.caches[_REPLAY_USE]["episode_number"] = env.state.episode_number.torch
 
@@ -49,8 +49,11 @@ class EpisodeReplay:
         self._tables[name] = table
         return mdp2.term_state(_REPLAY_USE, name)
 
-    def task_cfg(self) -> mdp2.TaskCfg:
-        """Select one source row for all requested samples, omitting the event for live variations."""
+    def build_sample_selection_task_cfg(self) -> mdp2.TaskCfg:
+        """Build the reset event that selects one recorded row per episode for all replayed variations.
+
+        Return an empty task config when all runtime variations are sampled live.
+        """
         if not self._tables:
             return mdp2.TaskCfg()
         state = {
