@@ -19,10 +19,10 @@ import warp as wp
 from isaaclab.managers import EventTermCfg, ManagerTermBase, SceneEntityCfg
 from isaaclab.utils.configclass import configclass
 from isaaclab_experimental import mdp2
-from isaaclab_experimental.mdp2 import State, Term, TermContext
+from isaaclab_experimental.mdp2 import State, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
-from isaaclab_arena.variations.mdp2_variation import recorded_state, replay_inputs
+from isaaclab_arena.variations.mdp2_variation import recorded_state
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
@@ -99,45 +99,36 @@ class ObjectMassVariation(RunTimeVariationBase):
             f" ({_MIN_PHYSICAL_MASS_KG} kg)."
         )
         event = f"{self.asset_name}_mass_variation"
-        set_mass = Term(
-            torch=_set_object_mass_in_mdp2,
+        entity = mdp2.Entity(self.asset_name)
+        event_cfg = sampler.mdp2_reset_event(
+            _set_object_mass_in_mdp2,
+            replay_sample,
             init=_init_object_mass_in_mdp2,
-            random=replay_sample is None,
             state={
                 "value": State(persistent=True),
                 "mass": State(("worlds", "body_ids"), persistent=True),
                 "inertia": State(("worlds", "body_ids", 9), persistent=True),
             },
-        )
-        entity = mdp2.Entity(self.asset_name)
-        event_cfg = mdp2.Event(
-            set_mass,
-            inputs={"body_ids": entity.bodies(".*"), **replay_inputs(replay_sample)},
+            inputs={"body_ids": entity.bodies(".*")},
             # The event writes the masses through the asset's methods.
             outputs={"asset": entity},
-            params={
-                "sampler": sampler,
-                "recompute_inertia": self.cfg.recompute_inertia,
-            },
+            params={"recompute_inertia": self.cfg.recompute_inertia},
         )
         return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
 
 
 def _set_object_mass_in_mdp2(
     mask: torch.Tensor,
+    sample: torch.Tensor,
     asset: Any,
     value: torch.Tensor,
     mass: torch.Tensor,
     inertia: torch.Tensor,
-    *,
-    rng: torch.Tensor | None = None,
-    replay_sample: torch.Tensor | None = None,
-    sampler: ContinuousSampler,
     recompute_inertia: bool,
+    **_,
 ) -> None:
-    """Apply the sampled or replayed mass in kg to every body at reset and optionally scale its inertia."""
-    drawn = (sampler.sample_from_mdp2_rng(rng) if replay_sample is None else replay_sample)[:, 0]
-    value.copy_(torch.where(mask, drawn, value))
+    """Apply the mass in kg to every body at reset and optionally scale its inertia."""
+    value.copy_(torch.where(mask, sample[:, 0], value))
     # The mask setters take every world and body, and write the masked worlds without reading the mask on the host, so
     # that a graph can capture them. They also tell the solver that the masses changed, which every replay repeats.
     env_mask = wp.from_torch(mask)

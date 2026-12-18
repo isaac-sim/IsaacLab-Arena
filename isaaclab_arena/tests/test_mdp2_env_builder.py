@@ -222,6 +222,7 @@ def _test_mdp2_replay_reset_stage(simulation_app) -> bool:
     variations = {"gear.mass": ObjectMassVariation("gear")}
     live = EpisodeReplay([])
     task = build_runtime_variations_task_cfg(variations, live)
+    assert task.events["gear_mass_variation"].term.random
     # A live task can use the same event name without needing replay's episode-number binding.
     task.events[REPLAY_EVENT] = reset_joint_targets_to_default_event(mdp2.Entity("robot"))
     cfg = MDP2RLEnvCfg(task=task, episode_streams=False)
@@ -232,6 +233,8 @@ def _test_mdp2_replay_reset_stage(simulation_app) -> bool:
     replay = EpisodeReplay([EpisodeVariationRecord(runtime_samples={"gear.mass": [0.1]})])
     task = build_runtime_variations_task_cfg(variations, replay)
     assert list(task.events) == [REPLAY_EVENT, "gear_mass_variation"]
+    # The replay event provides the sample, so the mass event needs no random stream.
+    assert not task.events["gear_mass_variation"].term.random
     cfg = MDP2RLEnvCfg(task=task, episode_streams=True)
     steps = list(cfg.reset_step)
     replay.configure_reset(cfg)
