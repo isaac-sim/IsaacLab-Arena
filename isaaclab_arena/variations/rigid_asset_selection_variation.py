@@ -20,6 +20,8 @@ from isaaclab_arena.variations.sequential_sampler import SequentialSampler
 from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
+    from isaaclab.scene import InteractiveSceneCfg
+
     from isaaclab_arena.assets.object import Object
 
 
@@ -104,6 +106,15 @@ class RigidAssetSelectionVariation(BuildTimeVariationBase):
         else:
             selected_registry_name = self.sampler.sample(1)[0]
         self._rigid_object.set_spawned_asset(selected_registry_name, _build_rigid_object(selected_registry_name))
+
+    def validate_mdp2_scene(self, scene_cfg: InteractiveSceneCfg, sample: str) -> None:
+        """Reject a callback that replaces the asset selected for this build."""
+        expected = self._rigid_object.get_spawned_asset().object_cfg.spawn
+        asset = getattr(scene_cfg, self._rigid_object.name, None)
+        actual = getattr(asset, "spawn", None)
+        assert type(actual) is type(expected) and getattr(actual, "usd_path", None) == getattr(
+            expected, "usd_path", None
+        ), f"MDP2 variation '{self._variation_key}' selected '{sample}' but the final scene uses a different asset"
 
 
 def _assert_registered_rigid_object(registry_name: str) -> None:

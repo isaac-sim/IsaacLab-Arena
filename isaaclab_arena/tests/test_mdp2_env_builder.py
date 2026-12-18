@@ -143,12 +143,13 @@ def test_mdp2_episode_terminations():
 
 
 def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
-    """A recorded dome intensity overrides the seed for the entire build, while gear mass stays live."""
+    """Recorded light settings override the seed for the entire build, while gear mass stays live."""
     import json
     import tempfile
     from pathlib import Path
 
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.variations.light_direction_variation import quat_xyzw_from_azimuth_elevation
     from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
     from isaaclab_arena_environments.gear_insertion_environment import (
         GearInsertionEnvironment,
@@ -162,7 +163,13 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
         return ArenaEnvBuilder(
             arena,
             ArenaEnvBuilderCfg(env_type=env_type, num_envs=2, seed=seed, solve_relations=False),
-            hydra_overrides=["light.intensity.enabled=true", "gear_insertion_medium_gear.mass.enabled=true"],
+            hydra_overrides=[
+                "light.intensity.enabled=true",
+                "light.color.enabled=true",
+                "light.color_temperature.enabled=true",
+                "directional_light.direction.enabled=true",
+                "gear_insertion_medium_gear.mass.enabled=true",
+            ],
         )
 
     def build(builder: ArenaEnvBuilder) -> dict:
@@ -175,7 +182,15 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
             assert "gear_insertion_medium_gear.mass" in recorder
             assert recorder["light.intensity"].sample_for_episode(1, 2).tolist() == [cfg.scene.light.spawn.intensity]
         snapshot = builder.build_time_variation_samples
-        assert snapshot == {"light.intensity": [cfg.scene.light.spawn.intensity]}
+        light = cfg.scene.light.spawn
+        assert light.enable_color_temperature
+        assert snapshot["light.intensity"] == [light.intensity]
+        assert snapshot["light.color"] == list(light.color)
+        assert snapshot["light.color_temperature"] == [light.color_temperature]
+        assert cfg.scene.directional_light.init_state.rot == quat_xyzw_from_azimuth_elevation(
+            *snapshot["directional_light.direction"]
+        )
+        assert "gear_insertion_medium_gear.mass" not in snapshot
         snapshot["light.intensity"][0] = -1.0
         assert builder.build_time_variation_samples["light.intensity"] == [cfg.scene.light.spawn.intensity]
         return builder.build_time_variation_samples
@@ -247,3 +262,148 @@ def _test_mdp2_replay_reset_stage(simulation_app) -> bool:
 
 def test_mdp2_replay_reset_stage():
     assert run_function_with_persistent_simulation_app(_test_mdp2_replay_reset_stage)
+
+
+def _test_mdp2_variation_override(simulation_app, tmp_path, variation, override, replay, message):
+    from isaaclab.utils.dict import update_class_from_dict
+
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena_environments.gear_insertion_environment import (
+        GearInsertionEnvironment,
+        GearInsertionEnvironmentCfg,
+    )
+
+    arena = GearInsertionEnvironment().build(
+        GearInsertionEnvironmentCfg(embodiment="droid_abs_joint_pos", enable_cameras=False, hdr=None)
+    )
+    original = arena.env_cfg_callback
+
+    def override_settings(cfg):
+        cfg = original(cfg)
+        update_class_from_dict(cfg, override)
+        return cfg
+
+    arena.env_cfg_callback = override_settings
+    options = ArenaEnvBuilderCfg(env_type="mdp2", seed=42, solve_relations=False)
+    if replay:
+        source = tmp_path / "samples.jsonl"
+        source.write_text('{"variations":{"light.intensity":[777.0]}}\n')
+        options.recorded_variation_samples_path = str(source)
+    builder = ArenaEnvBuilder(arena, options, hydra_overrides=[f"{variation}.enabled=true"])
+    with pytest.raises(AssertionError, match=message):
+        builder.build_env_cfg()
+    assert builder.mdp2_variation_recorder is None
+    assert builder.build_time_variation_samples == {}
+    return True
+
+
+@pytest.mark.with_newton
+@pytest.mark.parametrize(
+    "variation, override, replay, message",
+    [
+        ("light.intensity", {"scene": {"light": {"spawn": {"intensity": 1234.0}}}}, False, "light.intensity.*sampled"),
+        ("light.color", {"scene": {"light": {"spawn": {"color": [1.0, 0.0, 0.0]}}}}, False, "light.color.*sampled"),
+        (
+            "light.color_temperature",
+            {"scene": {"light": {"spawn": {"color_temperature": 5500.0}}}},
+            False,
+            "light.color_temperature.*sampled",
+        ),
+        (
+            "light.color_temperature",
+            {"scene": {"light": {"spawn": {"enable_color_temperature": False}}}},
+            False,
+            "light.color_temperature.*sampled",
+        ),
+        (
+            "directional_light.direction",
+            {"scene": {"directional_light": {"init_state": {"rot": [0.0, 0.0, 0.0, 1.0]}}}},
+            False,
+            "directional_light.direction.*sampled",
+        ),
+        ("light.intensity", {"episode_streams": False}, True, "episode_streams=True"),
+        (
+            "gear_insertion_medium_gear.mass",
+            {"task": {"quantities": {"gear_insertion_medium_gear_mass_variation": {"record": False}}}},
+            False,
+            "gear_insertion_medium_gear.mass.*gear_insertion_medium_gear_mass_variation.*record=True",
+        ),
+    ],
+    ids=[
+        "overridden-intensity",
+        "overridden-color",
+        "overridden-temperature",
+        "disabled-temperature",
+        "overridden-direction",
+        "replay-without-episode-streams",
+        "disabled-mass-recording",
+    ],
+)
+def test_mdp2_rejects_overrides_that_break_variation_recording(tmp_path, variation, override, replay, message):
+    assert run_function_with_persistent_simulation_app(
+        _test_mdp2_variation_override,
+        tmp_path=tmp_path,
+        variation=variation,
+        override=override,
+        replay=replay,
+        message=message,
+    )
+
+
+def _test_mdp2_variation_source(simulation_app, redirect, message) -> bool:
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.assets.object_library import GearInsertionBase
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena_environments.gear_insertion_environment import (
+        GearInsertionEnvironment,
+        GearInsertionEnvironmentCfg,
+    )
+
+    arena = GearInsertionEnvironment().build(
+        GearInsertionEnvironmentCfg(embodiment="droid_abs_joint_pos", enable_cameras=False, hdr=None)
+    )
+    original = arena.env_cfg_callback
+
+    def redirect_sample(cfg):
+        cfg = original(cfg)
+        name = "gear_insertion_medium_gear_mass_variation"
+        if redirect == "quantity":
+            quantities = cfg.task.quantities
+            quantities[name].inputs["value"] = quantities["gear_insertion_base_disappear"].inputs["value"]
+        elif redirect == "event":
+            base = mdp2.Entity("gear_insertion_base")
+            cfg.task.events[name].inputs["body_ids"] = base.bodies(".*")
+            cfg.task.events[name].outputs["asset"] = base
+        else:
+            cfg.scene.gear_insertion_medium_gear.spawn.usd_path = GearInsertionBase.usd_path
+        return cfg
+
+    arena.env_cfg_callback = redirect_sample
+    builder = ArenaEnvBuilder(
+        arena,
+        ArenaEnvBuilderCfg(env_type="mdp2", seed=42, solve_relations=False),
+        hydra_overrides=[
+            "gear_insertion_medium_gear.mass.enabled=true",
+            "gear_insertion_base.disappear.enabled=true",
+            "gear_insertion_medium_gear.asset_selection.enabled=true",
+            "gear_insertion_medium_gear.asset_selection.sampler_cfg.choices=[gear_insertion_medium_gear]",
+        ],
+    )
+    with pytest.raises(AssertionError, match=message):
+        builder.build_env_cfg()
+    assert builder.mdp2_variation_recorder is None
+    return True
+
+
+@pytest.mark.with_newton
+@pytest.mark.parametrize(
+    "redirect, message",
+    [
+        ("quantity", "gear_insertion_medium_gear.mass.*source"),
+        ("event", "gear_insertion_medium_gear_mass_variation.*changed"),
+        ("asset", "gear_insertion_medium_gear.asset_selection.*different asset"),
+    ],
+)
+def test_mdp2_rejects_redirected_variation(redirect, message):
+    assert run_function_with_persistent_simulation_app(_test_mdp2_variation_source, redirect=redirect, message=message)

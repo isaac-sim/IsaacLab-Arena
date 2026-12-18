@@ -17,6 +17,8 @@ from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import VariationBaseCfg
 
 if TYPE_CHECKING:
+    from isaaclab.assets import AssetBaseCfg
+
     from isaaclab_arena.assets.object_library import LightBase
 
 
@@ -53,3 +55,6 @@ class LightColorVariation(LightVariationBase):
         assert self.sampler is not None, "LightColorVariation: sampler not set."
         color = tuple(self.sampler.sample(num_samples=1)[0].tolist())
         self._light.set_color(color)
+
+    def _matches_sample(self, light: AssetBaseCfg, sample: list[float]) -> bool:
+        return tuple(light.spawn.color) == tuple(sample)

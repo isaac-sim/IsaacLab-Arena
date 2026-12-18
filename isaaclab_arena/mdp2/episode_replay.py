@@ -72,9 +72,11 @@ class EpisodeReplay:
         """Bind Lab's episode numbers only when reset events read recorded samples."""
         from isaaclab_experimental.envs import Stage
 
+        # Build-time-only replay also reports the source row for each completed episode.
+        if self._records:
+            assert env_cfg.episode_streams, "MDP2 variation replay requires episode_streams=True"
         if not self._tables:
             return
-        assert env_cfg.episode_streams, "MDP2 replay requires Isaac Lab episode numbering"
         assert env_cfg.task.events.get(REPLAY_EVENT) is not None, "Missing MDP2 replay event"
         env_cfg.reset_step = [Stage(bind_episode_numbers), *env_cfg.reset_step]
 

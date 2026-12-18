@@ -540,6 +540,81 @@ def test_mdp2_episode_replay(tmp_path):
     )
 
 
+def _test_mdp2_variation_round_trip(simulation_app, output_dir) -> bool:
+    """Replay the JSONL from a two-world run whose second world finishes first."""
+    from isaaclab_experimental.envs import MDP2RLEnv
+
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, EmbodimentCamerasCfg
+    from isaaclab_arena.recording.episode_results import read_episode_records
+    from isaaclab_arena_environments.gear_insertion_environment import (
+        GearInsertionEnvironment,
+        GearInsertionEnvironmentCfg,
+    )
+
+    def run(seed, results, source=None):
+        arena = GearInsertionEnvironment().build(
+            GearInsertionEnvironmentCfg(
+                embodiment="droid_abs_joint_pos", enable_cameras=True, hdr=None, camera_width=320, camera_height=180
+            )
+        )
+        options = ArenaEnvBuilderCfg(
+            env_type="mdp2",
+            num_envs=2,
+            seed=seed,
+            placement_seed=42,
+            cameras=EmbodimentCamerasCfg(renderer="newton_warp"),
+            recorded_variation_samples_path=source,
+        )
+        builder = ArenaEnvBuilder(arena, options, hydra_overrides=VARIATION_OVERRIDES + CAMERA_VARIATION_OVERRIDES)
+        cfg, _ = builder.build_env_cfg()
+        cfg.episode_budget = 3
+        env = MDP2RLEnv(cfg)
+        try:
+            env.reset()
+            starts = _variation_snapshots(env)
+            actions = _hold_actions(env)
+            env.step(actions)
+            env.step(actions)
+            assert env.is_captured
+            _drop_gears(env, [1])
+            assert env.step(actions)[2].tolist() == [False, True]
+            starts.append(_variation_snapshots(env)[1])
+            _drop_gears(env)
+            assert env.step(actions)[2].all()
+            builder.mdp2_variation_recorder.write_episode_records(env.episode_records(), results)
+        finally:
+            env.close()
+
+        rows = read_episode_records(results)
+        assert [(row["world"], row["episode"]) for row in rows] == [(1, 0), (0, 0), (1, 1)]
+        for row, start in zip(rows, (starts[1], starts[0], starts[2]), strict=True):
+            samples = row["variations"]
+            assert samples[DOME_INTENSITY] == [cfg.scene.light.spawn.intensity]
+            assert samples[MASS] == [start["mass"]]
+            assert samples[DISAPPEAR] is bool(start["disappear"])
+            assert samples[EXTRINSICS] == [row[name] for name in EXTRINSICS_COLUMNS]
+        return rows
+
+    source = output_dir / "record.jsonl"
+    recorded = run(42, source)
+    assert recorded[0]["variations"][MASS] != recorded[2]["variations"][MASS]
+    assert all("replay_source_record_index" not in row for row in recorded)
+    replayed = run(7, output_dir / "replay.jsonl", str(source))
+    assert [row["replay_source_record_index"] for row in replayed] == [1, 0, 2]
+    for row in replayed:
+        assert row["variations"] == recorded[row["replay_source_record_index"]]["variations"]
+    return True
+
+
+@pytest.mark.with_newton
+@pytest.mark.with_cameras
+def test_mdp2_variation_round_trip(tmp_path):
+    assert run_function_with_persistent_simulation_app(
+        _test_mdp2_variation_round_trip, output_dir=tmp_path, enable_cameras=True
+    )
+
+
 def _test_mdp2_gear_insertion_seated_thresholds(simulation_app) -> bool:
     import torch
 

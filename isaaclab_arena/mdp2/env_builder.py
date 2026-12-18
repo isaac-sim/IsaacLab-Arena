@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.task_base import TaskBase
+    from isaaclab_arena.variations.mdp2_variation import MDP2VariationRecorder
     from isaaclab_arena.variations.recorded_variation_samples import EpisodeVariationRecord
     from isaaclab_arena.variations.variation_base import RunTimeVariationBase
 
@@ -41,6 +42,7 @@ def build_mdp2_env_cfg(
     seed: int | None,
     env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
     episode_records: Sequence[EpisodeVariationRecord] = (),
+    variation_recorder: MDP2VariationRecorder | None = None,
 ) -> MDP2RLEnvCfg:
     """Build the MDP2 environment config from the configured embodiment, task, and merged scene config.
 
@@ -52,6 +54,7 @@ def build_mdp2_env_cfg(
         placement_sampler: The live placement sampler, or None when no relations place objects.
         runtime_variations: Enabled run-time variations by key, in reset order.
         episode_records: Validated replay rows, empty for live sampling.
+        variation_recorder: Collect the runtime quantity names for episode results.
         seed: The environment seed.
         env_cfg_callback: The environment's callback that tunes the config, or None.
 
@@ -62,7 +65,7 @@ def build_mdp2_env_cfg(
 
     _assert_scene_resets_supported(scene)
     replay = EpisodeReplay(episode_records)
-    runtime_variations_cfg = build_runtime_variations_task_cfg(runtime_variations, replay)
+    runtime_variations_cfg = build_runtime_variations_task_cfg(runtime_variations, replay, variation_recorder)
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
@@ -76,6 +79,8 @@ def build_mdp2_env_cfg(
         env_cfg = env_cfg_callback(env_cfg)
         assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment callback changed the physics away from Newton."
     replay.configure_reset(env_cfg)
+    if variation_recorder is not None:
+        variation_recorder.validate_task(env_cfg.task)
     _assert_cameras_can_be_captured(env_cfg.scene)
     return env_cfg
 

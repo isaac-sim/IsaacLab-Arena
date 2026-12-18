@@ -15,6 +15,8 @@ from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import VariationBaseCfg
 
 if TYPE_CHECKING:
+    from isaaclab.assets import AssetBaseCfg
+
     from isaaclab_arena.assets.object_library import LightBase
 
 
@@ -49,3 +51,6 @@ class LightIntensityVariation(LightVariationBase):
         assert self.sampler is not None, "LightIntensityVariation: sampler not set."
         intensity = float(self.sampler.sample(num_samples=1)[0, 0])
         self._light.set_intensity(intensity)
+
+    def _matches_sample(self, light: AssetBaseCfg, sample: list[float]) -> bool:
+        return light.spawn.intensity == sample[0]
