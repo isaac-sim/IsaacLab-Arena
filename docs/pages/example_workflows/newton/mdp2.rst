@@ -12,32 +12,43 @@ Keep the Arena environment name and set ``environment_builder.env_type`` to ``md
 The task and embodiment must both provide MDP2 terms. Arena currently builds these environments
 with Newton. For camera observations, select the Newton Warp renderer.
 
+For a short recording check, save the following Experiment as ``gear.yaml``. It uses the
+existing DROID gear insertion environment with a zero-action policy and a one-second
+timeout. No policy server is required.
+
 .. code-block:: yaml
 
-   environment:
-     type: pick_and_place_maple_table
-     embodiment: droid_abs_joint_pos
-     enable_cameras: true
-   environment_builder:
-     env_type: mdp2
-     presets: newton
-     cameras:
-       renderer: newton_warp
+   runs:
+     gear:
+       environment:
+         type: gear_insertion
+         embodiment: droid_abs_joint_pos
+         enable_cameras: true
+         hdr: null
+         camera_width: 320
+         camera_height: 180
+       environment_builder:
+         env_type: mdp2
+         presets: newton
+         cameras: {renderer: newton_warp}
+         record_trajectories: true
+         env_cfg_override:
+           task:
+             terminations:
+               time_out: {episode_length_s: 1.0}
+       policy: {type: zero_action}
+       rollout_limit: {num_episodes: 2}
 
-Use the complete cube example below for DROID's physics settings, camera resolution and
-policy configuration. Start the :doc:`OpenPI server <../../quickstart/running_a_real_policy/openpi>`
-with the default pi05 checkpoint on port 8000, then run this command from the repository root.
+Run it from the repository root.
 
 .. code-block:: bash
 
    isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
-     --experiment_config isaaclab_arena_examples/mdp2/cube_into_bowl.yaml \
-     --viz kit --record_camera_video
+     --experiment_config gear.yaml --viz none --record_camera_video
 
-The example runs three episodes and enables HDF5 trajectory recording. Open
-``outputs/<timestamp>/index.html`` to inspect the lift and placement milestones and camera videos.
-The Run directory ``cube_into_bowl/`` contains the episode records, videos and dataset.
-Use ``--viz none`` to run headless. Omit ``--record_camera_video`` to skip encoding clips
+Open ``outputs/<timestamp>/index.html`` to inspect episode outcomes, task progress and
+camera videos. The ``gear/`` directory contains the episode records, videos and HDF5 dataset.
+The zero-action policy should time out. Omit ``--record_camera_video`` to skip encoding clips
 and set ``environment_builder.record_trajectories`` to ``false`` to skip trajectory recording.
 The policy still receives its camera observations. Recording a trajectory saves the actions and
 scene states. Arena-built MDP2 environments can replay recorded variation samples from files
