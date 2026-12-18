@@ -308,17 +308,23 @@ def write_root_velocity_to_sim(
             assert asset.__backend_name__ == "newton", f"Unsupported rigid backend: {asset.__backend_name__}"
             articulation_ids = wp.to_torch(view.articulation_ids).flatten()[env_ids].tolist()
             prim_paths = [view.model.articulation_label[index] for index in articulation_ids]
-        prims = [env.scene.stage.GetPrimAtPath(path) for path in prim_paths]
-        if all(prim.IsValid() and is_rigid_body(prim) for prim in prims):
-            dynamic_rows = [row for row, prim in enumerate(prims) if is_enabled_dynamic_rigid_body(prim)]
-        else:
-            # Resolve bodies from the clone sources when runtime copies are absent from the authoring stage.
-            scene_key = next(name for name, rigid_object in env.scene.rigid_objects.items() if rigid_object is asset)
-            dynamic_env_ids = set()
-            for prim, group_env_ids in get_representative_rigid_body_prim_groups(env.scene, scene_key):
-                if is_enabled_dynamic_rigid_body(prim):
-                    dynamic_env_ids.update(group_env_ids)
-            dynamic_rows = [row for row, env_id in enumerate(selected_env_ids) if env_id in dynamic_env_ids]
+        dynamic_rows = []
+        dynamic_clone_env_ids = None
+        for row, (env_id, path) in enumerate(zip(selected_env_ids, prim_paths, strict=True)):
+            prim = env.scene.stage.GetPrimAtPath(path)
+            if prim.IsValid() and is_rigid_body(prim):
+                is_dynamic = is_enabled_dynamic_rigid_body(prim)
+            else:
+                # Native-only instances have no authored body. Look up their clone sources once per write.
+                if dynamic_clone_env_ids is None:
+                    dynamic_clone_env_ids = set()
+                    scene_key = next(name for name, obj in env.scene.rigid_objects.items() if obj is asset)
+                    for source, group_env_ids in get_representative_rigid_body_prim_groups(env.scene, scene_key):
+                        if is_enabled_dynamic_rigid_body(source):
+                            dynamic_clone_env_ids.update(group_env_ids)
+                is_dynamic = env_id in dynamic_clone_env_ids
+            if is_dynamic:
+                dynamic_rows.append(row)
         if not dynamic_rows:
             return
         velocity = velocity[dynamic_rows]
