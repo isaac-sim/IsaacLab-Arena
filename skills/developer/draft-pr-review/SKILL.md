@@ -5,11 +5,11 @@ description: Turns review findings from a local or agent-assisted code review in
 
 # Draft a Pending PR Review
 
-Deliver review findings as a **pending** GitHub review: inline comments on the right diff lines plus a summary. Only the reviewer can see a pending review. They edit and submit it themselves; the agent never submits. Every review summary and inline comment starts with `_AI-drafted (<agent name>), reviewed by me._` followed by a blank line.
+Deliver review findings as a **pending** GitHub review made of inline comments on the right diff lines, with no review summary. Only the reviewer can see a pending review. They edit and submit it themselves; the agent never submits. Every inline comment starts with `_AI-drafted (<agent name>), reviewed by me._` followed by a blank line.
 
 Creating, changing or deleting a pending review writes to GitHub under the reviewer's account. Do it only after the reviewer's explicit go-ahead for that PR. All commands run on the host, where `gh` is authenticated as the reviewer.
 
-Invoking this skill authorizes local drafting and read-only GitHub checks. Show the exact comments and summary locally, including attribution, and wait for explicit approval before creating or changing a GitHub pending review. Never submit the review.
+Invoking this skill authorizes local drafting and read-only GitHub checks. Show the exact comments locally, including attribution, and wait for explicit approval before creating or changing a GitHub pending review. Never submit the review.
 
 ## The review draft
 
@@ -18,10 +18,9 @@ Build this JSON, save it locally (e.g. `/tmp/<repo>-pr<N>-review/pending_review.
 ```json
 {
   "commit_id": "<PR head SHA>",
-  "body": "_AI-drafted (<agent name>), reviewed by me._\n\n<short verdict>. <whether anything was run, e.g. 'Everything below comes from reading the code at `abc1234`; nothing was run.'>\n\n<index of the inline comments, most important first>\n\n<points that have no line in the diff>",
   "comments": [
     {"path": "pkg/builder.py", "line": 339, "side": "RIGHT",
-     "body": "_AI-drafted (<agent name>), reviewed by me._\n\n**Blocking: <title>**\n\n<what the code does now>\n\n<why it matters: failure scenario or cost>\n\n<suggestion>"},
+     "body": "_AI-drafted (<agent name>), reviewed by me._\n\n**Design: <title>**\n\n<what the code does now and why it matters, in one or two sentences>\n\n<the change you ask for, or a question when the author should decide>"},
     {"path": "pkg/builder.py", "start_line": 304, "line": 331, "start_side": "RIGHT", "side": "RIGHT",
      "body": "_AI-drafted (<agent name>), reviewed by me._\n\n**Design: <title>**\n\n..."},
     {"path": "tests/test_replay.py", "line": 253, "side": "LEFT",
@@ -30,12 +29,12 @@ Build this JSON, save it locally (e.g. `/tmp/<repo>-pr<N>-review/pending_review.
 }
 ```
 
-- No `event` key: that is what makes the review PENDING. A valid `event` submits the review immediately; invalid values are rejected.
+- No `event` key: that is what makes the review PENDING. No top-level `body` either: the review has no summary. A valid `event` submits the review immediately; invalid values are rejected.
 - Replace `<agent name>` with the drafting agent’s name. Preserve the attribution when adding or editing comments.
-- Refer to code by its name (class, function, method, variable), with file:line, so each comment can be checked without searching.
-- Write each comment as short paragraphs, one point each: what the code does now, why it matters, then the suggestion. Put lists of items in bullets.
-- `side: RIGHT` takes new-file line numbers of added or context lines; `side: LEFT` takes old-file line numbers of deleted lines. A range must stay inside one hunk. Points without a diff line go in the summary.
-- Label each comment **Blocking**, **Design**, **Question** or **Suggestion (non-blocking)**, and order them that way.
+- Refer to code by its name (class, function, method, variable), with file:line when the reader would not find it quickly.
+- Write each comment so the author, or an agent working for them, can act on it, in about 60 to 90 words: what the code does now and why that matters, then the change you ask for. Give one option, or ask a question when the author should decide. Leave out evidence the reader can check in the code, such as restated docstrings or which test fails, and keep it in the local review folder in case the author disagrees. Shorten by cutting evidence and side points, never by replacing what happens with a label. A label is a phrase that only makes sense to someone who knows Lab's or the PR's internals, such as "aren't on the authoring stage". Write out what it means here instead: which objects exist or change, which call does it, and under which condition, for example "Lab writes USD prims for `env_1` and up only when Kit runs". When the code handles several cases, say what it does in each. Put lists of items in bullets.
+- `side: RIGHT` takes new-file line numbers of added or context lines; `side: LEFT` takes old-file line numbers of deleted lines. A range must stay inside one hunk. A point that fits no changed line stays out of the review; list it for the reviewer next to the local draft.
+- Label each comment **Design**, **Question** or **Suggestion**, and order them that way. Don't call a comment blocking or non-blocking; the reviewer decides that when submitting the review.
 
 ## Steps
 
@@ -54,7 +53,7 @@ A second POST to `.../reviews` fails while a pending review exists. Add threads 
 
 1. Get the review: `gh api repos/OWNER/REPO/pulls/N/reviews --paginate --jq '.[] | select(.state=="PENDING") | {id, node_id, commit_id}'`. Its `commit_id` must be the PR head; if not, ask the reviewer.
 2. Read its comments (`.../reviews/ID/comments`) so the new ones don't repeat what the reviewer already wrote.
-3. Validate a review draft with `commit_id` and `comments` only (no `body`), as in step 5.
+3. Validate a review draft with `commit_id` and `comments`, as in step 5.
 4. Recheck the review state and PR head before each write; stop if either changed. Add each comment:
 
    ```bash
@@ -70,8 +69,7 @@ A second POST to `.../reviews` fails while a pending review exists. Add threads 
 ## Changing an existing pending review
 
 1. Confirm the review is still PENDING before each write; stop if it was submitted or discarded. Fetch the current review and its comments and compare them with the saved review draft. If they differ, the reviewer edited them in the UI: ask before overwriting anything.
-2. Summary: `gh api repos/OWNER/REPO/pulls/N/reviews/ID --method PUT --input body.json` with `{"body": "_AI-drafted (<agent name>), reviewed by me._\n\n..."}`. This works while the review is pending.
-3. Inline comments: the REST endpoints for single comments (`GET`/`PATCH repos/OWNER/REPO/pulls/comments/CID`) return 404 for pending comments. Take the comment's `node_id` from `.../reviews/ID/comments` and update it with GraphQL, building the new body from the current GitHub text so UI edits survive:
+2. Inline comments: the REST endpoints for single comments (`GET`/`PATCH repos/OWNER/REPO/pulls/comments/CID`) return 404 for pending comments. Take the comment's `node_id` from `.../reviews/ID/comments` and update it with GraphQL, building the new body from the current GitHub text so UI edits survive:
 
    ```bash
    gh api graphql -f query='mutation($comment: ID!, $body: String!) {
@@ -80,7 +78,7 @@ A second POST to `.../reviews` fails while a pending review exists. Add threads 
      -f comment=<node_id> -F body=@comment.md
    ```
 
-4. Whenever a pending review returns 404, the reviewer most likely discarded it in the UI. Treat that as deliberate and don't recreate it without asking.
+3. Whenever a pending review returns 404, the reviewer most likely discarded it in the UI. Treat that as deliberate and don't recreate it without asking.
 
 ## Common mistakes
 
