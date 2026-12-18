@@ -89,5 +89,8 @@ The registered environment defines the scene and cameras. Use
 ``environment_builder.env_cfg_override`` to change its settings. Arena's placement solver
 requires an Arena-built scene.
 
+The example uses Cartpole's default Newton physics. Set ``environment_builder.presets`` to
+``physx`` to run it with OVPhysX. The registered task must support the selected backend.
+
 If the task has no termination named ``success``, Arena reports the outcome as unknown
 and includes any quantities the task records.

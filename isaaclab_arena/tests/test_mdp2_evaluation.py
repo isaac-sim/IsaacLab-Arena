@@ -19,6 +19,27 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 CARTPOLE = "isaaclab_tasks_experimental:Isaac-Cartpole-MDP2"
 
 
+def _test_native_ovphysx_preset(simulation_app):
+    from isaaclab_ov.physics import OvPhysxCfg
+
+    from isaaclab_arena.environments.arena_environment_factory import load_lab_environment
+
+    # Cartpole defaults to Newton, so a completed rollout alone cannot prove the preset took effect.
+    run = ArenaRunCfg(
+        name="balance",
+        environment=LabMDP2EnvironmentCfg(gym_id=CARTPOLE),
+        policy=ZeroActionPolicyCfg(),
+        environment_builder=ArenaEnvBuilderCfg(presets="physx", visualizer=["none"]),
+    )
+    _, cfg = load_lab_environment(run)
+    assert isinstance(cfg.sim.physics, OvPhysxCfg)
+    return True
+
+
+def test_native_ovphysx_preset():
+    assert run_function_with_persistent_simulation_app(_test_native_ovphysx_preset)
+
+
 def _test_native_evaluation(simulation_app, output_dir, limit, record, expected_episodes):
     from isaaclab_arena.evaluation.run_execution import build_and_run
 

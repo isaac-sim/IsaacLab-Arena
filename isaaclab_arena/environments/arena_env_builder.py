@@ -17,7 +17,6 @@ from isaaclab.envs.mdp import time_out
 from isaaclab.managers import EventTermCfg, TerminationTermCfg
 from isaaclab.managers.recorder_manager import RecorderManagerBaseCfg
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.utils.version import has_kit
 from isaaclab_newton.physics import NewtonCfg
 from isaaclab_ov.physics import OvPhysxCfg
 from isaaclab_tasks.utils import parse_env_cfg
@@ -60,7 +59,7 @@ from isaaclab_arena.terms.events import ResetBackgroundPhysics
 from isaaclab_arena.terms.recorders import ArenaEnvRecorderManagerCfg
 from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
 from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
-from isaaclab_arena.utils.isaaclab_utils.simulation_app import prepare_standalone_runtime
+from isaaclab_arena.utils.isaaclab_utils.simulation_app import configure_simulation_launch, prepare_standalone_runtime
 from isaaclab_arena.utils.multiprocess import get_local_rank
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations import variations_hydra, variations_printing
@@ -413,7 +412,7 @@ class ArenaEnvBuilder:
 
         # Include cameras added by the environment callback when converting Arena's lights to radiance.
         configure_arena_newton_warp_renderer(env_cfg.scene)
-        self._apply_visualizer_selection(env_cfg)
+        configure_simulation_launch(env_cfg, visualizer=self.cfg.visualizer, device=self.cfg.device)
         self._set_placement_diagnostics(placement_sampler)
         self._build_time_variation_samples = variation_recorder.build_time_samples()
         return env_cfg, env_kwargs
@@ -654,17 +653,6 @@ class ArenaEnvBuilder:
             task.get_scene_cfg(),
         )
         return embodiment, task, scene_cfg
-
-    def _apply_visualizer_selection(self, env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg) -> None:
-        """Validate the resolved environment configuration even when no visualizer is selected."""
-        from isaaclab.app import validate_launch
-        from isaaclab_ov.app import OvrtxLauncher
-
-        configs, kit_sources = validate_launch(
-            env_cfg, {"visualizer": self.cfg.visualizer, "device": self.cfg.device, "require_kit": has_kit()}
-        )
-        if not kit_sources:
-            OvrtxLauncher.resolve_configs(configs)
 
     def _set_placement_diagnostics(self, placement_sampler: PlacementSampler | RecordedPlacementSampler | None) -> None:
         """Record how live relation placement filled its pool, once the build has succeeded."""
