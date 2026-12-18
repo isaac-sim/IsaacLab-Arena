@@ -26,6 +26,7 @@ from isaaclab_arena.assets.object_utils import (
     EMPTY_ARTICULATION_INIT_STATE_CFG,
     RIGID_BODY_PROPS_HIGH_PRECISION,
     RIGID_BODY_PROPS_MEDIUM_PRECISION,
+    get_fixture_joint_actuators,
     get_joint_drive_props,
     get_passive_joint_actuators,
 )
@@ -156,6 +157,8 @@ class Microwave(LibraryObject, Openable):
 
     # Openable affordance parameters
     openable_joint_name = "microjoint"
+    # TODO(qianl, 2026-12-15): Remove this calibration when Microwave039 authors viscous friction in USD.
+    asset_cfg_addon = {"actuators": get_fixture_joint_actuators({openable_joint_name: 0.0})}
     openable_threshold = 0.5  # Bistate threshold (open > threshold, closed <= threshold)
 
     def __init__(self, name: str | None = None, prim_path: str | None = None, initial_pose: Pose | None = None):
@@ -1395,6 +1398,10 @@ class ComputerMouseHot3DRobolab(LibraryObject):
     registry_name = "computer_mouse_hot3d_robolab"
     tags = ["object", "graspable", "robolab"]
     usd_path = f"{ISAACLAB_NUCLEUS_DIR}/Arena/assets/object_library/srl_robolab_assets/objects/hot3d/computer_mouse.usd"
+    # The decomposed collider can launch the mouse off the desk at reset under OVPhysX.
+    spawn_cfg_addon = {
+        "mesh_collision_props": sim_utils.UsdPhysicsMeshCollisionCfg(mesh_approximation_name="convexHull"),
+    }
 
 
 @register_asset

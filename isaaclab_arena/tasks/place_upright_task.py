@@ -51,7 +51,7 @@ class PlaceUprightTask(TaskBase):
     def get_mdp2_task_cfg(self):
         """Use the asset's own upright axis, which need not be local +Z."""
         from isaaclab_arena.mdp2.task_configs import object_pose_task
-        from isaaclab_arena.mdp2.task_terms import is_placed_upright
+        from isaaclab_arena.tasks.terms.spatial import is_placed_upright
 
         return object_pose_task(
             self.placeable_object.name,

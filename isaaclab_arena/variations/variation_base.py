@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 from isaaclab.managers import EventTermCfg
 from isaaclab.utils.configclass import configclass
 
+from isaaclab_arena.utils.camera_renderer import CameraRenderer
 from isaaclab_arena.utils.random import derive_seed
 from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
 
@@ -83,10 +84,8 @@ class VariationBase(ABC):
         """Mark this variation as inactive."""
         self.cfg.enabled = False
 
-    def assert_supported_in_mdp2(self) -> None:
-        """Assert that this variation runs, and shows, in MDP2 environments, which run on Newton and render their cameras
-        with Newton Warp. The builder checks every enabled variation before it builds an MDP2 environment.
-        """
+    def assert_supported_in_mdp2(self, *, renderer: CameraRenderer = CameraRenderer.NEWTON_WARP) -> None:
+        """Check that MDP2 can apply the variation and the selected renderer can show it."""
         assert (
             self.mdp2_unsupported_reason is None
         ), f"{type(self).__name__} '{self.name}' cannot run in MDP2 environments: {self.mdp2_unsupported_reason}"
@@ -200,8 +199,8 @@ class RunTimeVariationBase(VariationBase):
         """Return the ``(name, cfg)`` event term that realises this variation."""
         ...
 
-    def assert_supported_in_mdp2(self) -> None:
-        super().assert_supported_in_mdp2()
+    def assert_supported_in_mdp2(self, *, renderer: CameraRenderer = CameraRenderer.NEWTON_WARP) -> None:
+        super().assert_supported_in_mdp2(renderer=renderer)
         assert (
             type(self).get_mdp2_task_cfg is not RunTimeVariationBase.get_mdp2_task_cfg
         ), f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet: it has no get_mdp2_task_cfg()."
@@ -210,8 +209,12 @@ class RunTimeVariationBase(VariationBase):
             " which does not support MDP2 random streams."
         )
 
-    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
-        """Return the MDP2 reset event and recorded quantities for this variation."""
+    def get_mdp2_task_cfg(self, replay_sample: mdp2.FieldSelector | None = None) -> mdp2.TaskCfg:
+        """Return the reset event and one recorded quantity per sample component, in sample order.
+
+        Args:
+            replay_sample: Field to pass to ``sampler.mdp2_reset_event`` for replay, or None for live draws.
+        """
         raise NotImplementedError(f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet.")
 
 

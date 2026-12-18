@@ -29,7 +29,7 @@ def add_experiment_runner_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         default=False,
         help=(
-            "Record a viewport mp4 for each rebuild of each Run from a visualizer. Without --viz, a headless Kit"
+            "Record a viewport mp4 for each rebuild of each Run from a visualizer. Without --viz, a headless Newton"
             " visualizer is added; --viz none is not supported."
         ),
     )

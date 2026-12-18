@@ -40,8 +40,7 @@ class GearInsertionEnvironmentCfg(ArenaEnvironmentCfg):
     """Configure the Newton DROID gear insertion environment."""
 
     embodiment: str = "droid_differential_ik"
-    """DROID embodiment: ``droid_differential_ik``, ``droid_abs_ik``, or ``droid_abs_joint_pos``. MDP2 builds support
-    ``droid_abs_joint_pos`` only."""
+    """DROID embodiment with relative IK, absolute IK or absolute joint-position control."""
 
     hdr: str | None = "empty_warehouse_robolab"
     """Registered HDR background, or None for uniform dome lighting."""

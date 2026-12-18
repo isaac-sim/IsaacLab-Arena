@@ -36,22 +36,14 @@ Step 1: Start Arena Teleop
    .. code-block:: bash
 
       isaaclab teleop run \
-        --viz kit \
         --device cpu \
-        --xr \
+        --ovxr \
         --cloudxr_env cloudxrjs \
         --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
         --task galileo_g1_locomanip_pick_and_place \
         --arena_teleop_device openxr
 
-#. In the running application, start the session from the **XR** tab in the application window.
-
-   .. figure:: ../../../images/locomanip_arena_server.png
-      :width: 100%
-      :alt: Arena teleop with XR running (stereoscopic view and OpenXR settings)
-      :align: center
-
-      Arena teleop session with XR running. Stereoscopic view (left) and OpenXR settings in the XR tab (right).
+#. Wait for the log to report that the OVXR renderer is ready and the CloudXR proxy is listening.
 
 
 Step 2: Connect from Meta Quest 3
@@ -67,7 +59,7 @@ For detail instructions please refer to `Connect an XR Device <https://isaac-sim
    Accept the certificate in the new page that opens, then navigate back to the
    CloudXR.js client page.
 
-#. Click Connect to begin teleoperation.
+#. Click **Connect**, then press **Play** in the headset client to start teleoperation.
 
 #. **Teleoperation Controls**:
 
@@ -75,17 +67,6 @@ For detail instructions please refer to `Connect an XR Device <https://isaac-sim
    * **Right joystick**: Squat (down), rotate torso (left/right).
    * **Controllers**: Move end-effector (EE) targets for the arms.
 
-
-.. note::
-
-   If the simulation runs at too low FPS and makes the teleoperation feel laggy, you can try to reduce the XR resolution from the XR tab / Advanced Settings / Render Resolution.
-
-   .. figure:: ../../../images/xr_resolution.png
-      :width: 40%
-      :alt: XR resolution panel
-      :align: center
-
-      Reducing render resolution from 1 (default) to 0.2.
 
 Once you have verified the teleoperation pipeline, exit VR from the Quest 3 headset, and stop the Arena teleop app.
 
@@ -101,9 +82,8 @@ Step 3: Record with Quest 3
 
       # Record demonstrations with OpenXR teleop
       isaaclab teleop record \
-        --viz kit \
         --device cpu \
-        --xr \
+        --ovxr \
         --cloudxr_env cloudxrjs \
         --dataset_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_recorded.hdf5 \
         --num_demos 10 \
@@ -118,9 +98,7 @@ Step 3: Record with Quest 3
 
       isaaclab -p -m isaaccapture.cloudxr.service stop
 
-#. In the running application, start the session from the XR tab in the application window.
-
-#. Follow Step 2 to connect the Quest 3 headset again.
+#. Wait for OVXR to become ready, then follow Step 2 to connect the headset and press **Play**.
 
 #. Complete the task for each demo. Reset between demos. The script saves successful runs to the HDF5 file above.
 
@@ -158,7 +136,7 @@ To replay the recorded demos:
 
    # Replay from the recorded HDF5 dataset
    isaaclab teleop replay \
-     --viz kit \
+     --viz newton \
      --device cpu \
      --dataset_file $DATASET_DIR/arena_g1_loco_manipulation_dataset_recorded.hdf5 \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \

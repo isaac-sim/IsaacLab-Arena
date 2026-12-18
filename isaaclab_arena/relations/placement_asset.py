@@ -28,11 +28,7 @@ if TYPE_CHECKING:
 
 
 class PlaceableAsset(Asset, ABC):
-    """Asset whose root pose can be constrained by spatial relations.
-
-    The spawn pose and the pose to restore on reset can differ. Store the reset pose
-    as data so each builder can create its own Lab event from the same asset definition.
-    """
+    """Asset whose root pose can be constrained by spatial relations."""
 
     def __init__(
         self,
@@ -44,8 +40,8 @@ class PlaceableAsset(Asset, ABC):
     ) -> None:
         super().__init__(name=name, tags=tags, **kwargs)
         self.initial_pose: Pose | PoseRange | PosePerEnv | None = None
-        self._pose_on_reset: Pose | PoseRange | PosePerEnv | None = None
-        """Pose owned by the asset at reset. A solved layout may seed a different construction pose."""
+        self._pose_event_cfg: EventTermCfg | None = None
+        """Reset event restoring this asset's root pose; ``None`` until a pose with a reset event is set."""
         self.relations: list[RelationBase] = []
         # None delegates collision-mode selection to the solver.
         if collision_mode is not None:
@@ -85,32 +81,34 @@ class PlaceableAsset(Asset, ABC):
         return self.initial_pose
 
     def set_initial_pose(self, pose: Pose | PoseRange | PosePerEnv, create_reset_event: bool = True) -> None:
-        """Set the construction pose and optionally use it for future resets.
+        """Set the configured root pose and, unless disabled, (re)build its reset event.
 
         Accepts a fixed ``Pose``, a ``PoseRange`` (randomized on reset), or a ``PosePerEnv``
-        (a distinct pose per environment). Subclasses decide which forms they support.
+        (a distinct pose per environment); the interpretation is subclass-specific.
 
         Args:
             pose: The root pose(s) to store.
-            create_reset_event: Update the asset's reset pose if it supports one. Pass False when
-                seeding a solved layout to leave the existing reset behavior unchanged.
+            create_reset_event: When True (default), rebuild the reset event that restores this
+                pose on every environment reset. Pass False to set only the scene-construction
+                pose (e.g. when relation solving seeds a fixed per-environment layout).
         """
         self._set_initial_pose(pose)
         if create_reset_event:
-            self._pose_on_reset = pose if self._requires_reset_pose_event() else None
+            self._configure_pose_reset()
+
+    def _configure_pose_reset(self) -> None:
+        """Keep the configured reset independent of later changes to the construction pose."""
+        self._pose_event_cfg = self._build_reset_event()
 
     def _set_initial_pose(self, pose: Pose | PoseRange | PosePerEnv) -> None:
         """Store the configured pose; subclasses also update any derived construction config."""
         self.initial_pose = pose
 
-    def _requires_reset_pose_event(self) -> bool:
-        """Whether the asset should restore its configured pose on reset."""
-        return self.initial_pose is not None
-
     def _build_reset_event(self) -> EventTermCfg | None:
-        """Build the manager-based event for this asset's reset pose.
+        """Build the reset event that restores this asset's pose (and velocity, where applicable).
 
-        Subclasses that restore their root pose return a concrete ``EventTermCfg``.
+        The base asset owns no reset event; subclasses that reset their root on every environment
+        reset override this to return the concrete ``EventTermCfg``.
         """
 
     @staticmethod
@@ -164,15 +162,15 @@ class PlaceableAsset(Asset, ABC):
 
     def has_pose_reset_event(self) -> bool:
         """Return whether the asset owns a root-pose reset event."""
-        return self._pose_on_reset is not None
+        return self._pose_event_cfg is not None
 
     def get_pose_reset_event_cfg(self) -> EventTermCfg | None:
-        """Build the manager event from the stored reset pose, independent of the spawn pose."""
-        return self._build_reset_event() if self.has_pose_reset_event() else None
+        """Return the asset-owned root-pose reset event, or None if the asset has none."""
+        return self._pose_event_cfg
 
     def clear_pose_reset_event(self) -> None:
         """Remove the asset-owned root-pose reset event."""
-        self._pose_on_reset = None
+        self._pose_event_cfg = None
 
     @abstractmethod
     def get_bounding_box(self) -> AxisAlignedBoundingBox:

@@ -49,6 +49,7 @@ def _make_mdp2_gear_env(
     enable_cameras: bool = True,
     solve_relations: bool = True,
     enable_joint_reset_noise: bool = False,
+    replay_path: str | None = None,
 ):
     """Build the registered gear insertion environment with DROID joint position actions as an MDP2 environment, with
     the variations that ``hydra_overrides`` enable."""
@@ -75,12 +76,13 @@ def _make_mdp2_gear_env(
     arena = build_environment_from_cli(factory_type, args)
     if enable_joint_reset_noise:
         arena.embodiment.arm_joint_reset_noise_std = 0.02
-    # MDP2 captures the physics in CUDA graphs, which Isaac RTX cameras cannot take part in.
+    # MDP2 captures physics and Newton Warp cameras in CUDA graphs.
     builder_cfg = ArenaEnvBuilderCfg(
         env_type="mdp2",
         num_envs=num_envs,
         seed=42,
         placement_seed=42,
+        recorded_variation_samples_path=replay_path,
         solve_relations=solve_relations,
         cameras=EmbodimentCamerasCfg(renderer="newton_warp"),
     )
@@ -118,7 +120,7 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
             image = cameras[f"{name}_rgb"]
             assert image.shape == (NUM_ENVS, 180, 320, 3) and image.dtype == torch.uint8
             assert image.float().std() > 10.0  # Rendered, not blank
-            # Newton Warp takes light intensities as radiance, so Arena's lights, set for Isaac RTX, turn a third to all
+            # Newton Warp takes light intensities as radiance, so Arena's lights, set for RTX, turn a third to all
             # of the image white unless the cameras convert them; converted, bright surfaces still reach white.
             white = (image == 255).all(dim=-1).float().mean().item()
             assert white < 0.25, f"Camera {name} saturated {white:.0%} of its pixels to white."
@@ -259,15 +261,24 @@ def _variation_snapshots(env) -> list[dict]:
     ]
 
 
-def _test_mdp2_gear_insertion_variations(simulation_app, partial_reset: bool) -> bool:
+def _test_mdp2_gear_insertion_variations(simulation_app, partial_reset: bool, replay_path: str | None = None) -> bool:
     import torch
 
     from isaaclab.utils.math import quat_apply
 
+    if replay_path is not None:
+        import json
+        from pathlib import Path
+
+        offsets = [[0.01, 0.0, 0.0], [0.0, -0.01, 0.0], [0.0, 0.0, 0.01]]
+        Path(replay_path).write_text(
+            "".join(json.dumps({"variations": {EXTRINSICS: value}}) + "\n" for value in offsets)
+        )
+
     first_drops = [1] if partial_reset else [0, 1]
     budget = NUM_ENVS + len(first_drops)
     env, arena, _ = _make_mdp2_gear_env(
-        episode_budget=budget, hydra_overrides=VARIATION_OVERRIDES + CAMERA_VARIATION_OVERRIDES
+        episode_budget=budget, hydra_overrides=VARIATION_OVERRIDES + CAMERA_VARIATION_OVERRIDES, replay_path=replay_path
     )
     try:
         # The build-time variation drew the dome light's intensity, which the scene's light takes and the cameras
@@ -330,6 +341,8 @@ def _test_mdp2_gear_insertion_variations(simulation_app, partial_reset: bool) ->
         # frame, from the same mount in every episode.
         t_C_Cnew = torch.tensor([records[column][row].item() for column in EXTRINSICS_COLUMNS])
         assert ((t_C_Cnew >= -0.02) & (t_C_Cnew < 0.02)).all() and t_C_Cnew.abs().max() > 0.0
+        if replay_path is not None:
+            assert t_C_Cnew.tolist() == pytest.approx(offsets[int(episode)])
         t_P_C, q_P_C = (torch.tensor(value) for value in start["camera"])
         t_C_Cnew_in_C = t_C_Cnew * torch.tensor([1.0, -1.0, -1.0])
         mounts.append(t_P_C - quat_apply(q_P_C[None], t_C_Cnew_in_C[None])[0])
@@ -463,12 +476,76 @@ def _test_mdp2_mass_preserves_joint_reset_noise(simulation_app) -> bool:
     return True
 
 
+def _test_mdp2_episode_replay(simulation_app, replay_path: str) -> bool:
+    """Partial resets replay one source row per Lab episode, including after graph capture and reseeding."""
+    import json
+    from pathlib import Path
+
+    rows = []
+    for index, mass in enumerate((0.015, 0.025, 0.035)):
+        variations = {MASS: [mass], DOME_INTENSITY: [777.0], DISAPPEAR: index == 1}
+        rows.append({"variations": variations})
+    Path(replay_path).write_text("".join(json.dumps(row) + "\n" for row in rows))
+    env, _, _ = _make_mdp2_gear_env(
+        episode_budget=3,
+        enable_cameras=False,
+        replay_path=replay_path,
+        hydra_overrides=VARIATION_OVERRIDES + [f"{DOME_INTENSITY}.enabled=true"],
+    )
+    try:
+
+        def check_start(world: int, episode: int):
+            row = rows[episode % len(rows)]
+            gear = env.scene[GEAR_NAME].data
+            assert gear.body_mass.torch[world, 0].item() == pytest.approx(row["variations"][MASS][0])
+            origin = env.scene.env_origins[world]
+            t_E_B = env.scene[BASE_NAME].data.root_link_pose_w.torch[world, :3] - origin
+            assert (t_E_B[0].item() > 900) == row["variations"][DISAPPEAR]
+
+        assert env.cfg.scene.light.spawn.intensity == 777.0
+        env.reset()
+        check_start(0, 0)
+        check_start(1, 1)
+        actions = _hold_actions(env)
+        env.step(actions)
+        env.step(actions)
+        assert env.is_captured
+        _drop_gears(env, [1])
+        _, _, terminated, _, _ = env.step(actions)
+        assert terminated.tolist() == [False, True]
+        check_start(1, 2)
+        _drop_gears(env)
+        env.step(actions)
+        records = env.episode_records()
+        assert records["episode_number"].tolist() == [1, 0, 2]
+        assert records[MASS_COLUMN].tolist() == pytest.approx([0.025, 0.015, 0.035])
+        assert records[DISAPPEAR_COLUMN].tolist() == [1, 0, 0]
+
+        first = 2**24 + 1
+        env.reset(seed=7, options={"episode_number": first})
+        check_start(0, first)
+        check_start(1, first + 1)
+        env.reset(seed=42)
+        check_start(0, 0)
+        check_start(1, 1)
+    finally:
+        env.close()
+    return True
+
+
+@pytest.mark.with_newton
+def test_mdp2_episode_replay(tmp_path):
+    assert run_function_with_persistent_simulation_app(
+        _test_mdp2_episode_replay, replay_path=str(tmp_path / "episodes.jsonl")
+    )
+
+
 def _test_mdp2_gear_insertion_seated_thresholds(simulation_app) -> bool:
     import torch
 
     from isaaclab.utils.math import quat_apply, quat_from_euler_xyz, quat_mul
 
-    from isaaclab_arena.mdp2 import task_terms
+    from isaaclab_arena.tasks.terms.gear_insertion import _seated_at_target
 
     thresholds = {
         "target_offset_xyz": (0.0366185, 0.0, 0.0075),
@@ -488,7 +565,7 @@ def _test_mdp2_gear_insertion_seated_thresholds(simulation_app) -> bool:
         tilt = quat_from_euler_xyz(torch.tensor([math.radians(tilt_deg)]), torch.zeros(1), torch.zeros(1))
         T_W_S = torch.cat([t_W_T + quat_apply(q_W_B, torch.tensor([t_T_S])), quat_mul(q_W_B, tilt)], dim=-1)
         velocity = torch.tensor([[linear_speed, 0.0, 0.0, 0.0, 0.0, angular_speed]])
-        return task_terms._seated_at_target(T_W_S, velocity, T_W_B, **thresholds).item()
+        return _seated_at_target(T_W_S, velocity, T_W_B, **thresholds).item()
 
     assert seated() == 1.0
     assert seated(t_T_S=(0.0034, 0.0, 0.0)) == 1.0 and seated(t_T_S=(0.0, 0.0036, 0.0)) == 0.0
@@ -512,6 +589,17 @@ def test_mdp2_gear_insertion_episodes():
 def test_mdp2_gear_insertion_variations(partial_reset):
     assert run_function_with_persistent_simulation_app(
         _test_mdp2_gear_insertion_variations, enable_cameras=True, partial_reset=partial_reset
+    )
+
+
+@pytest.mark.with_newton
+@pytest.mark.with_cameras
+def test_mdp2_replay_camera_with_live_mass(tmp_path):
+    assert run_function_with_persistent_simulation_app(
+        _test_mdp2_gear_insertion_variations,
+        enable_cameras=True,
+        partial_reset=True,
+        replay_path=str(tmp_path / "episodes.jsonl"),
     )
 
 

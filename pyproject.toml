@@ -18,6 +18,8 @@ dependencies = [
     # Arena imports isaacteleop directly; keep it aligned with Isaac Lab's teleoperation stack. Isaac Lab in
     # submodules/IsaacLab requires isaaccapture 1.7, which requires isaacteleop 1.6 to 1.8.
     "isaacteleop[retargeters,ui,cloudxr]>=1!1.6.dev0,<1!1.9",
+    # Match Lab's OVXR extra so native and Docker installs include standalone headset support.
+    "isaaccapture[ovxr,desktop-mirror]==1.7.135",
     "websockets>=17.3",
     "lightwheel-sdk",
     "pytest",

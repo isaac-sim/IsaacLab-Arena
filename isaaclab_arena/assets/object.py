@@ -89,7 +89,7 @@ class Object(RootedObjectBase):
         object_cfg.spawn, or replacing it, gives a new key and new geometry. Physics or appearance edits
         keep the cached entry."""
         self.object_cfg = self._init_object_cfg()
-        self._pose_on_reset = self.initial_pose if self._requires_reset_pose_event() else None
+        self._configure_pose_reset()
         if self.object_type == ObjectType.RIGID:
             self.add_variation(RigidAssetSelectionVariation(self))
 
@@ -141,7 +141,7 @@ class Object(RootedObjectBase):
 
     def enable_reset_pose(self) -> None:
         self.reset_pose = True
-        self._pose_on_reset = self.initial_pose if self._requires_reset_pose_event() else None
+        self._configure_pose_reset()
 
     def get_contact_sensor_prim_path(self) -> str:
         """Return the scene prim path where this object's contact sensor is attached."""
@@ -198,6 +198,10 @@ class Object(RootedObjectBase):
                 "spawn_cfg_addon cannot be combined with spawner_cfg. "
                 "Configure spawn options and physics on the custom spawner instead."
             )
+            # OVPhysX requires the contact report API on sensed bodies. Keep a multi-asset
+            # spawner's None setting, which preserves the member settings.
+            if activate_contact_sensors and self.spawner_cfg.activate_contact_sensors is False:
+                return self.spawner_cfg.replace(activate_contact_sensors=True)
             return self.spawner_cfg
         spawn_cfg = UsdFileCfg(
             func=_spawn_object_from_usd,

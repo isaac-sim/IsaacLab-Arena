@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_experimental import mdp2
@@ -16,7 +16,9 @@ from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
 from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
+from isaaclab_arena.mdp2.episode_replay import EpisodeReplay
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
+from isaaclab_arena.variations.mdp2_variation import build_runtime_variations_task_cfg
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg
@@ -26,6 +28,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.task_base import TaskBase
+    from isaaclab_arena.variations.recorded_variation_samples import EpisodeVariationRecord
     from isaaclab_arena.variations.variation_base import RunTimeVariationBase
 
 
@@ -35,9 +38,11 @@ def build_mdp2_env_cfg(
     task: TaskBase,
     scene_cfg: Any,
     placement_sampler: PlacementSampler | None,
-    runtime_variations: list[RunTimeVariationBase],
+    runtime_variations: dict[str, RunTimeVariationBase],
     seed: int | None,
+    physics_backend: PhysicsBackend,
     env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
+    episode_records: Sequence[EpisodeVariationRecord] = (),
     env_cfg_override: dict[str, Any] | None = None,
 ) -> MDP2RLEnvCfg:
     """Build the MDP2 environment config from the configured embodiment, task, and merged scene config.
@@ -48,22 +53,26 @@ def build_mdp2_env_cfg(
         task: The task, configured for the embodiment.
         scene_cfg: The merged scene config of the scene, embodiment, and task.
         placement_sampler: The live placement sampler, or None when no relations place objects.
-        runtime_variations: The enabled run-time variations in reset order.
+        runtime_variations: Enabled run-time variations by key, in reset order.
         seed: The environment seed.
+        physics_backend: The preset selected by the experiment or the environment default.
         env_cfg_callback: The environment's callback that tunes the config, or None.
+        episode_records: Validated replay rows, empty for live sampling.
         env_cfg_override: Experiment settings applied after the environment callback.
 
     Returns:
         The environment config for ``MDP2RLEnv``, after ``env_cfg_callback`` tunes it.
     """
-    from isaaclab_newton.physics import NewtonCfg
-
-    from isaaclab_arena.assets.background import Background
-
+    replay = EpisodeReplay(episode_records)
+    runtime_variations_cfg = build_runtime_variations_task_cfg(runtime_variations, replay)
+    sim = build_mdp2_sim_cfg(physics_backend)
+    physics_type = type(sim.physics)
+    if physics_backend is PhysicsBackend.NEWTON:
+        scene_cfg.replicate_physics = True
     env_cfg = MDP2RLEnvCfg(
-        sim=build_mdp2_sim_cfg(),
+        sim=sim,
         scene=scene_cfg,
-        task=build_mdp2_task_cfg(scene, embodiment, task, placement_sampler, runtime_variations),
+        task=build_mdp2_task_cfg(scene, embodiment, task, placement_sampler, runtime_variations_cfg),
         # All random terms share this policy. Toggling a variation must preserve other terms' streams.
         episode_streams=True,
         decimation=ARENA_DECIMATION,
@@ -71,25 +80,24 @@ def build_mdp2_env_cfg(
     )
     if env_cfg_callback is not None:
         env_cfg = env_cfg_callback(env_cfg)
-        assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment callback changed the physics away from Newton."
     if env_cfg_override:
         env_cfg = apply_env_cfg_override(env_cfg, env_cfg_override)
-        assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment overrides changed the physics away from Newton."
-    # Overrides can change how many copies of a background's shared lights will spawn.
-    for asset in scene.assets.values():
-        if isinstance(asset, Background):
-            asset.validate_mdp2_lighting(env_cfg.scene.num_envs)
-    _assert_cameras_can_be_captured(env_cfg.scene)
+    assert isinstance(
+        env_cfg.sim.physics, physics_type
+    ), f"Environment configuration changed the physics backend away from {physics_backend}."
+    replay.configure_reset(env_cfg)
     return env_cfg
 
 
-def build_mdp2_sim_cfg() -> SimulationCfg:
-    """Build the simulation config of an MDP2 environment: Newton at Arena's physics step, rendering once per step."""
+def build_mdp2_sim_cfg(backend: PhysicsBackend) -> SimulationCfg:
+    """Use Arena's physics presets and control rate for Lab's MDP2 environment."""
     import isaaclab.sim as sim_utils
 
-    from isaaclab_arena.environments.simulation import ArenaPhysicsCfg
+    from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import ArenaPhysicsCfg
 
-    return sim_utils.SimulationCfg(dt=ARENA_SIM_DT, render_interval=ARENA_DECIMATION, physics=ArenaPhysicsCfg().newton)
+    presets = ArenaPhysicsCfg()
+    physics = presets.newton if backend is PhysicsBackend.NEWTON else presets.physx
+    return sim_utils.SimulationCfg(dt=ARENA_SIM_DT, render_interval=ARENA_DECIMATION, physics=physics)
 
 
 def build_mdp2_task_cfg(
@@ -97,7 +105,7 @@ def build_mdp2_task_cfg(
     embodiment: EmbodimentBase,
     task: TaskBase,
     placement_sampler: PlacementSampler | None,
-    runtime_variations: list[RunTimeVariationBase],
+    runtime_variations_cfg: mdp2.TaskCfg,
 ) -> mdp2.TaskCfg:
     """Combine the MDP2 task parts in the order their reset events should run.
 
@@ -106,7 +114,7 @@ def build_mdp2_task_cfg(
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         placement_sampler: The live placement sampler, or None when no relations place objects.
-        runtime_variations: The enabled run-time variations in reset order.
+        runtime_variations_cfg: Runtime variation events and quantities to apply after placement.
     """
 
     embodiment_part = embodiment.get_mdp2_task_cfg()
@@ -130,9 +138,8 @@ def build_mdp2_task_cfg(
     if placement_sampler is not None:
         # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler))
-    # Apply variations last so placement cannot move a disappeared object back into the scene.
-    parts.extend(variation.get_mdp2_task_cfg() for variation in runtime_variations)
-    task_cfg = mdp2.compose(*parts)
+    # Apply variations after placement so it cannot move a disappeared object back into the scene.
+    task_cfg = mdp2.compose(*parts, runtime_variations_cfg)
     _assert_terms_capturable(task_cfg)
     return task_cfg
 
@@ -158,15 +165,10 @@ def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCf
 
 def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
     """Assert that the builder's Arena environment and options can be built as an MDP2 environment."""
-    # TODO(xyao, 2026-12-14): Enable OvPhysX, which Isaac Lab's MDP2 also runs on.
-    assert builder.resolved_physics_backend is PhysicsBackend.NEWTON, "Arena builds MDP2 environments on Newton only"
     arena_env = builder.arena_env
     assert (
         arena_env.embodiment is not None and arena_env.task is not None
     ), "An MDP2 environment needs an embodiment and a task"
-    # MDP2 builds do not apply these yet. Reject them rather than build an environment without them.
-    # TODO(xyao, 2026-12-14): Remove once MDP2 builds replay recorded variation samples.
-    assert builder.cfg.recorded_variation_samples_path is None, "MDP2 builds do not replay recorded variations yet"
 
 
 def apply_arena_overrides(env_cfg: MDP2RLEnvCfg, override: dict[str, Any]) -> dict[str, Any]:
@@ -220,7 +222,8 @@ def apply_arena_overrides(env_cfg: MDP2RLEnvCfg, override: dict[str, Any]) -> di
 
 
 def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
-    """Allow host callbacks only for relation placement and live scene resets."""
+    """Allow host callbacks for live scene resets and controllers reading the live Jacobian."""
+    from isaaclab_arena.mdp2 import differential_ik
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
     from isaaclab_arena.mdp2.scene_events import reset_selected_assets
 
@@ -240,6 +243,8 @@ def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
         term = getattr(use, "term", None)
         if term is None or term.capturable or name in known_exceptions:
             continue
+        if isinstance(use, mdp2.Action) and term in (differential_ik.relative_pose, differential_ik.absolute_pose):
+            continue
         # Asset names are user-defined. Identify the reset by the callback that needs explicit environment IDs.
         if isinstance(use, mdp2.Event) and term.torch is not None and term.torch.compute is reset_selected_assets:
             continue
@@ -247,19 +252,3 @@ def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
     for subtask in task_cfg.subtasks.values():
         _assert_terms_capturable(subtask)
     assert not not_capturable, f"MDP2 runs the terms {not_capturable} on the host between the CUDA graphs"
-
-
-def _assert_cameras_can_be_captured(scene_cfg: Any) -> None:
-    """Assert that every camera of the scene renders with Newton Warp, which MDP2 can capture in CUDA graphs."""
-    from isaaclab.sensors import CameraCfg
-    from isaaclab_newton.renderers import NewtonWarpRendererCfg
-
-    cameras = []
-    for name, camera_cfg in vars(scene_cfg).items():
-        if isinstance(camera_cfg, CameraCfg) and not isinstance(camera_cfg.renderer_cfg, NewtonWarpRendererCfg):
-            cameras.append(name)
-    assert not cameras, (
-        "MDP2 captures each step, physics included, in CUDA graphs, but the cameras"
-        f" {cameras} do not render with Newton Warp. Isaac RTX synchronizes the GPU stream on every physics step to"
-        " update its transforms. Set cameras.renderer to 'newton_warp'."
-    )

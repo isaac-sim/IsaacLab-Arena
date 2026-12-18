@@ -99,6 +99,9 @@ _DROID_JOINT_NAMES = (
     "left_inner_finger_joint",
 )
 _ARM_JOINTS = "panda_joint.*"
+_DROID_GRIPPER_EFFORT_LIMIT = 1.0
+"""Effort limit in N·m for the driven Robotiq finger joint on both physics backends."""
+
 _DROID_NEWTON_GRIPPER_MIMIC_SIGNS = {
     "finger_joint": 1.0,
     "left_inner_finger_joint": -1.0,
@@ -180,7 +183,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         self.add_camera_variations(self.camera_config)
 
     def _configure_physics_backend(self, backend: PhysicsBackend) -> None:
-        """Apply Newton spawn and gripper overrides shared by all DROID embodiments."""
+        """Configure the DROID spawn and gripper for the selected backend."""
         if backend is PhysicsBackend.NEWTON:
             self._configure_newton_spawn()
             self._configure_newton_gripper()
@@ -203,7 +206,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         """Drive the Robotiq motor and leave its mechanically coupled joints passive."""
         self.scene_config.robot.actuators["gripper"] = ImplicitActuatorCfg(
             joint_names_expr=["finger_joint"],
-            joint_effort_limit=1.0,
+            joint_effort_limit=_DROID_GRIPPER_EFFORT_LIMIT,
             stiffness=40.0,
             damping=4.0,
             armature=0.001,
@@ -265,8 +268,8 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             return 0.0, _DROID_NEWTON_GRIPPER_CLOSE_RAD
         return 0.0, _DROID_PHYSX_GRIPPER_CLOSE_RAD
 
-    def _mdp2_joint_task_cfg(self, arm: mdp2.DirectAction) -> mdp2.TaskCfg:
-        """Both joint controllers use the same binary DROID gripper command."""
+    def _mdp2_joint_task_cfg(self, arm: mdp2.DirectAction | mdp2.Action) -> mdp2.TaskCfg:
+        """All arm controllers share the binary DROID gripper command."""
         robot = mdp2.Entity("robot")
         open_position, close_position = self.get_gripper_open_close_positions()
         actions = {
@@ -350,7 +353,6 @@ class DroidDifferentialIKEmbodiment(DroidEmbodimentBase):
     spawn, gripper, and IK overrides before the env is built.
     """
 
-    # TODO(xyao, 2026-12-16): Add MDP2 actions once it exposes the articulation Jacobian.
     registry_name = "droid_differential_ik"
 
     use_relative_ik_mode: bool = True
@@ -385,6 +387,12 @@ class DroidDifferentialIKEmbodiment(DroidEmbodimentBase):
         self.action_config = DroidDifferentialIKActionsCfg()
         self.action_config.arm_action.controller.use_relative_mode = self.use_relative_ik_mode
         self.action_config.arm_action.scale = self.arm_action_scale
+
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+        """Use the configured relative or absolute tool pose controller."""
+        from isaaclab_arena.mdp2.differential_ik import pose_action
+
+        return self._mdp2_joint_task_cfg(pose_action(self.action_config.arm_action))
 
     def _configure_physics_backend(self, backend: PhysicsBackend) -> None:
         """Apply shared Newton spawn setup, then diff-IK-specific Newton tuning."""
@@ -553,6 +561,7 @@ class DroidSceneCfg:
             ),
             "gripper": ImplicitActuatorCfg(
                 joint_names_expr=["finger_joint"],
+                joint_effort_limit=_DROID_GRIPPER_EFFORT_LIMIT,
                 stiffness=None,
                 damping=None,
                 actuator_velocity_limit=5.0,

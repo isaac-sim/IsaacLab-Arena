@@ -21,7 +21,6 @@ from isaaclab_arena.utils import physics_settle
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-    from isaaclab_experimental.envs import MDP2RLEnv
 
     from isaaclab_arena.relations.placement_result import PlacementResult
     from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
@@ -39,7 +38,7 @@ class PoolValidationBatch:
 
 
 def iter_pool_validation(
-    env: ManagerBasedEnv | MDP2RLEnv,
+    env: ManagerBasedEnv,
     placement_pool: PooledObjectPlacer,
     *,
     settle_params: PhysicsSettleParams,
@@ -81,14 +80,14 @@ def iter_pool_validation(
 
 
 def step_placement_physics(
-    env: ManagerBasedEnv | MDP2RLEnv,
+    env: ManagerBasedEnv,
     num_steps: int,
     batch_index: int | None = None,
     num_batches: int | None = None,
     render: bool = False,
     log_progress: bool = False,
 ) -> None:
-    """Settle a layout for num_steps control intervals without advancing the task or its recorders."""
+    """Advance num_steps × decimation physics steps with optional progress reporting."""
     num_steps *= env.cfg.decimation
     chunk_size = max(1, num_steps // 2 if log_progress else num_steps)
     for start in range(0, num_steps, chunk_size):
@@ -111,7 +110,7 @@ def solver_validation_failure(layout: PlacementResult) -> str | None:
 
 
 def validate_pool_layouts(
-    env: ManagerBasedEnv | MDP2RLEnv,
+    env: ManagerBasedEnv,
     placement_pool: PooledObjectPlacer | None = None,
     settle_params: PhysicsSettleParams | None = None,
     render: bool = False,

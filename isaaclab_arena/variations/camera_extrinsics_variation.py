@@ -26,7 +26,7 @@ from isaaclab.sensors import Camera, TiledCamera
 from isaaclab.utils.configclass import configclass
 from isaaclab.utils.math import quat_apply
 from isaaclab_experimental import mdp2
-from isaaclab_experimental.mdp2 import State, Term, TermContext
+from isaaclab_experimental.mdp2 import State, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
 from isaaclab_arena.variations.mdp2_variation import recorded_state
@@ -101,16 +101,16 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
         )
         return event_name, event_cfg
 
-    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+    def get_mdp2_task_cfg(self, replay_sample: mdp2.FieldSelector | None = None) -> mdp2.TaskCfg:
         assert isinstance(self.sampler, ContinuousSampler) and tuple(self.sampler.shape_per_sample) == (3,), (
             f"CameraExtrinsicsVariation on '{self.camera_name}' draws a three-axis offset per episode; got"
             f" {type(self.sampler).__name__} with another shape."
         )
         event = f"{self.camera_name}_extrinsics_variation"
-        offset_camera = Term(
-            torch=_offset_camera_in_mdp2,
+        event_cfg = self.sampler.mdp2_reset_event(
+            _offset_camera_in_mdp2,
+            replay_sample,
             init=_init_camera_offset_in_mdp2,
-            random=True,
             state={
                 "value_x": State(persistent=True),
                 "value_y": State(persistent=True),
@@ -118,13 +118,7 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
                 "nominal_pos": State(("worlds", 3), persistent=True),
                 "nominal_quat": State(("worlds", 4), persistent=True),
             },
-        )
-        event_cfg = mdp2.Event(
-            offset_camera,
-            params={
-                "camera_name": self.camera_name,
-                "sampler": self.sampler,
-            },
+            params={"camera_name": self.camera_name},
         )
         quantities = {f"{event}_{axis}": recorded_state(event, f"value_{axis}") for axis in "xyz"}
         return mdp2.TaskCfg(events={event: event_cfg}, quantities=quantities)
@@ -137,41 +131,44 @@ Lab (+X right, +Y up, -Z forward): a half turn about +X."""
 
 def _offset_camera_in_mdp2(
     mask: torch.Tensor,
+    sample: torch.Tensor,
     cache: dict[str, Any],
     value_x: torch.Tensor,
     value_y: torch.Tensor,
     value_z: torch.Tensor,
-    rng: torch.Tensor,
     nominal_pos: torch.Tensor,
     nominal_quat: torch.Tensor,
-    *,
-    sampler: ContinuousSampler,
+    **_,
 ) -> None:
-    """MDP2 reset event: move the camera from its nominal mount by an offset in its ROS optical frame [m], which
-    ``sampler`` draws per episode, and keep it as the states ``value_x``, ``value_y``, and ``value_z``."""
-    offsets = sampler.sample_from_mdp2_rng(rng)
+    """Apply the offset in the camera's ROS optical frame [m] at reset."""
     t_C_Cnew = []
     for axis, value in enumerate((value_x, value_y, value_z)):
-        value.copy_(torch.where(mask, offsets[:, axis], value))
+        value.copy_(torch.where(mask, sample[:, axis], value))
         t_C_Cnew.append(value * _ROS_TO_CAMERA[axis])
     # Every world's camera at its nominal mount on its parent P, moved by its offset, which only reset worlds changed.
     t_P_Cnew = nominal_pos + quat_apply(nominal_quat, torch.stack(t_C_Cnew, dim=1))
+    view = cache["view"]
+    if cache["ovphysx"]:
+        # The OV frame view converts parent-relative poses to body-relative offsets for the renderer.
+        view.set_local_poses(wp.from_torch(t_P_Cnew, dtype=wp.vec3f), wp.from_torch(nominal_quat, dtype=wp.vec4f))
+        return
     # A Newton camera takes its pose from a site: its parent body's pose and its local transform, (x, y, z, qx, qy, qz,
     # qw) per site, which its renderer reads after the step. The frame view's writers would also mirror the pose to
     # Fabric on the host, for Kit, which Newton's renderers do not read.
-    view = cache["view"]
     site_local = wp.to_torch(view._site_local)
     site_local[wp.to_torch(view._site_indices).long(), :3] = t_P_Cnew
 
 
 def _init_camera_offset_in_mdp2(ctx: TermContext, camera_name: str, **_) -> None:
     """Keep the nominal mount of the camera on its parent in every world."""
+    from isaaclab_ov.sim.views.ovphysx_frame_view import OvPhysxFrameView
+
     # MDP2 lets only observations bind cameras, so the event finds its camera by name.
     view = ctx.scene_data.entity(camera_name)._view
-    assert hasattr(view, "_site_local"), (
-        "Camera extrinsics in MDP2 environments move the Newton site that a camera's pose follows, but the camera's"
-        f" frame view is a {type(view).__name__}"
-    )
+    ctx.cache["ovphysx"] = isinstance(view, OvPhysxFrameView)
+    assert ctx.cache["ovphysx"] or hasattr(
+        view, "_site_indices"
+    ), f"Unsupported camera frame view: {type(view).__name__}"
     assert view.count == ctx.num_worlds, f"Expected one camera per world; got {view.count} for {ctx.num_worlds} worlds"
     t_P_C, q_P_C = view.get_local_poses()
     ctx.state["nominal_pos"].copy_(t_P_C.torch)

@@ -120,6 +120,35 @@ class AssemblyTask(TaskBase):
         """Get events configuration for assembly task."""
         return self.events_cfg
 
+    def get_mdp2_task_cfg(self):
+        """Check per-axis assembly tolerances after resetting the parts with Arena's assembly sampler."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.mdp2.scene_events import scene_reset_event
+        from isaaclab_arena.mdp2.task_configs import object_dropped
+        from isaaclab_arena.tasks.events import reset_assembly_parts
+        from isaaclab_arena.tasks.terms import metrics, spatial
+
+        held = mdp2.Entity(self.held_asset.name)
+        fixed = mdp2.Entity(self.fixed_asset.name)
+        task = mdp2.compose(
+            assemble=mdp2.sequence(objects_in_proximity=mdp2.Milestone(mdp2.quantities.objects_in_proximity))
+        )
+        task.quantities["objects_in_proximity"] = mdp2.Quantity(
+            spatial.objects_in_proximity,
+            inputs={"held_pose_w": held.root_link_pose_w, "fixed_pose_w": fixed.root_link_pose_w},
+            params={"tolerance": (self.max_x_separation, self.max_y_separation, self.max_z_separation)},
+        )
+        task.quantities["object_peak_speed"] = mdp2.Quantity(
+            metrics.peak_speed, inputs={"root_com_vel_w": held.root_com_vel_w}, record=True
+        )
+        task.terminations["object_dropped"] = object_dropped(held, self.background_scene.object_min_z)
+        params = self.events_cfg.randomize_asset_positions.params
+        task.events["randomize_asset_positions"] = scene_reset_event(
+            lambda scene: partial(reset_assembly_parts, scene, **params)
+        )
+        return task
+
     def get_prompt(self):
         raise NotImplementedError("Function not implemented yet.")
 

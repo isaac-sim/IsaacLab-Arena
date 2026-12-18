@@ -41,6 +41,8 @@ def _test_root_pose_reset(simulation_app, kind):
         cube.set_initial_pose(pose)
         cube.set_initial_velocity(Velocity(linear_xyz=(0.0, 1.0, 0.0)))
 
+    # A solved layout may change the construction pose without changing the asset's reset pose.
+    cube.set_initial_pose(Pose.identity(), create_reset_event=False)
     event = Scene(assets=[cube]).get_mdp2_task_cfg().events["cube"]
     if kind == "range":
         kwargs = dict(event.params, rng=torch.arange(2, dtype=torch.int32))

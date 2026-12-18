@@ -15,15 +15,15 @@ Supports two placement modes via ``--mode``:
 Both modes use the office table by default. Use ``--objects`` to override object
 lists for controlled experiments.
 
-Example (--viz kit enables the Kit visualizer, --episode_length_s triggers periodic resets):
+Example (--viz newton enables the Newton visualizer, --episode_length_s triggers periodic resets):
 
   # Homogeneous (default) — YCB objects
-  python isaaclab_arena/evaluation/policy_runner.py --viz kit --policy_type zero_action --num_steps 500 \\
+  python isaaclab_arena/evaluation/policy_runner.py --viz newton --policy_type zero_action --num_steps 500 \\
     --num_envs 16 --env_spacing 4.0 --enable_cameras \\
     gr1_table_multi_object_no_collision --embodiment gr1_joint --episode_length_s 4.0
 
   # Heterogeneous — robolab objects in RigidObjectSet
-  python isaaclab_arena/evaluation/policy_runner.py --viz kit --policy_type zero_action --num_steps 500 \\
+  python isaaclab_arena/evaluation/policy_runner.py --viz newton --policy_type zero_action --num_steps 500 \\
     --num_envs 16 --env_spacing 4.0 --enable_cameras \\
     gr1_table_multi_object_no_collision --embodiment gr1_joint --episode_length_s 4.0 --mode heterogeneous
 """

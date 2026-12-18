@@ -22,7 +22,7 @@ from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_base import ObjectBase
 from isaaclab_arena.assets.register import register_task
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
-from isaaclab_arena.mdp2 import object_reference_terms, task_terms
+from isaaclab_arena.mdp2 import object_reference_terms
 from isaaclab_arena.progress_tracking.completion_criteria import CompletionCriteria
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
 from isaaclab_arena.tasks.predicates.spatial import (
@@ -36,6 +36,7 @@ from isaaclab_arena.tasks.task_base import TaskBase
 from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 from isaaclab_arena.tasks.task_transition import Relocate, TaskTransition
 from isaaclab_arena.tasks.terminations import check_success
+from isaaclab_arena.tasks.terms import gear_insertion, metrics
 from isaaclab_arena.terms.episode_recorders import ObjectPeakSpeed
 
 INSERT_GEAR_CRITERION = "insert_gear"
@@ -147,7 +148,7 @@ class GearInsertionTask(TaskBase):
                     self.insertion_target
                 ),
                 "gear_seated": mdp2.Quantity(
-                    task_terms.seated_at_target,
+                    gear_insertion.seated_at_target,
                     inputs={
                         "subject_pose_w": gear.root_link_pose_w,
                         "subject_vel_w": gear.root_com_vel_w,
@@ -165,7 +166,7 @@ class GearInsertionTask(TaskBase):
                     },
                 ),
                 "object_peak_speed": mdp2.Quantity(
-                    task_terms.peak_speed, inputs={"root_com_vel_w": gear.root_com_vel_w}, record=True
+                    metrics.peak_speed, inputs={"root_com_vel_w": gear.root_com_vel_w}, record=True
                 ),
             },
             terminations={

@@ -22,7 +22,7 @@ def object_dropped(asset: mdp2.Entity, minimum_height: float) -> mdp2.Terminatio
 
 def object_pose_task(object_name: str, criterion: str, predicate: str, term: mdp2.Term, params: dict) -> mdp2.TaskCfg:
     """Check one pose condition and keep the object's peak linear speed for the report."""
-    from isaaclab_arena.mdp2.task_terms import peak_speed
+    from isaaclab_arena.tasks.terms.metrics import peak_speed
 
     asset = mdp2.Entity(object_name)
     milestone = mdp2.Milestone(getattr(mdp2.quantities, predicate))

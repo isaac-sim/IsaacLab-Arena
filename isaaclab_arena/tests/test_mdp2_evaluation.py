@@ -19,6 +19,27 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 CARTPOLE = "isaaclab_tasks_experimental:Isaac-Cartpole-MDP2"
 
 
+def _test_native_ovphysx_preset(simulation_app):
+    from isaaclab_ov.physics import OvPhysxCfg
+
+    from isaaclab_arena.environments.arena_environment_factory import load_lab_environment
+
+    # Cartpole defaults to Newton, so a completed rollout alone cannot prove the preset took effect.
+    run = ArenaRunCfg(
+        name="balance",
+        environment=LabMDP2EnvironmentCfg(gym_id=CARTPOLE),
+        policy=ZeroActionPolicyCfg(),
+        environment_builder=ArenaEnvBuilderCfg(presets="physx", visualizer=["none"]),
+    )
+    _, cfg = load_lab_environment(run)
+    assert isinstance(cfg.sim.physics, OvPhysxCfg)
+    return True
+
+
+def test_native_ovphysx_preset():
+    assert run_function_with_persistent_simulation_app(_test_native_ovphysx_preset)
+
+
 def _test_native_evaluation(simulation_app, output_dir, limit, record, expected_episodes):
     from isaaclab_arena.evaluation.run_execution import build_and_run
 
@@ -81,8 +102,8 @@ def _test_native_episode_events(simulation_app, output_dir):
 
     from isaaclab_experimental import mdp2
 
+    from isaaclab_arena.environments.arena_environment_factory import load_lab_environment
     from isaaclab_arena.evaluation.run_execution import build_and_run
-    from isaaclab_arena.mdp2.evaluation import _load_lab_environment
 
     # Both worlds finish together. Only the first starts another episode, so joining
     # the event history by world alone would duplicate its first two occurrences.
@@ -99,14 +120,16 @@ def _test_native_episode_events(simulation_app, output_dir):
         ),
         rollout_limit=RolloutLimitCfg(num_episodes=3),
     )
-    gym_id, cfg = _load_lab_environment(run)
+    gym_id, cfg = load_lab_environment(run)
     tick = mdp2.Quantity(mdp2.Term(torch=lambda step: (step % 2).float()), inputs={"step": mdp2.episode_length})
     cfg.task = mdp2.compose(
         cfg.task,
         mdp2.TaskCfg(quantities={"odd_step": tick}),
         tick=mdp2.Milestone(mdp2.quantities.odd_step, tracked=True, repeat=True),
     )
-    with patch("isaaclab_arena.mdp2.evaluation._load_lab_environment", return_value=(gym_id, cfg)):
+    with patch(
+        "isaaclab_arena.environments.arena_environment_factory.load_lab_environment", return_value=(gym_id, cfg)
+    ):
         build_and_run(run, output_dir)
     rows = read_episode_records(output_dir / "episode_results_rebuild0.jsonl")
     assert [(row["env_id"], row["episode_in_env"]) for row in rows] == [(0, 0), (1, 0), (0, 1)]
@@ -122,7 +145,7 @@ def test_native_episode_events(tmp_path):
 
 
 def _test_invalid_native_options(simulation_app, options, message):
-    from isaaclab_arena.mdp2.evaluation import _load_lab_environment
+    from isaaclab_arena.environments.arena_environment_factory import load_lab_environment
 
     run = ArenaRunCfg(
         name="balance",
@@ -131,7 +154,7 @@ def _test_invalid_native_options(simulation_app, options, message):
         environment_builder=ArenaEnvBuilderCfg(**options),
     )
     with pytest.raises(AssertionError, match=message):
-        _load_lab_environment(run)
+        load_lab_environment(run)
     return True
 
 
@@ -150,17 +173,18 @@ def test_native_environment_rejects_arena_scene_options(options, message):
 
 def _test_recording_observations(simulation_app):
     import gymnasium as gym
-    from contextlib import ExitStack
+    from tempfile import TemporaryDirectory
     from types import SimpleNamespace
     from unittest.mock import Mock
 
     from isaaclab.sensors import CameraCfg
     from isaaclab_experimental import mdp2
 
-    from isaaclab_arena.mdp2.evaluation import MDP2Evaluation, _add_recording_observations
+    from isaaclab_arena.video.camera_observation_video_recorder import CameraObsVideoRecorder
+    from isaaclab_arena.video.video_recording import add_mdp2_recording_observations
 
     cfg = SimpleNamespace(scene=SimpleNamespace(wrist=CameraCfg(data_types=["rgb"])), task=mdp2.TaskCfg())
-    obs = {"policy": object(), "camera_obs": {"wrist": object()}}
+    obs = {"policy": object(), "camera_obs": {}}
     env = Mock(spec=gym.Env)
     env.reset.return_value = (obs, {})
     env.step.return_value = (obs, 0, False, False, {})
@@ -168,10 +192,13 @@ def _test_recording_observations(simulation_app):
     # The first call adds a recording-only group. The second sees a task that
     # already exposes camera observations to its policy.
     for expected in ({"policy": obs["policy"]}, obs):
-        added = _add_recording_observations(cfg)
+        added = add_mdp2_recording_observations(cfg)
         group = cfg.task.observations["camera_obs"]
         assert group.terms["wrist"].inputs["image"] == mdp2.Entity("wrist").rgb
-        with MDP2Evaluation(env, Mock(), ExitStack(), added) as evaluation:
+        with (
+            TemporaryDirectory() as directory,
+            CameraObsVideoRecorder(env, directory, fps=30, rgb_names=set(), hide_camera_obs=added) as evaluation,
+        ):
             initial, _ = evaluation.reset()
             after_step, *_ = evaluation.step(None)
             assert initial == after_step == expected

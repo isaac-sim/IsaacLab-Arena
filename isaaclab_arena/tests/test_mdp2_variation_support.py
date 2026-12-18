@@ -14,6 +14,7 @@ def _test_mdp2_variation_support(simulation_app) -> bool:
     from isaaclab_experimental import mdp2
 
     from isaaclab_arena.assets.registries import AssetRegistry
+    from isaaclab_arena.utils.camera_renderer import CameraRenderer
     from isaaclab_arena.variations.camera_extrinsics_variation import CameraExtrinsicsVariation
     from isaaclab_arena.variations.camera_intrinsics_variation import CameraIntrinsicsVariation
     from isaaclab_arena.variations.hdr_image_variation import HDRImageVariation
@@ -39,10 +40,13 @@ def _test_mdp2_variation_support(simulation_app) -> bool:
     # They ignore HDR textures, and so a textured dome light altogether, and the sphere lights of each world.
     with pytest.raises(AssertionError, match="HDR texture"):
         HDRImageVariation(plain_dome).assert_supported_in_mdp2()
+    HDRImageVariation(plain_dome).assert_supported_in_mdp2(renderer=CameraRenderer.OVRTX)
     for variation_type in dome_variations:
+        variation_type(textured_dome).assert_supported_in_mdp2(renderer=CameraRenderer.OVRTX)
         with pytest.raises(AssertionError, match="HDR texture"):
             variation_type(textured_dome).assert_supported_in_mdp2()
     for variation_type in (LightIntensityVariation, LightColorVariation):
+        variation_type(sphere).assert_supported_in_mdp2(renderer=CameraRenderer.OVRTX)
         with pytest.raises(AssertionError, match="lights of each world"):
             variation_type(sphere).assert_supported_in_mdp2()
 

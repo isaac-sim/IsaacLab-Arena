@@ -21,7 +21,7 @@ from isaaclab_arena.video.video_recording import VideoRecordingCfg
 
 
 def _test_lift(simulation_app, velocity_index):
-    from isaaclab_arena.mdp2.pick_and_place_terms import _above_rest_height
+    from isaaclab_arena.tasks.terms.spatial import _above_rest_height
 
     T_W_C = torch.zeros(2, 7)
     twist = torch.zeros(2, 6)
@@ -32,7 +32,7 @@ def _test_lift(simulation_app, velocity_index):
             T_W_C, twist, rest_height, rested, max_linear_speed=0.1, max_angular_speed=0.2, distance=0.01
         ).tolist()
 
-    # The moving cube starts higher. It must acquire its own reference after settling.
+    # The first cube is still moving. Only the second cube should set its resting height here.
     twist[0, velocity_index] = 0.5
     T_W_C[:, 2] = torch.tensor([0.5, 0.1])
     assert lifted() == [0, 0]
@@ -78,7 +78,7 @@ def test_placement_uses_total_force_and_referenced_destination():
 
 
 def _test_support(simulation_app, force, speed, offset, expected):
-    from isaaclab_arena.mdp2.pick_and_place_terms import _on_destination
+    from isaaclab_arena.tasks.terms.spatial import _on_destination
 
     T_W_D = torch.tensor([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]])
     # The root is just inside the left rim. A half-turn points the local +X
@@ -120,11 +120,11 @@ def test_placement_requires_stable_support(force, speed, offset, expected):
 
 def _test_parallel_pick_and_place(simulation_app, output_dir):
     import gymnasium as gym
+    from unittest.mock import patch
 
     from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
     from isaaclab_arena.evaluation.episode_state import get_arena_world, get_episode_state
-    from isaaclab_arena.evaluation.run_execution import build_arena_builder_from_run_cfg
-    from isaaclab_arena.mdp2.evaluation import build_evaluation_env
+    from isaaclab_arena.evaluation.run_execution import build_arena_builder_from_run_cfg, build_evaluation_env
     from isaaclab_arena.policy.idle_envs import idle_env_ids
 
     # Keep the example's actual robot and physics settings. Move the cubes directly
@@ -146,7 +146,8 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
     task = builder.arena_env.task
     task.placement_consecutive_steps = 3
     results = output_dir / "episode_results_rebuild0.jsonl"
-    env = build_evaluation_env(run, builder, results, 0, VideoRecordingCfg(), None, run.rollout_limit.num_episodes)
+    with patch("isaaclab_arena.evaluation.run_execution.build_arena_builder_from_run_cfg", return_value=builder):
+        env, _ = build_evaluation_env(run, VideoRecordingCfg(), output_dir, 0, run.rollout_limit.num_episodes)
     try:
         # A user can wrap an evaluation without losing Arena state or modifying Lab's environment.
         wrapped = gym.Wrapper(env)
@@ -176,8 +177,8 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         cube.write_root_pose_to_sim_index(root_pose=T_W_C)
         cube.write_root_velocity_to_sim_index(root_velocity=torch.zeros(2, 6, device=lab.device))
 
-        # Only the dropped cube restarts. The other cube must retain its lift
-        # milestone until it has rested in the bowl for the full hold time.
+        # Only environment 1 resets after the drop. Environment 0 keeps its lift
+        # milestone while the cube settles in the bowl.
         _, _, terminated, _, _ = env.step(actions)
         assert terminated.tolist() == [False, True]
         assert state.reset_env_ids.tolist() == [1]
@@ -193,7 +194,7 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         assert state.completed_episode_count == lab.episodes_completed == 3
         assert idle_env_ids(wrapped) == [0, 1]
         # Environment 0 sat idle while 1 timed out. No samples should remain after its export.
-        assert not env.arena_episode_state.trajectories.get_episode(0).data
+        assert not env.trajectories.get_episode(0).data
     finally:
         env.close()
 
@@ -216,8 +217,8 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
     assert placed["object_maximum_displacement"] > 0.1
     assert timeout["object_maximum_displacement"] < 0.1
 
-    # Match the two asynchronous streams by identity. The drop's final state
-    # must still be below the table, even though the next layout was already drawn.
+    # Match each trajectory to its report by environment and episode ID.
+    # The dropped cube's last pose must be below the table, even after the reset.
     records = {(1, 0): dropped, (0, 0): placed, (1, 1): timeout}
     _, closed = builder.arena_env.embodiment.get_gripper_open_close_positions()
     with h5py.File(output_dir / "dataset_cube_into_bowl_rebuild0.hdf5") as dataset:

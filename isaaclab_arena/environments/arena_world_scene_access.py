@@ -11,7 +11,6 @@ import numpy as np
 import torch
 
 import isaaclab.sim as sim_utils
-import warp as wp
 from isaaclab import cloner
 from isaaclab.scene import InteractiveScene
 from isaaclab.sim.views import FrameView
@@ -106,8 +105,10 @@ def _find_single_rigid_body_prim_in_subtree(root_prim: Usd.Prim, rigid_object_na
     return rigid_body_prims_in_subtree[0]
 
 
-def get_representative_rigid_body_prims(scene: InteractiveScene, scene_key: str) -> list[Usd.Prim]:
-    """Return the single rigid body of each spawned variant of a rigid object.
+def get_representative_rigid_body_prim_groups(
+    scene: InteractiveScene, scene_key: str
+) -> list[tuple[Usd.Prim, tuple[int, ...]]]:
+    """Return the rigid body of each spawned variant and the environments that use it.
 
     Args:
         scene: Scene containing the cloned rigid objects.
@@ -115,9 +116,14 @@ def get_representative_rigid_body_prims(scene: InteractiveScene, scene_key: str)
     """
     assert scene_key in scene.rigid_objects, f"Scene key {scene_key!r} is not a rigid object"
     return [
-        _find_single_rigid_body_prim_in_subtree(prim, scene_key)
-        for prim, _ in get_representative_geometry_prim_groups(scene, scene_key)
+        (_find_single_rigid_body_prim_in_subtree(prim, scene_key), env_ids)
+        for prim, env_ids in get_representative_geometry_prim_groups(scene, scene_key)
     ]
+
+
+def get_representative_rigid_body_prims(scene: InteractiveScene, scene_key: str) -> list[Usd.Prim]:
+    """Return the rigid body of each spawned variant."""
+    return [prim for prim, _ in get_representative_rigid_body_prim_groups(scene, scene_key)]
 
 
 def _compute_geometry_bounds_in_prim_frame(prim: Usd.Prim) -> AxisAlignedBoundingBox:
@@ -215,67 +221,6 @@ def compute_spawned_geometry_bounds_in_local_frame(
     )
 
 
-def _get_physx_backend_manager():
-    """Return the active simulation's backend manager when it runs PhysX, otherwise None."""
-    simulation_context = sim_utils.SimulationContext.instance()
-    if simulation_context is None:
-        return None
-    backend_manager = simulation_context.backend_manager
-    return backend_manager if backend_manager.backend_name == "physx" else None
-
-
-def _all_prims_are_rigid_bodies(prims: list[Usd.Prim]) -> bool:
-    """Return whether prims is non-empty and every prim has a rigid-body API."""
-    return bool(prims) and all(prim.HasAPI(UsdPhysics.RigidBodyAPI) for prim in prims)
-
-
-def _create_physx_rigid_body_view(physx_backend_manager, prim_path_expr: str):
-    """Create a PhysX rigid-body view over the bodies matching prim_path_expr."""
-    physics_sim_view = physx_backend_manager.get_physics_sim_view()
-    assert physics_sim_view is not None, "Reading rigid-body poses from PhysX requires a started simulation."
-    return physics_sim_view.create_rigid_body_view(sim_utils.path_expr_to_glob(prim_path_expr))
-
-
-def _get_row_index_by_environment(
-    row_prim_paths: list[str],
-    environment_prim_paths: list[str],
-    scene_extra_key: str,
-    device: str,
-) -> torch.Tensor:
-    """Return, for each environment, the index of the single view row whose prim lies in that environment.
-
-    Args:
-        row_prim_paths: Prim path of each view row, in view order.
-        environment_prim_paths: Environment root prim paths, in environment order.
-        scene_extra_key: Scene key named in assertion messages.
-        device: Device of the returned tensor.
-
-    Returns:
-        Row indices with shape (num_envs,).
-    """
-    assert len(row_prim_paths) == len(environment_prim_paths), (
-        f"Scene extra '{scene_extra_key}' resolved to {len(row_prim_paths)} PhysX bodies; "
-        f"expected {len(environment_prim_paths)}."
-    )
-    row_index_by_environment = []
-    for environment_prim_path in environment_prim_paths:
-        matching_rows = []
-        for row, prim_path in enumerate(row_prim_paths):
-            if prim_path.startswith(f"{environment_prim_path}/"):
-                matching_rows.append(row)
-        assert len(matching_rows) == 1, (
-            f"Scene extra '{scene_extra_key}' must have one PhysX body in '{environment_prim_path}'; "
-            f"got {len(matching_rows)}."
-        )
-        row_index_by_environment.append(matching_rows[0])
-    return torch.tensor(row_index_by_environment, dtype=torch.long, device=device)
-
-
-def _read_physx_body_poses_w(physx_body_view, row_index_by_environment: torch.Tensor) -> torch.Tensor:
-    """Return T_W_F from a PhysX rigid-body view in environment order, ordered as (x, y, z, qx, qy, qz, qw)."""
-    return wp.to_torch(physx_body_view.get_transforms())[row_index_by_environment]
-
-
 class SceneExtraPoseReader:
     """Read current T_W_F poses for an InteractiveScene.extras entry defining frame F."""
 
@@ -288,22 +233,6 @@ class SceneExtraPoseReader:
         self._num_envs = scene.num_envs
         scene_extra_prim_path = getattr(scene.cfg, scene_extra_key).prim_path.format(ENV_REGEX_NS=scene.env_regex_ns)
         prims = sim_utils.find_matching_prims(scene_extra_prim_path, stage=scene.stage)
-        self._physx_body_view = None
-        self._physx_row_by_environment = None
-        physx_backend_manager = _get_physx_backend_manager()
-        if physx_backend_manager is not None and _all_prims_are_rigid_bodies(prims):
-            # Isaac Lab 3.1's Fabric FrameView applies a transformed parent's pose on top of a nested PhysX body's world
-            # pose, so PhysX bodies are read from a PhysX rigid-body view instead.
-            # TODO(xyao, 2026-12-12): Remove once Arena runs on Isaac Lab's OvPhysX backend, which replaces Kit PhysX
-            # and removes the Fabric FrameView (https://github.com/isaac-sim/IsaacLab/pull/9651).
-            self._physx_body_view = _create_physx_rigid_body_view(physx_backend_manager, scene_extra_prim_path)
-            self._physx_row_by_environment = _get_row_index_by_environment(
-                row_prim_paths=list(self._physx_body_view.prim_paths),
-                environment_prim_paths=scene.env_prim_paths,
-                scene_extra_key=scene_extra_key,
-                device=scene.device,
-            )
-            return
         # Reauthoring an already valid collider frame can invalidate live physics views.
         needs_standardization = False
         for prim in prims:
@@ -322,11 +251,13 @@ class SceneExtraPoseReader:
             self._frame_view.count == scene.num_envs
         ), f"Scene extra '{scene_extra_key}' resolved to {self._frame_view.count} frames; expected {scene.num_envs}."
 
-        # Newton exposes no USD prim handles, so this check only verifies USD-backed
-        # views. Newton row ordering is supplied by FrameView.
-        for environment_id, prim in enumerate(self._frame_view.prims):
-            prim_path = str(prim.GetPath())
-            environment_prim_path = scene.env_prim_paths[environment_id]
+        # Native clones can share an authored prim. Their logical paths identify the pose rows.
+        prim_paths = getattr(self._frame_view, "prim_paths", None)
+        if prim_paths is None:  # Newton site views expose only the ordered poses.
+            return
+        for environment_id, (prim_path, environment_prim_path) in enumerate(
+            zip(prim_paths, scene.env_prim_paths, strict=True)
+        ):
             assert prim_path.startswith(f"{environment_prim_path}/"), (
                 f"Scene extra '{scene_extra_key}' pose row {environment_id} belongs to '{prim_path}', "
                 f"not environment '{environment_prim_path}'."
@@ -334,13 +265,10 @@ class SceneExtraPoseReader:
 
     def get_pose_w(self) -> torch.Tensor:
         """Return T_W_F with shape (num_envs, 7), ordered as (x, y, z, qx, qy, qz, qw)."""
-        if self._physx_body_view is not None:
-            T_W_F = _read_physx_body_poses_w(self._physx_body_view, self._physx_row_by_environment)
-        else:
-            position_w_buffer, orientation_w_buffer = self._frame_view.get_world_poses()
-            t_W_F = position_w_buffer.torch
-            q_W_F = orientation_w_buffer.torch
-            T_W_F = torch.cat((t_W_F, q_W_F), dim=-1)
+        position_w_buffer, orientation_w_buffer = self._frame_view.get_world_poses()
+        t_W_F = position_w_buffer.torch
+        q_W_F = orientation_w_buffer.torch
+        T_W_F = torch.cat((t_W_F, q_W_F), dim=-1)
         assert T_W_F.shape == (self._num_envs, 7), (
             f"Scene extra '{self._scene_extra_key}' returned pose shape {tuple(T_W_F.shape)}; "
             f"expected ({self._num_envs}, 7)."

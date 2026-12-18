@@ -60,7 +60,10 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
         from isaaclab_arena.assets.object_set import RigidObjectSet
         from isaaclab_arena.embodiments.common.arm_mode import ArmMode
         from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
-        from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import set_control_rate_50hz
+        from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
+            IsaacLabArenaManagerBasedRLEnvCfg,
+            set_control_rate_50hz,
+        )
         from isaaclab_arena.relations.relations import IsAnchor, On, PositionLimitsBox, RotateAroundSolution
         from isaaclab_arena.scene.scene import Scene
         from isaaclab_arena.tasks.close_door_task import CloseDoorTask
@@ -164,6 +167,19 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
             openable_threshold=0.5,
         )
 
+        def configure_fridge(env_cfg):
+            # The published demos use a custom order. MDP2 reads joints by name in the solver's native order.
+            if (
+                isinstance(env_cfg, IsaacLabArenaManagerBasedRLEnvCfg)
+                and cfg.kitchen_background == "lightwheel_kitchen_one_wall_farmhouse1"
+            ):
+                env_cfg.scene.refrigerator.joint_ordering = (
+                    "freezer0_door_joint",
+                    "fridge_door_joint",
+                    "fridge_drawer0_joint",
+                )
+            return set_control_rate_50hz(env_cfg)
+
         # Create refrigerator shelf reference (destination for pick and place)
         refrigerator_shelf = ObjectReference(
             name="refrigerator_shelf",
@@ -223,6 +239,6 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
             task=sequential_task,
             teleop_device=teleop_device,
             # 50 Hz control for backwards compatibility with the recorded tutorial data.
-            env_cfg_callback=set_control_rate_50hz,
+            env_cfg_callback=configure_fridge,
         )
         return isaaclab_arena_environment

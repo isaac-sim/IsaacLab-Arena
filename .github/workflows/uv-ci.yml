@@ -40,6 +40,7 @@ jobs:
           filters: |
             uv:
               - '.github/workflows/uv-ci.yml'
+              - '.github/actions/setup-caches/**'
               - 'pyproject.toml'
               - 'uv.lock'
               - 'submodules/IsaacLab'
@@ -155,6 +156,11 @@ jobs:
       # In-source full environment: sync the locked deps and run the sim suite.
       - name: Sync the locked environment
         run: uv sync --group gr00t-client --extra dev
+
+      - name: Setup caches
+        uses: ./.github/actions/setup-caches
+        with:
+          cache-name: uv-tests
 
       - name: Run in-process Newton tests without cameras
         shell: bash

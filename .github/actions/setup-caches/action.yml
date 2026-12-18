@@ -7,6 +7,7 @@ name: Setup caches
 description: |
   We cache certain directories to reduce time spent resolving assets and compiling shaders:
     * Isaac Sim (kit cache RTX shaders and the PhysX mesh cooking cache)
+    * OVPhysX cooked colliders and OVRTX shaders (separate archive keyed by backend versions, GPU and driver)
     * Warp kernel cache
     * Lightwheel SDK asset cache
 
@@ -35,7 +36,13 @@ runs:
     - id: read_isaac_sim_version
       name: Read Isaac Sim version
       shell: bash
-      run: echo "isaac_sim_version=$(cat /isaac-sim/VERSION)" >> "${GITHUB_OUTPUT}"
+      run: |
+        if [[ -f /isaac-sim/VERSION ]]; then
+          version=$(cat /isaac-sim/VERSION)
+        else
+          version=$(uv run --no-sync python -c 'from importlib.metadata import version; print(version("isaacsim-kernel"))')
+        fi
+        echo "isaac_sim_version=$version" >> "$GITHUB_OUTPUT"
 
     # The directories to cache.
     - id: cache_paths
@@ -84,3 +91,30 @@ runs:
       run: |
         echo "Caches restored from: ${MATCHED_KEY:-nothing (cache miss or nightly run)}"
         du -sh /isaac-sim/kit/cache ~/.cache/warp ~/.cache/lightwheel_sdk/* 2>/dev/null || true
+
+    - id: ov_cache
+      name: Identify OV cache directory and runtime
+      shell: bash
+      run: |
+        cache_dir=$(uv run --no-sync python -c 'from isaaclab_ov.physics.ovphysx_manager_cfg import DEFAULT_COOKED_COLLIDER_CACHE_DIR; print(DEFAULT_COOKED_COLLIDER_CACHE_DIR)')
+        backends=$(uv run --no-sync python -c 'from importlib.metadata import version; print(version("ovphysx"), version("ovrtx"), sep="-")')
+        gpu=$(nvidia-smi --id=0 --query-gpu=pci.device_id,driver_version --format=csv,noheader | tr -d ' ' | tr ',' '-')
+        echo "OVRTX_SHADER_CACHE_PATH=$cache_dir/shaders" >> "$GITHUB_ENV"
+        echo "path=$cache_dir" >> "$GITHUB_OUTPUT"
+        echo "prefix=ov-backends-$backends-$gpu" >> "$GITHUB_OUTPUT"
+
+    - name: Restore OV cache
+      if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.ov_cache.outputs.path }}
+        key: ${{ steps.ov_cache.outputs.prefix }}-${{ inputs.cache-name }}-${{ github.run_id }}
+        restore-keys: ${{ steps.ov_cache.outputs.prefix }}-${{ inputs.cache-name }}-
+
+    - name: Restore and save OV cache
+      if: github.ref == 'refs/heads/main'
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.ov_cache.outputs.path }}
+        key: ${{ steps.ov_cache.outputs.prefix }}-${{ inputs.cache-name }}-${{ github.run_id }}
+        restore-keys: ${{ github.event_name != 'schedule' && format('{0}-{1}-', steps.ov_cache.outputs.prefix, inputs.cache-name) || '' }}

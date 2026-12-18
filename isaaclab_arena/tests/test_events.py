@@ -195,45 +195,48 @@ def _test_object_moves_with_initial_velocity(simulation_app):
     return True
 
 
-def _test_pose_writes_skip_kinematic_velocities(simulation_app, backend, path_expression):
+def _test_pose_writes_skip_kinematic_velocities(simulation_app, backend, path_expression, copy_mode, expected_ids):
     """Partial pose resets retain articulation/dynamic velocity writes and skip kinematic instances."""
     from types import SimpleNamespace
     from unittest.mock import MagicMock
 
     from isaaclab.assets import BaseArticulation, BaseRigidObject, RigidObjectCfg
+    from isaaclab.cloner import make_clone_plan
     from isaaclab.managers import SceneEntityCfg
     from pxr import Usd, UsdGeom, UsdPhysics
 
     from isaaclab_arena.relations.runtime.placement_poses import write_scene_poses_to_sim
-    from isaaclab_arena.terms.events import set_object_pose
+    from isaaclab_arena.terms.events import set_object_pose, write_root_velocity_to_sim
     from isaaclab_arena.utils.pose import Pose
-    from isaaclab_arena.utils.velocity import Velocity
 
     stage = Usd.Stage.CreateInMemory()
-    env_prim_paths = [f"/World/envs/env_{index}" for index in range(3)]
+    env_prim_paths = [f"/World/envs/env_{index}" for index in range(4)]
     env_regex_ns = "/World/envs/env_[^/]+"
-    for env_id, env_path in enumerate(env_prim_paths):
-        for name in ("prop", "fixed"):
-            UsdGeom.Xform.Define(stage, f"{env_path}/{name}")
-            # Rigid properties belong to the nested body, not the configured asset Xform.
+    source_env_ids = {"prop": (0, 2), "fixed": (0,)}
+    for name, source_ids in source_env_ids.items():
+        for env_id, env_path in enumerate(env_prim_paths):
+            if env_id not in source_ids and (copy_mode == "native" or (copy_mode == "mixed" and env_id != 3)):
+                continue
+            # Copies of the prop override the dynamic source in env_0 and the kinematic source in env_2.
             body_prim = UsdGeom.Xform.Define(stage, f"{env_path}/{name}/Body").GetPrim()
             body = UsdPhysics.RigidBodyAPI.Apply(body_prim)
-            body.CreateRigidBodyEnabledAttr(True)
-            body.CreateKinematicEnabledAttr(name == "fixed" or env_id != 1)
+            body.CreateRigidBodyEnabledAttr(not (env_id == 1 and copy_mode == "disabled"))
+            body.CreateKinematicEnabledAttr(
+                name == "fixed" or env_id == 2 or (env_id == 1 and copy_mode == "kinematic")
+            )
 
     assets = {}
     for name in ("prop", "fixed"):
         asset = MagicMock(spec=BaseRigidObject)
         asset.cfg = RigidObjectCfg(prim_path=f"{path_expression}/{name}")
         asset.__backend_name__ = backend
-        prim_paths = [f"{path}/{name}/Body" for path in env_prim_paths]
-        if backend == "physx":
-            asset.root_view = SimpleNamespace(prim_paths=prim_paths)
+        paths = [f"{path}/{name}/Body" for path in env_prim_paths]
+        if backend == "ovphysx":
+            asset.root_view = SimpleNamespace(prim_paths=paths)
         else:
-            # Model indices need not match the view's environment order.
             asset.root_view = SimpleNamespace(
-                articulation_ids=wp.array([[2], [0], [1]], dtype=wp.int32, device="cpu"),
-                model=SimpleNamespace(articulation_label=[prim_paths[1], prim_paths[2], prim_paths[0]]),
+                articulation_ids=wp.array([3, 2, 1, 0], dtype=wp.int32, device="cpu"),
+                model=SimpleNamespace(articulation_label=paths[::-1]),
             )
         assets[name] = asset
     assets["robot"] = MagicMock(spec=BaseArticulation)
@@ -241,11 +244,15 @@ def _test_pose_writes_skip_kinematic_velocities(simulation_app, backend, path_ex
     scene.stage = stage
     scene.rigid_objects = {name: assets[name] for name in ("prop", "fixed")}
     scene.env_regex_ns = env_regex_ns
-    scene.env_prim_paths = env_prim_paths
-    scene.env_origins = torch.tensor([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [20.0, 0.0, 0.0]])
+    scene.cfg = SimpleNamespace(prop=assets["prop"].cfg, fixed=assets["fixed"].cfg)
+    scene.num_envs = len(env_prim_paths)
+    scene.clone_plan = make_clone_plan(
+        [scene.cfg.prop, scene.cfg.prop.copy(), scene.cfg.fixed], [[0, 2], [1, 2]], num_worlds=scene.num_envs
+    )
+    scene.env_origins = torch.tensor([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [20.0, 0.0, 0.0], [30.0, 0.0, 0.0]])
     scene.__getitem__.side_effect = assets.__getitem__
     env = SimpleNamespace(scene=scene, device="cpu")
-    env_ids = torch.tensor([2, 1])
+    env_ids = torch.tensor([3, 1])
     pose = Pose(position_xyz=(0.2, 0.3, 0.4), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))
     pose_rows = pose.to_tensor(device="cpu").repeat(len(env_ids), 1)
     expected_pose = pose_rows.clone()
@@ -268,29 +275,67 @@ def _test_pose_writes_skip_kinematic_velocities(simulation_app, backend, path_ex
         assets["fixed"].write_root_velocity_to_sim.assert_not_called()
         assets["prop"].write_root_velocity_to_sim.assert_called_once()
         prop_call = assets["prop"].write_root_velocity_to_sim.call_args
-        torch.testing.assert_close(prop_call.kwargs["env_ids"], torch.tensor([1]))
-        torch.testing.assert_close(prop_call.args[0], torch.zeros(1, 6))
+        torch.testing.assert_close(prop_call.kwargs["env_ids"], torch.tensor(expected_ids))
+        torch.testing.assert_close(prop_call.args[0], torch.zeros(len(expected_ids), 6))
         assets["robot"].write_root_velocity_to_sim.assert_called_once()
         robot_call = assets["robot"].write_root_velocity_to_sim.call_args
         torch.testing.assert_close(robot_call.kwargs["env_ids"], env_ids)
         torch.testing.assert_close(robot_call.args[0], torch.zeros(2, 6))
 
     # Explicit initial velocities still reach selected dynamic instances unchanged.
-    initial_velocity = Velocity(linear_xyz=(1.0, 2.0, 3.0))
+    velocities = torch.arange(12, dtype=torch.float32).reshape(2, 6)
     assets["prop"].reset_mock()
-    set_object_pose(env, env_ids, SceneEntityCfg("prop"), pose, initial_velocity)
+    write_root_velocity_to_sim(env, assets["prop"], velocities, env_ids)
     velocity_call = assets["prop"].write_root_velocity_to_sim.call_args
-    torch.testing.assert_close(velocity_call.kwargs["env_ids"], torch.tensor([1]))
-    torch.testing.assert_close(velocity_call.args[0], initial_velocity.to_tensor(device="cpu").unsqueeze(0))
+    torch.testing.assert_close(velocity_call.kwargs["env_ids"], torch.tensor(expected_ids))
+    torch.testing.assert_close(velocity_call.args[0], velocities[[env_ids.tolist().index(i) for i in expected_ids]])
     return True
 
 
-@pytest.mark.parametrize("backend", ["physx", "newton"])
-@pytest.mark.parametrize("path_expression", ["/World/envs/env_[^/]+", "/World/envs/env_.*"])
-def test_pose_writes_skip_kinematic_velocities(backend, path_expression):
+@pytest.mark.parametrize(
+    ("backend", "path_expression"), [("ovphysx", "/World/envs/env_[^/]+"), ("newton", "/World/envs/env_.*")]
+)
+@pytest.mark.parametrize(
+    ("copy_mode", "expected_ids"),
+    [("native", [1]), ("mixed", [3, 1]), ("kinematic", [3]), ("disabled", [3])],
+)
+def test_pose_writes_skip_kinematic_velocities(backend, path_expression, copy_mode, expected_ids):
     assert run_function_with_persistent_simulation_app(
-        _test_pose_writes_skip_kinematic_velocities, backend=backend, path_expression=path_expression
+        _test_pose_writes_skip_kinematic_velocities,
+        backend=backend,
+        path_expression=path_expression,
+        copy_mode=copy_mode,
+        expected_ids=expected_ids,
     )
+
+
+def _test_shared_rigid_body_velocity(simulation_app):
+    from types import SimpleNamespace
+
+    import isaaclab.sim as sim_utils
+    from isaaclab.assets import RigidObjectCfg
+    from isaaclab.scene import InteractiveScene, InteractiveSceneCfg
+    from isaaclab_ov.physics import OvPhysxCfg
+
+    from isaaclab_arena.terms.events import write_root_velocity_to_sim
+
+    scene_cfg = InteractiveSceneCfg(num_envs=1, env_spacing=2.0)
+    scene_cfg.cube = RigidObjectCfg(
+        prim_path="/World/SharedCube",
+        spawn=sim_utils.CuboidCfg(size=(0.1, 0.1, 0.1), rigid_props=sim_utils.UsdPhysicsRigidBodyCfg()),
+    )
+    with sim_utils.build_simulation_context(sim_cfg=sim_utils.SimulationCfg(physics=OvPhysxCfg())) as sim:
+        scene = InteractiveScene(scene_cfg)
+        sim.reset()
+        cube = scene["cube"]
+        velocity = torch.tensor([[1.0, 2.0, 3.0, 0.0, 0.0, 0.0]], device=sim.device)
+        write_root_velocity_to_sim(SimpleNamespace(scene=scene), cube, velocity, torch.tensor([0], device=sim.device))
+        torch.testing.assert_close(cube.data.root_vel_w.torch, velocity)
+    return True
+
+
+def test_shared_rigid_body_velocity():
+    assert run_function_with_persistent_simulation_app(_test_shared_rigid_body_velocity)
 
 
 def _test_articulation_reset_restores_initial_joint_positions(simulation_app):

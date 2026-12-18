@@ -24,7 +24,7 @@ from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.progress_tracking.completion_criteria import CompletionCriteria
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
 from isaaclab_arena.tasks.common.mimic_default_params import MIMIC_DATAGEN_CONFIG_DEFAULTS
-from isaaclab_arena.tasks.predicates.spatial import object_is_above_height, object_on_destination
+from isaaclab_arena.tasks.predicates.spatial import DEFAULT_LIFT_DISTANCE, object_is_above_height, object_on_destination
 from isaaclab_arena.tasks.predicates.temporal import TrueForConsecutiveStepsCfg
 from isaaclab_arena.tasks.task_base import TaskBase
 from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
@@ -201,17 +201,17 @@ class PickAndPlaceTask(TaskBase):
         }
 
     def get_mdp2_task_cfg(self) -> "mdp2.TaskCfg":
-        """Require a lift followed by stable placement, as in get_termination_cfg().
+        """Define the lift and placement milestones for a rigid object in MDP2.
 
-        Quantities describe the current step. The sequence remembers the lift while
-        the object is lowered and counts consecutive steps of support at the destination.
-        A fall below the scene limit or a timeout can end the episode early.
+        The lift stays complete as the object is lowered. Placement must then hold for
+        ``placement_consecutive_steps`` control steps. The task defines the drop condition.
+        The environment builder adds success and timeout.
         """
         from isaaclab_experimental import mdp2
 
-        from isaaclab_arena.mdp2 import pick_and_place_terms
         from isaaclab_arena.mdp2.object_reference_terms import pose_input
         from isaaclab_arena.mdp2.task_configs import object_dropped
+        from isaaclab_arena.tasks.terms import metrics, spatial
 
         assert self.contact_sensor_name is not None, (
             "The MDP2 pick-and-place task requires rigid-object support forces. "
@@ -226,8 +226,8 @@ class PickAndPlaceTask(TaskBase):
         task = mdp2.compose(pick_and_place=placement)
         obj = mdp2.Entity(self.pick_up_object.name)
         target = pose_input(task.quantities, self.destination_location, "destination_pose_w")
-        task.quantities["object_is_above_height"] = pick_and_place_terms.lift_quantity(obj, distance=1e-2)
-        task.quantities["object_on_destination"] = pick_and_place_terms.placement_quantity(
+        task.quantities["object_is_above_height"] = spatial.lift_quantity(obj, distance=DEFAULT_LIFT_DISTANCE)
+        task.quantities["object_on_destination"] = spatial.placement_quantity(
             obj,
             target,
             self.destination_location.name,
@@ -237,7 +237,7 @@ class PickAndPlaceTask(TaskBase):
             support_cone_half_angle_rad=self.support_cone_half_angle_rad,
         )
         task.quantities["object_maximum_displacement"] = mdp2.Quantity(
-            pick_and_place_terms.maximum_displacement, inputs={"root_link_pose_w": obj.root_link_pose_w}, record=True
+            metrics.maximum_displacement, inputs={"root_link_pose_w": obj.root_link_pose_w}, record=True
         )
         task.terminations["object_dropped"] = object_dropped(obj, self.background_scene.object_min_z)
         return task

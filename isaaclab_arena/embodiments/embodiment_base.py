@@ -148,7 +148,7 @@ class EmbodimentBase(PlaceableAsset):
         # prims travel with their parent on reset and the two paths converge.
         from isaaclab_arena.terms.events import reset_placement_asset_pose, reset_placement_asset_pose_per_env
 
-        initial_pose = self._pose_on_reset
+        initial_pose = self.initial_pose
         if initial_pose is None:
             return None
         if isinstance(initial_pose, PosePerEnv):
@@ -228,6 +228,10 @@ class EmbodimentBase(PlaceableAsset):
         return self.scene_config
 
     def get_action_cfg(self) -> Any:
+        # TODO(qianl, 2026-12-15): After MDP2 migration, verify Lab's OVPhysX articulations buffer joint targets until
+        # write_data_to_sim(), across embodiments and action modes. In DROID measurements for #1905, action application
+        # rose from 3.33 to 7.84 ms/control step on bowl-in-bin and from 3.29 to 7.01 on open microwave. Skipping 16
+        # immediate writes while keeping the final submission saved about 4 ms/control step on both tasks.
         return self.action_config
 
     def get_observation_cfg(self) -> Any:
@@ -251,14 +255,13 @@ class EmbodimentBase(PlaceableAsset):
         return self.command_config
 
     def get_events_cfg(self) -> Any:
-        pose_event = self.get_pose_reset_event_cfg()
-        if pose_event is None:
+        if self._pose_event_cfg is None:
             return self.event_config
         from isaaclab_arena.utils.configclass import make_configclass
 
         pose_reset_cfg = make_configclass(
             "EmbodimentPoseResetCfg",
-            [("robot_reset_pose", EventTermCfg, pose_event)],
+            [("robot_reset_pose", EventTermCfg, self._pose_event_cfg)],
         )()
         # Merge the pose reset last so it runs after joint/root resets in ``event_config``.
         return combine_configclass_instances("EventsCfg", self.event_config, pose_reset_cfg)

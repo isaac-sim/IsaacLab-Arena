@@ -64,8 +64,8 @@ class SortMultiObjectTask(TaskBase):
         from isaaclab_experimental import mdp2
 
         from isaaclab_arena.mdp2.object_reference_terms import pose_input
-        from isaaclab_arena.mdp2.pick_and_place_terms import placement_quantity
         from isaaclab_arena.mdp2.task_configs import object_dropped
+        from isaaclab_arena.tasks.terms.spatial import placement_quantity
 
         task = mdp2.TaskCfg()
         placements = {}

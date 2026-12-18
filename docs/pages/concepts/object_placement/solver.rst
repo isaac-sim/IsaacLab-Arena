@@ -146,7 +146,7 @@ Run the example from the repository root with:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/concepts/kitchen_bench_robot_placement_experiment.yaml
 
 This example uses the Droid stand footprint for geometric placement.

@@ -41,10 +41,10 @@ class EmbodimentCamerasCfg:
     resolution_scale: float = 1.0
     """Multiplier on the policy's image size when ``resolution_mode`` is ``POLICY_DEFAULT``."""
 
-    renderer: CameraRenderer = CameraRenderer.ISAAC_RTX
+    renderer: CameraRenderer = CameraRenderer.OVRTX
     """Which renderer draws the embodiment cameras.
 
-    ``ISAAC_RTX`` renders through Kit. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
+    ``OVRTX`` renders in the standalone runtime. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
     cameras with the same intrinsics in every environment.
     """
 
@@ -58,16 +58,15 @@ class EmbodimentCamerasCfg:
 
 
 class EnvType(str, Enum):
-    """Select the Lab environment class for an Arena-authored scene."""
+    """Which kind of Isaac Lab environment the builder builds."""
 
     MANAGER_BASED = "manager_based"
     """A manager-based environment, whose managers compute the MDP's terms in Python on every step."""
 
     MDP2 = "mdp2"
-    """Build Lab's experimental MDP2RLEnv using Newton.
+    """An Isaac Lab ``MDP2RLEnv`` using the selected physics backend.
 
-    Both the embodiment and task must supply MDP2 terms. Lab can replay the parts
-    of the step that run entirely on the GPU as CUDA graphs.
+    The embodiment and task must provide MDP2 terms. Lab captures the parts of each step supported by the backend.
     """
 
     def __str__(self) -> str:
@@ -97,15 +96,16 @@ class ArenaEnvBuilderCfg:
     presets: PhysicsBackend | None = None
     device: str = "cuda:0"
     language_instruction: str | None = None
+    """Instruction for the policy. In MDP2 this requires the Experiment Runner."""
     record_trajectories: bool = False
-    """Whether to extend the recorder manager with per-step trajectory terms."""
+    """Save episode trajectories to HDF5. In MDP2 this requires the Experiment Runner."""
     recorder_dataset_export_dir_path: str | None = None
     """If set, overrides the recorder manager's dataset export directory."""
     recorder_dataset_filename: str | None = None
     """If set, overrides the recorder manager's dataset filename."""
 
     recorded_variation_samples_path: str | None = None
-    """Episode-result JSONL containing variation samples to replay; relative to the working directory."""
+    """Episode-result JSONL path relative to the working directory. MDP2 accepts variation samples without placement."""
 
     cameras: EmbodimentCamerasCfg = field(default_factory=EmbodimentCamerasCfg)
     """Image size and renderer of the embodiment cameras."""

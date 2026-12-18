@@ -8,6 +8,49 @@
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 
 
+def _test_franka_pose_control(simulation_app) -> bool:
+    """Compare pose commands across multiple physics steps and an episode reset."""
+    import torch
+
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
+    from isaaclab_arena_environments.cube_goal_pose_environment import (
+        CubeGoalPoseEnvironment,
+        CubeGoalPoseEnvironmentCfg,
+    )
+
+    def targets(env_type):
+        arena = CubeGoalPoseEnvironment().build(CubeGoalPoseEnvironmentCfg())
+        arena.embodiment.event_config.randomize_franka_joint_state.params["std"] = 0.0
+        cfg = ArenaEnvBuilderCfg(env_type=env_type, presets="physx", num_envs=2, seed=42)
+        env = ArenaEnvBuilder(arena, cfg).make_registered()
+        try:
+            robot = env.unwrapped.scene["robot"]
+            arm, _ = robot.find_joints("panda_joint.*")
+            actions = torch.zeros(env.action_space.shape, device=env.unwrapped.device)
+            actions[0, 0], actions[1, 0] = 0.012, -0.012
+            actions[:, 4] = 0.004
+            samples = []
+            for _ in range(2):
+                env.reset()
+                for _ in range(3):
+                    env.step(actions)
+                    samples.append(robot.data.joint_pos_target.torch[:, arm].clone())
+                actions.neg_()
+            return torch.stack(samples)
+        finally:
+            env.close()
+
+    expected = targets("manager_based")
+    assert not torch.allclose(expected[:, 0], expected[:, 1])
+    torch.testing.assert_close(targets("mdp2"), expected, atol=1e-4, rtol=0.0)
+    return True
+
+
+def test_franka_pose_control():
+    assert run_function_with_persistent_simulation_app(_test_franka_pose_control)
+
+
 def _test_randomize_joints_by_gaussian_offset(simulation_app) -> bool:
     import torch
 

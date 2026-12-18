@@ -60,7 +60,7 @@ class GoalPoseTask(TaskBase):
     def get_mdp2_task_cfg(self):
         """Check only the world-frame position ranges and orientation requested by the task."""
         from isaaclab_arena.mdp2.task_configs import object_pose_task
-        from isaaclab_arena.mdp2.task_terms import at_goal_pose
+        from isaaclab_arena.tasks.terms.spatial import at_goal_pose
 
         ranges = (self.target_x_range, self.target_y_range, self.target_z_range)
         return object_pose_task(

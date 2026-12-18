@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Lab MDP2 control and policy inputs for the joint-position Franka."""
+"""Lab MDP2 control and policy inputs for Franka."""
 
 import torch
 
@@ -13,16 +13,22 @@ from isaaclab_experimental.mdp2 import mdp
 from isaaclab_arena.mdp2 import embodiment_terms
 
 
-def joint_actions(scale: float, offsets: dict[str, float]) -> dict[str, mdp2.Action]:
-    """Apply seven arm commands and the signed binary gripper command."""
+def joint_action(scale: float, offsets: dict[str, float]) -> mdp2.Action:
+    """Apply the per-joint offsets the policy was trained with."""
+    robot = mdp2.Entity("robot")
+    return mdp2.Action(
+        embodiment_terms.offset_joint_position,
+        inputs={"joint_ids": robot.joints("panda_joint.*")},
+        outputs={"joint_pos_target": robot.joint_pos_target},
+        params={"scale": scale, "offsets": tuple(offsets.items())},
+    )
+
+
+def actions(arm: mdp2.Action) -> dict[str, mdp2.Action]:
+    """Pair either arm controller with the signed binary gripper."""
     robot = mdp2.Entity("robot")
     return {
-        "arm_action": mdp2.Action(
-            embodiment_terms.offset_joint_position,
-            inputs={"joint_ids": robot.joints("panda_joint.*")},
-            outputs={"joint_pos_target": robot.joint_pos_target},
-            params={"scale": scale, "offsets": tuple(offsets.items())},
-        ),
+        "arm_action": arm,
         "gripper_action": mdp2.Action(
             embodiment_terms.signed_gripper,
             inputs={"joint_ids": robot.joints("panda_finger.*")},
