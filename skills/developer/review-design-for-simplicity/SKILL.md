@@ -1,9 +1,9 @@
 ---
-name: reviewing-design-for-simplicity
+name: review-design-for-simplicity
 description: Use when reviewing a pull request, design doc, or proposal for its design rather than for bugs, especially when it adds new concepts, configuration options, wrappers, modes, or abstractions, or when someone asks whether a change is overcomplicated, needed now, consistent with earlier refactors, or in scope.
 ---
 
-# Reviewing Design for Simplicity
+# Review Design for Simplicity
 
 ## Overview
 
