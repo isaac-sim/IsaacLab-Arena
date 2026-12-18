@@ -11,7 +11,7 @@ import torch
 from pathlib import Path
 
 from isaaclab_arena.analysis.sensitivity.episode_results_reader import dataset_from_episode_results
-from isaaclab_arena.analysis.sensitivity.plotting import plot_marginals
+from isaaclab_arena.analysis.sensitivity.plotting import MAX_RUNS_PER_REPORT, plot_marginals
 from isaaclab_arena.analysis.sensitivity.sensitivity_run import analyze_runs
 
 
@@ -47,10 +47,15 @@ def generate_report(
     """
     if isinstance(episode_results_by_run, (str, Path)):
         episode_results_by_run = {_label_from_path(Path(episode_results_by_run)): episode_results_by_run}
+    # Checked before reading any Run, so a report with too many Runs stops before minutes of fitting.
+    assert (
+        len(episode_results_by_run) <= MAX_RUNS_PER_REPORT
+    ), f"A report draws at most {MAX_RUNS_PER_REPORT} Runs; got {len(episode_results_by_run)}"
     datasets_by_run = {
         label: dataset_from_episode_results(path, outcome_names, factor_names)
         for label, path in episode_results_by_run.items()
     }
+    print(f"[INFO] Runs in the report: {', '.join(datasets_by_run)}")
     first_dataset = next(iter(datasets_by_run.values()))
     observation_tensor = (
         first_dataset.default_observation() if observation is None else torch.tensor(observation, dtype=torch.float32)

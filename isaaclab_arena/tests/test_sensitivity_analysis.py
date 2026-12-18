@@ -27,7 +27,7 @@ from isaaclab_arena.analysis.sensitivity.analyzer import SensitivityAnalyzer
 from isaaclab_arena.analysis.sensitivity.dataset import FactorSpec, SensitivityDataset
 from isaaclab_arena.analysis.sensitivity.episode_results_reader import dataset_from_episode_results
 from isaaclab_arena.analysis.sensitivity.generate_report import _entries_to_episode_results_by_run
-from isaaclab_arena.analysis.sensitivity.plotting import plot_marginals
+from isaaclab_arena.analysis.sensitivity.plotting import MAX_RUNS_PER_REPORT, plot_marginals
 from isaaclab_arena.analysis.sensitivity.sensitivity_run import (
     SensitivityRun,
     analyze_runs,
@@ -47,6 +47,11 @@ from isaaclab_arena.tests.sensitivity_synthetic import (
 from isaaclab_arena.tests.utils.constants import TestConstants
 
 _NUM_SAMPLES = 5000
+
+
+def _fail_if_fitted(*args, **kwargs):
+    """Stand-in for SensitivityAnalyzer.fit that fails the test, for checks that must run before any fit."""
+    pytest.fail("A Run was fitted before every Run was checked.")
 
 
 def _factor_samples(analyzer: SensitivityAnalyzer, samples: torch.Tensor, factor_name: str) -> np.ndarray:
@@ -391,8 +396,9 @@ def test_analyze_runs_needs_binary_outcomes_and_a_0_or_1_observation():
         analyze_runs({"run": continuous_outcome}, torch.ones(1))
 
 
-def test_analyze_runs_needs_five_matching_episodes_in_every_run():
+def test_analyze_runs_needs_five_matching_episodes_in_every_run(monkeypatch):
     """A Run with fewer than five episodes whose outcomes all equal the observation is rejected before any fit."""
+    monkeypatch.setattr(SensitivityAnalyzer, "fit", _fail_if_fitted)
     factors = [FactorSpec("value", "continuous", range=(0.0, 9.0))]
     theta = torch.arange(10.0).unsqueeze(-1)
     outcome_names = ("success", "collision")
@@ -409,8 +415,9 @@ def test_analyze_runs_needs_five_matching_episodes_in_every_run():
         analyze_runs({"matching": matching, "too_few": too_few}, torch.tensor([1.0, 0.0]))
 
 
-def test_analyze_runs_needs_five_episodes_per_choice_in_every_run():
+def test_analyze_runs_needs_five_episodes_per_choice_in_every_run(monkeypatch):
     """A Run with a categorical choice drawn in fewer than five episodes is rejected before any fit."""
+    monkeypatch.setattr(SensitivityAnalyzer, "fit", _fail_if_fitted)
     factors = [
         FactorSpec("camera.offset", "continuous", range=(0.0, 1.0)),
         FactorSpec("light.hdr_image", "categorical", choices=["kitchen", "office", "workshop"]),
@@ -665,7 +672,7 @@ def test_generate_report_takes_one_path_as_one_run(tmp_path, monkeypatch):
 
 
 def test_report_command_draws_two_runs_in_one_figure(tmp_path):
-    """The report command reads one labelled episode_results.jsonl per Run and writes one figure."""
+    """The report command reads one labelled episode_results.jsonl per Run and draws them all in one figure."""
     generator = np.random.default_rng(0)
     entries = []
     for label, light_matters in (("light_sensitive", True), ("light_insensitive", False)):
@@ -691,3 +698,15 @@ def test_report_command_draws_two_runs_in_one_figure(tmp_path):
 
     assert result.returncode == 0, f"the report command failed:\n{result.stderr}"
     assert output_path.is_file()
+    assert "[INFO] Runs in the report: light_sensitive, light_insensitive" in result.stdout.splitlines()
+
+
+def test_generate_report_limits_runs_before_reading_them(tmp_path):
+    """A report of more Runs than it has colors stops before any Run is read or fitted."""
+    # The files don't exist, so reading a Run before the check would fail with a different error.
+    too_many_runs = {
+        f"run{index}": tmp_path / f"run{index}" / "episode_results.jsonl" for index in range(MAX_RUNS_PER_REPORT + 1)
+    }
+
+    with pytest.raises(AssertionError, match=f"at most {MAX_RUNS_PER_REPORT} Runs; got {MAX_RUNS_PER_REPORT + 1}"):
+        generate_report_module.generate_report(too_many_runs, tmp_path / "report.png")

@@ -240,6 +240,25 @@ camera-distance effects, and their curves fall in the same direction. In the fir
 effect is averaged into these curves and makes them slightly flatter, a difference too small to see in
 this figure. To draw this figure yourself, run ``python -m isaaclab_arena.tests.sensitivity_synthetic --kind compare``.
 
+Because each curve is divided by its Run's overall success rate, two Runs that a factor affects
+in the same way can look differently sensitive when their success rates differ. Take two Runs
+whose success depends on light in the same way, one succeeding 72% of the time and the other 28%.
+Conditioned on success, the 28% Run's light curve shifts about 2.5 times as far toward bright
+light. Conditioned on failure (``--observation 0``), the 72% Run's curve shifts about 2.5 times as
+far toward dim light. When the Runs' success rates differ, draw the report for both observations.
+If the Run that looks more sensitive changes, the difference can come from the success rates
+rather than from the factor.
+
+The report doesn't test whether a difference between Runs is real, and with few episodes per Run
+the curves are mostly noise. In a synthetic test where light raised success from 12% to 88%, with
+32 episodes per Run, the light curve showed about a fifth of its true shift. In one report out of
+five, the Run that light affects was drawn at or below a Run that light doesn't affect. Two Runs
+that behave the same differed by at least half the true shift in half of the reports. With 300
+episodes per Run, the curve showed about nine tenths of its shift, the order was always right, and
+two Runs that behave the same differed that much in one report out of ten. A Run with fewer
+episodes is drawn closer to its prior, so give the Runs similar numbers of episodes. With only tens
+of episodes per Run, compare the Runs' success rates instead.
+
 Current scope
 -------------
 
@@ -256,8 +275,10 @@ Current scope
   fix is to balance the draws in the sweep.
 - The drawn curve drops at both edges of the range even where the posterior does not, because the
   smoothing that draws it spreads density past the range limits. When fewer than a few hundred
-  episodes match the observation, for example succeed, the estimate is also noisy and leans slightly
-  toward the middle of the range. An edge drop or a small peak is not by itself a finding.
+  episodes match the observation, for example succeed, the estimate is also noisy: a real effect
+  looks weaker than it is (see :ref:`sensitivity-comparing-runs`), and a factor without effect can
+  lean slightly toward the middle of the range. An edge drop or a small peak is not by itself a
+  finding.
 - The estimators run on CPU and do not require Isaac Sim, so a report can be generated
   anywhere the evaluation JSONL is available.
 - Every row in one ``episode_results.jsonl`` must come from the same policy, task, and embodiment.
