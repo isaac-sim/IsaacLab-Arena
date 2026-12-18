@@ -77,7 +77,7 @@ maximum_displacement = Term(
 
 
 def _at_rest(root_com_vel_w: torch.Tensor, max_linear_speed: float, max_angular_speed: float) -> torch.Tensor:
-    """Return where an object is slower than ``max_linear_speed`` [m/s] and ``max_angular_speed`` [rad/s]."""
+    """Check that linear and angular speeds are strictly below their limits."""
     linear_still = root_com_vel_w[:, :3].norm(dim=-1) < max_linear_speed
     angular_still = root_com_vel_w[:, 3:6].norm(dim=-1) < max_angular_speed
     return linear_still & angular_still
@@ -101,10 +101,9 @@ def _above_rest_height(
 
 
 above_rest_height = Term(torch=_above_rest_height, state={"rest_height": State(), "rested": State()})
-"""Return 1 when the object is more than ``distance`` metres above its first settled height.
+"""Return 1 when the object is more than ``distance`` metres above its resting height.
 
-Both speed limits must be met to establish that height. Until then the result is 0.
-Once recorded, the reference height stays fixed even if the object settles elsewhere.
+The result stays 0 until the object first settles. That height remains the reference until reset.
 """
 
 
@@ -129,7 +128,7 @@ def _on_destination(
     )
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
-    # The object's root can be offset from the center C of its geometry. Test C against destination D.
+    # The root may be off-center, so rotate the offset to the bounds center with the object.
     t_W_C = object_pose_w[:, :3] + math_utils.quat_apply(object_pose_w[:, 3:7], object_center)
     over = object_bounds_center_over_destination(
         object_centroid_W=t_W_C,
@@ -166,8 +165,8 @@ on_destination = Term(
         "destination_max": State(("worlds", 3), persistent=True),
     },
 )
-"""Return 1 while the destination supports a slow-moving object whose center lies over it.
+"""Return 1 when the destination supports a slow-moving object whose center lies over it.
 
-The contact force must meet ``force_threshold`` in newtons and point within
-``support_cone_half_angle_rad`` of +Z. A purely sideways push cannot count as support.
+Support requires a contact force of at least ``force_threshold`` newtons directed within
+``support_cone_half_angle_rad`` of world +Z.
 """

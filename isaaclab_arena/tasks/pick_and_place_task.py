@@ -202,11 +202,11 @@ class PickAndPlaceTask(TaskBase):
         }
 
     def get_mdp2_task_cfg(self) -> "mdp2.TaskCfg":
-        """Require a lift followed by stable placement, as in get_termination_cfg().
+        """Define the lift and placement milestones for a rigid object in MDP2.
 
-        Quantities describe the current step. The sequence remembers the lift while
-        the object is lowered and counts consecutive steps of support at the destination.
-        A fall below the scene limit or a timeout can end the episode early.
+        The lift stays complete as the object is lowered. Placement must then hold for
+        ``placement_consecutive_steps`` control steps. The task defines the drop condition.
+        The environment builder adds success and timeout.
         """
         from isaaclab_experimental import mdp2
         from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
@@ -224,7 +224,7 @@ class PickAndPlaceTask(TaskBase):
         )
         pick_up_object = mdp2.Entity(self.pick_up_object.name)
         destination = self.destination_location
-        # A shelf inside a background can have a scene name without its own simulated root.
+        # A shelf built into the scene may have no root pose of its own.
         pose_quantities = {}
         if isinstance(destination, ObjectReference):
             pose_quantities["destination_pose_w"] = object_reference_pose_w_quantity(destination)
@@ -252,7 +252,7 @@ class PickAndPlaceTask(TaskBase):
                     "object_pose_w": pick_up_object.root_link_pose_w,
                     "object_vel_w": pick_up_object.root_com_vel_w,
                     "destination_pose_w": destination_pose_w,
-                    # Include friction, as in object_on_destination on a sloped support.
+                    # Friction contributes to the upward support force on a slope.
                     "force_matrix_w": mdp2.Entity(self.contact_sensor_name).force_matrix_w,
                 },
                 params={
@@ -276,7 +276,6 @@ class PickAndPlaceTask(TaskBase):
                 params={"minimum_height": self.background_scene.object_min_z},
             ),
         }
-        # The builder ends the episode successfully when this sequence completes.
         return mdp2.compose(
             mdp2.TaskCfg(quantities=quantities, terminations=terminations),
             pick_and_place=mdp2.sequence(

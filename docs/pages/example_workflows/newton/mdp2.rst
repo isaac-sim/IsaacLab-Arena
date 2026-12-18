@@ -54,11 +54,12 @@ The policy still receives its camera observations. Recording a trajectory saves 
 scene states. Arena-built MDP2 environments can replay recorded variation samples from files
 without placement data. Replaying recorded layouts is not supported yet.
 
-**Run the DROID pick-and-place policy**
+**Run the DROID pick-and-place example**
 
-The cube-into-bowl example uses the Maple Table environment, DROID and a remote
-pi0.5 policy. Start the :doc:`OpenPI server <../../quickstart/running_a_real_policy/openpi>`
-with the default pi05 checkpoint on port 8000, then run this command from the repository root.
+DROID uses the OpenPI policy to move a Rubik's cube from the Maple Table into a bowl.
+Start the :doc:`OpenPI server <../../quickstart/running_a_real_policy/openpi>` with the
+default ``pi05`` checkpoint on port ``8000``. In a second terminal, run the following
+command from the repository root.
 
 .. code-block:: bash
 
@@ -66,10 +67,10 @@ with the default pi05 checkpoint on port 8000, then run this command from the re
      --experiment_config isaaclab_arena_examples/mdp2/cube_into_bowl.yaml \
      --viz kit --record_camera_video
 
-Use ``--viz none`` to run headless. The example runs three episodes and records HDF5
-trajectories. Open ``outputs/<timestamp>/index.html`` to inspect the lift and stable
-placement milestones alongside all three camera views. The ``cube_into_bowl/`` directory
-holds the episode records, videos and dataset.
+Use ``--viz none`` to run headless. After the three episodes finish, open
+``outputs/<timestamp>/index.html`` to compare the lift and placement times with the videos
+from all three cameras. The ``cube_into_bowl/`` directory contains the episode records,
+videos and HDF5 trajectories.
 
 **Episode results and tracked events**
 

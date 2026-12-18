@@ -32,7 +32,7 @@ def _test_lift(simulation_app, velocity_index):
             T_W_C, twist, rest_height, rested, max_linear_speed=0.1, max_angular_speed=0.2, distance=0.01
         ).tolist()
 
-    # The moving cube starts higher. It must acquire its own reference after settling.
+    # The first cube is still moving. Only the second cube should set its resting height here.
     twist[0, velocity_index] = 0.5
     T_W_C[:, 2] = torch.tensor([0.5, 0.1])
     assert lifted() == [0, 0]
@@ -177,8 +177,8 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         cube.write_root_pose_to_sim_index(root_pose=T_W_C)
         cube.write_root_velocity_to_sim_index(root_velocity=torch.zeros(2, 6, device=lab.device))
 
-        # Only the dropped cube restarts. The other cube must retain its lift
-        # milestone until it has rested in the bowl for the full hold time.
+        # Only environment 1 resets after the drop. Environment 0 keeps its lift
+        # milestone while the cube settles in the bowl.
         _, _, terminated, _, _ = env.step(actions)
         assert terminated.tolist() == [False, True]
         assert state.reset_env_ids.tolist() == [1]
@@ -217,8 +217,8 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
     assert placed["object_maximum_displacement"] > 0.1
     assert timeout["object_maximum_displacement"] < 0.1
 
-    # Match the two asynchronous streams by identity. The drop's final state
-    # must still be below the table, even though the next layout was already drawn.
+    # Match each trajectory to its report by environment and episode ID.
+    # The dropped cube's last pose must be below the table, even after the reset.
     records = {(1, 0): dropped, (0, 0): placed, (1, 1): timeout}
     _, closed = builder.arena_env.embodiment.get_gripper_open_close_positions()
     with h5py.File(output_dir / "dataset_cube_into_bowl_rebuild0.hdf5") as dataset:
