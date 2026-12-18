@@ -79,6 +79,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.policy.policy_base import PolicyCfg
     from isaaclab_arena.tasks.task_base import TaskBase
+    from isaaclab_arena.variations.mdp2_variation import MDP2VariationRecorder
 
 
 class ArenaEnvBuilder:
@@ -117,6 +118,8 @@ class ArenaEnvBuilder:
         # relations or failed.
         self.placement_diagnostics: PlacementDiagnostics | None = None
         self._build_time_variation_samples: dict[str, Any] = {}
+        self.mdp2_variation_recorder: MDP2VariationRecorder | None = None
+        """Variation fields for completed MDP2 episodes, or None when no variations are enabled."""
 
     @property
     def build_time_variation_samples(self) -> dict[str, Any]:
@@ -344,6 +347,7 @@ class ArenaEnvBuilder:
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
         self._build_time_variation_samples = {}
+        self.mdp2_variation_recorder = None
         is_mdp2 = self.cfg.env_type is EnvType.MDP2
         if is_mdp2:
             from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg
@@ -382,7 +386,12 @@ class ArenaEnvBuilder:
         embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
 
         env_kwargs: dict[str, Any] = {}
+        build_time_samples = variation_recorder.build_time_samples()
         if is_mdp2:
+            from isaaclab_arena.variations.mdp2_variation import MDP2VariationRecorder
+
+            records = variation_replay_scheduler.variation_record.episode_records if variation_replay_scheduler else ()
+            recorder = MDP2VariationRecorder(build_time_samples, len(records)) if enabled_variations else None
             env_cfg = build_mdp2_env_cfg(
                 self.arena_env.scene,
                 embodiment,
@@ -392,10 +401,14 @@ class ArenaEnvBuilder:
                 runtime_variations,
                 self.cfg.seed,
                 self.arena_env.env_cfg_callback,
-                episode_records=(
-                    variation_replay_scheduler.variation_record.episode_records if variation_replay_scheduler else ()
-                ),
+                episode_records=records,
+                variation_recorder=recorder,
             )
+            for key, sample in build_time_samples.items():
+                variation = enabled_variations[key]
+                assert isinstance(variation, BuildTimeVariationBase)
+                variation.validate_mdp2_scene(env_cfg.scene, sample)
+            self.mdp2_variation_recorder = recorder
         else:
             # A RigidObjectSet's selected member is absent from pose-only samples, so skip unreplayable records.
             if placement_sampler is not None and supports_recorded_placement(self.arena_env.get_placement_assets()):
@@ -412,7 +425,7 @@ class ArenaEnvBuilder:
         configure_arena_newton_warp_renderer(env_cfg.scene)
         self._apply_visualizer_selection(env_cfg)
         self._set_placement_diagnostics(placement_sampler)
-        self._build_time_variation_samples = variation_recorder.build_time_samples()
+        self._build_time_variation_samples = build_time_samples
         return env_cfg, env_kwargs
 
     def _build_manager_based_env_cfg(

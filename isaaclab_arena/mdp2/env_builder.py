@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_experimental import mdp2
@@ -17,7 +18,7 @@ from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
 from isaaclab_arena.mdp2.episode_replay import EpisodeReplay
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
-from isaaclab_arena.variations.mdp2_variation import build_runtime_variations_task_cfg
+from isaaclab_arena.variations.mdp2_variation import build_runtime_variation_tasks, validate_variation_task
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg
@@ -27,6 +28,7 @@ if TYPE_CHECKING:
     from isaaclab_arena.relations.runtime.placement_sampler import PlacementSampler
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.tasks.task_base import TaskBase
+    from isaaclab_arena.variations.mdp2_variation import MDP2VariationRecorder
     from isaaclab_arena.variations.recorded_variation_samples import EpisodeVariationRecord
     from isaaclab_arena.variations.variation_base import RunTimeVariationBase
 
@@ -41,6 +43,7 @@ def build_mdp2_env_cfg(
     seed: int | None,
     env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
     episode_records: Sequence[EpisodeVariationRecord] = (),
+    variation_recorder: MDP2VariationRecorder | None = None,
 ) -> MDP2RLEnvCfg:
     """Build the MDP2 environment config from the configured embodiment, task, and merged scene config.
 
@@ -52,6 +55,7 @@ def build_mdp2_env_cfg(
         placement_sampler: The live placement sampler, or None when no relations place objects.
         runtime_variations: Enabled run-time variations by key, in reset order.
         episode_records: Validated replay rows, empty for live sampling.
+        variation_recorder: Collect the runtime quantity names for episode results.
         seed: The environment seed.
         env_cfg_callback: The environment's callback that tunes the config, or None.
 
@@ -62,7 +66,8 @@ def build_mdp2_env_cfg(
 
     _assert_scene_resets_supported(scene)
     replay = EpisodeReplay(episode_records)
-    runtime_variations_cfg = build_runtime_variations_task_cfg(runtime_variations, replay)
+    variation_tasks = build_runtime_variation_tasks(runtime_variations, replay, variation_recorder)
+    runtime_variations_cfg = mdp2.compose(replay.build_sample_selection_task_cfg(), *variation_tasks.values())
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
@@ -73,8 +78,12 @@ def build_mdp2_env_cfg(
         seed=seed,
     )
     if env_cfg_callback is not None:
+        # The callback can edit a term in place. Keep each variation's declarations separate from the replay tables.
+        expected_tasks = deepcopy(variation_tasks)
         env_cfg = env_cfg_callback(env_cfg)
         assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment callback changed the physics away from Newton."
+        for key, expected in expected_tasks.items():
+            validate_variation_task(key, expected, env_cfg.task)
     replay.configure_reset(env_cfg)
     _assert_cameras_can_be_captured(env_cfg.scene)
     return env_cfg

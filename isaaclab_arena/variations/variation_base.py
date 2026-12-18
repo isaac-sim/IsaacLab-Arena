@@ -31,6 +31,7 @@ from isaaclab_arena.utils.random import derive_seed
 from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
 
 if TYPE_CHECKING:
+    from isaaclab.scene import InteractiveSceneCfg
     from isaaclab_experimental import mdp2
 
 
@@ -230,6 +231,9 @@ class BuildTimeVariationBase(VariationBase):
     changes_object_geometry: bool = False
     """Whether this variation changes the geometry of an object. Replaying recorded placement then needs the recorded
     value, because the recorded poses were solved for that geometry."""
+
+    def validate_mdp2_scene(self, scene_cfg: InteractiveSceneCfg, sample: Any) -> None:
+        """Check for scene overrides that invalidate the recorded build-time sample."""
 
     @abstractmethod
     def _realize_at_build_time(self) -> None:

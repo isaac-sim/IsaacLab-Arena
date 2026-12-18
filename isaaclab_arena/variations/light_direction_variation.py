@@ -23,6 +23,8 @@ from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import VariationBaseCfg
 
 if TYPE_CHECKING:
+    from isaaclab.assets import AssetBaseCfg
+
     from isaaclab_arena.assets.object_library import DirectionalLight, DomeLight
 
 
@@ -116,3 +118,7 @@ class LightDirectionVariation(LightVariationBase):
         assert self.sampler is not None, "LightDirectionVariation: sampler not set."
         azimuth, elevation = self.sampler.sample(num_samples=1)[0].tolist()
         self._light.set_orientation(quat_xyzw_from_azimuth_elevation(azimuth, elevation))
+
+    def _matches_sample(self, light: AssetBaseCfg, sample: list[float]) -> bool:
+        q_W_L = quat_xyzw_from_azimuth_elevation(*sample)
+        return tuple(light.init_state.rot) in (q_W_L, tuple(-component for component in q_W_L))

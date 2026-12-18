@@ -3,13 +3,53 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Strictly read episode-result JSONL records."""
+"""Read and write episode-result JSONL records."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    import torch
+
+    from isaaclab_arena.variations.mdp2_variation import MDP2VariationRecorder
+
+
+def write_mdp2_episode_records(
+    records: dict[str, torch.Tensor], path: str | Path, variation_recorder: MDP2VariationRecorder | None = None
+) -> None:
+    """Write completed Lab episodes in completion order, replacing the file only after all rows succeed.
+
+    Args:
+        records: Columns returned by ``env.episode_records()`` for a run with an episode budget.
+        path: Destination JSONL file for this build.
+        variation_recorder: The builder's recorder for adding replayable variation samples, if enabled.
+    """
+    path = Path(path)
+    assert path.suffix.lower() == ".jsonl", "Variation replay requires a JSONL file"
+    count = len(records["world"])
+    assert count, "No completed MDP2 episodes to record"
+    assert all(len(column) == count for column in records.values()), "Episode columns have different lengths"
+    if variation_recorder is not None:
+        assert not {"variations", "replay_source_record_index"}.intersection(records), "Reserved variation field"
+
+    # Keep the temporary file on the destination filesystem for an atomic rename.
+    with TemporaryDirectory(dir=path.parent) as directory:
+        temporary = Path(directory) / path.name
+        with temporary.open("w", encoding="utf-8") as stream:
+            # Bound host memory when Lab holds a large episode budget on the device.
+            batch_size = 1024
+            for start in range(0, count, batch_size):
+                columns = [column[start : start + batch_size].tolist() for column in records.values()]
+                for values in zip(*columns, strict=True):
+                    row = dict(zip(records, values, strict=True))
+                    if variation_recorder is not None:
+                        row.update(variation_recorder.episode_fields(row))
+                    stream.write(json.dumps(row, allow_nan=False) + "\n")
+        temporary.replace(path)
 
 
 def read_episode_records(path: str | Path) -> list[dict[str, Any]]:

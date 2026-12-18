@@ -7,11 +7,16 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from typing import TYPE_CHECKING
 
 from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
+    from isaaclab.assets import AssetBaseCfg
+    from isaaclab.scene import InteractiveSceneCfg
+    from isaaclab.sim import LightCfg
+
     from isaaclab_arena.assets.object_library import LightBase
 
 
@@ -24,11 +29,26 @@ class LightVariationBase(BuildTimeVariationBase):
 
     def assert_supported_in_mdp2(self) -> None:
         """Check that Newton Warp cameras render the target light."""
+        super().assert_supported_in_mdp2()
+        self._assert_rendered(self._light.spawner_cfg, self._light.prim_path or "")
+
+    def validate_mdp2_scene(self, scene_cfg: InteractiveSceneCfg, sample: list[float]) -> None:
+        """Check that the final scene still renders the sampled light property."""
+        light = getattr(scene_cfg, self._light.name, None)
+        assert light is not None and light.spawn is not None, f"Missing MDP2 light '{self._light.name}'"
+        self._assert_rendered(light.spawn, light.prim_path)
+        assert self._matches_sample(light, sample), (
+            f"MDP2 variation '{self._light.name}.{self.name}' sampled {sample} but the final light settings differ. "
+            "Remove the conflicting override or disable the variation."
+        )
+
+    @abstractmethod
+    def _matches_sample(self, light: AssetBaseCfg, sample: list[float]) -> bool:
+        """Return whether the light uses this variation's recorded value."""
+
+    def _assert_rendered(self, spawner: LightCfg, path: str) -> None:
         import isaaclab.sim as sim_utils
 
-        super().assert_supported_in_mdp2()
-        spawner = self._light.spawner_cfg
-        path = self._light.prim_path or ""
         reason = None
         if "{ENV_REGEX_NS}" in path or path.startswith("/World/envs/"):
             reason = "Newton Warp cameras ignore the lights of each world"
