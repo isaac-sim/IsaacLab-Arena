@@ -82,6 +82,23 @@ def test_layout_placement_draws_nothing_without_reset_worlds():
     torch.testing.assert_close(fields["pose_0"], torch.full((3, 7), -1.0))
 
 
+def test_replayed_poses_only_replace_reset_worlds():
+    from isaaclab_arena.mdp2.placement import LayoutPlacement
+
+    sampler = _FakeSampler()
+    fields = _fields()
+    T_E_B = torch.tensor([0.25, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]).repeat(3, 1, 1)
+    LayoutPlacement(sampler, ["box"])(
+        mask=torch.tensor([False, True, False]), env_origins=ORIGINS, replay_poses=T_E_B, **fields
+    )
+
+    assert sampler.calls == []
+    torch.testing.assert_close(fields["pose_0"][1], torch.tensor([10.25, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]))
+    torch.testing.assert_close(fields["vel_0"][1], torch.zeros(6))
+    torch.testing.assert_close(fields["pose_0"][[0, 2]], torch.full((2, 7), -1.0))
+    torch.testing.assert_close(fields["vel_0"][[0, 2]], torch.full((2, 6), 5.0))
+
+
 def test_get_placement_sampler_finds_the_sampler_of_an_mdp2_env():
     """The placement accessors reach an MDP2 env's sampler through its placement event, which an env may not have."""
     from isaaclab_experimental.mdp2 import Term
