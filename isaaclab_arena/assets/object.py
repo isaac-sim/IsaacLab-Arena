@@ -33,10 +33,8 @@ from isaaclab_arena.variations.rigid_asset_selection_variation import RigidAsset
 RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY = 0.3
 """Highest speed, in m/s, at which PhysX pushes a rigid object out of an overlap with another body.
 
-Applies to rigid objects spawned from USD whose spawn configuration sets no rigid body properties, and replaces a value
-set in the USD. Asset USDs usually leave this limit unset, and PhysX's 3 m/s default can fling an object that is
-released while pressed into a container. PhysX uses the lower limit of the two bodies in a contact, so this also limits
-contacts with the robot.
+PhysX's 3 m/s default, which most asset USDs keep, can fling an object released while pressed into a container.
+PhysX uses the lower limit of the two bodies in a contact, so this also limits contacts with the robot.
 """
 
 
@@ -219,21 +217,17 @@ class Object(RootedObjectBase):
 
     def _generate_rigid_cfg(self) -> RigidObjectCfg:
         assert self.object_type == ObjectType.RIGID
-        spawn_cfg = self._get_spawn_cfg(activate_contact_sensors=True)
-        # Only USD spawn configurations without rigid body properties get the default, so an object's own settings win.
-        # A multi-asset spawner is skipped: its rigid_props would replace every member's settings, and its members
-        # already carry the default from their own objects.
-        if isinstance(spawn_cfg, UsdFileCfg) and spawn_cfg.rigid_props is None:
-            spawn_cfg = spawn_cfg.replace(
-                rigid_props=sim_utils.RigidBodyPropertiesCfg(
-                    max_depenetration_velocity=RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY
-                )
-            )
         object_cfg = RigidObjectCfg(
             prim_path=self.prim_path,
-            spawn=spawn_cfg,
+            spawn=self._get_spawn_cfg(activate_contact_sensors=True),
             **self.asset_cfg_addon,
         )
+        # A set's MultiAssetSpawnerCfg is skipped: Isaac Lab copies its rigid_props over every member's own, and the
+        # members already passed this check in their own objects.
+        if isinstance(object_cfg.spawn, UsdFileCfg) and object_cfg.spawn.rigid_props is None:
+            object_cfg.spawn.rigid_props = sim_utils.RigidBodyPropertiesCfg(
+                max_depenetration_velocity=RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY
+            )
         return self._add_initial_pose_to_cfg(object_cfg)
 
     def _generate_articulation_cfg(self) -> ArticulationCfg:
