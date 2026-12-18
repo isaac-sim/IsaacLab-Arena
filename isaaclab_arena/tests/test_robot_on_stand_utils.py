@@ -38,6 +38,7 @@ def _assert_compose_on_stand_usd(
     from pxr import Usd, UsdGeom
 
     from isaaclab_arena.embodiments.robot_on_stand_utils import compose_on_stand_usd
+    from isaaclab_arena.utils.usd.helpers import open_usd_stage
 
     usd_path = compose_on_stand_usd(
         robot_spec,
@@ -48,7 +49,7 @@ def _assert_compose_on_stand_usd(
     )
     assert Path(usd_path).is_file()
 
-    stage = Usd.Stage.Open(usd_path)
+    stage = open_usd_stage(usd_path)
     assert stage is not None
     stand_prim = stage.GetPrimAtPath(robot_spec.stand_prim_path)
     assert stand_prim.IsValid(), f"missing stand prim at {robot_spec.stand_prim_path!r}"
@@ -94,9 +95,9 @@ def _stand_top_z(stage, stand_prim_path: str) -> float:
 
 
 def _assert_prim_parent(prim_path: str, expected_parent_name: str) -> None:
-    import omni.usd
+    from isaaclab.sim.utils import get_current_stage
 
-    stage = omni.usd.get_context().get_stage()
+    stage = get_current_stage()
     prim = stage.GetPrimAtPath(prim_path)
     assert prim.IsValid(), f"missing prim at {prim_path}"
     parent = prim.GetParent()
@@ -132,14 +133,13 @@ def _assert_root_write_moves_link0(env) -> None:
 
 def _test_droid_on_stand_usd_compose(simulation_app) -> bool:
     """Droid compose: height, footprint XY, align, orient, distinct paths, embodiment wiring."""
-    from pxr import Usd
-
     from isaaclab_arena.embodiments.droid.droid import (
         _DROID_ROBOT_PRIM,
         _DROID_STAND_PRIM,
         DroidAbsoluteJointPositionEmbodiment,
     )
     from isaaclab_arena.embodiments.robot_on_stand_utils import _compose_on_stand_usd_cached, compose_on_stand_usd
+    from isaaclab_arena.utils.usd.helpers import open_usd_stage
 
     try:
         default_usd = _assert_compose_on_stand_usd(
@@ -159,8 +159,8 @@ def _test_droid_on_stand_usd_compose(simulation_app) -> bool:
         assert custom_usd != default_usd
         assert (
             abs(
-                _stand_top_z(Usd.Stage.Open(custom_usd), _DROID_ROBOT_PRIM.stand_prim_path)
-                - _stand_top_z(Usd.Stage.Open(default_usd), _DROID_ROBOT_PRIM.stand_prim_path)
+                _stand_top_z(open_usd_stage(custom_usd), _DROID_ROBOT_PRIM.stand_prim_path)
+                - _stand_top_z(open_usd_stage(default_usd), _DROID_ROBOT_PRIM.stand_prim_path)
             )
             < _HEIGHT_ATOL
         )
@@ -173,14 +173,14 @@ def _test_droid_on_stand_usd_compose(simulation_app) -> bool:
             output_basename="droid_franka_robotiq_v2_on_stand",
         )
         assert custom_footprint_usd != default_usd
-        default_xy = _stand_world_xy_m(Usd.Stage.Open(default_usd), _DROID_ROBOT_PRIM.stand_prim_path)
-        custom_xy = _stand_world_xy_m(Usd.Stage.Open(custom_footprint_usd), _DROID_ROBOT_PRIM.stand_prim_path)
+        default_xy = _stand_world_xy_m(open_usd_stage(default_usd), _DROID_ROBOT_PRIM.stand_prim_path)
+        custom_xy = _stand_world_xy_m(open_usd_stage(custom_footprint_usd), _DROID_ROBOT_PRIM.stand_prim_path)
         for actual, expected in zip(default_xy, _DROID_STAND_PRIM.stand_default_footprint_xy_m):
             assert abs(actual - expected) < _XY_ATOL
         for actual, expected in zip(custom_xy, _CUSTOM_DROID_STAND_FOOTPRINT_XY_M):
             assert abs(actual - expected) < _XY_ATOL
         custom_footprint_height = _stand_world_height_m(
-            Usd.Stage.Open(custom_footprint_usd), _DROID_ROBOT_PRIM.stand_prim_path
+            open_usd_stage(custom_footprint_usd), _DROID_ROBOT_PRIM.stand_prim_path
         )
         assert abs(custom_footprint_height - _DROID_STAND_PRIM.stand_default_height) < _HEIGHT_ATOL
 

@@ -14,7 +14,6 @@ from isaaclab_arena.evaluation import arena_experiment_config_loader, experiment
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
 from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
-from isaaclab_arena.evaluation.experiment_runner import _assert_camera_support_enabled
 from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEnvironmentCfg
 from isaaclab_arena.hydra.typed_experiment_serializer import serialize_arena_experiment_to_yaml
 from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
@@ -214,23 +213,6 @@ runs:
     assert load_arena_experiment_from_config_file(serialized_path, device="cuda:1") == experiment_cfg
 
 
-def test_typed_graph_camera_run_requires_prelaunch_camera_flag():
-    run_cfg = ArenaRunCfg(
-        name="graph_run",
-        environment=LegacyGraphEnvironmentCfg(
-            env_spec_path="robolab/tasks/banana_in_bowl.yaml",
-            enable_cameras=True,
-        ),
-        policy=ZeroActionPolicyCfg(),
-    )
-    experiment_cfg = ArenaExperimentCfg(runs={run_cfg.name: run_cfg}, name="experiment")
-
-    with pytest.raises(AssertionError, match="enable environment cameras"):
-        _assert_camera_support_enabled(experiment_cfg, enable_cameras=False)
-
-    _assert_camera_support_enabled(experiment_cfg, enable_cameras=True)
-
-
 def test_policy_config_type_resolves_from_dotted_class_path():
     policy_cfg_type = arena_experiment_config_loader._resolve_policy_cfg_type_from_name_or_class_path(
         "isaaclab_arena.policy.zero_action_policy.ZeroActionPolicy"
@@ -303,16 +285,6 @@ def test_experiment_runner_rejects_a_run_without_a_type_before_simulation_starts
     assert not any(tmp_path.iterdir())
 
 
-def test_camera_support_invariant_holds_for_composed_runs():
-    experiment_cfg = _experiment_cfg(enable_cameras=True)
-
-    with pytest.raises(AssertionError, match="AppLauncher started without camera support"):
-        _assert_camera_support_enabled(experiment_cfg, enable_cameras=False)
-
-    _assert_camera_support_enabled(experiment_cfg, enable_cameras=True)
-    _assert_camera_support_enabled(_experiment_cfg(enable_cameras=False), enable_cameras=False)
-
-
 QUICK_RUN_OVERRIDES = [
     "runs.quick.environment.type=pick_and_place_maple_table",
     "runs.quick.policy.type=zero_action",
@@ -348,36 +320,26 @@ QUICK_RUN_OVERRIDES = [
         pytest.param(None, QUICK_RUN_OVERRIDES, False, id="command_line_default"),
     ],
 )
-def test_experiment_enables_camera_support_from_its_values(
+def test_experiment_configures_cameras_from_run_values(
     monkeypatch, experiment_config_path, overrides, expected_enable_cameras
 ):
-    """An Experiment whose Runs enable cameras, in the file or by override, must not also need --enable_cameras."""
-    launched_with_cameras = None
+    """Forward per-Run camera selection through standalone startup."""
+    from contextlib import nullcontext
 
-    class _SimulationAppContext:
-        def __init__(self, args_cli):
-            nonlocal launched_with_cameras
-            launched_with_cameras = args_cli.enable_cameras
+    configured_runs = []
 
-        def __enter__(self):
-            pass
+    def capture_config(experiment_cfg):
+        configured_runs.extend(experiment_cfg.runs.values())
 
-        def __exit__(self, _exception_type, _exception, _traceback):
-            pass
-
-    monkeypatch.setattr(experiment_runner, "SimulationAppContext", _SimulationAppContext)
-    monkeypatch.setattr(
-        experiment_runner,
-        "build_arena_experiment_cfg",
-        lambda *_args, **_kwargs: _experiment_cfg(enable_cameras=expected_enable_cameras),
-    )
-    monkeypatch.setattr(experiment_runner, "list_variations", lambda _experiment: None)
+    monkeypatch.setattr(experiment_runner, "SimulationAppContext", lambda _args: nullcontext())
+    monkeypatch.setattr(experiment_runner, "list_variations", capture_config)
     config_arguments = [] if experiment_config_path is None else ["--experiment_config", str(experiment_config_path)]
     monkeypatch.setattr("sys.argv", ["experiment_runner.py", *config_arguments, "--list_variations", *overrides])
 
     experiment_runner.main()
 
-    assert launched_with_cameras is expected_enable_cameras
+    assert configured_runs
+    assert any(run.environment.enable_cameras for run in configured_runs) is expected_enable_cameras
 
 
 def test_experiment_runner_rejects_nonempty_exact_output_before_starting_simulation(monkeypatch, tmp_path):

@@ -62,6 +62,9 @@ def _create_background_usds(
         articulation_joint.CreateBody1Rel().SetTargets([f"{prim_path}/link"])
         articulation_joint.CreateAxisAttr("Z")
 
+    static_cart = UsdGeom.Xform.Define(stage, "/Background/static_cart")
+    UsdPhysics.ArticulationRootAPI.Apply(static_cart.GetPrim())
+    UsdGeom.Cube.Define(stage, "/Background/static_cart/visual")
     add_articulation("articulation", 0.3)
     add_articulation("referenced_articulation", 0.8)
 

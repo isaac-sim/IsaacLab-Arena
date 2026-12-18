@@ -164,6 +164,14 @@ class GR1PutAndCloseDoorEnvironment(ArenaEnvironmentFactory[GR1PutAndCloseDoorEn
             openable_threshold=0.5,
         )
 
+        if cfg.kitchen_background == "lightwheel_kitchen_one_wall_farmhouse1":
+            # The published GR1 demos store Refrigerator034 joint states in this order.
+            refrigerator.object_cfg.joint_ordering = (
+                "freezer0_door_joint",
+                "fridge_door_joint",
+                "fridge_drawer0_joint",
+            )
+
         # Create refrigerator shelf reference (destination for pick and place)
         refrigerator_shelf = ObjectReference(
             name="refrigerator_shelf",

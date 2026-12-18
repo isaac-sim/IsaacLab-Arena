@@ -11,10 +11,6 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 
 # Turned this up to 200 to ensure all objects fall below the velocity threshold.
 NUM_STEPS = 200
-# This should stay >2 to test both objects in the object set.
-# Note(alexmillane, 2026-05-28): I realized that with 2 plus random
-# sampling sometime you don't get both objects. This caused us to not
-# reliably catch issues when we had a bug.
 NUM_ENVS = 10
 HEADLESS = True
 
@@ -39,8 +35,9 @@ def _test_object_set_on_destination_termination(simulation_app) -> bool:
 
     asset_registry = AssetRegistry()
     background = asset_registry.get_asset_by_name("kitchen_with_open_drawer")()
-    sweet_potato = asset_registry.get_asset_by_name("sweet_potato")()
-    jug = asset_registry.get_asset_by_name("jug")()
+    # Flat-bottomed members reach the task's initial rest thresholds before the scripted lift.
+    cracker_box = asset_registry.get_asset_by_name("cracker_box")()
+    sugar_box = asset_registry.get_asset_by_name("sugar_box")()
 
     destination_location = ObjectReference(
         name="destination_location",
@@ -50,11 +47,12 @@ def _test_object_set_on_destination_termination(simulation_app) -> bool:
 
     object_set = RigidObjectSet(
         name="object_set",
-        objects=[sweet_potato, jug],
+        objects=[cracker_box, sugar_box],
     )
+    # Drop both shapes over the cabinet countertop, clear of the lip above the open drawer.
     object_set.set_initial_pose(
         Pose(
-            position_xyz=(0.0758066475391388, -0.5088448524475098, 0.5),
+            position_xyz=(0.45, -0.53, 0.2),
             rotation_xyzw=(0, 0, 0, 1),
         )
     )

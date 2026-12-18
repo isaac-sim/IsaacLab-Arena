@@ -7,7 +7,7 @@ Lab, and closed-loop evaluation back in Isaac Lab Arena.
 
 Currently, the following reinforcement learning workflow examples are provided:
 
-* :doc:`Franka Lift Object Task <../reinforcement_learning/index>` — Franka Panda, PhysX, joint-position control
+* :doc:`Franka Lift Object Task <../reinforcement_learning/index>` — Franka Panda, OVPhysX, joint-position control
 
 .. toctree::
    :maxdepth: 1

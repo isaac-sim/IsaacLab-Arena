@@ -17,6 +17,7 @@ from isaaclab_arena.progress_tracking.progress_tracker import ProgressTracker
 from isaaclab_arena.recording.arena_recorder_manager import ArenaRecorderManager, env_ids_to_tensor
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderManager
 from isaaclab_arena.tasks.predicates.object_settling import ObjectInitialRestPoseRecorder
+from isaaclab_arena.utils.cameras import set_newton_viewer_origin
 from isaaclab_arena.variations.variation_recorder import VariationRecorder
 
 if TYPE_CHECKING:
@@ -45,9 +46,6 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
         variation_replay_scheduler: VariationReplayScheduler | None = None,
         **kwargs,
     ):
-        from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import apply_arena_global_settings
-
-        apply_arena_global_settings()
         self._arena_world: ArenaWorld | None = None
         self._progress_tracker: ProgressTracker | None = None
         self._task_progress_step = -1
@@ -68,6 +66,7 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
         self._active_episode_mask = torch.zeros(cfg.scene.num_envs, dtype=torch.bool, device=cfg.sim.device)
         self._reset_env_ids = torch.empty(0, dtype=torch.long, device=cfg.sim.device)
         super().__init__(cfg=cfg, render_mode=render_mode, **kwargs)
+        set_newton_viewer_origin(cfg.viewer, self.sim.visualizers, self.scene.env_origins)
 
     @property
     def arena_world(self) -> ArenaWorld:
@@ -211,6 +210,10 @@ class IsaacLabArenaManagerBasedRLEnv(ManagerBasedRLEnv):
         if self._episode_limit is not None and self._started_episode_count >= self._episode_limit:
             self.cfg.num_rerenders_on_reset = 0
         try:
+            # TODO(qianl, 2026-12-15): After MDP2 migration, check Lab's on-demand RIGID_BODY_ACCELERATION for scene
+            # rigid bodies against Kit at contacts and immediately after reset. With OVPhysX/OVRTX (#1905),
+            # bowl-in-bin scene updates rose from 6.66 to 18.84 ms/control step. Bypassing finite differencing saved
+            # 40 velocity reads per control step (5 objects x 8 substeps) and 7.44 ms/control step.
             observations, rewards, terminated, truncated, extras = super().step(action)
         finally:
             self.cfg.num_rerenders_on_reset = num_rerenders_on_reset

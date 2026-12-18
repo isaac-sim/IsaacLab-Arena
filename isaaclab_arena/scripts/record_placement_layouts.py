@@ -95,7 +95,7 @@ def record_settled_placement_layouts(
 ) -> PlacementRecordingSummary:
     """Build an environment, collect accepted poses, and close the simulation.
 
-    Call after starting SimulationApp. Pass ``arena_env`` to record from an
+    Pass ``arena_env`` to record from an
     in-memory description; otherwise ``cfg.env_spec`` loads the scene YAML.
     A summary with output=None means no layouts were accepted.
 
@@ -103,7 +103,7 @@ def record_settled_placement_layouts(
         cfg: Sampling, validation and output settings.
         device: Simulation device.
         arena_env: Optional pre-built environment description.
-        visualizer: Isaac Lab visualizers selected with --viz, or None to use the environment's declarations.
+        visualizer: Optional Lab visualizers to attach to the environment.
 
     Returns:
         Output path, acceptance counts and per-candidate rejection reasons.
@@ -168,14 +168,13 @@ def record_settled_placement_layouts(
 
 def main() -> None:
     """Run offline recording with Hydra settings and Isaac Lab launcher flags."""
-    from isaaclab.app import AppLauncher
+    from isaaclab.app import add_launcher_args
 
     from isaaclab_arena.utils.hydra_overrides import assert_hydra_overrides
     from isaaclab_arena.utils.isaaclab_utils.simulation_app import SimulationAppContext
 
     parser = argparse.ArgumentParser(description=__doc__)
-    AppLauncher.add_app_launcher_args(parser)
-    # Isaac Lab's launcher leaves --device unset by default.
+    add_launcher_args(parser)
     parser.set_defaults(device="cuda:0")
     launcher_args, overrides = parser.parse_known_args()
     assert_hydra_overrides(overrides, parser)

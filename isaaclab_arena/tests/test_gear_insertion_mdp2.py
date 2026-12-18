@@ -76,7 +76,7 @@ def _make_mdp2_gear_env(
     arena = build_environment_from_cli(factory_type, args)
     if enable_joint_reset_noise:
         arena.embodiment.arm_joint_reset_noise_std = 0.02
-    # MDP2 captures the physics in CUDA graphs, which Isaac RTX cameras cannot take part in.
+    # MDP2 captures physics and Newton Warp cameras in CUDA graphs.
     builder_cfg = ArenaEnvBuilderCfg(
         env_type="mdp2",
         num_envs=num_envs,
@@ -120,7 +120,7 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
             image = cameras[f"{name}_rgb"]
             assert image.shape == (NUM_ENVS, 180, 320, 3) and image.dtype == torch.uint8
             assert image.float().std() > 10.0  # Rendered, not blank
-            # Newton Warp takes light intensities as radiance, so Arena's lights, set for Isaac RTX, turn a third to all
+            # Newton Warp takes light intensities as radiance, so Arena's lights, set for RTX, turn a third to all
             # of the image white unless the cameras convert them; converted, bright surfaces still reach white.
             white = (image == 255).all(dim=-1).float().mean().item()
             assert white < 0.25, f"Camera {name} saturated {white:.0%} of its pixels to white."

@@ -1617,6 +1617,14 @@ cloudxr = [
     { name = "pillow" },
     { name = "websockets" },
 ]
+desktop-mirror = [
+    { name = "cuda-bindings" },
+    { name = "ovui" },
+]
+ovxr = [
+    { name = "cuda-bindings" },
+    { name = "ovxr" },
+]
 retargeters = [
     { name = "cmeel-tinyxml2" },
     { name = "cmeel-urdfdom" },
@@ -1647,6 +1655,7 @@ dependencies = [
     { name = "hydra-core" },
     { name = "imageio" },
     { name = "imageio-ffmpeg" },
+    { name = "isaaccapture", extra = ["desktop-mirror", "ovxr"] },
     { name = "isaacteleop", extra = ["cloudxr", "retargeters", "ui"] },
     { name = "lightwheel-sdk" },
     { name = "matplotlib" },
@@ -1728,6 +1737,7 @@ requires-dist = [
     { name = "hydra-core", specifier = "==1.4.0rc3" },
     { name = "imageio" },
     { name = "imageio-ffmpeg" },
+    { name = "isaaccapture", extras = ["ovxr", "desktop-mirror"], specifier = "==1.7.135" },
     { name = "isaacteleop", extras = ["retargeters", "ui", "cloudxr"], specifier = ">=1!1.6.dev0,<1!1.9", index = "https://pypi.org/simple" },
     { name = "jupyter", marker = "extra == 'dev'" },
     { name = "lightwheel-sdk" },
@@ -4069,6 +4079,26 @@ version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/db/92/c4b66bf2dbe67263366e5ba0b4750b906bd9b48595cbbdfb7995a482d1e5/ovstorage-0.3.0-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:59bfd5d9382d9615a75a10f505ce9adb88b51766fecd861d3da7b1a597b2ea15", size = 66390101, upload-time = "2026-09-22T19:00:25.824Z" },
+]
+
+[[package]]
+name = "ovui"
+version = "0.3.0"
+source = { registry = "https://pypi.nvidia.com/" }
+wheels = [
+    { url = "https://pypi.nvidia.com/ovui/ovui-0.3.0-cp312-cp312-manylinux_2_35_x86_64.whl", hash = "sha256:f9d15732c41ae1817346ad856c0e67fae747de536710ed07203046ad33d6a116" },
+]
+
+[[package]]
+name = "ovxr"
+version = "0.2.0.1794933073"
+source = { registry = "https://pypi.nvidia.com/" }
+dependencies = [
+    { name = "ovrtx" },
+    { name = "ovstage" },
+]
+wheels = [
+    { url = "https://pypi.nvidia.com/ovxr/ovxr-0.2.0.1794933073-py3-none-manylinux_2_35_x86_64.whl", hash = "sha256:ed7e48f0f20a9726c4c433edec1d9995b47434072b5ddfe71a1bde378a8bf65a" },
 ]
 
 [[package]]

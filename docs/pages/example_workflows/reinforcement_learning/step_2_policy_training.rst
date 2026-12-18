@@ -21,7 +21,7 @@ Isaac Lab's RSL-RL trainer calls Arena's ``--external_callback`` to build the en
 
 .. tip::
 
-   Add ``--viz kit`` to open the GUI and watch training live.
+   Add ``--viz newton`` to open the GUI and watch training live.
 
 Checkpoints are written to ``logs/rsl_rl/generic_experiment/<timestamp>/``.
 The agent configuration is saved alongside as ``params/agent.yaml``,
