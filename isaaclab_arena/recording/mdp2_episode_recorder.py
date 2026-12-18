@@ -164,12 +164,9 @@ class MDP2EpisodeRecorder:
 def _step_limited_records(
     lab: MDP2RLEnv, ended: torch.Tensor, progress: MDP2EpisodeProgress, state: MDP2EpisodeState
 ) -> list[dict]:
-    """Read the same fields as episode_records() for runs without a fixed episode budget.
-
-    TODO(peterd, IsaacLab#9821): Replace with Lab's per-step outcomes once available.
-    Lab only allocates episode_records() when the number of episodes is known. Read the current
-    step's completed environments before reset so memory stays bounded for long step-based runs.
-    """
+    """Collect completed episodes before reset when the run has a step limit."""
+    # Lab only allocates the episode log when it knows the episode budget.
+    # TODO(peterd, 2026-12-18): Replace this helper with Lab's per-step outcomes (IsaacLab#9821).
     columns = {
         "world": ended,
         "length": lab.episode_length_buf[ended],

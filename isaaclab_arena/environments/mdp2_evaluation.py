@@ -30,17 +30,17 @@ class MDP2EpisodeState:
         self.reset_env_ids = torch.empty(0, device=env.device, dtype=torch.long)
         self.budgeted = env.cfg.episode_budget is not None
         if self.budgeted:
-            # TODO(peterd, IsaacLab#9821): Switch these live views to the public Lab accessors.
+            # TODO(peterd, 2026-12-18): Use Lab's public episode accessors when available (IsaacLab#9821).
             self.active_episode_mask = env._active
             self._restart_mask = env._resets.torch
             self._episode_indices = env._episode_index
         else:
-            # Without a budget Lab restarts every finished world and keeps no episode IDs.
+            # Without an episode limit, Lab resets every finished environment and keeps no episode IDs.
             self.active_episode_mask = torch.ones(env.num_envs, device=env.device, dtype=torch.bool)
             self._episode_indices = torch.zeros(env.num_envs, device=env.device, dtype=torch.long)
 
     def finish_step(self) -> int:
-        """Count all finished episodes, but reset the policy only for worlds that restart."""
+        """Return the number of episodes that ended and mark which environments need a policy reset."""
         ended = self.env.transition.done.torch.nonzero().flatten()
         self.reset_env_ids = ended
         if len(ended):
@@ -64,7 +64,7 @@ class MDP2EpisodeState:
         return int(self._episode_indices[env_id])
 
     def episode_before_reset(self, env_id: int) -> int:
-        """Identify a finished episode before reset. Lab has already advanced budgeted indices here."""
+        """Return the outgoing episode's index. With an episode budget, Lab has already advanced it."""
         return self.get_episode_index(env_id) - int(self.budgeted)
 
     def recording_episode_index(self, env_id: int) -> int:
@@ -171,7 +171,21 @@ def make_mdp2_evaluation(
     dataset: RecorderManagerBaseCfg | None,
     hide_camera_obs: bool,
 ) -> MDP2Evaluation:
-    """Install stages before construction and connect the recorders once Lab's buffers are ready."""
+    """Wrap a Lab MDP2 environment for policy evaluation.
+
+    Lab builds the step sequence during construction, so we add recording stages to
+    ``cfg`` first and connect the recorders once Lab has allocated its buffers.
+
+    Args:
+        gym_id: Registered Gymnasium environment ID.
+        cfg: Lab configuration for this run, updated in place.
+        job_name: Run name stored in each episode record.
+        instruction: Optional task description for the policy.
+        results_path: JSONL file for completed episodes.
+        metric_cfg: Optional Arena metrics to sample before reset.
+        dataset: Optional HDF5 recorder configuration.
+        hide_camera_obs: Keep cameras added for video recording out of the policy's observations.
+    """
     from isaaclab_experimental.envs import MDP2RLEnv
 
     from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderManager
