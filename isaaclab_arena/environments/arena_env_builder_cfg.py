@@ -105,7 +105,7 @@ class ArenaEnvBuilderCfg:
     """If set, overrides the recorder manager's dataset filename."""
 
     recorded_variation_samples_path: str | None = None
-    """Episode-result JSONL path relative to the working directory. MDP2 accepts variation samples without placement."""
+    """Episode-result JSONL with variation samples and optional placement poses to replay, relative to the working directory."""
 
     cameras: EmbodimentCamerasCfg = field(default_factory=EmbodimentCamerasCfg)
     """Image size and renderer of the embodiment cameras."""
