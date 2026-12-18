@@ -15,18 +15,20 @@ from isaaclab_experimental import mdp2
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from isaaclab_experimental.envs import MDP2RLEnv
+    from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
 
     from isaaclab_arena.variations.recorded_variation_samples import EpisodeVariationRecord
 
 REPLAY_EVENT = "arena_episode_replay"
+_REPLAY_USE = f"events.{REPLAY_EVENT}"
 
 
 def bind_episode_numbers(env: MDP2RLEnv) -> None:
     """Give the replay event a view of the episode numbers that Isaac Lab updates before reset events."""
-    # Episode numbers belong to MDPState and have no FieldSelector. Bind the tensor itself so captured
-    # resets and explicit reset(seed=..., options={"episode_number": ...}) use the same device buffer.
-    env.state.caches[f"events.{REPLAY_EVENT}"]["episode_number"] = env.state.episode_number.torch
+    # TODO(xyao, 2026-12-17): When Lab exposes mdp2.episode_number as a FieldSelector, bind it directly
+    # in task_cfg() and remove this reset stage, the cache lookup and the episode_length dependency.
+    # Keep a view of Lab's device buffer so captured resets and explicit episode offsets share the same counter.
+    env.state.caches[_REPLAY_USE]["episode_number"] = env.state.episode_number.torch
 
 
 class EpisodeReplay:
@@ -34,7 +36,7 @@ class EpisodeReplay:
 
     def __init__(self, records: Sequence[EpisodeVariationRecord]) -> None:
         self._records = records
-        self.tables: dict[str, torch.Tensor] = {}
+        self._tables: dict[str, torch.Tensor] = {}
 
     def variation_input(self, key: str) -> mdp2.FieldSelector | None:
         """Return a recorded sample input, or None to keep this variation live."""
@@ -43,20 +45,35 @@ class EpisodeReplay:
             return None
         values = [record.runtime_samples[key] for record in self._records]
         table = torch.tensor(values, dtype=torch.float32).reshape(len(values), -1)
-        name = f"sample_{len(self.tables)}"
-        self.tables[name] = table
-        return mdp2.term_state(f"events.{REPLAY_EVENT}", name)
+        name = f"sample_{len(self._tables)}"
+        self._tables[name] = table
+        return mdp2.term_state(_REPLAY_USE, name)
 
-    def event(self) -> mdp2.Event:
-        """Select the same recorded episode for all replayed variations."""
-        state = {name: mdp2.State(("worlds", *table.shape[1:]), persistent=True) for name, table in self.tables.items()}
-        return mdp2.Event(
+    def task_cfg(self) -> mdp2.TaskCfg:
+        """Select one source row for all requested samples, omitting the event for live variations."""
+        if not self._tables:
+            return mdp2.TaskCfg()
+        state = {
+            name: mdp2.State(("worlds", *table.shape[1:]), persistent=True) for name, table in self._tables.items()
+        }
+        event = mdp2.Event(
             mdp2.Term(torch=_select_samples, init=_load_tables, state=state),
             # Lab clears episode lengths when it assigns episode numbers. Declare that dependency so
             # Warp cannot move this hook ahead of the reset kernel and read the previous episode.
             inputs={"episode_length": mdp2.episode_length},
-            params={"tables": self.tables, "num_rows": len(self._records)},
+            params={"tables": self._tables, "num_rows": len(self._records)},
         )
+        return mdp2.TaskCfg(events={REPLAY_EVENT: event})
+
+    def configure_reset(self, env_cfg: MDP2RLEnvCfg) -> None:
+        """Bind Lab's episode numbers only when reset events read recorded samples."""
+        from isaaclab_experimental.envs import Stage
+
+        if not self._tables:
+            return
+        assert env_cfg.episode_streams, "MDP2 replay requires Isaac Lab episode numbering"
+        assert env_cfg.task.events.get(REPLAY_EVENT) is not None, "Missing MDP2 replay event"
+        env_cfg.reset_step = [Stage(bind_episode_numbers), *env_cfg.reset_step]
 
 
 def _load_tables(ctx: mdp2.TermContext, tables: dict[str, torch.Tensor], **_) -> None:

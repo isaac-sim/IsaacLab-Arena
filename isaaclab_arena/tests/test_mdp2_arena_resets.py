@@ -14,7 +14,11 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 
 
 def _test_root_pose_reset(simulation_app, kind):
-    from isaaclab_arena.mdp2.scene_events import root_pose_event
+    import isaaclab.sim as sim_utils
+
+    from isaaclab_arena.assets.object import Object
+    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
     from isaaclab_arena.utils.velocity import Velocity
 
@@ -23,15 +27,24 @@ def _test_root_pose_reset(simulation_app, kind):
     poses = torch.full((2, 7), -1.0)
     velocities = torch.full((2, 6), -1.0)
     pose = Pose(position_xyz=(1.0, 2.0, 3.0))
+    cube = Object(
+        name="cube",
+        object_type=ObjectType.RIGID,
+        spawner_cfg=sim_utils.CuboidCfg(size=(0.1, 0.1, 0.1), rigid_props=sim_utils.RigidBodyPropertiesCfg()),
+    )
     if kind == "range":
         # A zero-width range must set the absolute local pose, even on repeated resets.
-        spec = PoseRange(position_xyz_min=pose.position_xyz, position_xyz_max=pose.position_xyz)
-        event = root_pose_event("cube", spec, None)
+        cube.set_initial_pose(PoseRange(position_xyz_min=pose.position_xyz, position_xyz_max=pose.position_xyz))
+    elif kind == "per_env":
+        cube.set_initial_pose(PosePerEnv([Pose.identity(), pose]))
+    else:
+        cube.set_initial_pose(pose)
+        cube.set_initial_velocity(Velocity(linear_xyz=(0.0, 1.0, 0.0)))
+
+    event = Scene(assets=[cube]).get_mdp2_task_cfg().events["cube"]
+    if kind == "range":
         kwargs = dict(event.params, rng=torch.arange(2, dtype=torch.int32))
     else:
-        spec = PosePerEnv([Pose.identity(), pose]) if kind == "per_env" else pose
-        velocity = Velocity(linear_xyz=(0.0, 1.0, 0.0)) if kind == "fixed" else None
-        event = root_pose_event("cube", spec, velocity)
         ctx = SimpleNamespace(inputs={"env_origins": origins}, cache={}, num_worlds=2)
         event.term.init(ctx)
         kwargs = {"cache": ctx.cache}

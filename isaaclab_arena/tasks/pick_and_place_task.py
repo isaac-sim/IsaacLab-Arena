@@ -276,6 +276,7 @@ class PickAndPlaceTask(TaskBase):
                 params={"minimum_height": self.background_scene.object_min_z},
             ),
         }
+        # The builder ends the episode successfully when this sequence completes.
         return mdp2.compose(
             mdp2.TaskCfg(quantities=quantities, terminations=terminations),
             pick_and_place=mdp2.sequence(

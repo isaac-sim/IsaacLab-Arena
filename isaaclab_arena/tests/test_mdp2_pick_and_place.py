@@ -81,8 +81,9 @@ def _test_support(simulation_app, force, speed, offset, expected):
     from isaaclab_arena.mdp2.pick_and_place_terms import _on_destination
 
     T_W_D = torch.tensor([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]])
-    T_W_C = T_W_D.clone()
-    T_W_C[:, 2] = 0.1
+    # The root is just inside the left rim. A half-turn points the local +X
+    # offset out of the bowl. Ignoring the rotation would put the center inside.
+    T_W_C = torch.tensor([[-0.04, 0.0, 0.1, 0.0, 0.0, 1.0, 0.0]])
     supported = _on_destination(
         T_W_C,
         torch.tensor([[speed, 0.0, 0.0, 0.0, 0.0, 0.0]]),
@@ -108,7 +109,7 @@ def _test_support(simulation_app, force, speed, offset, expected):
         pytest.param([1.0, 0.0, 0.1], 0.0, 0.0, False, id="side-contact"),
         pytest.param([0.0, 0.0, -1.0], 0.0, 0.0, False, id="downward-contact"),
         pytest.param([0.0, 0.0, 1.0], 0.01, 0.0, False, id="still-moving"),
-        pytest.param([0.0, 0.0, 1.0], 0.0, 0.06, False, id="geometry-center-outside"),
+        pytest.param([0.0, 0.0, 1.0], 0.0, 0.02, False, id="geometry-center-outside"),
     ],
 )
 def test_placement_requires_stable_support(force, speed, offset, expected):
@@ -128,7 +129,7 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
 
     # Keep the example's actual robot and physics settings. Move the cubes directly
     # so that the three episode outcomes are independent of policy performance.
-    source = Path(TestConstants.repo_root) / "isaaclab_arena_examples/unified_mdp2/cube_into_bowl.yaml"
+    source = Path(TestConstants.repo_root) / "isaaclab_arena_examples/mdp2/cube_into_bowl.yaml"
     experiment = load_arena_experiment_from_config_file(
         source,
         device="cuda:0",
@@ -180,13 +181,16 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         _, _, terminated, _, _ = env.step(actions)
         assert terminated.tolist() == [False, True]
         assert state.reset_env_ids.tolist() == [1]
+        assert state.completed_episode_count == lab.episodes_completed == 1
+        assert state.get_episode_index(1) == 1
+        assert state.recording_episode_index(1) == 0
         initial_positions[1, 1] = (cube.data.root_link_pose_w.torch[1, :3] - scene.env_origins[1]).cpu().numpy()
         for _ in range(lab.max_episode_length):
             env.step(actions)
             assert not len(state.reset_env_ids)
             if state.completed_episode_count == 3:
                 break
-        assert state.completed_episode_count == 3
+        assert state.completed_episode_count == lab.episodes_completed == 3
         assert idle_env_ids(wrapped) == [0, 1]
         # Environment 0 sat idle while 1 timed out. No samples should remain after its export.
         assert not env.arena_episode_state.trajectories.get_episode(0).data

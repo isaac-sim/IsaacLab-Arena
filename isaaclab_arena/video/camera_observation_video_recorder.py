@@ -189,8 +189,8 @@ class CameraObsVideoRecorder(gym.Wrapper):
         )
         episode_writer = self.writers[camera_name][env_idx]
         if episode_writer is None:
-            # The outer MDP2 wrapper advances the index after this recorder returns, so even
-            # an episode that ends on its first step gets the correct filename.
+            # MDP2 may have already started the next episode. Its callback identifies the
+            # episode that produced this frame, even when the first frame is also the last.
             episode_num = (self._episode_index or self.unwrapped.get_episode_index)(env_idx)
             path = os.path.join(
                 self.video_folder,
