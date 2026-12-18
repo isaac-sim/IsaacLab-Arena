@@ -89,8 +89,7 @@ Use ``spawn_cfg_addon`` to override physics parameters:
    * - ``mass_props``
      - Mass and density.
    * - ``rigid_props``
-     - Gravity, damping, and velocity limits. Setting it replaces Arena's default limit on how fast
-       PhysX pushes the object out of overlaps. Set ``max_depenetration_velocity`` to keep a limit.
+     - Gravity, damping, and velocity limits.
    * - ``collision_props``
      - Collision enablement, contact offset, and rest offset.
    * - ``physics_material``
