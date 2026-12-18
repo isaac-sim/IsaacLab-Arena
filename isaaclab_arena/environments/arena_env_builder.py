@@ -655,8 +655,7 @@ class ArenaEnvBuilder:
         return embodiment, task, scene_cfg
 
     def _apply_visualizer_selection(self, env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg) -> None:
-        """Apply the visualizers selected by ``cfg.visualizer`` to the environment config, if any are selected."""
-        # Apply the launcher's viewer selection to the scene before it is constructed.
+        """Validate the resolved environment configuration even when no visualizer is selected."""
         from isaaclab.app import validate_launch
         from isaaclab_ov.app import OvrtxLauncher
 
