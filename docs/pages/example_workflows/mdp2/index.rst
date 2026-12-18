@@ -9,8 +9,8 @@ Arena uses manager-based environments by default. To evaluate a policy with Isaa
 **Use an Arena environment**
 
 Keep the environment name and set ``environment_builder.env_type`` to ``mdp2``.
-The task and embodiment must support MDP2. Use Newton for physics and the Newton Warp
-renderer for camera observations.
+The task and embodiment must support MDP2. Arena currently requires Newton for these
+environments. Use the Newton Warp renderer for camera observations.
 
 Save this gear insertion example as ``gear.yaml``. It runs DROID with a zero-action
 policy so you can check the recordings without starting a policy server.
