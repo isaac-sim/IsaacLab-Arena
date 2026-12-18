@@ -15,6 +15,9 @@ from types import SimpleNamespace
 from isaaclab.app import AppLauncher
 from isaaclab.utils.version import has_kit
 
+from isaaclab_arena.utils.camera_renderer import CameraRenderer
+from isaaclab_arena.utils.physics_backend import PhysicsBackend
+
 
 def get_isaac_sim_version() -> str:
     """Get the version of Isaac Sim."""
@@ -79,7 +82,17 @@ def get_app_launcher(args: argparse.Namespace) -> AppLauncher | SimpleNamespace:
         or getattr(args, "experience", None)
         or getattr(args, "require_kit", False)
     ):
-        app_launcher = AppLauncher(vars(args).copy())
+        camera_renderer = getattr(args, "camera_renderer", None) if getattr(args, "enable_cameras", False) else None
+        physics = getattr(args, "presets", None)
+        assert physics != PhysicsBackend.PHYSX and camera_renderer != CameraRenderer.OVRTX, (
+            "Kit cannot run OVPhysX physics or OVRTX cameras. Use --viz newton without Kit livestream or XR, "
+            "or select --presets newton and, for enabled cameras, --camera_renderer newton_warp. "
+            "For standalone XR use isaaclab teleop run --ovxr."
+        )
+        kit_args = vars(args).copy()
+        if getattr(args, "record_viewport_video", False):
+            kit_args["enable_cameras"] = True
+        app_launcher = AppLauncher(kit_args)
     else:
         app_launcher = SimpleNamespace(app=_StandaloneSimulationApp())
     elapsed = time.monotonic() - t0

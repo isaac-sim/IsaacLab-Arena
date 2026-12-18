@@ -8,10 +8,7 @@ import os
 import sys
 import traceback
 from collections.abc import Callable
-from types import SimpleNamespace
 from typing import Any
-
-from isaaclab.app import AppLauncher
 
 from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
 from isaaclab_arena.tests.conftest import PYTEST_SESSION
@@ -33,7 +30,7 @@ _DISABLE_CRASH_REPORTER_KIT_ARG = "--/crashreporter/enabled=false"
 _DISABLE_TELEMETRY_KIT_ARG = "--/app/extensions/excluded/0=omni.kit.telemetry"
 """Kit argument that excludes the telemetry extension from loading."""
 
-_PERSISTENT_SIM_APP_LAUNCHER: AppLauncher | SimpleNamespace | None = None
+_PERSISTENT_SIM_APP_LAUNCHER = None
 _PERSISTENT_INIT_ARGS = None  # store (headless, enable_cameras) used at first init
 
 

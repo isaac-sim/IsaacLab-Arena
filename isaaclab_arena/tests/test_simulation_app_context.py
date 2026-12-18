@@ -62,6 +62,38 @@ def test_kit_launcher_options(monkeypatch, livestream, xr, stream_env, xr_env, u
         assert standalone.called != use_kit
 
 
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--viz", "kit", "--presets", "physx"],
+        ["--livestream", "2", "--presets", "ovphysx"],
+        ["--xr", "--enable_cameras"],
+        ["--viz", "kit", "--presets", "newton", "--enable_cameras", "--camera_renderer", "rtx"],
+    ],
+)
+def test_incompatible_kit_options_fail_before_startup(options):
+    from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
+    from isaaclab_arena.utils.isaaclab_utils import simulation_app
+
+    args = get_isaaclab_arena_cli_parser().parse_args(options)
+    with patch.object(simulation_app, "AppLauncher") as kit:
+        with pytest.raises(AssertionError, match="--presets newton.*--camera_renderer newton_warp.*--ovxr"):
+            simulation_app.get_app_launcher(args)
+        kit.assert_not_called()
+
+
+@pytest.mark.parametrize("camera_options", [[], ["--enable_cameras", "--camera_renderer", "newton_warp"]])
+def test_kit_accepts_newton_viewport_recording(camera_options):
+    from isaaclab_arena.cli.isaaclab_arena_cli import get_isaaclab_arena_cli_parser
+    from isaaclab_arena.utils.isaaclab_utils import simulation_app
+
+    args = get_isaaclab_arena_cli_parser().parse_args(["--presets", "newton", "--viz", "kit", *camera_options])
+    args.record_viewport_video = True
+    with patch.object(simulation_app, "AppLauncher") as kit:
+        simulation_app.get_app_launcher(args)
+        assert kit.call_args.args[0]["enable_cameras"]
+
+
 def got_argument(_, test_arg: int) -> bool:
     print(f"Got argument: {test_arg}")
     return test_arg == TEST_ARG
