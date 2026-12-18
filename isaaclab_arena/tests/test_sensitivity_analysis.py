@@ -22,6 +22,7 @@ import torch
 
 import pytest
 
+from isaaclab_arena.analysis.sensitivity import generate_report as generate_report_module
 from isaaclab_arena.analysis.sensitivity.analyzer import SensitivityAnalyzer
 from isaaclab_arena.analysis.sensitivity.dataset import FactorSpec, SensitivityDataset
 from isaaclab_arena.analysis.sensitivity.episode_results_reader import dataset_from_episode_results
@@ -639,6 +640,28 @@ def test_episode_results_entries_keep_existing_paths_with_an_equals_sign_whole(t
     path.parent.mkdir(parents=True)
     path.touch()
     assert _entries_to_episode_results_by_run([str(path)]) == {"banana_pi0": path}
+
+
+def test_generate_report_takes_one_path_as_one_run(tmp_path, monkeypatch):
+    """generate_report still takes a single episode_results.jsonl, as one Run labelled with its directory."""
+    generator = np.random.default_rng(0)
+    rows = []
+    for _ in range(60):
+        light = float(generator.uniform(0.0, 1000.0))
+        rows.append({"success": generator.random() < light / 1000.0, "variations": {"light.intensity": [light]}})
+    path = tmp_path / "pi0_run" / "episode_results_rebuild0.jsonl"
+    path.parent.mkdir()
+    _write_jsonl(path, rows)
+    drawn_labels = []
+
+    def record_drawn_labels(runs, observation, output_path):
+        drawn_labels.extend(run.label for run in runs)
+
+    monkeypatch.setattr(generate_report_module, "plot_marginals", record_drawn_labels)
+
+    generate_report_module.generate_report(path, tmp_path / "report.png")
+
+    assert drawn_labels == ["pi0_run"]
 
 
 def test_report_command_draws_two_runs_in_one_figure(tmp_path):

@@ -16,7 +16,7 @@ from isaaclab_arena.analysis.sensitivity.sensitivity_run import analyze_runs
 
 
 def generate_report(
-    episode_results_by_run: dict[str, str | Path],
+    episode_results_by_run: dict[str, str | Path] | str | Path,
     output_path: str | Path,
     outcome_names: list[str] | tuple[str, ...] = ("success",),
     factor_names: list[str] | tuple[str, ...] | None = None,
@@ -32,7 +32,8 @@ def generate_report(
 
     Args:
         episode_results_by_run: Each Run's episode_results.jsonl, produced by the per-episode
-            recorder, keyed by the Run's label, in legend order.
+            recorder, keyed by the Run's label, in legend order. A single path is one Run, labelled
+            with its parent directory.
         output_path: Destination figure file (parent dirs created if absent).
         outcome_names: Which per-episode outcome(s) to condition on.
         factor_names: Which recorded variations to analyze. None analyzes all of them.
@@ -44,6 +45,8 @@ def generate_report(
     Returns:
         The resolved output path.
     """
+    if isinstance(episode_results_by_run, (str, Path)):
+        episode_results_by_run = {_label_from_path(Path(episode_results_by_run)): episode_results_by_run}
     datasets_by_run = {
         label: dataset_from_episode_results(path, outcome_names, factor_names)
         for label, path in episode_results_by_run.items()
@@ -80,12 +83,17 @@ def _entries_to_episode_results_by_run(entries: list[str]) -> dict[str, Path]:
             path = Path(path)
         else:
             path = Path(entry)
-            label = path.parent.name or path.stem
+            label = _label_from_path(path)
         assert (
             label not in episode_results_by_run
         ), f"Two Runs are labelled {label!r}; label each one as label=path, for example pi0={entry}."
         episode_results_by_run[label] = path
     return episode_results_by_run
+
+
+def _label_from_path(path: Path) -> str:
+    """Label for a Run given by an unlabelled path: its parent directory, which Arena names after the Run."""
+    return path.parent.name or path.stem
 
 
 def main():
