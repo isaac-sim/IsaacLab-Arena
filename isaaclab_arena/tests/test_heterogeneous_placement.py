@@ -9,6 +9,7 @@
 
 """Tests for heterogeneous object placement with per-env bounding boxes."""
 
+import math
 import torch
 
 import pytest
@@ -977,3 +978,60 @@ def test_real_rigid_object_set_through_pooled_placer():
         assert obj_set in draw.positions
         z = draw.positions[obj_set][2]
         assert abs(z - 0.11) < 0.05, f"z={z:.4f}, expected ~0.11"
+
+
+def test_solver_state_anchor_world_bbox_follows_per_env_geometry():
+    """A variant anchor's cached world bbox keeps each batch row's own geometry."""
+    from isaaclab_arena.relations.optimization.relation_solver_state import RelationSolverState
+
+    anchor = HeterogeneousDummyObject(
+        name="variant_anchor",
+        bboxes=[
+            AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(1.0, 1.0, 0.1)),
+            AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(1.0, 1.0, 0.5)),
+        ],
+    )
+    anchor.set_initial_pose(Pose(position_xyz=(1.0, 2.0, 0.0), rotation_xyzw=(0.0, 0.0, 0.0, 1.0)))
+    anchor.add_relation(IsAnchor())
+    box = DummyObject(
+        name="box",
+        bounding_box=AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(0.2, 0.2, 0.2)),
+    )
+    box.add_relation(On(anchor, clearance_m=0.01))
+
+    initial_positions = [{anchor: (1.0, 2.0, 0.0), box: (1.5, 2.5, 0.11)} for _ in range(2)]
+    env_bboxes = {anchor: anchor.get_bounding_box_per_env(2)}
+    state = RelationSolverState(initial_positions=initial_positions, objects=[anchor, box], env_bboxes=env_bboxes)
+
+    world_bbox = state.get_fixed_obstacle_world_bbox(anchor)
+
+    assert torch.allclose(world_bbox.min_point, torch.tensor([[1.0, 2.0, 0.0], [1.0, 2.0, 0.0]]))
+    assert torch.allclose(world_bbox.max_point, torch.tensor([[2.0, 3.0, 0.1], [2.0, 3.0, 0.5]]))
+
+
+def test_object_placer_rotated_variant_anchor_places_on_each_variant_footprint():
+    """Children land inside each env's rotated anchor footprint, which differs per variant."""
+    quarter = math.sqrt(0.5)
+    long_x = AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(1.0, 0.2, 0.1))
+    long_y = AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(0.2, 1.0, 0.1))
+    desk = HeterogeneousDummyObject(name="desk", bboxes=[long_x, long_y])
+    desk.set_initial_pose(Pose(position_xyz=(0.0, 0.0, 0.0), rotation_xyzw=(0.0, 0.0, quarter, quarter)))
+    desk.add_relation(IsAnchor())
+    cube = DummyObject(
+        name="cube",
+        bounding_box=AxisAlignedBoundingBox(min_point=(0.0, 0.0, 0.0), max_point=(0.05, 0.05, 0.05)),
+    )
+    cube.add_relation(On(desk, clearance_m=0.01))
+    params = ObjectPlacerParams(
+        solver_params=RelationSolverParams(max_iters=200, convergence_threshold=1e-3, verbose=False),
+        apply_positions_to_objects=False,
+        placement_seed=0,
+    )
+
+    result = ObjectPlacer(params=params).place([desk, cube], num_envs=2)
+
+    for env_id, env_result in enumerate(result):
+        footprint = desk.get_bounding_box_per_env(2).rotated_90_around_z(1)
+        x, y, _ = env_result.positions[cube]
+        assert footprint.min_point[env_id, 0] <= x <= footprint.max_point[env_id, 0]
+        assert footprint.min_point[env_id, 1] <= y <= footprint.max_point[env_id, 1]
