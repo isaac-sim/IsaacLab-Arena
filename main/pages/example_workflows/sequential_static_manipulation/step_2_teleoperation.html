@@ -654,8 +654,7 @@ Docker Container</label><div class="sd-tab-content docutils">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">CLOUDXR_ENV</span><span class="o">=</span>cloudxrjs<span class="w">  </span><span class="c1"># Use &quot;avp&quot; for Apple Vision Pro.</span>
 isaaclab<span class="w"> </span>teleop<span class="w"> </span>record<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cpu<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--xr<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--ovxr<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--cloudxr_env<span class="w"> </span><span class="nv">$CLOUDXR_ENV</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--dataset_file<span class="w"> </span><span class="nv">$DATASET_DIR</span>/ranch_bottle_into_fridge_recorded.hdf5<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_demos<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="se">\</span>
@@ -672,12 +671,7 @@ isaaclab<span class="w"> </span>teleop<span class="w"> </span>record<span class=
 </pre></div>
 </div>
 </li>
-<li><p>In the running application, start the session from the <strong>XR</strong> tab in the application window.</p>
-<figure class="align-center">
-<a class="reference internal image-reference" href="../../../_images/xr_start_button.png"><img alt="Start XR button in the XR tab" src="../../../_images/xr_start_button.png" style="width: 55%;" />
-</a>
-</figure>
-</li>
+<li><p>Wait for the log to report that the OVXR renderer is ready and the CloudXR proxy is listening.</p></li>
 </ol>
 </section>
 <section id="step-2-connect-xr-device-and-record">
@@ -704,7 +698,7 @@ Meta Quest 3 / Pico 4 Ultra</label><div class="sd-tab-content docutils">
 <li><p>Click the <strong>Click https://&lt;ip&gt;:48322/ to accept cert</strong> link that appears on the page.
 Accept the certificate in the new page that opens, then navigate back to the
 CloudXR.js client page.</p></li>
-<li><p>Click Connect to begin teleoperation.</p></li>
+<li><p>Click <strong>Connect</strong>, then press <strong>Play</strong> in the headset client to start teleoperation.</p></li>
 </ol>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -712,7 +706,7 @@ CloudXR.js client page.</p></li>
 <p>If the control panel is not visible (for example, behind a solid wall in the simulated environment), you can put the headset on
 before clicking <strong>Start XR</strong> in the Isaac Lab Arena application, and drag the control panel to a better location.</p>
 <figure class="align-center">
-<a class="reference internal image-reference" href="../../../_images/react-isaac-sample-controls-start.jpg"><img alt="IsaacSim view" src="../../../_images/react-isaac-sample-controls-start.jpg" style="width: 40%;" />
+<a class="reference internal image-reference" href="../../../_images/react-isaac-sample-controls-start.jpg"><img alt="Headset view during teleoperation" src="../../../_images/react-isaac-sample-controls-start.jpg" style="width: 40%;" />
 </a>
 </figure>
 </div>
@@ -745,7 +739,7 @@ Without doing this, nearby objects will occlude the window, making it harder to 
 </div>
 </div>
 <figure class="align-center" id="id2">
-<a class="reference internal image-reference" href="../../../_images/gr1_sequential_static_manipulation_env_vr_view.png"><img alt="IsaacSim view" src="../../../_images/gr1_sequential_static_manipulation_env_vr_view.png" style="width: 40%;" />
+<a class="reference internal image-reference" href="../../../_images/gr1_sequential_static_manipulation_env_vr_view.png"><img alt="Headset view during teleoperation" src="../../../_images/gr1_sequential_static_manipulation_env_vr_view.png" style="width: 40%;" />
 </a>
 <figcaption>
 <p><span class="caption-text">First person view after connecting to the simulation.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>

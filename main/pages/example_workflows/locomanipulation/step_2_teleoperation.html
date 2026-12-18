@@ -629,9 +629,8 @@ Docker Container</label><div class="sd-tab-content docutils">
 <li><p>Run Isaac Lab’s teleop script with Arena’s environment registration callback. The script
 launches the CloudXR runtime automatically:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>teleop<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cpu<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--xr<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--ovxr<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--cloudxr_env<span class="w"> </span>cloudxrjs<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--task<span class="w"> </span>galileo_g1_locomanip_pick_and_place<span class="w"> </span><span class="se">\</span>
@@ -639,15 +638,7 @@ launches the CloudXR runtime automatically:</p>
 </pre></div>
 </div>
 </li>
-<li><p>In the running application, start the session from the <strong>XR</strong> tab in the application window.</p>
-<figure class="align-center" id="id1">
-<a class="reference internal image-reference" href="../../../_images/locomanip_arena_server.png"><img alt="Arena teleop with XR running (stereoscopic view and OpenXR settings)" src="../../../_images/locomanip_arena_server.png" style="width: 100%;" />
-</a>
-<figcaption>
-<p><span class="caption-text">Arena teleop session with XR running. Stereoscopic view (left) and OpenXR settings in the XR tab (right).</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
-</figcaption>
-</figure>
-</li>
+<li><p>Wait for the log to report that the OVXR renderer is ready and the CloudXR proxy is listening.</p></li>
 </ol>
 </section>
 <section id="step-2-connect-from-meta-quest-3">
@@ -659,7 +650,7 @@ launches the CloudXR runtime automatically:</p>
 <li><p>Click the <strong>Click https://&lt;ip&gt;:48322/ to accept cert</strong> link that appears on the page.
 Accept the certificate in the new page that opens, then navigate back to the
 CloudXR.js client page.</p></li>
-<li><p>Click Connect to begin teleoperation.</p></li>
+<li><p>Click <strong>Connect</strong>, then press <strong>Play</strong> in the headset client to start teleoperation.</p></li>
 <li><p><strong>Teleoperation Controls</strong>:</p>
 <ul class="simple">
 <li><p><strong>Left joystick</strong>: Move the body forward/backward/left/right.</p></li>
@@ -668,17 +659,6 @@ CloudXR.js client page.</p></li>
 </ul>
 </li>
 </ol>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>If the simulation runs at too low FPS and makes the teleoperation feel laggy, you can try to reduce the XR resolution from the XR tab / Advanced Settings / Render Resolution.</p>
-<figure class="align-center" id="id2">
-<a class="reference internal image-reference" href="../../../_images/xr_resolution.png"><img alt="XR resolution panel" src="../../../_images/xr_resolution.png" style="width: 40%;" />
-</a>
-<figcaption>
-<p><span class="caption-text">Reducing render resolution from 1 (default) to 0.2.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
-</figcaption>
-</figure>
-</div>
 <p>Once you have verified the teleoperation pipeline, exit VR from the Quest 3 headset, and stop the Arena teleop app.</p>
 </section>
 <section id="step-3-record-with-quest-3">
@@ -690,9 +670,8 @@ mkdir<span class="w"> </span>-p<span class="w"> </span><span class="nv">$DATASET
 
 <span class="c1"># Record demonstrations with OpenXR teleop</span>
 isaaclab<span class="w"> </span>teleop<span class="w"> </span>record<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cpu<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--xr<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--ovxr<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--cloudxr_env<span class="w"> </span>cloudxrjs<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--dataset_file<span class="w"> </span><span class="nv">$DATASET_DIR</span>/arena_g1_loco_manipulation_dataset_recorded.hdf5<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_demos<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="se">\</span>
@@ -707,8 +686,7 @@ isaaclab<span class="w"> </span>teleop<span class="w"> </span>record<span class=
 </pre></div>
 </div>
 </li>
-<li><p>In the running application, start the session from the XR tab in the application window.</p></li>
-<li><p>Follow Step 2 to connect the Quest 3 headset again.</p></li>
+<li><p>Wait for OVXR to become ready, then follow Step 2 to connect the headset and press <strong>Play</strong>.</p></li>
 <li><p>Complete the task for each demo. Reset between demos. The script saves successful runs to the HDF5 file above.</p></li>
 </ol>
 <div class="admonition hint">
@@ -742,7 +720,7 @@ workaround, after each completed demo:</p>
 <p>To replay the recorded demos:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Replay from the recorded HDF5 dataset</span>
 isaaclab<span class="w"> </span>teleop<span class="w"> </span>replay<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--dataset_file<span class="w"> </span><span class="nv">$DATASET_DIR</span>/arena_g1_loco_manipulation_dataset_recorded.hdf5<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>

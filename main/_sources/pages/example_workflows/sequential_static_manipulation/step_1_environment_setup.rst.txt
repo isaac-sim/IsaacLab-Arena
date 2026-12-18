@@ -120,7 +120,7 @@ Replay the downloaded dataset to verify the environment setup:
 .. code-block:: bash
 
    isaaclab teleop replay \
-     --viz kit \
+     --viz newton \
      --device cpu \
      --enable_cameras \
      --dataset_file "${DATASET_DIR}/ranch_bottle_into_fridge_annotated.hdf5" \

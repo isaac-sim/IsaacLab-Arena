@@ -611,9 +611,9 @@ post-physics check.</span><a class="headerlink" href="#id1" title="Link to this 
 <section id="record-one-table-layout">
 <span id="tool-clutter-on-a-table"></span><h2>Record One Table Layout<a class="headerlink" href="#record-one-table-layout" title="Link to this heading">#</a></h2>
 <p>Use an installed <a class="reference internal" href="recording.html#placement-recording-runtime"><span class="std std-ref">Arena runtime</span></a> and run the
-commands from the repository root. These examples use PhysX on CPU. A viewer
+commands from the repository root. These examples use OVPhysX on CPU. A viewer
 requires a graphical display; for headless recording, replace
-<code class="docutils literal notranslate"><span class="pre">render=true</span> <span class="pre">--viz</span> <span class="pre">kit</span></code> with <code class="docutils literal notranslate"><span class="pre">render=false</span> <span class="pre">--viz</span> <span class="pre">none</span></code>. Use a new output
+<code class="docutils literal notranslate"><span class="pre">render=true</span> <span class="pre">--viz</span> <span class="pre">newton</span></code> with <code class="docutils literal notranslate"><span class="pre">render=false</span> <span class="pre">--viz</span> <span class="pre">none</span></code>. Use a new output
 path for each run; recordings are not overwritten.</p>
 <p>The maintained scene releases three hammers and a clamp above an office table.
 Record one accepted layout:</p>
@@ -623,7 +623,7 @@ Record one accepted layout:</p>
 <span class="w">    </span><span class="nv">num_envs</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">min_layouts</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">layouts_per_env</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">max_batches</span><span class="o">=</span><span class="m">15</span><span class="w"> </span><span class="nv">seed</span><span class="o">=</span><span class="m">42</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>settle.num_steps<span class="o">=</span><span class="m">480</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>+settle.validators.support_containment.minimum_resting_heights_m.office_table_background<span class="o">=</span><span class="m">0</span>.5306<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="nv">presets</span><span class="o">=</span>physx<span class="w"> </span><span class="nv">render</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>kit
+<span class="w">    </span><span class="nv">presets</span><span class="o">=</span>ovphysx<span class="w"> </span><span class="nv">render</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>newton
 </pre></div>
 </div>
 <p>The table has sloped edges around its flat top. <code class="docutils literal notranslate"><span class="pre">0.5306</span></code> is its measured
@@ -692,7 +692,7 @@ if too few layouts are accepted.</p>
 <p>Load the same scene and the file just recorded:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/placement_record_replay/clutter_replay_tools_experiment.yaml<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--output_base_dir<span class="w"> </span>outputs/clutter/tools_replay
 </pre></div>
 </div>
@@ -715,7 +715,7 @@ This headless command writes a separate file:</p>
 <span class="w">    </span><span class="nv">num_envs</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">min_layouts</span><span class="o">=</span><span class="m">10</span><span class="w"> </span><span class="nv">layouts_per_env</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">max_batches</span><span class="o">=</span><span class="m">15</span><span class="w"> </span><span class="nv">seed</span><span class="o">=</span><span class="m">42</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>settle.num_steps<span class="o">=</span><span class="m">480</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>+settle.validators.support_containment.minimum_resting_heights_m.office_table_background<span class="o">=</span><span class="m">0</span>.5306<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="nv">presets</span><span class="o">=</span>physx<span class="w"> </span><span class="nv">render</span><span class="o">=</span><span class="nb">false</span><span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>none
+<span class="w">    </span><span class="nv">presets</span><span class="o">=</span>ovphysx<span class="w"> </span><span class="nv">render</span><span class="o">=</span><span class="nb">false</span><span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>none
 </pre></div>
 </div>
 <p>Success means ten rows, with all accepted layouts passing their applicable
@@ -740,7 +740,7 @@ to sit flush with the table.</p>
 <span class="w">    </span><span class="nv">num_envs</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">min_layouts</span><span class="o">=</span><span class="m">4</span><span class="w"> </span><span class="nv">layouts_per_env</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">max_batches</span><span class="o">=</span><span class="m">16</span><span class="w"> </span><span class="nv">seed</span><span class="o">=</span><span class="m">42</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>settle.num_steps<span class="o">=</span><span class="m">480</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>+settle.validators.support_containment.minimum_resting_heights_m.bowl<span class="o">=</span>-0.025<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="nv">presets</span><span class="o">=</span>physx<span class="w"> </span><span class="nv">render</span><span class="o">=</span><span class="nb">false</span><span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>none
+<span class="w">    </span><span class="nv">presets</span><span class="o">=</span>ovphysx<span class="w"> </span><span class="nv">render</span><span class="o">=</span><span class="nb">false</span><span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>none
 </pre></div>
 </div>
 <p>Here <code class="docutils literal notranslate"><span class="pre">bowl</span></code> is the support’s runtime scene key. <code class="docutils literal notranslate"><span class="pre">-0.025</span></code> is a minimum
@@ -811,7 +811,7 @@ afterward.</p></td>
 Then replay the first layout using the bowl Experiment Definition:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/placement_record_replay/clutter_replay_bowls_experiment.yaml<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--output_base_dir<span class="w"> </span>outputs/clutter/bowls_replay
 </pre></div>
 </div>
@@ -820,8 +820,8 @@ Then replay the first layout using the bowl Experiment Definition:</p>
 <section id="adapt-your-own-environment">
 <span id="clutter-adapt-environment"></span><h2>Adapt Your Own Environment<a class="headerlink" href="#adapt-your-own-environment" title="Link to this heading">#</a></h2>
 <p>Use the registration and factory path maintained by your environment package.
-Register its assets, tasks, and embodiments before resolving them, and start
-<code class="docutils literal notranslate"><span class="pre">SimulationApp</span></code> before simulator-dependent imports. Build the complete
+Register its assets, tasks, and embodiments before resolving them, and enter
+Arena’s <code class="docutils literal notranslate"><span class="pre">SimulationAppContext</span></code> before simulator-dependent imports. Build the complete
 <code class="docutils literal notranslate"><span class="pre">IsaacLabArenaEnvironment</span></code> description through that factory so its task,
 physics callbacks, and runtime configuration are retained. Loading raw YAML is
 not a substitute for a factory that also applies these settings.</p>
@@ -873,11 +873,11 @@ description to the recorder. Save it as <code class="docutils literal notranslat
 the output JSONL path must be unused:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab.app</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppLauncher</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab.app</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_launcher_args</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.utils.isaaclab_utils.simulation_app</span><span class="w"> </span><span class="kn">import</span> <span class="n">SimulationAppContext</span>
 
 <span class="n">parser</span> <span class="o">=</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">()</span>
-<span class="n">AppLauncher</span><span class="o">.</span><span class="n">add_app_launcher_args</span><span class="p">(</span><span class="n">parser</span><span class="p">)</span>
+<span class="n">add_launcher_args</span><span class="p">(</span><span class="n">parser</span><span class="p">)</span>
 <span class="n">args</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">()</span>
 
 <span class="k">with</span> <span class="n">SimulationAppContext</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
@@ -891,7 +891,7 @@ the output JSONL path must be unused:</p>
     <span class="n">cfg</span> <span class="o">=</span> <span class="n">PlacementRecordingCfg</span><span class="p">(</span>
         <span class="n">output</span><span class="o">=</span><span class="s2">&quot;outputs/clutter/tools_python.jsonl&quot;</span><span class="p">,</span>
         <span class="n">num_envs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">min_layouts</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">layouts_per_env</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">max_batches</span><span class="o">=</span><span class="mi">15</span><span class="p">,</span>
-        <span class="n">presets</span><span class="o">=</span><span class="s2">&quot;physx&quot;</span><span class="p">,</span>
+        <span class="n">presets</span><span class="o">=</span><span class="s2">&quot;ovphysx&quot;</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">cfg</span><span class="o">.</span><span class="n">settle</span><span class="o">.</span><span class="n">num_steps</span> <span class="o">=</span> <span class="mi">480</span>
     <span class="n">cfg</span><span class="o">.</span><span class="n">settle</span><span class="o">.</span><span class="n">validators</span><span class="p">[</span><span class="s2">&quot;support_containment&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
@@ -904,7 +904,7 @@ the output JSONL path must be unused:</p>
     <span class="k">assert</span> <span class="n">summary</span><span class="o">.</span><span class="n">accepted</span> <span class="o">==</span> <span class="n">cfg</span><span class="o">.</span><span class="n">min_layouts</span><span class="p">,</span> <span class="s2">&quot;Recording target not reached&quot;</span>
 </pre></div>
 </div>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>outputs/clutter/record_python.py<span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>none
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>-p<span class="w"> </span>outputs/clutter/record_python.py<span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>none
 </pre></div>
 </div>
 <p>The high-level API builds and closes the simulation environment. Supplying

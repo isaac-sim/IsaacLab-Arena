@@ -598,7 +598,7 @@ original minimum hold durations, rounded up to a 120 Hz tick. Other predicates a
 the new control rate. Lab records every eighth step for 15 FPS video, including progress overlays.</p>
 <section id="results">
 <h2>Results<a class="headerlink" href="#results" title="Link to this heading">#</a></h2>
-<p>Viewport recording is enabled by default and requires the Kit visualizer. Each run writes its
+<p>Viewport recording is enabled by default and requires the Newton visualizer. Each run writes its
 artifacts under <code class="docutils literal notranslate"><span class="pre">--output</span></code>:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">validation.json</span></code> contains the final pass/fail result, task state, poses, joints, and events.</p></li>
@@ -619,7 +619,7 @@ Parent timers include their children; do not sum both when computing total runti
 <span class="w">  </span>--commands<span class="w"> </span>isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_open_cabinet_u_shaped_with_island_farmhouse2_object_control.jsonl<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--output<span class="w"> </span>artifacts/object_control/open_cabinet<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--placement_seed<span class="w"> </span><span class="m">42</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--visualizer<span class="w"> </span>kit
+<span class="w">  </span>--visualizer<span class="w"> </span>newton
 </pre></div>
 </div>
 <a class="reference internal image-reference" href="../../_images/kitchen_open_cabinet_object_control.gif"><img alt="Object control opening a cabinet door in the Lightwheel kitchen" src="../../_images/kitchen_open_cabinet_object_control.gif" style="width: 100%;" />
@@ -646,7 +646,7 @@ task predicates or thresholds.</p>
 <span class="w">  </span>--commands<span class="w"> </span>isaaclab_arena_environments/kitchen_bench/kitchen_bench_lightwheel_place_bananas_in_wooden_bowl_u_shaped_with_island_farmhouse2_object_control.jsonl<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--output<span class="w"> </span>artifacts/object_control/place_bananas<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--placement_seed<span class="w"> </span><span class="m">42</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--visualizer<span class="w"> </span>kit
+<span class="w">  </span>--visualizer<span class="w"> </span>newton
 </pre></div>
 </div>
 <a class="reference internal image-reference" href="../../_images/kitchen_place_bananas_object_control.gif"><img alt="Object control placing two bananas in a bowl in the Lightwheel kitchen" src="../../_images/kitchen_place_bananas_object_control.gif" style="width: 100%;" />

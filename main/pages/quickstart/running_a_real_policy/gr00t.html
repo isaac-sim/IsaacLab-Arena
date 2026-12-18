@@ -675,15 +675,15 @@ Docker Container</label><div class="sd-tab-content docutils">
 </div>
 <p>Then start the rollout with the Experiment Runner:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/droid_pnp_gr00t_experiment.yaml
 </pre></div>
 </div>
-<p>The Kit window shows the DROID arm acting on GR00T commands. After every episode, Arena
+<p>The Newton window shows the DROID arm acting on GR00T commands. After every episode, Arena
 reports whether the pick-and-place task succeeded.</p>
 <p>If the server runs on another host or port, override the declared policy value. For example:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/droid_pnp_gr00t_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.droid_pnp_gr00t.policy.remote_port<span class="o">=</span><span class="m">5556</span>
 </pre></div>
@@ -795,11 +795,11 @@ one place. Every Run lists only what changes.</p>
 </div>
 </details><p>Start all nine Runs with one command:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/droid_pnp_srl_gr00t_experiment.yaml
 </pre></div>
 </div>
-<p>The runner executes the nine Runs in YAML order. It keeps one SimulationApp open, but builds a
+<p>The runner executes the nine Runs in YAML order. It uses one simulation process but builds a
 fresh environment for every Run.</p>
 <figure class="align-center" id="id1">
 <a class="reference internal image-reference" href="../../../_images/gr00t_droid_3x3_grid.gif"><img alt="3x3 grid of GR00T N1.6 DROID Runs across different objects, backgrounds, and destinations" src="../../../_images/gr00t_droid_3x3_grid.gif" style="width: 100%;" />
@@ -836,7 +836,7 @@ results compare GR00T with other vision-language-action models.</p>
 record one video per camera and episode, then use
 <code class="docutils literal notranslate"><span class="pre">--serve_evaluation_report</span></code> to open the report through a local HTTP server:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/droid_pnp_srl_gr00t_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--output_base_dir<span class="w"> </span>./output<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--record_camera_video<span class="w"> </span><span class="se">\</span>

@@ -45,7 +45,7 @@ including lower body locomotion, squatting, and bimanual manipulation.
    * - **Checkpoint**
      - `GN1x-Tuned-Arena-G1-Loco-Manipulation <https://huggingface.co/nvidia/GN1x-Tuned-Arena-G1-Loco-Manipulation>`_
    * - **Physics**
-     - PhysX (200Hz @ 4 decimation)
+     - OVPhysX (200Hz @ 4 decimation)
    * - **Closed-loop**
      - Yes (50Hz control)
    * - **Metrics**

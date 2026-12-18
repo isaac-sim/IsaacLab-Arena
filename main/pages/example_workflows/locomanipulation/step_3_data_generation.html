@@ -632,7 +632,7 @@ such that the annotation step can be skipped.</p>
 object, embodiment and physics device consistent with the recording.</p>
 <p>To start manual annotation, run:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>-p<span class="w"> </span>submodules/IsaacLab/scripts/imitation_learning/isaaclab_mimic/annotate_demos.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--input_file<span class="w"> </span><span class="nv">$DATASET_DIR</span>/arena_g1_loco_manipulation_dataset_recorded.hdf5<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--output_file<span class="w"> </span><span class="nv">$DATASET_DIR</span>/arena_g1_loco_manipulation_dataset_annotated.hdf5<span class="w"> </span><span class="se">\</span>
@@ -724,7 +724,7 @@ Successful task completions: 4
 </pre></div>
 </div>
 <p>Annotation succeeds when at least one episode is exported. Some episodes may be
-skipped if PhysX non-determinism causes borderline successful trajectories to
+skipped if OVPhysX non-determinism causes borderline successful trajectories to
 fail the task during replay.</p>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
@@ -808,14 +808,14 @@ isaaclab<span class="w"> </span>-p<span class="w"> </span>submodules/IsaacLab/sc
 </pre></div>
 </div>
 <p>Data generation takes 1-4 hours depending on your CPU/GPU.
-Add <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">kit</span></code> to visualize during data generation.</p>
+Add <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">newton</span></code> to visualize during data generation.</p>
 </section>
 <section id="step-3-validate-generated-dataset-optional">
 <h2>Step 3: Validate Generated Dataset (Optional)<a class="headerlink" href="#step-3-validate-generated-dataset-optional" title="Link to this heading">#</a></h2>
 <p>To visualize the data produced, you can replay the dataset using the following command:</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Non-determinism may be observed when replaying demonstrations with PhysX because
+<p>Non-determinism may be observed when replaying demonstrations with OVPhysX because
 physics in Isaac Lab is not deterministically reproducible across <code class="docutils literal notranslate"><span class="pre">env.reset()</span></code>
 calls. A demonstration may therefore fail during replay even though it succeeded
 during generation; all generated demonstrations remain valid for training.</p>
@@ -823,7 +823,7 @@ during generation; all generated demonstrations remain valid for training.</p>
 <code class="docutils literal notranslate"><span class="pre">--device</span> <span class="pre">cpu</span></code> to reduce device-related differences between generation and replay.</p>
 </div>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>teleop<span class="w"> </span>replay<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--enable_cameras<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--dataset_file<span class="w"> </span><span class="nv">$DATASET_DIR</span>/arena_g1_loco_manipulation_dataset_generated.hdf5<span class="w"> </span><span class="se">\</span>

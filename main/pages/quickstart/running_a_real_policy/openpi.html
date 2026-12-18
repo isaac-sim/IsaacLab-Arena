@@ -676,7 +676,7 @@ Docker Container</label><div class="sd-tab-content docutils">
 </div>
 </details><p>Start the rollout to connect to the server:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/droid_pnp_openpi_experiment.yaml
 </pre></div>
 </div>
@@ -684,13 +684,13 @@ Docker Container</label><div class="sd-tab-content docutils">
 another machine, change <code class="docutils literal notranslate"><span class="pre">policy.remote_host</span></code>. If terminal 1 uses another port, change
 <code class="docutils literal notranslate"><span class="pre">policy.remote_port</span></code> or override it for this Run:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/droid_pnp_openpi_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.droid_pnp_openpi.policy.remote_port<span class="o">=</span><span class="m">8001</span>
 </pre></div>
 </div>
 <p>The server terminal will start logging connection and inference events as the arena
-Kit window shows the droid arm reacting to pi0’s commanded joint positions.</p>
+Newton window shows the droid arm reacting to pi0’s commanded joint positions.</p>
 <figure class="align-center" id="id2">
 <a class="reference internal image-reference" href="../../../_images/openpi_droid_get_started.png"><img alt="Arena Kit viewport showing the DROID arm above the maple table with the Rubik's cube and bowl" src="../../../_images/openpi_droid_get_started.png" style="width: 100%;" />
 </a>
@@ -705,7 +705,7 @@ Rubik’s cube and destination bowl, with the home_office_robolab HDR.</span><a 
 <p>Arena also includes a YAML configuration with nine Runs. Each Run changes the object, background,
 and destination:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/droid_pnp_srl_openpi_experiment.yaml
 </pre></div>
 </div>
@@ -752,7 +752,7 @@ for a cross-model comparison.</p>
 <code class="docutils literal notranslate"><span class="pre">--record_camera_video</span></code> to record one MP4 per camera and episode. The runner writes an
 <code class="docutils literal notranslate"><span class="pre">index.html</span></code> file and serves it over HTTP when <code class="docutils literal notranslate"><span class="pre">--serve_evaluation_report</span></code> is set.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/droid_pnp_srl_openpi_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--output_base_dir<span class="w"> </span>./output<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--record_camera_video<span class="w"> </span>--serve_evaluation_report

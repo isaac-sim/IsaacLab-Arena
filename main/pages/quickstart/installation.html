@@ -656,9 +656,9 @@ Confirm the active version with <code class="docutils literal notranslate"><span
 <span class="nb">source</span><span class="w"> </span>.venv/bin/activate
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--locked</span></code> stops if the lockfile would need to change. It creates a Python virtual
-environment in <code class="docutils literal notranslate"><span class="pre">.venv/</span></code> (pinned by <code class="docutils literal notranslate"><span class="pre">.python-version</span></code>), installs Isaac Lab Arena and Isaac Lab
-in editable mode, and pulls the matching Isaac Sim, PyTorch, and Newton
+<p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--locked</span></code> stops if the lockfile would need to change. It creates a Python virtual environment in <code class="docutils literal notranslate"><span class="pre">.venv/</span></code> (pinned by
+<code class="docutils literal notranslate"><span class="pre">.python-version</span></code>), installs Isaac Lab Arena and Isaac Lab editable from
+<code class="docutils literal notranslate"><span class="pre">submodules/IsaacLab</span></code>, and pulls the matching Isaac Sim, OVPhysX, OVRTX, PyTorch, and Newton
 wheels at the versions pinned by the committed lockfile. The <code class="docutils literal notranslate"><span class="pre">dev</span></code> extra
 installs optional development tools, such as Jupyter, debugpy, and the Rerun SDK.</p>
 <p>Accept the Isaac Sim EULA for non-interactive launches and set the Lightwheel
@@ -677,10 +677,10 @@ environment 20 times with the zero-action policy:</p>
 <span class="w">  </span>runs.smoke_test.rollout_limit.num_steps<span class="o">=</span><span class="m">20</span>
 </pre></div>
 </div>
-<p>Optionally, watch the rollout in the GUI visualizer by adding <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">kit</span></code> (and a few more
+<p>Optionally, watch the rollout in the GUI visualizer by adding <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">newton</span></code> (and a few more
 steps so there is time to see it):</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.smoke_test.environment.type<span class="o">=</span>cube_goal_pose<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.smoke_test.policy.type<span class="o">=</span>zero_action<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.smoke_test.rollout_limit.num_steps<span class="o">=</span><span class="m">200</span>
@@ -694,6 +694,15 @@ pytest<span class="w"> </span>-sv<span class="w"> </span>-m<span class="w"> </sp
 </div>
 <p>With <code class="docutils literal notranslate"><span class="pre">isaaclab_arena</span></code> installed you’re ready to build your first environment;
 see <a class="reference internal" href="arena_env.html"><span class="doc">First Arena Environment</span></a>.</p>
+</section>
+<section id="ovxr-headset-support">
+<span id="arena-ovxr-runtime"></span><h2>OVXR headset support<a class="headerlink" href="#ovxr-headset-support" title="Link to this heading">#</a></h2>
+<p>The standard native installation and Docker image include OVXR headset support with OVPhysX
+or Newton physics and OVRTX rendering.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">isaaclab</span> <span class="pre">teleop</span> <span class="pre">run</span> <span class="pre">--ovxr</span></code> or <code class="docutils literal notranslate"><span class="pre">isaaclab</span> <span class="pre">teleop</span> <span class="pre">record</span> <span class="pre">--ovxr</span></code> for a one-environment
+headset session. The headset client controls playback and reset. See the
+<a class="reference internal" href="../example_workflows/locomanipulation/step_2_teleoperation.html"><span class="doc">headset walkthrough</span></a>
+for connection and recording steps.</p>
 </section>
 <section id="installation-via-docker">
 <h2>Installation via Docker<a class="headerlink" href="#installation-via-docker" title="Link to this heading">#</a></h2>
@@ -799,6 +808,7 @@ first IsaacLab-Arena Environment. See <a class="reference internal" href="arena_
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#native-uv-developer-setup">Native uv developer setup</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#ovxr-headset-support">OVXR headset support</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installation-via-docker">Installation via Docker</a></li>
 </ul>
   </nav></div>

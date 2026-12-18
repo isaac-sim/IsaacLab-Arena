@@ -590,7 +590,7 @@ physics backend.</p>
 <section id="minimal-graph-fragment">
 <h2>Minimal graph fragment<a class="headerlink" href="#minimal-graph-fragment" title="Link to this heading">#</a></h2>
 <p>Set the backend with <code class="docutils literal notranslate"><span class="pre">default_physics_backend</span></code>. Tune solver fields under <code class="docutils literal notranslate"><span class="pre">env_cfg_override</span></code>;
-do not swap PhysX for Newton (or the reverse) through overrides.</p>
+select OVPhysX or Newton through the environment default or a preset.</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">default_physics_backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">newton</span>
 <span class="nt">env_cfg_override</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">sim</span><span class="p">:</span>

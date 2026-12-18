@@ -55,8 +55,6 @@ In an Experiment Run:
        resolution_mode: POLICY_DEFAULT
        renderer: NEWTON_WARP
 
-The ``--camera_renderer`` flag of the argparse scripts is unchanged.
-
 New options
 ^^^^^^^^^^^
 
@@ -64,6 +62,66 @@ New options
 ``resolution_mode: POLICY_DEFAULT`` it multiplies the policy's image size, so the cameras render more
 pixels than the policy reads and the policy downsamples them. A scale other than ``1.0`` is rejected with
 ``EMBODIMENT_DEFAULT``.
+
+
+Physics, rendering, and teleoperation
+-------------------------------------
+
+Arena now runs OVPhysX and OVRTX outside Kit. Use ``--presets ovphysx`` and ``--camera_renderer ovrtx``,
+or their aliases ``physx`` and ``rtx``. In Experiment YAML, use ``renderer: OVRTX`` under
+``environment_builder.cameras``. The Environment Runner also supports ``--presets newton``.
+
+* **Viewport and video.** Use ``--viz newton`` for OpenGL or ``--viz newton_rtx`` for an OVRTX
+  viewport with either physics backend. Without ``--viz``, ``--record_viewport_video`` starts a
+  headless Newton viewer. Use ``--viz none`` for camera-only recording.
+* **Callback cameras.** When an environment callback adds a plain Lab ``CameraCfg`` for OVRTX, set
+  ``renderer_cfg=OVRTXRendererCfg()``. For cameras mounted on moving bodies, also set
+  ``update_latest_camera_pose=True`` so the camera follows its parent.
+* **Camera batching and tiling.** Arena refreshes observed OVRTX cameras in a batch before computing
+  full observations. Untiled cameras use one render product per environment to preserve individual
+  lens calibration. Tiled and untiled cameras currently use separate renderer instances. Camera
+  count, tiling, and batching affect throughput, so remeasure rendering performance after migration.
+* **Texture color space.** OVRTX images can differ from Kit's RTX images. For example, Kit treated
+  16-bit, multichannel PNG textures with automatic color space as linear, while OVRTX applied an
+  sRGB-to-linear conversion. This changes texture brightness. Set an explicit texture color space
+  matching the source encoding when authoring assets, and revalidate image-based policies and visual
+  baselines after switching renderers.
+* **Headset teleoperation.** The standard install includes :ref:`OVXR support <arena-ovxr-runtime>`. Add
+  ``--ovxr`` to ``isaaclab teleop run`` or ``isaaclab teleop record`` for OVPhysX and OVRTX.
+* **Fixture friction.** OVPhysX ignores the legacy USD ``physxJoint:jointFriction`` coefficient.
+  On both backends, Arena sets ``ImplicitActuatorCfg.viscous_friction`` for the library microwave
+  and selected Lightwheel kitchen fixtures. Articulation references inherit the background's defaults.
+  The one-wall coastal microwave also sets equal static and dynamic friction efforts on its door hinge.
+  To override individual joints, set ``joint_viscous_friction`` by joint name in N·m·s/rad for
+  revolute joints or N·s/m for prismatic joints. To calibrate a fixed-base fixture from its original
+  USD, run the following in an Arena runtime with Kit PhysX and OVPhysX installed:
+
+  .. code-block:: bash
+
+     isaaclab -p isaaclab_arena/assets/preprocessing/calibrate_joint_friction.py \
+       --asset lightwheel_kitchen_one_wall_coastal --joint microjoint \
+       --efforts 0 .0002 .0006 .002 .006 .02 .06 \
+       --dry 0 2e-7 1e-6 --viscous 0 .00002 .0001 \
+       --output outputs/microwave_friction
+
+  The script accepts an Arena asset name or local USD and a joint whose closed limit is zero.
+  Choose pulse efforts in the robot's operating range and set ``--coast-seconds`` long enough to
+  capture the opening peak. Open ``report.html`` in the output directory for the best tested
+  coefficients, trajectory and peak-opening plots, and errors on held-out pulses.
+
+  .. note::
+
+     The calibration was tested on the branch for
+     `Arena PR #1905 <https://github.com/isaac-sim/IsaacLab-Arena/pull/1905>`_
+     with its pinned Isaac Lab 3.1.0.
+     Lab deprecated Isaac Sim (Kit) PhysX in 3.1 and schedules its removal for 3.2.
+     Use the pinned 3.1.0 environment for calibration: the script needs Kit PhysX to record
+     the reference motion before it can fit the OVPhysX coefficients.
+
+* **DROID gripper.** OVPhysX and Newton now default to a ``joint_effort_limit`` of 1.0 N·m on
+  ``finger_joint``, including in the deformable pick-and-place example.
+
+See :doc:`../concepts/environment/physics_backend_selection` for backend and viewer combinations.
 
 
 Isaac Lab launcher

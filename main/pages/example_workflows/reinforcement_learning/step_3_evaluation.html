@@ -653,7 +653,7 @@ with the <code class="docutils literal notranslate"><span class="pre">rsl_rl</sp
 </div>
 <p>Run it with the Experiment Runner:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/reinforcement_learning/lift_object_rsl_rl_experiment.yaml
 </pre></div>
 </div>
@@ -663,7 +663,7 @@ with the <code class="docutils literal notranslate"><span class="pre">rsl_rl</sp
 Override the checkpoint path to evaluate your own checkpoint. Replace <code class="docutils literal notranslate"><span class="pre">&lt;timestamp&gt;</span></code> with the
 folder name of your training run:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/reinforcement_learning/lift_object_rsl_rl_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.lift_object_rsl_rl.policy.checkpoint_path<span class="o">=</span>logs/rsl_rl/generic_experiment/&lt;timestamp&gt;/model_1999.pt
 </pre></div>
@@ -686,7 +686,7 @@ such as <code class="docutils literal notranslate"><span class="pre">object</spa
 same Experiment YAML and override the number of environments, their spacing, and the number of
 episodes on the command line:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/reinforcement_learning/lift_object_rsl_rl_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.lift_object_rsl_rl.environment_builder.num_envs<span class="o">=</span><span class="m">64</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.lift_object_rsl_rl.environment_builder.env_spacing<span class="o">=</span><span class="m">2</span>.5<span class="w"> </span><span class="se">\</span>
@@ -732,7 +732,7 @@ under <code class="docutils literal notranslate"><span class="pre">shared</span>
 </div>
 <p>Run both checkpoints with one command:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/reinforcement_learning/lift_object_rsl_rl_checkpoints_experiment.yaml
 </pre></div>
 </div>
@@ -740,7 +740,7 @@ under <code class="docutils literal notranslate"><span class="pre">shared</span>
 <code class="docutils literal notranslate"><span class="pre">&lt;timestamp&gt;</span></code> with the folder name of your training run in the <code class="docutils literal notranslate"><span class="pre">logs/rsl_rl/generic_experiment/</span></code>
 directory:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/reinforcement_learning/lift_object_rsl_rl_checkpoints_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.lift_object_model_1000.policy.checkpoint_path<span class="o">=</span>logs/rsl_rl/generic_experiment/&lt;timestamp&gt;/model_1000.pt<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.lift_object_model_1999.policy.checkpoint_path<span class="o">=</span>logs/rsl_rl/generic_experiment/&lt;timestamp&gt;/model_1999.pt

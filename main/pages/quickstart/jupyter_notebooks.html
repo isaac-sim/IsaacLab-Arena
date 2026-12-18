@@ -612,7 +612,7 @@ Docker Container</label><div class="sd-tab-content docutils">
 <label class="sd-tab-label" for="sd-tab-item-2">
 Native uv</label><div class="sd-tab-content docutils">
 <p>From the repository root, in the shell where you activated the environment:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">ISAAC_JUPYTER_KERNEL</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>jupyter<span class="w"> </span>notebook<span class="w"> </span>--no-browser
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>jupyter<span class="w"> </span>notebook<span class="w"> </span>--no-browser
 </pre></div>
 </div>
 </div>
@@ -621,7 +621,7 @@ Native uv</label><div class="sd-tab-content docutils">
 Docker Container</label><div class="sd-tab-content docutils">
 <p>In the shell that <code class="docutils literal notranslate"><span class="pre">./docker/run_docker.sh</span></code> opened:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>/workspaces/isaaclab_arena
-<span class="nv">ISAAC_JUPYTER_KERNEL</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>isaaclab<span class="w"> </span>-p<span class="w"> </span>-m<span class="w"> </span>jupyter<span class="w"> </span>notebook<span class="w"> </span>--ip<span class="o">=</span><span class="m">0</span>.0.0.0<span class="w"> </span>--no-browser
+isaaclab<span class="w"> </span>-p<span class="w"> </span>-m<span class="w"> </span>jupyter<span class="w"> </span>notebook<span class="w"> </span>--ip<span class="o">=</span><span class="m">0</span>.0.0.0<span class="w"> </span>--no-browser
 </pre></div>
 </div>
 <p>This shell runs as your user, and running <code class="docutils literal notranslate"><span class="pre">./docker/run_docker.sh</span></code> again opens another one in
@@ -629,11 +629,9 @@ the same container. Shells opened by attaching an editor to the container run as
 Jupyter refuses to start as root unless you pass <code class="docutils literal notranslate"><span class="pre">--allow-root</span></code>.</p>
 </div>
 </div>
-<p>The server and its Python 3 kernel run in Arena’s environment, so notebook cells can import Isaac Sim,
-Isaac Lab, and Arena. <code class="docutils literal notranslate"><span class="pre">ISAAC_JUPYTER_KERNEL=1</span></code> turns on Isaac Sim’s Jupyter support. Without it,
-launching the simulation app in a notebook logs asyncio errors such as
-<code class="docutils literal notranslate"><span class="pre">Cannot</span> <span class="pre">enter</span> <span class="pre">into</span> <span class="pre">task</span> <span class="pre">...</span> <span class="pre">while</span> <span class="pre">another</span> <span class="pre">task</span> <span class="pre">...</span> <span class="pre">is</span> <span class="pre">being</span> <span class="pre">executed</span></code>, and creating an environment
-can hang.</p>
+<p>The server and its Python 3 kernel run in Arena’s environment. The example initializes the
+standalone USD runtime for OVPhysX and OVRTX. A notebook that explicitly starts Kit requires
+Isaac Sim’s Jupyter integration (<code class="docutils literal notranslate"><span class="pre">ISAAC_JUPYTER_KERNEL=1</span></code>).</p>
 <p>After startup, the terminal prints the server access information, for example:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>To access the server, open this file in a browser:
     file:///home/&lt;username&gt;/.local/share/jupyter/runtime/jpserver-72-open.html
@@ -656,7 +654,8 @@ or Cursor.</p>
 Select <strong>File &gt; New &gt; Notebook</strong> there and choose the <strong>Python 3 (ipykernel)</strong> kernel.</p></li>
 <li><p>Copy each <code class="docutils literal notranslate"><span class="pre">#</span> <span class="pre">%%</span></code> block of <code class="docutils literal notranslate"><span class="pre">isaaclab_arena/examples/example_env_notebook.py</span></code> into its own cell,
 in order.</p></li>
-<li><p>Run the cells one at a time. The first cell launches the simulation app; run it only once per kernel.</p></li>
+<li><p>Run the cells one at a time. The first cell initializes the USD schemas. Add <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">newton</span></code> to the example’s argument list
+to open a viewport on the host running the kernel.</p></li>
 </ol>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>

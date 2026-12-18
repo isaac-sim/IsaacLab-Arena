@@ -735,13 +735,13 @@ or other compliant objects).</p></li>
 <li><p><strong>BASE</strong> — no physics; used for static backgrounds and markers.</p></li>
 </ul>
 <p>Deformable and backend-specific spawn configs must match the environment’s resolved physics
-backend (PhysX or Newton). See <a class="reference internal" href="../environment/physics_backend_selection.html"><span class="doc">Physics backend selection</span></a>.</p>
+backend (OVPhysX or Newton). See <a class="reference internal" href="../environment/physics_backend_selection.html"><span class="doc">Physics backend selection</span></a>.</p>
 </section>
 <section id="deformable-objects">
 <h2>Deformable objects<a class="headerlink" href="#deformable-objects" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">DeformableObject</span></code> represents a body whose geometry changes during simulation. Its spawn
 configuration selects the physics implementation: <code class="docutils literal notranslate"><span class="pre">PhysxDeformableBodyPropertiesCfg</span></code> for
-PhysX or <code class="docutils literal notranslate"><span class="pre">NewtonDeformableBodyPropertiesCfg</span></code> for Newton. The selected implementation must
+OVPhysX or <code class="docutils literal notranslate"><span class="pre">NewtonDeformableBodyPropertiesCfg</span></code> for Newton. The selected implementation must
 match the environment’s physics backend.</p>
 <p>Newton deformables additionally require a Vertex Block Descent (VBD) solver that owns their
 particles. <code class="docutils literal notranslate"><span class="pre">DeformableObject.validate_simulation_cfg()</span></code> accepts either a direct
@@ -776,7 +776,7 @@ the live nodal geometry takes over after simulation starts.</p>
 dynamic rigid bodies and articulations whose states can change as they interact with
 the robot or other objects. Arena resets these nested physics roots by default. Set
 <code class="docutils literal notranslate"><span class="pre">reset_nested_physics=False</span></code> on a <code class="docutils literal notranslate"><span class="pre">Background</span></code> to opt out.</p>
-<p>Arena registers the roots as private Isaac Lab reset views. After simulation and RTX
+<p>Arena registers the roots as private Isaac Lab reset views. After simulation and camera
 initialization, Arena creates the views and records one environment-local pose and
 joint configuration. On each episode reset, Arena applies those values to the
 resetting environments and zeros all root and joint velocities. The private views

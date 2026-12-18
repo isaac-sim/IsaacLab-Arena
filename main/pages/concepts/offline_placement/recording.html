@@ -715,7 +715,7 @@ Validator settings are described in <a class="reference internal" href="../objec
 <span class="w">    </span><span class="s1">&#39;viewer_eye=[4.0,4.0,6.3]&#39;</span><span class="w"> </span><span class="s1">&#39;viewer_lookat=[0.6,0.6,0.3]&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>settle.num_steps<span class="o">=</span><span class="m">120</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>settle.validators.pose_shift.max_translation_m<span class="o">=</span><span class="m">0</span>.015<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="nv">render</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>kit
+<span class="w">    </span><span class="nv">render</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>newton
 </pre></div>
 </div>
 <p>Objects start about 1 cm above their supporting surfaces. The command allows
@@ -787,7 +787,7 @@ stores the settling duration and robot roots excluded from link checks.</p></li>
 <p>Run this command to replay the recording with the experiment definition above:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/placement_record_replay/settled_placement_replay_experiment.yaml<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--output_base_dir<span class="w"> </span>outputs/placements/evaluation
 </pre></div>
 </div>
@@ -812,7 +812,7 @@ move beyond the allowed limits during settling:</p>
 <span class="w">    </span><span class="s1">&#39;viewer_eye=[4.0,4.0,6.3]&#39;</span><span class="w"> </span><span class="s1">&#39;viewer_lookat=[0.6,0.6,0.3]&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>settle.num_steps<span class="o">=</span><span class="m">120</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>settle.validators.pose_shift.max_translation_m<span class="o">=</span><span class="m">0</span>.015<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="nv">render</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>kit
+<span class="w">    </span><span class="nv">render</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>--device<span class="w"> </span>cpu<span class="w"> </span>--viz<span class="w"> </span>newton
 </pre></div>
 </div>
 <a class="reference internal image-reference" href="../../../_images/smartphone_recording.gif"><img alt="Four batches of smartphone_in_bin layouts in four parallel environments, showing object motion." src="../../../_images/smartphone_recording.gif" style="width: 100%;" />
@@ -889,7 +889,7 @@ whole batch. Candidates that failed those checks remain rejected.</p></td>
 </section>
 <section id="python-api">
 <span id="placement-recording-python-api"></span><h2>Python API<a class="headerlink" href="#python-api" title="Link to this heading">#</a></h2>
-<p>With <code class="docutils literal notranslate"><span class="pre">SimulationApp</span></code> already running, the same workflow can build an environment,
+<p>Inside an Arena <code class="docutils literal notranslate"><span class="pre">SimulationAppContext</span></code>, the same workflow can build an environment,
 record layouts, and close the environment:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.offline_placement.recording_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlacementRecordingCfg</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">isaaclab_arena.offline_placement.settled_placement_params</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>

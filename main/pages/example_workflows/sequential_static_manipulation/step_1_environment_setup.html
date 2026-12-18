@@ -758,6 +758,14 @@ Docker Container</label><div class="sd-tab-content docutils">
             <span class="n">openable_threshold</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
         <span class="p">)</span>
 
+        <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">kitchen_background</span> <span class="o">==</span> <span class="s2">&quot;lightwheel_kitchen_one_wall_farmhouse1&quot;</span><span class="p">:</span>
+            <span class="c1"># The published GR1 demos store Refrigerator034 joint states in this order.</span>
+            <span class="n">refrigerator</span><span class="o">.</span><span class="n">object_cfg</span><span class="o">.</span><span class="n">joint_ordering</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="s2">&quot;freezer0_door_joint&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;fridge_door_joint&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;fridge_drawer0_joint&quot;</span><span class="p">,</span>
+            <span class="p">)</span>
+
         <span class="c1"># Create refrigerator shelf reference (destination for pick and place)</span>
         <span class="n">refrigerator_shelf</span> <span class="o">=</span> <span class="n">ObjectReference</span><span class="p">(</span>
             <span class="n">name</span><span class="o">=</span><span class="s2">&quot;refrigerator_shelf&quot;</span><span class="p">,</span>
@@ -881,6 +889,14 @@ See <a class="reference internal" href="../../concepts/scene/concept_assets_desi
     <span class="n">openable_threshold</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
 <span class="p">)</span>
 
+<span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">kitchen_background</span> <span class="o">==</span> <span class="s2">&quot;lightwheel_kitchen_one_wall_farmhouse1&quot;</span><span class="p">:</span>
+    <span class="c1"># The published GR1 demos store Refrigerator034 joint states in this order.</span>
+    <span class="n">refrigerator</span><span class="o">.</span><span class="n">object_cfg</span><span class="o">.</span><span class="n">joint_ordering</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">&quot;freezer0_door_joint&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;fridge_door_joint&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;fridge_drawer0_joint&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
+
 <span class="c1"># Create refrigerator shelf reference (destination for pick and place)</span>
 <span class="n">refrigerator_shelf</span> <span class="o">=</span> <span class="n">ObjectReference</span><span class="p">(</span>
     <span class="n">name</span><span class="o">=</span><span class="s2">&quot;refrigerator_shelf&quot;</span><span class="p">,</span>
@@ -987,7 +1003,7 @@ rm<span class="w"> </span>-rf<span class="w"> </span><span class="s2">&quot;</sp
 <h2>Step 2: Validate the Environment by Replaying the Dataset<a class="headerlink" href="#step-2-validate-the-environment-by-replaying-the-dataset" title="Link to this heading">#</a></h2>
 <p>Replay the downloaded dataset to verify the environment setup:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>teleop<span class="w"> </span>replay<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--enable_cameras<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--dataset_file<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">DATASET_DIR</span><span class="si">}</span><span class="s2">/ranch_bottle_into_fridge_annotated.hdf5&quot;</span><span class="w"> </span><span class="se">\</span>

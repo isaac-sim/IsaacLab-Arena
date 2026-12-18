@@ -859,7 +859,7 @@ Docker Container</label><div class="sd-tab-content docutils">
 </div>
 </details><p>Run the goal policy:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/droid_pnp_vlm_goal_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.droid_pnp_vlm_goal.policy.endpoint<span class="o">=</span>internal<span class="w">  </span><span class="c1"># public or openai: also set policy.model</span>
 </pre></div>
@@ -889,7 +889,7 @@ runs.droid_pnp_vlm_goal.policy.model<span class="o">=</span>&lt;model&gt;
 </div>
 <p>For example, to run the step policy, which makes one request per simulation step:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>isaaclab_arena/evaluation/experiment_runner.py<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--experiment_config<span class="w"> </span>isaaclab_arena_environments/experiment_configs/droid_pnp_vlm_chunk_experiment.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.droid_pnp_vlm_chunk.policy.chunk_size<span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>runs.droid_pnp_vlm_chunk.policy.endpoint<span class="o">=</span>internal<span class="w">  </span><span class="c1"># public or openai: also set policy.model</span>

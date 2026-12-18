@@ -674,7 +674,7 @@ mkdir<span class="w"> </span>-p<span class="w"> </span><span class="s2">&quot;</
 <span class="w">  </span>--num_episodes<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_envs<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cuda:0<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--enable_cameras<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>gear_insertion
 </pre></div>
@@ -696,7 +696,7 @@ Keyboard</label><div class="sd-tab-content docutils">
 <span class="w">  </span>--task<span class="w"> </span>gear_insertion<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cuda:0<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--teleop_device<span class="w"> </span>keyboard<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--cloudxr_env<span class="w"> </span>standalone<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_demos<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
@@ -766,7 +766,7 @@ SpaceMouse</label><div class="sd-tab-content docutils">
 <span class="w">  </span>--task<span class="w"> </span>gear_insertion<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cuda:0<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--teleop_device<span class="w"> </span>spacemouse<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--cloudxr_env<span class="w"> </span>standalone<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_demos<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
@@ -838,7 +838,7 @@ The environment still resets after each successful demonstration or manual reset
 <span class="w">  </span>--task<span class="w"> </span>gear_insertion<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--external_callback<span class="w"> </span>isaaclab_arena.environments.isaaclab_interop.environment_registration_callback<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>cuda:0<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--viz<span class="w"> </span>kit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--viz<span class="w"> </span>newton<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--enable_cameras<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--num_envs<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--validate_success_rate<span class="w"> </span><span class="se">\</span>
@@ -847,7 +847,7 @@ The environment still resets after each successful demonstration or manual reset
 </div>
 <p>You should see the recorded motions replayed. The script replays all
 demonstrations in the dataset and exits when finished.</p>
-<p>With the Kit window focused, press <code class="docutils literal notranslate"><span class="pre">B</span></code> to pause the replayed actions and <code class="docutils literal notranslate"><span class="pre">N</span></code> to resume.</p>
+<p>With the Newton window focused, press <code class="docutils literal notranslate"><span class="pre">B</span></code> to pause the replayed actions and <code class="docutils literal notranslate"><span class="pre">N</span></code> to resume.</p>
 <a class="reference internal image-reference" href="../../../_images/gear_insertion_env_replay.gif"><img alt="../../../_images/gear_insertion_env_replay.gif" class="align-center" src="../../../_images/gear_insertion_env_replay.gif" style="height: 400px;" />
 </a>
 <div class="admonition note">
@@ -910,7 +910,7 @@ gear and peg geometry and a grasp and insertion strategy, but no object position
 <span class="w">  </span>runs.droid_gear_insertion_vlm_goal_task_prompt.policy.endpoint<span class="o">=</span>internal<span class="w">  </span><span class="c1"># public or openai: also set policy.model</span>
 </pre></div>
 </div>
-<p>Add <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">kit</span></code> to watch a rollout.</p>
+<p>Add <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">newton</span></code> to watch a rollout.</p>
 <p>The same layout under each experiment: images only (left), exact object poses (middle), and the
 task prompt (right). These rollouts were run with <code class="docutils literal notranslate"><span class="pre">openai/openai/gpt-6-astra</span></code>. The model is the
 policy: switching to another model or endpoint evaluates a different policy, so its success rate

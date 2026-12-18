@@ -629,7 +629,6 @@ Lightwheel servers.</p>
 <span class="w">    </span><span class="nt">renderer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NEWTON_WARP</span>
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">--camera_renderer</span></code> flag of the argparse scripts is unchanged.</p>
 </section>
 </section>
 <section id="new-options">
@@ -639,6 +638,62 @@ Lightwheel servers.</p>
 pixels than the policy reads and the policy downsamples them. A scale other than <code class="docutils literal notranslate"><span class="pre">1.0</span></code> is rejected with
 <code class="docutils literal notranslate"><span class="pre">EMBODIMENT_DEFAULT</span></code>.</p>
 </section>
+</section>
+<section id="physics-rendering-and-teleoperation">
+<h2>Physics, rendering, and teleoperation<a class="headerlink" href="#physics-rendering-and-teleoperation" title="Link to this heading">#</a></h2>
+<p>Arena now runs OVPhysX and OVRTX outside Kit. Use <code class="docutils literal notranslate"><span class="pre">--presets</span> <span class="pre">ovphysx</span></code> and <code class="docutils literal notranslate"><span class="pre">--camera_renderer</span> <span class="pre">ovrtx</span></code>,
+or their aliases <code class="docutils literal notranslate"><span class="pre">physx</span></code> and <code class="docutils literal notranslate"><span class="pre">rtx</span></code>. In Experiment YAML, use <code class="docutils literal notranslate"><span class="pre">renderer:</span> <span class="pre">OVRTX</span></code> under
+<code class="docutils literal notranslate"><span class="pre">environment_builder.cameras</span></code>. The Environment Runner also supports <code class="docutils literal notranslate"><span class="pre">--presets</span> <span class="pre">newton</span></code>.</p>
+<ul>
+<li><p><strong>Viewport and video.</strong> Use <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">newton</span></code> for OpenGL or <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">newton_rtx</span></code> for an OVRTX
+viewport with either physics backend. Without <code class="docutils literal notranslate"><span class="pre">--viz</span></code>, <code class="docutils literal notranslate"><span class="pre">--record_viewport_video</span></code> starts a
+headless Newton viewer. Use <code class="docutils literal notranslate"><span class="pre">--viz</span> <span class="pre">none</span></code> for camera-only recording.</p></li>
+<li><p><strong>Callback cameras.</strong> When an environment callback adds a plain Lab <code class="docutils literal notranslate"><span class="pre">CameraCfg</span></code> for OVRTX, set
+<code class="docutils literal notranslate"><span class="pre">renderer_cfg=OVRTXRendererCfg()</span></code>. For cameras mounted on moving bodies, also set
+<code class="docutils literal notranslate"><span class="pre">update_latest_camera_pose=True</span></code> so the camera follows its parent.</p></li>
+<li><p><strong>Camera batching and tiling.</strong> Arena refreshes observed OVRTX cameras in a batch before computing
+full observations. Untiled cameras use one render product per environment to preserve individual
+lens calibration. Tiled and untiled cameras currently use separate renderer instances. Camera
+count, tiling, and batching affect throughput, so remeasure rendering performance after migration.</p></li>
+<li><p><strong>Texture color space.</strong> OVRTX images can differ from Kit’s RTX images. For example, Kit treated
+16-bit, multichannel PNG textures with automatic color space as linear, while OVRTX applied an
+sRGB-to-linear conversion. This changes texture brightness. Set an explicit texture color space
+matching the source encoding when authoring assets, and revalidate image-based policies and visual
+baselines after switching renderers.</p></li>
+<li><p><strong>Headset teleoperation.</strong> The standard install includes <a class="reference internal" href="../quickstart/installation.html#arena-ovxr-runtime"><span class="std std-ref">OVXR support</span></a>. Add
+<code class="docutils literal notranslate"><span class="pre">--ovxr</span></code> to <code class="docutils literal notranslate"><span class="pre">isaaclab</span> <span class="pre">teleop</span> <span class="pre">run</span></code> or <code class="docutils literal notranslate"><span class="pre">isaaclab</span> <span class="pre">teleop</span> <span class="pre">record</span></code> for OVPhysX and OVRTX.</p></li>
+<li><p><strong>Fixture friction.</strong> OVPhysX ignores the legacy USD <code class="docutils literal notranslate"><span class="pre">physxJoint:jointFriction</span></code> coefficient.
+On both backends, Arena sets <code class="docutils literal notranslate"><span class="pre">ImplicitActuatorCfg.viscous_friction</span></code> for the library microwave
+and selected Lightwheel kitchen fixtures. Articulation references inherit the background’s defaults.
+The one-wall coastal microwave also sets equal static and dynamic friction efforts on its door hinge.
+To override individual joints, set <code class="docutils literal notranslate"><span class="pre">joint_viscous_friction</span></code> by joint name in N·m·s/rad for
+revolute joints or N·s/m for prismatic joints. To calibrate a fixed-base fixture from its original
+USD, run the following in an Arena runtime with Kit PhysX and OVPhysX installed:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>isaaclab<span class="w"> </span>-p<span class="w"> </span>isaaclab_arena/assets/preprocessing/calibrate_joint_friction.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--asset<span class="w"> </span>lightwheel_kitchen_one_wall_coastal<span class="w"> </span>--joint<span class="w"> </span>microjoint<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--efforts<span class="w"> </span><span class="m">0</span><span class="w"> </span>.0002<span class="w"> </span>.0006<span class="w"> </span>.002<span class="w"> </span>.006<span class="w"> </span>.02<span class="w"> </span>.06<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dry<span class="w"> </span><span class="m">0</span><span class="w"> </span>2e-7<span class="w"> </span>1e-6<span class="w"> </span>--viscous<span class="w"> </span><span class="m">0</span><span class="w"> </span>.00002<span class="w"> </span>.0001<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--output<span class="w"> </span>outputs/microwave_friction
+</pre></div>
+</div>
+<p>The script accepts an Arena asset name or local USD and a joint whose closed limit is zero.
+Choose pulse efforts in the robot’s operating range and set <code class="docutils literal notranslate"><span class="pre">--coast-seconds</span></code> long enough to
+capture the opening peak. Open <code class="docutils literal notranslate"><span class="pre">report.html</span></code> in the output directory for the best tested
+coefficients, trajectory and peak-opening plots, and errors on held-out pulses.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The calibration was tested on the branch for
+<a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/pull/1905">Arena PR #1905</a>
+with its pinned Isaac Lab 3.1.0.
+Lab deprecated Isaac Sim (Kit) PhysX in 3.1 and schedules its removal for 3.2.
+Use the pinned 3.1.0 environment for calibration: the script needs Kit PhysX to record
+the reference motion before it can fit the OVPhysX coefficients.</p>
+</div>
+</li>
+<li><p><strong>DROID gripper.</strong> OVPhysX and Newton now default to a <code class="docutils literal notranslate"><span class="pre">joint_effort_limit</span></code> of 1.0 N·m on
+<code class="docutils literal notranslate"><span class="pre">finger_joint</span></code>, including in the deformable pick-and-place example.</p></li>
+</ul>
+<p>See <a class="reference internal" href="../concepts/environment/physics_backend_selection.html"><span class="doc">Physics backend selection</span></a> for backend and viewer combinations.</p>
 </section>
 <section id="isaac-lab-launcher">
 <h2>Isaac Lab launcher<a class="headerlink" href="#isaac-lab-launcher" title="Link to this heading">#</a></h2>
@@ -765,6 +820,7 @@ which only some Runs failed still ends <code class="docutils literal notranslate
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#new-options">New options</a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#physics-rendering-and-teleoperation">Physics, rendering, and teleoperation</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#isaac-lab-launcher">Isaac Lab launcher</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reinforcement-learning-training">Reinforcement learning training</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#osmo">OSMO</a></li>

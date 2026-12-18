@@ -601,7 +601,7 @@ environment.</span><a class="headerlink" href="#id1" title="Link to this image">
     <span class="n">scene</span><span class="o">=</span><span class="n">scene</span><span class="p">,</span>
     <span class="n">task</span><span class="o">=</span><span class="n">task</span><span class="p">,</span>
     <span class="n">teleop_device</span><span class="o">=</span><span class="n">teleop_device</span><span class="p">,</span>  <span class="c1"># optional</span>
-    <span class="n">default_physics_backend</span><span class="o">=</span><span class="n">PhysicsBackend</span><span class="o">.</span><span class="n">PHYSX</span><span class="p">,</span>  <span class="c1"># default; use NEWTON when required</span>
+    <span class="n">default_physics_backend</span><span class="o">=</span><span class="n">PhysicsBackend</span><span class="o">.</span><span class="n">PHYSX</span><span class="p">,</span>  <span class="c1"># OVPhysX default</span>
 <span class="p">)</span>
 
 <span class="n">env</span> <span class="o">=</span> <span class="n">ArenaEnvBuilder</span><span class="p">(</span><span class="n">environment</span><span class="p">,</span> <span class="n">ArenaEnvBuilderCfg</span><span class="p">())</span><span class="o">.</span><span class="n">make_registered</span><span class="p">()</span>
@@ -622,7 +622,7 @@ or YAML.</p></li>
 <li><p><a class="reference internal" href="env_builder.html"><span class="doc">Environment Builder</span></a> — how <code class="docutils literal notranslate"><span class="pre">ArenaEnvBuilder</span></code> compiles a specification into an
 Isaac Lab <code class="docutils literal notranslate"><span class="pre">ManagerBasedRLEnv</span></code>.</p></li>
 <li><p><a class="reference internal" href="physics_configuration.html"><span class="doc">Physics configuration</span></a> — where physics settings belong and when they are applied.</p></li>
-<li><p><a class="reference internal" href="physics_backend_selection.html"><span class="doc">Physics backend selection</span></a> — PhysX vs Newton, <code class="docutils literal notranslate"><span class="pre">presets</span></code>,
+<li><p><a class="reference internal" href="physics_backend_selection.html"><span class="doc">Physics backend selection</span></a> — OVPhysX and Newton, <code class="docutils literal notranslate"><span class="pre">presets</span></code>,
 and <code class="docutils literal notranslate"><span class="pre">default_physics_backend</span></code>.</p></li>
 <li><p><a class="reference internal" href="env_cfg_override.html"><span class="doc">Graph YAML env_cfg_override</span></a> — graph YAML <code class="docutils literal notranslate"><span class="pre">env_cfg_override</span></code> and Hydra <code class="docutils literal notranslate"><span class="pre">_target_</span></code> rules.</p></li>
 </ul>
