@@ -52,7 +52,7 @@ class DeformableObject(ObjectBase):
         self.initial_pose = initial_pose
         self.initial_velocity: Velocity | None = None
         self.object_cfg = self._build_object_cfg()
-        self._pose_on_reset = self.initial_pose
+        self._pose_event_cfg = self._build_reset_event()
 
     def validate_simulation_cfg(self, sim_cfg: SimulationCfg) -> None:
         """Validate the simulation backend and solver support this deformable."""
@@ -141,24 +141,24 @@ class DeformableObject(ObjectBase):
     def set_initial_velocity(self, velocity: Velocity) -> None:
         """Set the linear velocity restored by the deformable reset event."""
         self.initial_velocity = velocity
-        self._pose_on_reset = self.initial_pose
+        self._pose_event_cfg = self._build_reset_event()
 
     def _build_reset_event(self) -> EventTermCfg | None:
         """Build a nodal reset event for the configured centroid pose."""
-        if self._pose_on_reset is None:
+        if self.initial_pose is None:
             return None
-        if isinstance(self._pose_on_reset, PosePerEnv):
+        if isinstance(self.initial_pose, PosePerEnv):
             return EventTermCfg(
                 func=set_deformable_object_pose_per_env,
                 mode="reset",
-                params={"asset_cfg": SceneEntityCfg(self.name), "pose_list": self._pose_on_reset.poses},
+                params={"asset_cfg": SceneEntityCfg(self.name), "pose_list": self.initial_pose.poses},
             )
         return EventTermCfg(
             func=set_deformable_object_pose,
             mode="reset",
             params={
                 "asset_cfg": SceneEntityCfg(self.name),
-                "pose": self._pose_on_reset,
+                "pose": self.initial_pose,
                 "velocity": self.initial_velocity,
             },
         )

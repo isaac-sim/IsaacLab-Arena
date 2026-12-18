@@ -26,7 +26,7 @@ from isaaclab.sensors import Camera, TiledCamera
 from isaaclab.utils.configclass import configclass
 from isaaclab.utils.math import quat_apply
 from isaaclab_experimental import mdp2
-from isaaclab_experimental.mdp2 import State, Term, TermContext
+from isaaclab_experimental.mdp2 import State, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
 from isaaclab_arena.variations.mdp2_variation import recorded_state
@@ -101,16 +101,16 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
         )
         return event_name, event_cfg
 
-    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+    def get_mdp2_task_cfg(self, replay_sample: mdp2.FieldSelector | None = None) -> mdp2.TaskCfg:
         assert isinstance(self.sampler, ContinuousSampler) and tuple(self.sampler.shape_per_sample) == (3,), (
             f"CameraExtrinsicsVariation on '{self.camera_name}' draws a three-axis offset per episode; got"
             f" {type(self.sampler).__name__} with another shape."
         )
         event = f"{self.camera_name}_extrinsics_variation"
-        offset_camera = Term(
-            torch=_offset_camera_in_mdp2,
+        event_cfg = self.sampler.mdp2_reset_event(
+            _offset_camera_in_mdp2,
+            replay_sample,
             init=_init_camera_offset_in_mdp2,
-            random=True,
             state={
                 "value_x": State(persistent=True),
                 "value_y": State(persistent=True),
@@ -118,13 +118,7 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
                 "nominal_pos": State(("worlds", 3), persistent=True),
                 "nominal_quat": State(("worlds", 4), persistent=True),
             },
-        )
-        event_cfg = mdp2.Event(
-            offset_camera,
-            params={
-                "camera_name": self.camera_name,
-                "sampler": self.sampler,
-            },
+            params={"camera_name": self.camera_name},
         )
         quantities = {f"{event}_{axis}": recorded_state(event, f"value_{axis}") for axis in "xyz"}
         return mdp2.TaskCfg(events={event: event_cfg}, quantities=quantities)
@@ -137,22 +131,19 @@ Lab (+X right, +Y up, -Z forward): a half turn about +X."""
 
 def _offset_camera_in_mdp2(
     mask: torch.Tensor,
+    sample: torch.Tensor,
     cache: dict[str, Any],
     value_x: torch.Tensor,
     value_y: torch.Tensor,
     value_z: torch.Tensor,
-    rng: torch.Tensor,
     nominal_pos: torch.Tensor,
     nominal_quat: torch.Tensor,
-    *,
-    sampler: ContinuousSampler,
+    **_,
 ) -> None:
-    """MDP2 reset event: move the camera from its nominal mount by an offset in its ROS optical frame [m], which
-    ``sampler`` draws per episode, and keep it as the states ``value_x``, ``value_y``, and ``value_z``."""
-    offsets = sampler.sample_from_mdp2_rng(rng)
+    """Apply the offset in the camera's ROS optical frame [m] at reset."""
     t_C_Cnew = []
     for axis, value in enumerate((value_x, value_y, value_z)):
-        value.copy_(torch.where(mask, offsets[:, axis], value))
+        value.copy_(torch.where(mask, sample[:, axis], value))
         t_C_Cnew.append(value * _ROS_TO_CAMERA[axis])
     # Every world's camera at its nominal mount on its parent P, moved by its offset, which only reset worlds changed.
     t_P_Cnew = nominal_pos + quat_apply(nominal_quat, torch.stack(t_C_Cnew, dim=1))

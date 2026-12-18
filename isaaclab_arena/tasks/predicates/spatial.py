@@ -372,12 +372,16 @@ def velocity_below_threshold(
     )
 
 
+DEFAULT_LIFT_DISTANCE = 1e-2
+"""Minimum height [m] above the reference surface for an object to count as lifted."""
+
+
 def object_is_above_height(
     env: IsaacLabArenaManagerBasedRLEnv,
     object_name: str,
     surface_height: float | None = None,
     use_settled_state: bool = False,
-    distance: float = 1e-2,
+    distance: float = DEFAULT_LIFT_DISTANCE,
 ) -> torch.Tensor:
     """Return whether an object is at least ``distance`` m above a reference height.
 

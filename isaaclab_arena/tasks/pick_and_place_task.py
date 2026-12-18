@@ -25,7 +25,7 @@ from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.progress_tracking.completion_criteria import CompletionCriteria
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
 from isaaclab_arena.tasks.common.mimic_default_params import MIMIC_DATAGEN_CONFIG_DEFAULTS
-from isaaclab_arena.tasks.predicates.spatial import object_is_above_height, object_on_destination
+from isaaclab_arena.tasks.predicates.spatial import DEFAULT_LIFT_DISTANCE, object_is_above_height, object_on_destination
 from isaaclab_arena.tasks.predicates.temporal import TrueForConsecutiveStepsCfg
 from isaaclab_arena.tasks.task_base import TaskBase
 from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
@@ -211,7 +211,7 @@ class PickAndPlaceTask(TaskBase):
         from isaaclab_experimental import mdp2
         from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
-        from isaaclab_arena.mdp2 import pick_and_place_terms
+        from isaaclab_arena.mdp2 import task_terms
         from isaaclab_arena.mdp2.object_reference_terms import object_reference_pose_w_quantity
         from isaaclab_arena.tasks.predicates.object_settling import (
             DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
@@ -234,7 +234,7 @@ class PickAndPlaceTask(TaskBase):
         quantities = {
             **pose_quantities,
             "object_is_above_height": mdp2.Quantity(
-                pick_and_place_terms.above_rest_height,
+                task_terms.above_rest_height,
                 inputs={
                     "root_link_pose_w": pick_up_object.root_link_pose_w,
                     "root_com_vel_w": pick_up_object.root_com_vel_w,
@@ -243,11 +243,11 @@ class PickAndPlaceTask(TaskBase):
                 params={
                     "max_linear_speed": DEFAULT_LINEAR_VELOCITY_THRESHOLD,
                     "max_angular_speed": DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
-                    "distance": 1e-2,
+                    "distance": DEFAULT_LIFT_DISTANCE,
                 },
             ),
             "object_on_destination": mdp2.Quantity(
-                pick_and_place_terms.on_destination,
+                task_terms.on_destination,
                 inputs={
                     "object_pose_w": pick_up_object.root_link_pose_w,
                     "object_vel_w": pick_up_object.root_com_vel_w,
@@ -264,7 +264,7 @@ class PickAndPlaceTask(TaskBase):
             ),
             # Record the same metric as the manager-based task without adding a success condition.
             "object_maximum_displacement": mdp2.Quantity(
-                pick_and_place_terms.maximum_displacement,
+                task_terms.maximum_displacement,
                 inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
                 record=True,
             ),

@@ -21,7 +21,7 @@ from isaaclab_arena.video.video_recording import VideoRecordingCfg
 
 
 def _test_lift(simulation_app, velocity_index):
-    from isaaclab_arena.mdp2.pick_and_place_terms import _above_rest_height
+    from isaaclab_arena.mdp2.task_terms import _above_rest_height
 
     T_W_C = torch.zeros(2, 7)
     twist = torch.zeros(2, 6)
@@ -78,7 +78,7 @@ def test_placement_uses_total_force_and_referenced_destination():
 
 
 def _test_support(simulation_app, force, speed, offset, expected):
-    from isaaclab_arena.mdp2.pick_and_place_terms import _on_destination
+    from isaaclab_arena.mdp2.task_terms import _on_destination
 
     T_W_D = torch.tensor([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]])
     # The root is just inside the left rim. A half-turn points the local +X
@@ -120,11 +120,11 @@ def test_placement_requires_stable_support(force, speed, offset, expected):
 
 def _test_parallel_pick_and_place(simulation_app, output_dir):
     import gymnasium as gym
+    from unittest.mock import patch
 
     from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
     from isaaclab_arena.evaluation.episode_state import get_arena_world, get_episode_state
-    from isaaclab_arena.evaluation.run_execution import build_arena_builder_from_run_cfg
-    from isaaclab_arena.mdp2.evaluation import build_evaluation_env
+    from isaaclab_arena.evaluation.run_execution import build_arena_builder_from_run_cfg, build_evaluation_env
     from isaaclab_arena.policy.idle_envs import idle_env_ids
 
     # Keep the example's actual robot and physics settings. Move the cubes directly
@@ -146,7 +146,8 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
     task = builder.arena_env.task
     task.placement_consecutive_steps = 3
     results = output_dir / "episode_results_rebuild0.jsonl"
-    env = build_evaluation_env(run, builder, results, 0, VideoRecordingCfg(), None, run.rollout_limit.num_episodes)
+    with patch("isaaclab_arena.evaluation.run_execution.build_arena_builder_from_run_cfg", return_value=builder):
+        env, _ = build_evaluation_env(run, VideoRecordingCfg(), output_dir, 0, run.rollout_limit.num_episodes)
     try:
         # A user can wrap an evaluation without losing Arena state or modifying Lab's environment.
         wrapped = gym.Wrapper(env)
@@ -193,7 +194,7 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         assert state.completed_episode_count == lab.episodes_completed == 3
         assert idle_env_ids(wrapped) == [0, 1]
         # Environment 0 sat idle while 1 timed out. No samples should remain after its export.
-        assert not env.arena_episode_state.trajectories.get_episode(0).data
+        assert not env.trajectories.get_episode(0).data
     finally:
         env.close()
 

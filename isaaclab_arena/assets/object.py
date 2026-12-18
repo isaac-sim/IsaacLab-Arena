@@ -89,7 +89,7 @@ class Object(RootedObjectBase):
         object_cfg.spawn, or replacing it, gives a new key and new geometry. Physics or appearance edits
         keep the cached entry."""
         self.object_cfg = self._init_object_cfg()
-        self._pose_on_reset = self.initial_pose if self._requires_reset_pose_event() else None
+        self._configure_pose_reset()
         if self.object_type == ObjectType.RIGID:
             self.add_variation(RigidAssetSelectionVariation(self))
 
@@ -141,7 +141,7 @@ class Object(RootedObjectBase):
 
     def enable_reset_pose(self) -> None:
         self.reset_pose = True
-        self._pose_on_reset = self.initial_pose if self._requires_reset_pose_event() else None
+        self._configure_pose_reset()
 
     def get_contact_sensor_prim_path(self) -> str:
         """Return the scene prim path where this object's contact sensor is attached."""
