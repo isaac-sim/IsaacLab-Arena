@@ -24,7 +24,6 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.utils.cameras import ArenaCameraCfg, make_camera_observation_cfg
-    from isaaclab_arena.utils.untiled_ovrtx_renderer import UntiledOVRTXRenderer
 
     def camera_cfg(name, x):
         return CameraCfg(
@@ -50,6 +49,7 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
             setattr(env_cfg.scene, name, getattr(cameras, name))
         # Scene cameras outside the observation terms must keep their lazy readout.
         env_cfg.scene.unobserved_camera = camera_cfg("cube/Unobserved", 0.0)
+        env_cfg.scene.unobserved_camera.max_envs_per_render_product = "all"
         env_cfg.observations = make_camera_observation_cfg(cameras)
         return env_cfg
 
@@ -79,16 +79,11 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
         root_velocity_W[:, 2] = 1.0
         cube_asset.write_root_velocity_to_sim_index(root_velocity=root_velocity_W)
         renderer = cameras[0]._renderer
-        assert isinstance(renderer, UntiledOVRTXRenderer)
         assert all(camera._renderer is renderer for camera in cameras)
         assert all(camera._render_data.num_envs_per_render_product == 1 for camera in cameras)
-        assert mounted._renderer is not renderer
-        with (
-            patch.object(renderer, "render_batch", wraps=renderer.render_batch) as render_batch,
-            patch.object(
-                mounted._renderer, "render_batch", wraps=mounted._renderer.render_batch
-            ) as mounted_render_batch,
-        ):
+        assert mounted._renderer is renderer
+        assert mounted._render_data.num_envs_per_render_product == 2
+        with patch.object(renderer, "render_batch", wraps=renderer.render_batch) as render_batch:
             for _ in range(2):
                 render_batch.reset_mock()
                 observations, _, _, _, _ = env.step(actions)
@@ -100,9 +95,10 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
                     env.unwrapped.observation_manager.compute()
                     update.assert_not_called()
                 render_batch.assert_called_once()
-            mounted_render_batch.assert_not_called()
+            render_batch.reset_mock()
             delta_t_W_camera = mounted.data.pos_w.torch - t_W_camera_start
-            mounted_render_batch.assert_called_once()
+            render_batch.assert_called_once()
+            assert [id(data) for data in render_batch.call_args.args[0]] == [id(mounted._render_data)]
         delta_t_W_cube = cube_asset.data.root_pos_w.torch - t_W_cube_start
         assert torch.all(delta_t_W_cube[:, 2] > 0.01)
         torch.testing.assert_close(delta_t_W_camera, delta_t_W_cube, atol=1e-4, rtol=0)

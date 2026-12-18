@@ -19,7 +19,6 @@ from isaaclab.managers import SceneEntityCfg
 from isaaclab.scene import InteractiveScene
 from isaaclab.sensors import Camera, CameraCfg, SensorBase
 from isaaclab.utils.images import is_depth_like, is_normals_like, is_rgb_like
-from isaaclab.utils.string import ResolvableString
 from isaaclab.visualizers import BaseVisualizer
 
 from isaaclab_arena.assets.asset import Asset
@@ -42,7 +41,7 @@ class ArenaCameraCfg:
 
     @property
     def use_tiled_camera(self) -> bool:
-        """Whether cameras may share their calibration across environments."""
+        """Whether the rig allows tiled rendering across environments."""
         return self._use_tiled_camera
 
     @use_tiled_camera.setter
@@ -50,7 +49,7 @@ class ArenaCameraCfg:
         self._use_tiled_camera = use_tiled_camera
 
     def set_use_tiled_camera(self, use_tiled_camera: bool) -> None:
-        """Select whether cameras may share their calibration across environments."""
+        """Enable or disable tiled rendering across environments for this rig."""
         self._use_tiled_camera = use_tiled_camera
 
     def set_renderer(self, renderer: CameraRenderer) -> None:
@@ -89,9 +88,7 @@ class ArenaCameraCfg:
             )
             _set_camera_renderer(camera_cfg, self._renderer)
             if not self.use_tiled_camera:
-                camera_cfg.renderer_cfg.class_type = ResolvableString(
-                    "isaaclab_arena.utils.untiled_ovrtx_renderer:UntiledOVRTXRenderer"
-                )
+                camera_cfg.max_envs_per_render_product = 1
         return rig
 
 
