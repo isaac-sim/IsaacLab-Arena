@@ -140,9 +140,15 @@ class EpisodeRecorderManager(ManagerBase):
             append_episode_record(self._output_path, record)
 
     def term_values(self, env_id: int, episode: int, *, reserved: dict | None = None) -> dict:
-        """Read one environment's metrics while the finished episode is still in the scene.
+        """Read the final metric values before the environment resets.
 
-        Names in reserved may not be overwritten by metric values.
+        Args:
+            env_id: Environment that finished the episode.
+            episode: Episode index to include in warnings about non-finite values.
+            reserved: Record fields that metric names must not overwrite.
+
+        Returns:
+            Metric values keyed by term name. Terms that return None are omitted.
         """
         values = {}
         for term_name, term_cfg in zip(self._term_names, self._term_cfgs):

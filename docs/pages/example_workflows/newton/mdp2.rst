@@ -3,18 +3,17 @@
 Policy evaluation with MDP2 (experimental)
 ==========================================
 
-Arena uses manager-based environments by default. To run a policy on Isaac Lab's experimental
-``MDP2RLEnv``, choose how the Run gets its scene, robot and task.
+Arena uses manager-based environments by default. To evaluate a policy with Isaac Lab's
+``MDP2RLEnv``, you can use an Arena environment or load one registered with Gymnasium.
 
 **Use an Arena environment**
 
-Keep the Arena environment name and set ``environment_builder.env_type`` to ``mdp2``.
-The task and embodiment must both provide MDP2 terms. Arena currently builds these environments
-with Newton. For camera observations, select the Newton Warp renderer.
+Keep the environment name and set ``environment_builder.env_type`` to ``mdp2``.
+The task and embodiment must support MDP2. Use Newton for physics and the Newton Warp
+renderer for camera observations.
 
-For a short recording check, save the following Experiment as ``gear.yaml``. It uses the
-existing DROID gear insertion environment with a zero-action policy and a one-second
-timeout. No policy server is required.
+Save this gear insertion example as ``gear.yaml``. It runs DROID with a zero-action
+policy so you can check the recordings without starting a policy server.
 
 .. code-block:: yaml
 
@@ -46,12 +45,15 @@ Run it from the repository root.
    isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
      --experiment_config gear.yaml --viz none --record_camera_video
 
-Open ``outputs/<timestamp>/index.html`` to inspect episode outcomes, task progress and
-camera videos. The ``gear/`` directory contains the episode records, videos and HDF5 dataset.
-The zero-action policy should time out. Omit ``--record_camera_video`` to skip encoding clips
-and set ``environment_builder.record_trajectories`` to ``false`` to skip trajectory recording.
-The policy still receives its camera observations. Recording a trajectory saves the actions and
-scene states. Arena-built MDP2 environments can replay recorded variation samples from files
+Open ``outputs/<timestamp>/index.html`` to see task progress and camera videos. Each episode
+should time out after one second. The ``gear/`` directory contains the episode records,
+videos and an HDF5 dataset of actions and scene states.
+
+Omit ``--record_camera_video`` to skip saving videos while keeping camera observations
+available to the policy. Set ``environment_builder.record_trajectories`` to ``false``
+to turn off trajectory recording.
+
+Arena-built MDP2 environments can replay recorded variation samples from files
 without placement data. Replaying recorded layouts is not supported yet.
 
 **Episode results and tracked events**
@@ -60,16 +62,14 @@ With ``num_episodes``, Lab assigns episode IDs and records outcomes, quantities 
 times. With ``num_steps``, Arena captures those values before each automatic reset. Only completed
 episodes appear in the report.
 
-For repeated events, Arena normally reads Lab's occurrence flags and keeps the timestamps for
-the current episodes. If the environment enables ``record_episode_events`` with an episode budget
-and time limit, Arena reads Lab's event history instead. Lab reserves 12 bytes per possible
-step per episode for each repeating task, so large evaluations can benefit from the default.
+By default, Arena collects timestamps for repeated events and writes them to the episode record.
+If you enable ``record_episode_events`` with an episode budget and a time limit, Arena reads
+Lab's event history. Lab reserves 12 bytes per possible step per episode for each repeating task.
 
 **Use a registered Isaac Lab environment**
 
-Set ``environment.type`` to ``lab_mdp2`` and supply the Gym ID. An optional module prefix
-imports the registration before lookup. For example, this complete Experiment runs without
-a policy server.
+Set ``environment.type`` to ``lab_mdp2`` and provide the Gymnasium ID. In this example,
+Arena imports ``isaaclab_tasks_experimental`` to register Cartpole before loading it.
 
 .. code-block:: yaml
 
@@ -85,8 +85,9 @@ a policy server.
        rollout_limit:
          num_episodes: 3
 
-The registration supplies the full ``MDP2RLEnvCfg``, including its cameras. Use
-``environment_builder.env_cfg_override`` to adjust its Lab settings. Arena placement
-requires an Arena-built scene. For a task without a
-termination named ``success``, Arena leaves the episode outcome unknown and reports
-any quantities the task marks for recording.
+The registered environment defines the scene and cameras. Use
+``environment_builder.env_cfg_override`` to change its settings. Arena's placement solver
+requires an Arena-built scene.
+
+If the task has no termination named ``success``, Arena reports the outcome as unknown
+and includes any quantities the task records.

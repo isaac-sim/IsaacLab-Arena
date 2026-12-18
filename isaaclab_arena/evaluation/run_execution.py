@@ -204,7 +204,19 @@ def _cfg_for_rebuild(cfg: ArenaRunCfg, rebuild_index: int) -> ArenaRunCfg:
 def build_evaluation_env(
     run: ArenaRunCfg, video: VideoRecordingCfg, output_dir: Path, rebuild: int, num_episodes: int | None
 ) -> tuple[gym.Env, PlacementDiagnostics | None]:
-    """Prepare the environment and capture placement diagnostics before resets can refill the pool."""
+    """Build a manager-based or MDP2 environment and configure episode recording.
+
+    Args:
+        run: Run settings for this rebuild.
+        video: Camera and viewport recording options.
+        output_dir: Run directory for episode results and datasets.
+        rebuild: Zero-based rebuild index used in output filenames.
+        num_episodes: Episode limit for this rebuild, or None for a step limit.
+
+    Returns:
+        The environment and diagnostics from the initial placement pool fill.
+        Diagnostics are None if the build used no placement pool.
+    """
     path = output_dir / f"episode_results_rebuild{rebuild}.jsonl"
     if isinstance(run.environment, LabMDP2EnvironmentCfg) or run.environment_builder.env_type is EnvType.MDP2:
         return _build_mdp2_environment(run, video, path, rebuild, num_episodes)
