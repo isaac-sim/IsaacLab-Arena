@@ -26,7 +26,10 @@ if TYPE_CHECKING:
     from isaaclab_arena.analysis.sensitivity.sensitivity_run import SensitivityRun
 
 _RUN_COLORS = ("steelblue", "indianred", "seagreen", "darkorange", "mediumpurple", "goldenrod")
-"""Color of each Run, in report order. A report draws at most this many Runs."""
+"""Color of each Run, in report order."""
+
+MAX_RUNS_PER_REPORT = len(_RUN_COLORS)
+"""Most Runs one report draws, one color each."""
 
 _PRIOR_COLOR = "grey"
 
@@ -56,7 +59,7 @@ def plot_marginals(runs: list[SensitivityRun], observation: torch.Tensor, output
     """
     labels = [run.label for run in runs]
     assert len(set(labels)) == len(labels), f"Run labels must be unique; got {labels}"
-    assert len(runs) <= len(_RUN_COLORS), f"A report draws at most {len(_RUN_COLORS)} Runs; got {len(runs)}"
+    assert len(runs) <= MAX_RUNS_PER_REPORT, f"A report draws at most {MAX_RUNS_PER_REPORT} Runs; got {len(runs)}"
     datasets = [run.dataset for run in runs]
     assert_runs_share_factors(dict(zip(labels, datasets)))
     factor_ranges = shared_factor_ranges(datasets)
