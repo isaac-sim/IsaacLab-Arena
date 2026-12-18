@@ -11,6 +11,7 @@ from dataclasses import fields, is_dataclass
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_arena.variations import variations_hydra
+from isaaclab_arena.variations.predicate_triggered_variation import PredicateTriggeredVariationBase
 from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, RunTimeVariationBase
 
 if TYPE_CHECKING:
@@ -106,7 +107,9 @@ def _asset_variations_as_string(
 
 
 def _get_build_or_run_time_string(variation: VariationBase) -> str:
-    """Return ``"build-time"`` / ``"run-time"`` describing when ``variation`` is applied."""
+    """Return ``"build-time"`` / ``"run-time"`` / ``"run-time, on predicate"`` describing when ``variation`` is applied."""
+    if isinstance(variation, PredicateTriggeredVariationBase):
+        return "run-time, on predicate"
     if isinstance(variation, RunTimeVariationBase):
         return "run-time"
     if isinstance(variation, BuildTimeVariationBase):
