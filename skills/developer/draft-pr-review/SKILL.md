@@ -35,7 +35,7 @@ Build this JSON, save it locally (e.g. `/tmp/<repo>-pr<N>-review/pending_review.
 - Refer to code by its name (class, function, method, variable), with file:line, so each comment can be checked without searching.
 - Write each comment as short paragraphs, one point each: what the code does now, why it matters, then the suggestion. Put lists of items in bullets.
 - `side: RIGHT` takes new-file line numbers of added or context lines; `side: LEFT` takes old-file line numbers of deleted lines. A range must stay inside one hunk. Points without a diff line go in the summary.
-- Label each comment **Blocking**, **Design**, **Question** or **Suggestion (non-blocking)**, and order them that way.
+- Label each comment **Blocking**, **Design**, **Question** or **Suggestion**, and order them that way.
 
 ## Steps
 
