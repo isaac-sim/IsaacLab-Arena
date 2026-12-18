@@ -109,7 +109,7 @@ python isaaclab_arena/evaluation/experiment_runner.py \
 
 # 4b. (Optional) Watch the rollout in the GUI visualizer
 python isaaclab_arena/evaluation/experiment_runner.py \
-  --viz kit \
+  --viz newton \
   runs.smoke_test.environment.type=cube_goal_pose \
   runs.smoke_test.policy.type=zero_action \
   runs.smoke_test.rollout_limit.num_steps=200
@@ -138,7 +138,7 @@ python isaaclab_arena/evaluation/experiment_runner.py \
 
 # 3b. (Optional) Watch the rollout in the GUI visualizer
 python isaaclab_arena/evaluation/experiment_runner.py \
-  --viz kit \
+  --viz newton \
   runs.smoke_test.environment.type=cube_goal_pose \
   runs.smoke_test.policy.type=zero_action \
   runs.smoke_test.rollout_limit.num_steps=200
@@ -317,7 +317,7 @@ Areas where contributions are especially valuable:
 
 Isaac Lab-Arena is released under the [Apache 2.0 License](LICENSE.md).
 
-Note that Isaac Lab-Arena requires Isaac Sim, which includes components under proprietary licensing terms. See the [Isaac Sim license](https://docs.isaacsim.omniverse.nvidia.com/latest/common/NVIDIA_Omniverse_License_Agreement.html) for details.
+The standard Isaac Lab-Arena installation includes Isaac Sim for Kit tools. Arena's default OVPhysX and OVRTX workloads use the standalone runtime. Isaac Sim includes components under proprietary licensing terms. See the [Isaac Sim license](https://docs.isaacsim.omniverse.nvidia.com/latest/common/NVIDIA_Omniverse_License_Agreement.html) for details.
 
 ## Citation
 

@@ -81,7 +81,7 @@ Run a zero-action policy to preview the scene:
      --num_episodes 1 \
      --num_envs 1 \
      --device cuda:0 \
-     --viz kit \
+     --viz newton \
      --enable_cameras \
      gear_insertion
 
@@ -111,7 +111,7 @@ Choose the tab for your input device.
            --task gear_insertion \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
-           --viz kit \
+           --viz newton \
            --teleop_device keyboard \
            --cloudxr_env standalone \
            --num_demos 1 \
@@ -129,7 +129,7 @@ Choose the tab for your input device.
            --task gear_insertion \
            --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
            --device cuda:0 \
-           --viz kit \
+           --viz newton \
            --teleop_device spacemouse \
            --cloudxr_env standalone \
            --num_demos 1 \
@@ -179,7 +179,7 @@ After recording finishes, replay the saved dataset:
      --task gear_insertion \
      --external_callback isaaclab_arena.environments.isaaclab_interop.environment_registration_callback \
      --device cuda:0 \
-     --viz kit \
+     --viz newton \
      --enable_cameras \
      --num_envs 1 \
      --validate_success_rate \
@@ -188,7 +188,7 @@ After recording finishes, replay the saved dataset:
 You should see the recorded motions replayed. The script replays all
 demonstrations in the dataset and exits when finished.
 
-With the Kit window focused, press ``B`` to pause the replayed actions and ``N`` to resume.
+With the Newton window focused, press ``B`` to pause the replayed actions and ``N`` to resume.
 
 .. image:: ../../../images/gear_insertion_env_replay.gif
    :align: center
@@ -266,7 +266,7 @@ gear and peg geometry and a grasp and insertion strategy, but no object position
      --experiment_config isaaclab_arena_environments/experiment_configs/droid_gear_insertion_vlm_goal_task_prompt_experiment.yaml \
      runs.droid_gear_insertion_vlm_goal_task_prompt.policy.endpoint=internal  # public or openai: also set policy.model
 
-Add ``--viz kit`` to watch a rollout.
+Add ``--viz newton`` to watch a rollout.
 
 The same layout under each experiment: images only (left), exact object poses (middle), and the
 task prompt (right). These rollouts were run with ``openai/openai/gpt-6-astra``. The model is the

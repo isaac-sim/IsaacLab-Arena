@@ -8,10 +8,9 @@
 import torch
 import tqdm
 
-from isaaclab.app import AppLauncher
+from isaaclab_arena.utils.isaaclab_utils.simulation_app import prepare_standalone_runtime
 
-print("Launching simulation app once in notebook")
-simulation_app = AppLauncher()
+prepare_standalone_runtime()
 
 
 # %%

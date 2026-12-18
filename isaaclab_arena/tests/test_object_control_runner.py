@@ -10,6 +10,25 @@ from types import SimpleNamespace
 import pytest
 
 
+@pytest.mark.parametrize("visualizer", ["newton", "newton_gl", "newton_rtx"])
+def test_recording_accepts_newton_visualizers(visualizer):
+    from isaaclab_arena.agentic_tools.object_control_runner import _assert_runner_args
+
+    args = Namespace(num_envs=1, distributed=False, list_variations=False, no_record=False, visualizer=[visualizer])
+    _assert_runner_args(args)
+
+
+@pytest.mark.parametrize("visualizer", [None, [], ["kit"]])
+def test_recording_requires_newton_visualizer(visualizer):
+    from isaaclab_arena.agentic_tools.object_control_runner import _assert_runner_args
+
+    args = Namespace(num_envs=1, distributed=False, list_variations=False, no_record=False, visualizer=visualizer)
+    with pytest.raises(AssertionError, match="recording requires the Newton visualizer"):
+        _assert_runner_args(args)
+    args.no_record = True
+    _assert_runner_args(args)
+
+
 def test_load_object_control_recipe_separates_setup_from_runtime_commands(tmp_path):
     from isaaclab_arena.agentic_tools.object_control.object_control_recipe import (
         FinishCommand,
@@ -430,7 +449,7 @@ def test_lab_recording_preserves_simulation_time(tmp_path, physics_dt, decimatio
     configure_video(cfg, tmp_path)
     frame = np.full((96, 128, 3), 120, dtype=np.uint8)
     visualizer = SimpleNamespace(
-        cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="kit")), render_rgb_array=lambda: frame
+        cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="newton")), render_rgb_array=lambda: frame
     )
     env = SimpleNamespace(step_dt=physics_dt * decimation, sim=SimpleNamespace(visualizers=[visualizer]))
     recorder = VideoRecorder(cfg.video_recorders[0], env)
@@ -471,7 +490,8 @@ def test_failed_recipe_flushes_lab_video_and_diagnostics(tmp_path):
             render=lambda: None,
             visualizers=[
                 SimpleNamespace(
-                    cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="kit")), render_rgb_array=lambda: frame
+                    cfg=SimpleNamespace(backend=SimpleNamespace(visualizer_type="newton")),
+                    render_rgb_array=lambda: frame,
                 )
             ],
         ),

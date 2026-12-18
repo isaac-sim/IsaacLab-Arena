@@ -228,6 +228,10 @@ class EmbodimentBase(PlaceableAsset):
         return self.scene_config
 
     def get_action_cfg(self) -> Any:
+        # TODO(qianl, 2026-12-15): After MDP2 migration, verify Lab's OVPhysX articulations buffer joint targets until
+        # write_data_to_sim(), across embodiments and action modes. In DROID measurements for #1905, action application
+        # rose from 3.33 to 7.84 ms/control step on bowl-in-bin and from 3.29 to 7.01 on open microwave. Skipping 16
+        # immediate writes while keeping the final submission saved about 4 ms/control step on both tasks.
         return self.action_config
 
     def get_observation_cfg(self) -> Any:

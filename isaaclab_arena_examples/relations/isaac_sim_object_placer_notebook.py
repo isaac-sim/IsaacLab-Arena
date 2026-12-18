@@ -10,14 +10,6 @@ from __future__ import annotations
 
 """Example notebook demonstrating ObjectPlacer with real Isaac Sim objects."""
 
-# NOTE: When running as a notebook, first run this cell to launch the simulation app:
-from isaaclab.app import AppLauncher
-
-print("Launching simulation app once in notebook")
-simulation_app = AppLauncher()
-
-# %%
-
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -27,12 +19,14 @@ if TYPE_CHECKING:
 def run_isaac_sim_object_placer_demo(
     num_steps: int = 10000,
     reset_every_n_steps: int = 100,
+    visualizer: list[str] | None = None,
 ):
     """Run the ObjectPlacer demo with Isaac Sim objects.
 
     Args:
         num_steps: Number of simulation steps to run.
         reset_every_n_steps: Reset the environment every N steps (to see the objects re-placed).
+        visualizer: Optional Lab visualizers to attach.
     """
     import torch
     import tqdm
@@ -43,7 +37,9 @@ def run_isaac_sim_object_placer_demo(
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
     from isaaclab_arena.relations.relations import AtPosition, IsAnchor, NextTo, On, Side
     from isaaclab_arena.scene.scene import Scene
+    from isaaclab_arena.utils.isaaclab_utils.simulation_app import prepare_standalone_runtime
 
+    prepare_standalone_runtime()
     asset_registry = AssetRegistry()
     ground_plane = asset_registry.get_asset_by_name("ground_plane")()
     table_background = asset_registry.get_asset_by_name("office_table")()
@@ -78,7 +74,7 @@ def run_isaac_sim_object_placer_demo(
         scene=scene,
     )
 
-    env_builder = ArenaEnvBuilder(isaaclab_arena_environment, ArenaEnvBuilderCfg())
+    env_builder = ArenaEnvBuilder(isaaclab_arena_environment, ArenaEnvBuilderCfg(visualizer=visualizer))
     env = env_builder.make_registered()
     env.reset()
 
@@ -100,7 +96,7 @@ def smoke_test_isaac_sim_object_placer(simulation_app: SimulationApp) -> bool:
 
 
 # %%
-# When running as a notebook (after launching simulation_app), uncomment and run:
-run_isaac_sim_object_placer_demo()
+if __name__ == "__main__":
+    run_isaac_sim_object_placer_demo(visualizer=["newton"])
 
 # %%

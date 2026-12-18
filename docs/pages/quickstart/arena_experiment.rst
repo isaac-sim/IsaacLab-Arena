@@ -78,10 +78,10 @@ Then run the Experiment:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/getting_started_experiment.yaml
 
-The Experiment Runner loads the Runs in YAML order and reuses one SimulationApp. It builds a fresh
+The Experiment Runner loads the Runs in YAML order and uses one simulation process. It builds a fresh
 environment for every Run, then closes that environment before starting the next one.
 
 .. note::
@@ -161,7 +161,7 @@ limit inherited by every Run:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/getting_started_experiment.yaml \
      shared.rollout_limit.num_episodes=4
 
@@ -172,7 +172,7 @@ parallel environments in ``parallel_envs``:
 .. code-block:: bash
 
    python isaaclab_arena/evaluation/experiment_runner.py \
-     --viz kit \
+     --viz newton \
      --experiment_config isaaclab_arena_environments/experiment_configs/getting_started_experiment.yaml \
      runs.parallel_envs.environment_builder.num_envs=8
 

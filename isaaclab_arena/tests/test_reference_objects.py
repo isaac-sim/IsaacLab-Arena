@@ -148,7 +148,7 @@ def _write_scaled_drawer_articulation(
     joint_type: str,
     collider_scale: float = 1.0,
     drawer_physics_in_variant: bool = False,
-    repeat_joint_name: bool = False,
+    second_joint_name: str | None = None,
     default_prim_name: str = "Asset",
     cabinet_yaw_degrees: float = 0.0,
     sibling_cabinet: bool = False,
@@ -165,7 +165,7 @@ def _write_scaled_drawer_articulation(
         collider_scale: Scale of the collider the drawer joint targets, relative to the drawer body.
         drawer_physics_in_variant: Author the drawer's rigid body only inside a "Physics" variant that is
             not selected by default, as SimReady assets do.
-        repeat_joint_name: Add a second drawer whose joint repeats the first joint's name.
+        second_joint_name: Add a second drawer with this joint name.
         default_prim_name: Name of the stage's default prim.
         cabinet_yaw_degrees: Rotation of the cabinet about the default prim's Z axis.
         sibling_cabinet: Add another articulation whose joint has the same name.
@@ -229,11 +229,11 @@ def _write_scaled_drawer_articulation(
     joint.CreateLocalPos0Attr(Gf.Vec3f(0.1, 0.0, 0.0))
     joint.CreateLocalPos1Attr(Gf.Vec3f(0.0, 0.0, 0.0))
 
-    if repeat_joint_name:
+    if second_joint_name:
         second_drawer_path = cabinet_path + "/SecondDrawer"
         second_drawer = UsdGeom.Xform.Define(stage, second_drawer_path).GetPrim()
         UsdPhysics.RigidBodyAPI.Apply(second_drawer)
-        second_joint = UsdPhysics.PrismaticJoint.Define(stage, second_drawer_path + "/drawer_joint")
+        second_joint = UsdPhysics.PrismaticJoint.Define(stage, f"{second_drawer_path}/{second_joint_name}")
         second_joint.CreateBody0Rel().SetTargets([cabinet_path + "/Base"])
         second_joint.CreateBody1Rel().SetTargets([second_drawer_path])
         second_joint.CreateAxisAttr("X")
@@ -250,6 +250,97 @@ def _write_scaled_drawer_articulation(
         sibling_joint.CreateBody1Rel().SetTargets([sibling_path + "/Drawer"])
         sibling_joint.CreateAxisAttr("X")
     stage.GetRootLayer().Save()
+
+
+def _test_partial_fixture_friction(simulation_app, tmp_path: pathlib.Path, actuator_friction: float | None):
+    from isaaclab.actuators import ImplicitActuatorCfg
+    from pxr import Sdf, Usd
+
+    from isaaclab_arena.assets.object_reference import ArticulationObjectReference
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
+    from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
+    from isaaclab_arena.scene.scene import Scene
+
+    path = tmp_path / "two_drawers.usda"
+    _write_scaled_drawer_articulation(path, "prismatic", second_joint_name="other_joint", world_fixed_base=True)
+    stage = Usd.Stage.Open(str(path))
+    other_joint = stage.GetPrimAtPath("/Asset/Cabinet/SecondDrawer/other_joint")
+    other_joint.AddAppliedSchema("PhysxJointAxisAPI:linear")
+    other_joint.CreateAttribute("physxJointAxis:linear:viscousFrictionCoefficient", Sdf.ValueTypeNames.Float).Set(0.25)
+    stage.GetRootLayer().Save()
+
+    workbench = background_from_usd_path("workbench", path, Pose.identity())
+    workbench.fixture_joint_viscous_friction = {"Cabinet": {"drawer_joint": 0.03}}
+    workbench.fixture_joint_dry_friction = {"Cabinet": {"drawer_joint": 0.01}}
+    cabinet = ArticulationObjectReference(
+        name="cabinet",
+        prim_path="{ENV_REGEX_NS}/workbench/Cabinet",
+        parent_asset=workbench,
+    )
+    if actuator_friction is not None:
+        cabinet.object_cfg.actuators["other"] = ImplicitActuatorCfg(
+            joint_names_expr=["other_joint"], stiffness=None, damping=None, viscous_friction=actuator_friction
+        )
+    arena_env = IsaacLabArenaEnvironment(name="partial_fixture_friction", scene=Scene(assets=[workbench, cabinet]))
+    env = ArenaEnvBuilder(arena_env, ArenaEnvBuilderCfg(num_envs=2)).make_registered()
+    try:
+        drawers = env.unwrapped.scene["cabinet"]
+        ids = [drawers.joint_names.index(name) for name in ("drawer_joint", "other_joint")]
+        expected = [0.03, 0.25 if actuator_friction is None else actuator_friction]
+        for hard_reset in (False, True):
+            if hard_reset:
+                env.unwrapped.sim.reset()
+            env.reset()
+            friction = drawers.data.joint_viscous_friction_coeff.torch[:, ids]
+            torch.testing.assert_close(friction, friction.new_tensor(expected).expand_as(friction))
+            static = drawers.data.joint_friction_coeff.torch[:, ids[0]]
+            dynamic = drawers.data.joint_dynamic_friction_coeff.torch[:, ids[0]]
+            torch.testing.assert_close(static, torch.full_like(static, 0.01))
+            torch.testing.assert_close(dynamic, static)
+    finally:
+        env.close()
+    return True
+
+
+@pytest.mark.parametrize("actuator_friction", [None, 0.5], ids=["usd", "actuator"])
+def test_partial_fixture_friction(tmp_path, actuator_friction):
+    assert run_function_with_persistent_simulation_app(
+        _test_partial_fixture_friction, tmp_path=tmp_path, actuator_friction=actuator_friction
+    )
+
+
+def _test_background_fixture_friction_overrides(simulation_app, tmp_path: pathlib.Path):
+    from isaaclab_arena.assets.object_reference import ArticulationObjectReference
+
+    path = tmp_path / "cabinets.usda"
+    _write_scaled_drawer_articulation(path, "prismatic", second_joint_name="other_joint", sibling_cabinet=True)
+    background = background_from_usd_path("workbench", path, Pose.identity())
+    background.fixture_joint_viscous_friction = {"Cabinet": {"drawer_joint": 0.03, "other_joint": 0.25}}
+    background.fixture_joint_dry_friction = {"Cabinet": {"drawer_joint": 0.01}}
+
+    def actuators_for(prim_path, overrides=None):
+        reference = ArticulationObjectReference(
+            name="fixture",
+            prim_path=f"{background.get_prim_path()}/{prim_path}",
+            parent_asset=background,
+            joint_viscous_friction=overrides,
+        )
+        return reference.object_cfg.actuators
+
+    overridden = actuators_for("Cabinet", {"drawer_joint": 0.0})
+    assert overridden["drawer_joint"].viscous_friction == 0.0
+    assert overridden["drawer_joint"].friction == overridden["drawer_joint"].dynamic_friction == 0.01
+    assert overridden["other_joint"].friction is None and overridden["other_joint"].dynamic_friction is None
+    assert overridden["other_joint"].viscous_friction == 0.25
+    assert actuators_for("Cabinet")["drawer_joint"].viscous_friction == 0.03
+    assert actuators_for("SiblingCabinet") == {}
+    return True
+
+
+def test_background_fixture_friction_overrides(tmp_path):
+    """A reference overrides only named joints and leaves other references' defaults intact."""
+    assert run_function_with_persistent_simulation_app(_test_background_fixture_friction_overrides, tmp_path=tmp_path)
 
 
 def _drawer_reference(
@@ -466,9 +557,11 @@ def _test_articulation_reference_graph_construction(
 
     usd_path = tmp_path / "articulation_reference.usda"
     joint_type = "revolute" if "turnable_joint_name" in affordance_params else "prismatic"
-    _write_scaled_drawer_articulation(usd_path, joint_type)
+    _write_scaled_drawer_articulation(usd_path, joint_type, second_joint_name="drawer_other")
     workbench = Object(name="workbench", usd_path=str(usd_path), object_type=ObjectType.BASE)
+
     params = dict(affordance_params)
+    params["joint_viscous_friction"] = {"drawer_joint": 0.03}
     if joint_positions is not None:
         params["initial_joint_positions"] = dict(joint_positions)
     spec = ObjectReferenceSpec(
@@ -491,12 +584,18 @@ def _test_articulation_reference_graph_construction(
     for name, value in affordance_params.items():
         if name.endswith("_joint_name"):
             assert getattr(reference, name) == value
+    actuators = reference.object_cfg.actuators
+    actuator = actuators["drawer_joint"]
+    assert actuator.joint_names_expr == ["drawer_joint"]
+    assert actuator.viscous_friction == 0.03
     if "add_passive_actuators_joint_names" in affordance_params:
-        [actuator] = reference.object_cfg.actuators.values()
-        assert actuator.joint_names_expr == [affordance_params["add_passive_actuators_joint_names"]]
         assert actuator.stiffness == 0.0 and actuator.friction > 0.0
+        other = actuators["drawer_other"]
+        assert other.joint_names_expr == ["drawer_other"]
+        assert other.friction == actuator.friction and other.viscous_friction is None
     else:
-        assert reference.object_cfg.actuators == {}
+        assert "drawer_other" not in actuators
+        assert actuator.stiffness is None and actuator.damping is None
     return True
 
 
@@ -712,7 +811,7 @@ def _test_articulation_link_reference_to_an_undriven_link_allows_repeated_joint_
 ) -> bool:
     from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg
 
-    base = _drawer_reference(tmp_path, "prismatic", 0.3, body_name="Base", repeat_joint_name=True)
+    base = _drawer_reference(tmp_path, "prismatic", 0.3, body_name="Base", second_joint_name="drawer_joint")
 
     assert isinstance(base.object_cfg, ArticulationBodyReferenceCfg)
     assert base.object_cfg.body_name == "Base"
@@ -795,6 +894,9 @@ def _test_articulation_link_reference_matches_simulated_link(simulation_app) -> 
         world = env.unwrapped.arena_world
         articulation = env.unwrapped.scene[microwave.name]
         door_joint_index = articulation.data.joint_names.index("microjoint")
+        friction = articulation.data.joint_viscous_friction_coeff.torch[:, door_joint_index]
+        expected_friction = microwave.object_cfg.actuators[microwave.openable_joint_name].viscous_friction
+        torch.testing.assert_close(friction, torch.full_like(friction, expected_friction))
         articulation.write_joint_position_to_sim_index(
             position=torch.full((2, 1), door_angle, device=env.unwrapped.device), joint_ids=[door_joint_index]
         )
