@@ -10,6 +10,7 @@ HEADLESS = True
 
 
 def _test_object_with_cfg_addons(simulation_app):
+    import isaaclab.sim as sim_utils
 
     from isaaclab_arena.assets.object_library import LibraryObject
     from isaaclab_arena.assets.object_type import ObjectType
@@ -25,7 +26,10 @@ def _test_object_with_cfg_addons(simulation_app):
         usd_path = "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/4.5/Isaac/Props/Shapes/cone.usd"
         default_prim_path = "{ENV_REGEX_NS}/target_cone_with_cfg_addons"
         object_type = ObjectType.RIGID
-        spawn_cfg_addon = {"visible": False}  # By default, the object is visible.
+        spawn_cfg_addon = {
+            "visible": False,  # By default, the object is visible.
+            "rigid_props": sim_utils.RigidBodyPropertiesCfg(max_depenetration_velocity=2.0),
+        }
         asset_cfg_addon = {"debug_vis": True}  # By default, the object is not debug visualized.
 
         def __init__(self, prim_path: str = default_prim_path, initial_pose: Pose | None = None):
@@ -35,6 +39,8 @@ def _test_object_with_cfg_addons(simulation_app):
 
     # Check that the settings have been applied
     assert cone.object_cfg.spawn.visible is False
+    # The object's own rigid_props win over Arena's default depenetration limit.
+    assert cone.object_cfg.spawn.rigid_props.max_depenetration_velocity == 2.0
     assert cone.object_cfg.debug_vis is True
 
     return True
