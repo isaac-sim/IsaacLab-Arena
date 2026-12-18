@@ -21,7 +21,7 @@ from isaaclab_arena.video.video_recording import VideoRecordingCfg
 
 
 def _test_lift(simulation_app, velocity_index):
-    from isaaclab_arena.mdp2.task_terms import _above_rest_height
+    from isaaclab_arena.tasks.terms.spatial import _above_rest_height
 
     T_W_C = torch.zeros(2, 7)
     twist = torch.zeros(2, 6)
@@ -78,7 +78,7 @@ def test_placement_uses_total_force_and_referenced_destination():
 
 
 def _test_support(simulation_app, force, speed, offset, expected):
-    from isaaclab_arena.mdp2.task_terms import _on_destination
+    from isaaclab_arena.tasks.terms.spatial import _on_destination
 
     T_W_D = torch.tensor([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]])
     # The root is just inside the left rim. A half-turn points the local +X

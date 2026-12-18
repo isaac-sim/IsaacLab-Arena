@@ -211,12 +211,12 @@ class PickAndPlaceTask(TaskBase):
         from isaaclab_experimental import mdp2
         from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
-        from isaaclab_arena.mdp2 import task_terms
         from isaaclab_arena.mdp2.object_reference_terms import object_reference_pose_w_quantity
         from isaaclab_arena.tasks.predicates.object_settling import (
             DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
             DEFAULT_LINEAR_VELOCITY_THRESHOLD,
         )
+        from isaaclab_arena.tasks.terms import metrics, spatial
 
         assert self.contact_sensor_name is not None, (
             "The MDP2 pick-and-place task takes the destination's support from a contact sensor, which a deformable"
@@ -234,7 +234,7 @@ class PickAndPlaceTask(TaskBase):
         quantities = {
             **pose_quantities,
             "object_is_above_height": mdp2.Quantity(
-                task_terms.above_rest_height,
+                spatial.above_rest_height,
                 inputs={
                     "root_link_pose_w": pick_up_object.root_link_pose_w,
                     "root_com_vel_w": pick_up_object.root_com_vel_w,
@@ -247,7 +247,7 @@ class PickAndPlaceTask(TaskBase):
                 },
             ),
             "object_on_destination": mdp2.Quantity(
-                task_terms.on_destination,
+                spatial.on_destination,
                 inputs={
                     "object_pose_w": pick_up_object.root_link_pose_w,
                     "object_vel_w": pick_up_object.root_com_vel_w,
@@ -264,7 +264,7 @@ class PickAndPlaceTask(TaskBase):
             ),
             # Record the same metric as the manager-based task without adding a success condition.
             "object_maximum_displacement": mdp2.Quantity(
-                task_terms.maximum_displacement,
+                metrics.maximum_displacement,
                 inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
                 record=True,
             ),

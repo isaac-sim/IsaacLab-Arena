@@ -1,0 +1,109 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+"""MDP2 terms for checking object lift and placement."""
+
+from __future__ import annotations
+
+import torch
+
+import isaaclab.utils.math as math_utils
+from isaaclab_experimental.mdp2 import State, Term, TermContext
+
+from isaaclab_arena.tasks.predicates.spatial import (
+    contact_force_is_upward_support,
+    object_bounds_center_over_destination,
+    object_is_moving_slowly,
+)
+from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
+
+
+def _at_rest(root_com_vel_w: torch.Tensor, max_linear_speed: float, max_angular_speed: float) -> torch.Tensor:
+    """Check that linear and angular speeds are strictly below their limits."""
+    linear_still = root_com_vel_w[:, :3].norm(dim=-1) < max_linear_speed
+    angular_still = root_com_vel_w[:, 3:6].norm(dim=-1) < max_angular_speed
+    return linear_still & angular_still
+
+
+def _above_rest_height(
+    root_link_pose_w: torch.Tensor,
+    root_com_vel_w: torch.Tensor,
+    rest_height: torch.Tensor,
+    rested: torch.Tensor,
+    *,
+    max_linear_speed: float,
+    max_angular_speed: float,
+    distance: float,
+) -> torch.Tensor:
+    height = root_link_pose_w[:, 2]
+    first_rest = _at_rest(root_com_vel_w, max_linear_speed, max_angular_speed) & (rested < 0.5)
+    rest_height.copy_(torch.where(first_rest, height, rest_height))
+    rested.copy_(torch.where(first_rest, torch.ones_like(rested), rested))
+    return ((rested > 0.5) & (height > rest_height + distance)).float()
+
+
+above_rest_height = Term(torch=_above_rest_height, state={"rest_height": State(), "rested": State()})
+"""Return 1 when the object is more than ``distance`` metres above its resting height.
+
+The result stays 0 until the object first settles. That height remains the reference until reset.
+"""
+
+
+def _on_destination(
+    object_pose_w: torch.Tensor,
+    object_vel_w: torch.Tensor,
+    destination_pose_w: torch.Tensor,
+    force_matrix_w: torch.Tensor,
+    object_center: torch.Tensor,
+    destination_min: torch.Tensor,
+    destination_max: torch.Tensor,
+    *,
+    destination_name: str,
+    force_threshold: float,
+    max_linear_speed: float,
+    support_cone_half_angle_rad: float,
+) -> torch.Tensor:
+    # The root may be off-center, so rotate the offset to the bounds center with the object.
+    t_W_C = object_pose_w[:, :3] + math_utils.quat_apply(object_pose_w[:, 3:7], object_center)
+    over = object_bounds_center_over_destination(
+        object_centroid_W=t_W_C,
+        T_W_D=destination_pose_w[:, :7],
+        destination_bounds_D=AxisAlignedBoundingBox(min_point=destination_min, max_point=destination_max),
+    )
+    # The contact sensor monitors one object body and filters against one destination body.
+    support = contact_force_is_upward_support(force_matrix_w[:, 0, 0, :], force_threshold, support_cone_half_angle_rad)
+    return (over & support & object_is_moving_slowly(object_vel_w[:, :3], max_linear_speed)).float()
+
+
+def _init_on_destination(ctx: TermContext, *, destination_name: str, **_) -> None:
+    """Cache geometry in each asset's local frame so the bounds stay valid as the assets move and reset."""
+    from isaaclab_arena.environments.arena_world_scene_access import compute_spawned_geometry_bounds_in_local_frame
+
+    scene = ctx.scene_data.scene
+    object_bounds = compute_spawned_geometry_bounds_in_local_frame(scene, ctx.selectors["object_pose_w"].entity)
+    # A referenced destination's pose comes from a quantity. Its geometry still belongs to the scene asset.
+    destination_bounds = compute_spawned_geometry_bounds_in_local_frame(scene, destination_name)
+    for name, value in (
+        ("object_center", object_bounds.center),
+        ("destination_min", destination_bounds.min_point),
+        ("destination_max", destination_bounds.max_point),
+    ):
+        ctx.state[name].copy_(value.expand(ctx.num_worlds, 3))
+
+
+on_destination = Term(
+    torch=_on_destination,
+    init=_init_on_destination,
+    state={
+        "object_center": State(("worlds", 3), persistent=True),
+        "destination_min": State(("worlds", 3), persistent=True),
+        "destination_max": State(("worlds", 3), persistent=True),
+    },
+)
+"""Return 1 when the destination supports a slow-moving object whose center lies over it.
+
+Support requires a contact force of at least ``force_threshold`` newtons directed within
+``support_cone_half_angle_rad`` of world +Z.
+"""
