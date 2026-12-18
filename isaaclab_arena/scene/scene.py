@@ -85,14 +85,19 @@ class Scene:
         referenced_paths_by_background: dict[Background, dict[str, ObjectType]] = {}
         for asset in self.assets.values():
             asset_cfg_name, asset_cfg = asset.get_object_cfg()
-            fields.append((asset_cfg_name, type(asset_cfg), asset_cfg))
             if isinstance(asset, Background):
                 backgrounds.append(asset)
+                background_cfg = asset.get_shared_light_background_cfg()
+                if background_cfg is not None:
+                    asset_cfg = background_cfg
+                    lights = AssetBaseCfg(prim_path=background_cfg.shared_light_root, spawn=None, cloning_contexts=())
+                    fields.append((f"{asset_cfg_name}_shared_lights", AssetBaseCfg, lights))
             elif isinstance(asset, ObjectReference) and isinstance(asset.parent_asset, Background):
                 # Matching rigid and articulation references own complete reset
                 # events and are excluded from private background views. BASE
                 # references are observational and do not transfer reset ownership.
                 referenced_paths_by_background.setdefault(asset.parent_asset, {})[asset.prim_path] = asset.object_type
+            fields.append((asset_cfg_name, type(asset_cfg), asset_cfg))
 
         for background in backgrounds:
             if background.ground_plane_z is not None:

@@ -5,19 +5,20 @@
 
 from __future__ import annotations
 
+from dataclasses import fields
 from typing import TYPE_CHECKING
 
+from isaaclab.assets import AssetBaseCfg
 from isaaclab.envs.common import ViewerCfg
-from isaaclab.managers import EventTermCfg
 from isaaclab.sim.spawners.from_files import spawn_from_usd
 from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.sim.utils import clone
+from isaaclab.utils import configclass
 
 from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.physics_spawner import deactivate_physics_scenes
 from isaaclab_arena.assets.sources.base import UsdSource
-from isaaclab_arena.terms.events import share_background_lights
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import get_stage_wide_light_paths_relative_to_default_prim
 from isaaclab_arena.utils.usd.prim_tree import load_usd_physics_roots
@@ -84,20 +85,17 @@ class Background(Object):
             cfg.func = _spawn_background_from_usd
         return cfg
 
-    def get_event_cfgs(self) -> list[tuple[str, EventTermCfg]]:
-        """Return this background's events."""
-        event_cfgs = super().get_event_cfgs()
-        # A background spawned once for all environments has a single copy of each light.
-        if self.shared_light_prim_paths and "{ENV_REGEX_NS}" in self.prim_path:
-            event_cfgs.append((
-                f"{self.name}_shared_lights",
-                EventTermCfg(
-                    func=share_background_lights,
-                    mode="prestartup",
-                    params={"background_name": self.name, "light_paths": self.shared_light_prim_paths},
-                ),
-            ))
-        return event_cfgs
+    def get_shared_light_background_cfg(self) -> _BackgroundWithSharedLightsCfg | None:
+        """Build a background spawn config from the current selection of lights to share."""
+        light_paths = tuple(self.shared_light_prim_paths)
+        cfg = self.object_cfg
+        if not light_paths or "{ENV_REGEX_NS}" not in cfg.prim_path:
+            return None
+        return _BackgroundWithSharedLightsCfg(
+            **{field.name: getattr(cfg, field.name) for field in fields(AssetBaseCfg) if field.init},
+            shared_light_root=f"/World/ArenaSharedLights/{self.name}",
+            light_paths=light_paths,
+        )
 
     def _warn_about_lights(self, stage: Usd.Stage) -> None:
         """Print a warning listing the dome and distant lights in the USD that are not in shared_light_prim_paths."""
@@ -145,6 +143,36 @@ class Background(Object):
 
     def get_viewer_cfg(self) -> ViewerCfg | None:
         """Return a custom viewer camera framing for this background, or None to auto-frame."""
+
+
+@configclass
+class _BackgroundWithSharedLightsCfg(AssetBaseCfg):
+    """Publish the prototype's stage-wide lights once before Lab replicates the background."""
+
+    shared_light_root: str = ""
+    light_paths: tuple[str, ...] = ()
+
+    def _post_spawn(self, stage: Usd.Stage) -> None:
+        from pxr import UsdGeom
+
+        # TODO(qianl, 2026.12.18): Support shared lights for MultiUsdFileCfg backgrounds by publishing the
+        # first spawned prototype's light once and disabling its counterparts before replication.
+        background = stage.GetPrimAtPath(self.spawn.spawn_path or self.prim_path)
+        shared_root = UsdGeom.Xform.Define(stage, self.shared_light_root).GetPath()
+        transforms = UsdGeom.XformCache()
+        for relative_path in self.light_paths:
+            source = background.GetPrimAtPath(relative_path)
+            assert source, f"Missing shared light '{relative_path}' under '{background.GetPath()}'"
+            if source.IsActive():
+                # Reference the whole subtree, including light textures and authored local transforms.
+                path = shared_root.AppendPath(relative_path)
+                parent = UsdGeom.Xform.Define(stage, path.GetParentPath())
+                parent.MakeMatrixXform().Set(transforms.GetLocalToWorldTransform(source.GetParent()))
+                parent.SetResetXformStack(True)
+                shared = stage.DefinePrim(path)
+                shared.GetReferences().AddInternalReference(source.GetPath())
+                shared.SetActive(True)
+                source.SetActive(False)
 
 
 def _deinstance_nested_physics(prim: Usd.Prim) -> None:
