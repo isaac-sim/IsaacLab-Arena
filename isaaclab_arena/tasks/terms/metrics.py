@@ -12,6 +12,15 @@ import torch
 from isaaclab_experimental.mdp2 import State, Term
 
 
+def _peak_speed(root_com_vel_w: torch.Tensor, peak_speed: torch.Tensor) -> torch.Tensor:
+    torch.maximum(peak_speed, root_com_vel_w[:, :3].norm(dim=1), out=peak_speed)
+    return peak_speed.clone()
+
+
+peak_speed = Term(torch=_peak_speed, state={"peak_speed": State()})
+"""Highest linear speed [m/s] the object reached during the episode."""
+
+
 def _maximum_displacement(
     root_link_pose_w: torch.Tensor, start_w: torch.Tensor, has_start: torch.Tensor, largest: torch.Tensor
 ) -> torch.Tensor:
