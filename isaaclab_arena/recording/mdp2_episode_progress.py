@@ -66,15 +66,20 @@ class MDP2EpisodeProgress:
         self.milestones = {}
         indices = Counter()
         tasks = dict(tasks_with_paths(lab.cfg.task))
-        for path in _milestone_paths(lab.cfg.task):
-            criterion = path.split(".", 1)[0]
+        paths = list(_milestone_paths(lab.cfg.task))
+        name_counts = Counter((path.partition(".")[0], path.rpartition(".")[2]) for path in paths)
+        for path in paths:
+            criterion, _, relative_path = path.partition(".")
             parent, _, predicate = path.rpartition(".")
             if parent and tasks[parent].mode is mdp2.TaskMode.SEQUENCE:
                 # When the criterion itself is a sequence, there is no nested sequence name.
                 sequence_name = parent.partition(".")[2] or "default_sequence"
             else:
                 # Sibling milestones in a parallel Lab task can progress independently.
-                sequence_name = path.partition(".")[2] or predicate
+                sequence_name = relative_path or predicate
+            # The report matches active milestones by name within each criterion.
+            if name_counts[criterion, predicate] > 1:
+                predicate = relative_path
             # Reports key a signal by criterion and index. Two nested sequences can both
             # start at zero, so give each leaf a stable index across its whole criterion.
             self.milestones[path] = (criterion, sequence_name, predicate, indices[criterion])
