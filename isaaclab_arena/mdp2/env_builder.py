@@ -62,11 +62,11 @@ def build_mdp2_env_cfg(
 
     _assert_scene_resets_supported(scene)
     replay = EpisodeReplay(episode_records)
-    variations_cfg = build_runtime_variations_task_cfg(runtime_variations, replay)
+    runtime_variations_cfg = build_runtime_variations_task_cfg(runtime_variations, replay)
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
-        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, variations_cfg),
+        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, runtime_variations_cfg),
         # All random terms share this policy. Toggling a variation must preserve other terms' streams.
         episode_streams=True,
         decimation=ARENA_DECIMATION,
@@ -93,7 +93,7 @@ def build_mdp2_task_cfg(
     embodiment: EmbodimentBase,
     task: TaskBase,
     placement_sampler: PlacementSampler | None,
-    variations_cfg: mdp2.TaskCfg,
+    runtime_variations_cfg: mdp2.TaskCfg,
 ) -> mdp2.TaskCfg:
     """Build the MDP2 task config by merging the parts of the embodiment, task, relation placement, and variations.
 
@@ -101,7 +101,7 @@ def build_mdp2_task_cfg(
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         placement_sampler: The live placement sampler, or None when no relations place objects.
-        variations_cfg: Variation events and quantities to apply after placement.
+        runtime_variations_cfg: Runtime variation events and quantities to apply after placement.
     """
 
     embodiment_part = embodiment.get_mdp2_task_cfg()
@@ -119,7 +119,7 @@ def build_mdp2_task_cfg(
         # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler))
     # Apply variations after placement so it cannot move a disappeared object back into the scene.
-    task_cfg = mdp2.compose(*parts, variations_cfg)
+    task_cfg = mdp2.compose(*parts, runtime_variations_cfg)
     _assert_terms_capturable(task_cfg)
     return task_cfg
 
