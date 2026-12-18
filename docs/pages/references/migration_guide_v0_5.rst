@@ -93,7 +93,31 @@ or their aliases ``physx`` and ``rtx``. In Experiment YAML, use ``renderer: OVRT
   and selected Lightwheel kitchen fixtures. Articulation references inherit the background's defaults.
   The one-wall coastal microwave also sets equal static and dynamic friction efforts on its door hinge.
   To override individual joints, set ``joint_viscous_friction`` by joint name in N·m·s/rad for
-  revolute joints or N·s/m for prismatic joints.
+  revolute joints or N·s/m for prismatic joints. To calibrate a fixed-base fixture from its original
+  USD, run the following in an Arena runtime with Kit PhysX and OVPhysX installed:
+
+  .. code-block:: bash
+
+     isaaclab -p isaaclab_arena/assets/preprocessing/calibrate_joint_friction.py \
+       --asset lightwheel_kitchen_one_wall_coastal --joint microjoint \
+       --efforts 0 .0002 .0006 .002 .006 .02 .06 \
+       --dry 0 2e-7 1e-6 --viscous 0 .00002 .0001 \
+       --output outputs/microwave_friction
+
+  The script accepts an Arena asset name or local USD and a joint whose closed limit is zero.
+  Choose pulse efforts in the robot's operating range and set ``--coast-seconds`` long enough to
+  capture the opening peak. Open ``report.html`` in the output directory for the best tested
+  coefficients, trajectory and peak-opening plots, and errors on held-out pulses.
+
+  .. note::
+
+     The calibration was tested on the branch for
+     `Arena PR #1905 <https://github.com/isaac-sim/IsaacLab-Arena/pull/1905>`_
+     with its pinned Isaac Lab 3.1.0.
+     Lab deprecated Isaac Sim (Kit) PhysX in 3.1 and schedules its removal for 3.2.
+     Use the pinned 3.1.0 environment for calibration: the script needs Kit PhysX to record
+     the reference motion before it can fit the OVPhysX coefficients.
+
 * **DROID gripper.** OVPhysX and Newton now default to a ``joint_effort_limit`` of 1.0 N·m on
   ``finger_joint``, including in the deformable pick-and-place example.
 
