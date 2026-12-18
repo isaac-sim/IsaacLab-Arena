@@ -3,22 +3,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Gym wrapper that records one mp4 per (env, camera, episode) in ``obs['camera_obs']``.
+"""Stream camera observations to ffmpeg without keeping full episodes in memory.
 
-Each frame is streamed straight to a per-(env, camera) ffmpeg encoder as it arrives, and
-the file is finalised when that episode terminates or truncates, so each
-output file corresponds to exactly one complete episode. Partial episodes cut off by
-``num_steps`` are deleted on ``close()``.
-
-Output filename: ``<name_prefix>-env<N>-<camera_name>-episode-<E>.mp4``
-
-policy_runner.py wraps the env with this alongside ``RecordVideo`` so
-the kit viewport mp4 (third-person scene view) and the embodiment-
-mounted RGB camera mp4s (what the policy actually sees) are written
-together when ``--record_viewport_video --record_camera_video`` is set.
-
-Memory note: This class uses incremental ffmpeg encoding to avoid storing the raw frames in
-memory, which uses substantial amounts of RAM.
+Each camera produces one MP4 per completed episode. Closing the recorder discards
+unfinished clips, including episodes cut short by a step limit.
 """
 
 from __future__ import annotations
@@ -28,6 +16,7 @@ import numpy as np
 import os
 import re
 import torch
+from collections.abc import Callable
 from dataclasses import dataclass, fields
 
 from moviepy.video.io.ffmpeg_writer import FFMPEG_VideoWriter
@@ -121,14 +110,11 @@ class EpisodeVideoWriter:
 
 
 class CameraObsVideoRecorder(gym.Wrapper):
-    """Record supported modalities as one mp4 per (env, camera, episode) in ``obs['camera_obs']``.
+    """Record batched RGB images from ``obs['camera_obs']`` independently for each environment.
 
-    Cameras are batched as ``[N_envs, H, W, C]``.  Each env is recorded
-    independently; its encoder is finalised when the episode terminates
-    or truncates, producing one file per completed episode:
-    ``<name_prefix>-env<N>-<camera_name>-episode-<E>.mp4``.
-
-    RGB observations are supported.
+    Each clip is named ``<name_prefix>-env<N>-<camera_name>-episode-<E>.mp4``.
+    A supplied episode index callback identifies the outgoing clip after an automatic reset.
+    Set hide_camera_obs when the extra images should be visible only to the recorder.
     """
 
     def __init__(
@@ -137,33 +123,52 @@ class CameraObsVideoRecorder(gym.Wrapper):
         video_folder: str,
         name_prefix: str = "robot-cam",
         fps: int | None = None,
+        *,
+        rgb_names: set[str] | None = None,
+        active_mask: torch.Tensor | None = None,
+        episode_index: Callable[[int], int] | None = None,
+        hide_camera_obs: bool = False,
     ):
         super().__init__(env)
         os.makedirs(video_folder, exist_ok=True)
         self.video_folder = video_folder
         self.name_prefix = name_prefix
         self.fps = fps if fps is not None else int(env.metadata.get("render_fps", 30))
-        self._rgb_camera_observation_names = _get_rgb_camera_observation_names(env)
+        self._rgb_camera_observation_names = _get_rgb_camera_observation_names(env) if rgb_names is None else rgb_names
+        self._active_mask = active_mask
+        self._episode_index = episode_index
+        self._hide_camera_obs = hide_camera_obs
 
         # camera_name -> one entry per env, holding that env's open encoder for its current
         # episode, or None while no episode is in progress.
         self.writers: dict[str, list[EpisodeVideoWriter | None]] = {}
 
+    def _policy_observations(self, obs):
+        if self._hide_camera_obs:
+            return {name: value for name, value in obs.items() if name != CAMERA_OBS_GROUP_KEY}
+        return obs
+
+    def reset(self, **kwargs):
+        obs, info = self.env.reset(**kwargs)
+        return self._policy_observations(obs), info
+
     def step(self, action):
         result = self.env.step(action)
-        obs, _, terminated, truncated, _ = result
+        obs, _, terminated, truncated, extras = result
         cam_obs = obs.get(CAMERA_OBS_GROUP_KEY, {}) if isinstance(obs, dict) else {}
 
         if cam_obs:
             n_envs = next(iter(cam_obs.values())).shape[0]
 
-            # Skip completion-step frames so replacement observations cannot enter
-            # the completed episode's video. Inactive environments must not reopen writers.
+            # Never append a reset image to the previous episode. For MDP2 the last frame
+            # is available separately, even if the environment has exhausted its episode budget.
             completed_episode_mask = terminated | truncated
             completed_env_ids = completed_episode_mask.nonzero().flatten().tolist()
-            env_ids_to_record = (
-                (self.unwrapped.active_episode_mask & ~completed_episode_mask).nonzero().flatten().tolist()
-            )
+            final_cameras = {}
+            if self._episode_index is not None:
+                final_cameras = extras.get("final_obs", {}).get(CAMERA_OBS_GROUP_KEY, {})
+            active = self.unwrapped.active_episode_mask if self._active_mask is None else self._active_mask
+            env_ids_to_record = (active & ~completed_episode_mask).nonzero().flatten().tolist()
 
             with Timer("record_camera_frames"):
                 for camera_name, frames in cam_obs.items():
@@ -176,13 +181,16 @@ class CameraObsVideoRecorder(gym.Wrapper):
                         self.writers[camera_name] = [None] * n_envs
                     for env_idx in env_ids_to_record:
                         self._write_frame(camera_name, env_idx, _to_uint8(frames[env_idx]))
+                    if camera_name in final_cameras:
+                        for env_idx in completed_env_ids:
+                            self._write_frame(camera_name, env_idx, _to_uint8(final_cameras[camera_name][env_idx]))
 
             if completed_env_ids:
                 # The encoder shutdown that finalises one episode's mp4 files.
                 with Timer("record_camera_finalize"):
                     self._finish_envs(completed_env_ids)
 
-        return result
+        return self._policy_observations(obs), *result[1:]
 
     def _write_frame(self, camera_name: str, env_idx: int, frame: np.ndarray) -> None:
         """Append one frame to this (env, camera)'s episode video, opening the encoder if needed."""
@@ -192,9 +200,9 @@ class CameraObsVideoRecorder(gym.Wrapper):
         )
         episode_writer = self.writers[camera_name][env_idx]
         if episode_writer is None:
-            # The env's counter still names the episode now in progress; it is advanced on reset,
-            # inside env.step.
-            episode_num = self.unwrapped.get_episode_index(env_idx)
+            # MDP2 may have already started the next episode. Its callback identifies the
+            # episode that produced this frame, even when the first frame is also the last.
+            episode_num = (self._episode_index or self.unwrapped.get_episode_index)(env_idx)
             path = os.path.join(
                 self.video_folder,
                 format_episode_video_filename(self.name_prefix, env_idx, camera_name, episode_num),

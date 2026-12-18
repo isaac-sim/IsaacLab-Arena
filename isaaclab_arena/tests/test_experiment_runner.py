@@ -502,6 +502,107 @@ def test_experiment_runner_replays_recorded_variation_samples(tmp_path):
 
 
 @pytest.mark.with_subprocess
+@pytest.mark.with_newton
+def test_experiment_runner_loads_native_mdp2_by_gym_id(tmp_path):
+    """A native Lab registration supplies the scene and appears under its Gym name in the report."""
+    output = tmp_path / "output"
+    gym_id = "isaaclab_tasks_experimental:Isaac-Cartpole-MDP2"
+    run_experiment_runner(
+        None,
+        extra_args=[
+            "--experiment_output_directory",
+            str(output),
+            "--viz",
+            "none",
+            "runs.balance.environment.type=lab_mdp2",
+            f"runs.balance.environment.gym_id={gym_id}",
+            "runs.balance.environment_builder.num_envs=2",
+            "runs.balance.policy.type=zero_action",
+            "runs.balance.rollout_limit.num_episodes=3",
+        ],
+    )
+    run = ArenaExperimentResult.from_experiment_output(output).runs["balance"]
+    assert run["status"] == "completed"
+    assert run["environment"] == {"name": "Isaac-Cartpole-MDP2", "definition": gym_id, "tags": []}
+    episodes = run["rebuilds"][0]["episodes"]
+    assert len(episodes) == 3
+    assert all(row["success"] is None for row in episodes)
+    assert (output / "index.html").is_file()
+
+
+@pytest.mark.with_subprocess
+@pytest.mark.with_newton
+def test_mdp2_experiment_records_gear_progress_and_videos(tmp_path):
+    """Verify step limits and immediate automatic resets in one simulator process."""
+    import h5py
+
+    # Gear insertion runs at 30 Hz. Use short timeouts so the step limit leaves a
+    # partial third episode and the episode limit produces two single-frame clips.
+    config = tmp_path / "experiment.yaml"
+    config.write_text(
+        """
+shared:
+  environment:
+    type: gear_insertion
+    embodiment: droid_abs_joint_pos
+    enable_cameras: true
+    hdr: null
+    camera_width: 320
+    camera_height: 180
+  environment_builder:
+    env_type: mdp2
+    presets: newton
+    cameras: {renderer: newton_warp}
+    record_trajectories: true
+  policy: {type: zero_action}
+runs:
+  step_limit:
+    environment_builder:
+      env_cfg_override: {task: {terminations: {time_out: {episode_length_s: 0.1}}}}
+    rollout_limit: {num_steps: 7}
+  episode_limit:
+    environment_builder:
+      env_cfg_override: {task: {terminations: {time_out: {episode_length_s: 0.03}}}}
+    rollout_limit: {num_episodes: 2}
+""",
+        encoding="utf-8",
+    )
+    output = tmp_path / "output"
+    cameras = ("external_camera", "external_camera_2", "wrist_camera")
+    run_experiment_runner(
+        str(config),
+        extra_args=["--experiment_output_directory", str(output), "--viz", "none", "--record_camera_video"],
+    )
+
+    assert read_run_statuses(output) == {"step_limit": "completed", "episode_limit": "completed"}
+    for name, length in (("step_limit", 3), ("episode_limit", 1)):
+        rows = read_episode_records(output / name / "episode_results_rebuild0.jsonl")
+        assert [row["episode_in_env"] for row in rows] == [0, 1]
+        with h5py.File(output / name / f"dataset_{name}_rebuild0.hdf5") as dataset:
+            demos = dataset["data"]
+            assert len(demos) == len(rows)
+            for demo in demos.values():
+                assert demo["actions"].shape == demo["processed_actions"].shape == (length, 8)
+        overview = (output / "index.html").read_text(encoding="utf-8")
+        assert "report/task_" in overview
+        assert any(
+            f"job_{name}.html" in page.read_text(encoding="utf-8") for page in (output / "report").glob("task_*.html")
+        )
+        report = (output / "report" / f"job_{name}.html").read_text(encoding="utf-8")
+        assert len(list((output / name).glob("*.mp4"))) == len(rows) * len(cameras)
+        for row in rows:
+            assert row["episode_length"] == length
+            assert row["termination_reasons"] == ["time_out"]
+            assert "insert_gear" in row["progress"]["criteria_by_name"]
+            assert np.isfinite(row["object_peak_speed"])
+            for camera in cameras:
+                filename = f"robot-cam-rebuild0-env{row['env_id']}-{camera}_rgb-episode-{row['episode_in_env']}.mp4"
+                assert f"../{name}/{filename}" in report
+                with imageio.get_reader(output / name / filename) as video:
+                    assert video.count_frames() == row["episode_length"]
+
+
+@pytest.mark.with_subprocess
 def test_experiment_runner_finishes_episode_budget_across_rebuilds(tmp_path):
     """Override the timeout through the CLI and match each rebuild's episode allocation to trajectories."""
     import h5py

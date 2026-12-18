@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import datetime
 import inspect
 import json
 import math
@@ -20,6 +19,8 @@ from typing import Any
 
 from isaaclab.managers import ManagerBase, ManagerTermBase, ManagerTermBaseCfg
 from isaaclab.utils.configclass import configclass
+
+from isaaclab_arena.recording.episode_results import append_episode_record, episode_record
 
 
 @configclass
@@ -65,7 +66,7 @@ class EpisodeRecorderTerm(ManagerTermBase):
 
 
 class EpisodeRecorderManager(ManagerBase):
-    """Records per-episode data, described by terms. Written out as JSONL on request."""
+    """Sample per-step metrics and collect their final values when an episode ends."""
 
     def __init__(self, cfg: object, env) -> None:
         """Initialize the manager and its episode-recording state.
@@ -135,32 +136,41 @@ class EpisodeRecorderManager(ManagerBase):
             return
         for env_id in self._env_ids_to_list(env_ids):
             record = self._core_fields(env_id)
-            for term_name, term_cfg in zip(self._term_names, self._term_cfgs):
-                # Term outputs are stored next to the core fields in the same record, so a term named like a
-                # core field (for example "success") would overwrite it.
-                assert term_name not in record, (
-                    f"Episode recorder term '{term_name}' would overwrite the core record field of the same name;"
-                    " choose another name."
+            record.update(self.term_values(env_id, record["episode_in_env"], reserved=record))
+            append_episode_record(self._output_path, record)
+
+    def term_values(self, env_id: int, episode: int, *, reserved: dict | None = None) -> dict:
+        """Read one environment's metrics while the finished episode is still in the scene.
+
+        Names in reserved may not be overwritten by metric values.
+        """
+        values = {}
+        for term_name, term_cfg in zip(self._term_names, self._term_cfgs):
+            # Term outputs are stored next to the core fields in the same record, so a term named like a
+            # core field (for example "success") would overwrite it.
+            assert reserved is None or term_name not in reserved, (
+                f"Episode recorder term '{term_name}' would overwrite the core record field of the same name;"
+                " choose another name."
+            )
+            if isinstance(term_cfg.func, EpisodeRecorderTerm):
+                output = term_cfg.func(self._env, env_id)
+            else:
+                output = term_cfg.func(self._env, env_id, **term_cfg.params)
+            if output is None:
+                continue
+            self._assert_json_value(term_name, output)
+            try:
+                json.dumps(output, allow_nan=False)
+            except ValueError:
+                # An unstable simulation can produce NaN or infinity. That is data about this episode, not a
+                # bug in the term, so record the episode instead of failing the Run.
+                warnings.warn(
+                    f"Episode recorder term '{term_name}' returned NaN or infinity for env {env_id}, episode"
+                    f" {episode}, writing it as null: {output!r}"
                 )
-                if isinstance(term_cfg.func, EpisodeRecorderTerm):
-                    output = term_cfg.func(self._env, env_id)
-                else:
-                    output = term_cfg.func(self._env, env_id, **term_cfg.params)
-                if output is None:
-                    continue
-                self._assert_json_value(term_name, output)
-                try:
-                    json.dumps(output, allow_nan=False)
-                except ValueError:
-                    # An unstable simulation can produce NaN or infinity. That is data about this episode, not a
-                    # bug in the term, so record the episode instead of failing the Run.
-                    warnings.warn(
-                        f"Episode recorder term '{term_name}' returned NaN or infinity for env {env_id}, episode"
-                        f" {record['episode_in_env']}; writing it as null: {output!r}"
-                    )
-                    output = _non_finite_floats_to_none(output)
-                record[term_name] = output
-            self._append_record(record)
+                output = _non_finite_floats_to_none(output)
+            values[term_name] = output
+        return values
 
     def _core_fields(self, env_id: int) -> dict[str, Any]:
         """Return the core fields of env_id's finished episode."""
@@ -168,25 +178,19 @@ class EpisodeRecorderManager(ManagerBase):
         success = None
         if "success" in env.termination_manager.active_terms:
             success = bool(env.termination_manager.get_term("success")[env_id].item())
-        fields = {
-            "job_name": self._job_name,
-            "env_id": env_id,
-            "episode_in_env": env.get_episode_index(env_id),
-            "seed": env.cfg.seed,
-            "success": success,
-            "episode_length": int(env.episode_length_buf[env_id].item()),
-            "language_instruction": env.get_language_instruction(),
-            "timestamp": datetime.datetime.now().isoformat(),
-        }
+        fields = episode_record(
+            job_name=self._job_name,
+            env_id=env_id,
+            episode_in_env=env.get_episode_index(env_id),
+            seed=env.cfg.seed,
+            success=success,
+            episode_length=int(env.episode_length_buf[env_id].item()),
+            language_instruction=env.get_language_instruction(),
+        )
         scheduler = env.variation_replay_scheduler
         if scheduler is not None:
             fields["replay_source_record_index"] = scheduler.source_record_index_for_env(env_id)
         return fields
-
-    def _append_record(self, record: dict[str, Any]) -> None:
-        """Append one record to the output JSONL, one object per line."""
-        with open(self._output_path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(record, allow_nan=False) + "\n")
 
     def _env_ids_to_list(self, env_ids: Sequence[int] | torch.Tensor | None) -> list[int]:
         """Return environment IDs as a list of ints; ``None`` selects all environments."""

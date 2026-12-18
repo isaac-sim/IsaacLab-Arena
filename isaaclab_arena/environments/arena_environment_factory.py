@@ -7,12 +7,17 @@
 
 from __future__ import annotations
 
+import importlib
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 if TYPE_CHECKING:
+    from isaaclab_experimental.envs import MDP2RLEnvCfg
+
     from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
+    from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
 
 
 @dataclass
@@ -21,6 +26,64 @@ class ArenaEnvironmentCfg:
 
     enable_cameras: bool = False
     """Spawn the embodiment's cameras."""
+
+
+@dataclass
+class LabMDP2EnvironmentCfg(ArenaEnvironmentCfg):
+    """Select an existing Lab environment with ``type: lab_mdp2`` in an Arena experiment.
+
+    This holds the lookup key. Gym's registration supplies the actual MDP2RLEnvCfg,
+    so the environment needs no Arena factory.
+    """
+
+    gym_id: str = field(kw_only=True)
+    """Gym environment ID, optionally prefixed by the Python module that registers it and a colon."""
+
+
+def load_lab_environment(run: ArenaRunCfg) -> tuple[str, MDP2RLEnvCfg]:
+    """Load the config registered with Gym and apply this run's overrides to a private copy.
+
+    A Lab registration supplies the whole scene. Without an Arena builder there is no
+    placement pool, variation catalogue or embodiment camera config to customize.
+    """
+    from isaaclab.app import validate_launch
+    from isaaclab_experimental.envs import MDP2RLEnvCfg
+    from isaaclab_tasks.utils.hydra import resolve_presets
+    from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
+
+    from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
+    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, EmbodimentCamerasCfg
+
+    assert isinstance(run.environment, LabMDP2EnvironmentCfg)
+    module, _, gym_id = run.environment.gym_id.rpartition(":")
+    assert gym_id, "A lab_mdp2 environment requires environment.gym_id."
+    if module:
+        importlib.import_module(module)
+    options = run.environment_builder
+    assert (
+        not run.variations and not options.recorded_variation_samples_path
+    ), f"{gym_id} supplies no Arena variations or placements to configure or replay"
+    assert (
+        options.placement_seed is None and options.resolve_on_reset is None
+    ), f"{gym_id} supplies no Arena placement solver for the requested placement options"
+    assert (
+        options.cameras == EmbodimentCamerasCfg()
+    ), f"{gym_id} declares its cameras in its Lab scene config. Use env_cfg_override to configure them."
+    cfg = deepcopy(load_cfg_from_registry(gym_id, "env_cfg_entry_point"))
+    assert isinstance(cfg, MDP2RLEnvCfg), f"{gym_id} must supply a Lab MDP2RLEnvCfg"
+    cfg = resolve_presets(cfg, [options.presets] if options.presets else [])
+    if options.env_cfg_override:
+        apply_env_cfg_override(cfg, options.env_cfg_override)
+    cfg.scene.num_envs = options.num_envs
+    cfg.sim.device = options.device
+    if options.disable_fabric:
+        cfg.sim.use_fabric = False
+    if options.env_spacing != ArenaEnvBuilderCfg.env_spacing:
+        cfg.scene.env_spacing = options.env_spacing
+    cfg.seed = options.seed
+    if options.visualizer is not None:
+        validate_launch(cfg, {"visualizer": options.visualizer, "require_kit": True})
+    return gym_id, cfg
 
 
 ArenaEnvironmentCfgT = TypeVar("ArenaEnvironmentCfgT", bound=ArenaEnvironmentCfg)

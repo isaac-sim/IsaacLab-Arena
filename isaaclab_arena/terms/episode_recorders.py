@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import torch
 
+from isaaclab_arena.evaluation.episode_state import get_arena_world
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTerm, EpisodeRecorderTermCfg
 
 
@@ -18,10 +19,11 @@ class ObjectPeakSpeed(EpisodeRecorderTerm):
     def __init__(self, cfg: EpisodeRecorderTermCfg, env):
         super().__init__(cfg, env)
         self._object_name = cfg.params["object_name"]
+        self._world = get_arena_world(env)
         self._peak_speed = torch.zeros(env.num_envs, device=env.device)
 
     def post_step(self):
-        velocity_w = self._env.arena_world.get_mean_linear_velocity_w(self._object_name)
+        velocity_w = self._world.get_mean_linear_velocity_w(self._object_name)
         speed = torch.linalg.norm(velocity_w, dim=-1)
         # Update in place: a tensor created inside torch.inference_mode(), where the env may be stepped,
         # cannot be written in place by reset() outside it.
@@ -40,12 +42,13 @@ class ObjectMaximumDisplacement(EpisodeRecorderTerm):
     def __init__(self, cfg: EpisodeRecorderTermCfg, env):
         super().__init__(cfg, env)
         self._object_name = cfg.params["object_name"]
+        self._world = get_arena_world(env)
         self._start_position_w = torch.zeros(env.num_envs, 3, device=env.device)
         self._has_start_position = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
         self._largest_displacement = torch.zeros(env.num_envs, device=env.device)
 
     def post_step(self):
-        position_w = self._env.arena_world.get_position_w(self._object_name)
+        position_w = self._world.get_position_w(self._object_name)
         # Starting after the first step leaves out a short drop onto the support after spawning.
         # Update in place, for the same reason as in ObjectPeakSpeed.post_step().
         needs_start_position = ~self._has_start_position

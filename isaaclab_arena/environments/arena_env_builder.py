@@ -392,6 +392,7 @@ class ArenaEnvBuilder:
                 runtime_variations,
                 self.cfg.seed,
                 self.arena_env.env_cfg_callback,
+                env_cfg_override=self.cfg.env_cfg_override,
                 episode_records=(
                     variation_replay_scheduler.variation_record.episode_records if variation_replay_scheduler else ()
                 ),
@@ -784,6 +785,14 @@ class ArenaEnvBuilder:
         Returns:
             A tuple containing the environment and the environment configuration.
         """
+        # Only the experiment runner attaches recorders and passes instructions to a policy.
+        if self.cfg.env_type is EnvType.MDP2:
+            assert not (
+                self.cfg.record_trajectories
+                or self.cfg.recorder_dataset_filename is not None
+                or self.cfg.recorder_dataset_export_dir_path is not None
+                or self.cfg.language_instruction is not None
+            ), "Use the Experiment Runner for MDP2 trajectory recording or language instructions."
         name, cfg, _ = self.build_registered(env_cfg, env_kwargs)
         env = gym.make(name, cfg=cfg, render_mode=render_mode)
         return env, cfg

@@ -11,13 +11,14 @@ for managed execution.
 
 .. note::
 
-   A Run can reuse either form of :doc:`Environment Definition
+   A Run can reuse either form of Arena :doc:`Environment Definition
    <environment/environment_definition>`:
 
    * a registered Python environment, selected by name in ``environment.type``; or
    * an existing ``ArenaEnvGraphSpec`` YAML file, selected by its path in ``environment.type``.
 
-   Different Runs in the same Experiment can use different forms.
+   A Run can also load a registered Isaac Lab MDP2 environment directly.
+   See :ref:`experiment-mdp2` for both MDP2 workflows. Different Runs in the same Experiment can use different forms.
 
    The Experiment Definition describes the evaluation. The Environment Definition describes the
    scene, embodiment, and task. Each Run builds a fresh runtime environment from that definition.
