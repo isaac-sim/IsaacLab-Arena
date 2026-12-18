@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import gymnasium as gym
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
 from isaaclab.devices.device_base import DevicesCfg
@@ -110,8 +111,12 @@ class ArenaEnvBuilder:
         # How live relation placement filled its pool in the last build_env_cfg(), or None when that build solved no
         # relations or failed.
         self.placement_diagnostics: PlacementDiagnostics | None = None
-        self.build_time_variation_samples: dict[str, Any] = {}
-        """JSON-ready samples shared by all episodes of this build, keyed by ``<asset_name>.<variation_name>``."""
+        self._build_time_variation_samples: dict[str, Any] = {}
+
+    @property
+    def build_time_variation_samples(self) -> dict[str, Any]:
+        """Return an independent JSON-ready copy of the last build's samples keyed by ``<asset>.<variation>``."""
+        return deepcopy(self._build_time_variation_samples)
 
     def _apply_camera_resolution_mode(self) -> None:
         """Resize the embodiment camera rig as selected by ``cfg.cameras.resolution_mode``."""
@@ -333,7 +338,7 @@ class ArenaEnvBuilder:
         """
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
-        self.build_time_variation_samples = {}
+        self._build_time_variation_samples = {}
         is_mdp2 = self.cfg.env_type is EnvType.MDP2
         if is_mdp2:
             from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg
@@ -395,7 +400,7 @@ class ArenaEnvBuilder:
         configure_arena_newton_warp_renderer(env_cfg.scene)
         self._apply_visualizer_selection(env_cfg)
         self._set_placement_diagnostics(placement_sampler)
-        self.build_time_variation_samples = variation_recorder.build_time_samples()
+        self._build_time_variation_samples = variation_recorder.build_time_samples()
         return env_cfg, env_kwargs
 
     def _build_manager_based_env_cfg(

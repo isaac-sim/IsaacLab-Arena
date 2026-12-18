@@ -115,7 +115,7 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
 
     def build(part):
         task = SimpleNamespace(get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5)
-        return build_mdp2_task_cfg(embodiment, task, placement_sampler=None, runtime_variations={})
+        return build_mdp2_task_cfg(embodiment, task, placement_sampler=None, variations_cfg=mdp2.TaskCfg())
 
     timeout_only = build(mdp2.TaskCfg())
     assert timeout_only.terminations == {"time_out": mdp2.TimeLimit(episode_length_s=12.5)}
@@ -174,7 +174,10 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
             recorder = kwargs["variation_recorder"]
             assert "gear_insertion_medium_gear.mass" in recorder
             assert recorder["light.intensity"].sample_for_episode(1, 2).tolist() == [cfg.scene.light.spawn.intensity]
-        assert builder.build_time_variation_samples == {"light.intensity": [cfg.scene.light.spawn.intensity]}
+        snapshot = builder.build_time_variation_samples
+        assert snapshot == {"light.intensity": [cfg.scene.light.spawn.intensity]}
+        snapshot["light.intensity"][0] = -1.0
+        assert builder.build_time_variation_samples["light.intensity"] == [cfg.scene.light.spawn.intensity]
         return builder.build_time_variation_samples
 
     samples = build(make_builder(seed=42))
@@ -204,3 +207,40 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
 @pytest.mark.with_newton
 def test_mdp2_build_time_variation_replay():
     assert run_function_with_persistent_simulation_app(_test_mdp2_build_time_variation_replay)
+
+
+def _test_mdp2_replay_reset_stage(simulation_app) -> bool:
+    from isaaclab_experimental import mdp2
+    from isaaclab_experimental.envs import MDP2RLEnvCfg, Stage
+
+    from isaaclab_arena.mdp2.embodiment_terms import reset_joint_targets_to_default_event
+    from isaaclab_arena.mdp2.episode_replay import REPLAY_EVENT, EpisodeReplay, bind_episode_numbers
+    from isaaclab_arena.variations.mdp2_variation import build_runtime_variations_task_cfg
+    from isaaclab_arena.variations.object_mass_variation import ObjectMassVariation
+    from isaaclab_arena.variations.recorded_variation_samples import EpisodeVariationRecord
+
+    variations = {"gear.mass": ObjectMassVariation("gear")}
+    live = EpisodeReplay([])
+    task = build_runtime_variations_task_cfg(variations, live)
+    # A live task can use the same event name without needing replay's episode-number binding.
+    task.events[REPLAY_EVENT] = reset_joint_targets_to_default_event(mdp2.Entity("robot"))
+    cfg = MDP2RLEnvCfg(task=task, episode_streams=False)
+    steps = list(cfg.reset_step)
+    live.configure_reset(cfg)
+    assert cfg.reset_step == steps
+
+    replay = EpisodeReplay([EpisodeVariationRecord(runtime_samples={"gear.mass": [0.1]})])
+    task = build_runtime_variations_task_cfg(variations, replay)
+    assert list(task.events) == [REPLAY_EVENT, "gear_mass_variation"]
+    cfg = MDP2RLEnvCfg(task=task, episode_streams=True)
+    steps = list(cfg.reset_step)
+    replay.configure_reset(cfg)
+    assert cfg.reset_step == [Stage(bind_episode_numbers), *steps]
+    cfg.task.events.pop(REPLAY_EVENT)
+    with pytest.raises(AssertionError, match="Missing MDP2 replay event"):
+        replay.configure_reset(cfg)
+    return True
+
+
+def test_mdp2_replay_reset_stage():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_replay_reset_stage)
