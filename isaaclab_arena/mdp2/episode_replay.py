@@ -20,13 +20,15 @@ if TYPE_CHECKING:
     from isaaclab_arena.variations.recorded_variation_samples import EpisodeVariationRecord
 
 REPLAY_EVENT = "arena_episode_replay"
+_REPLAY_USE = f"events.{REPLAY_EVENT}"
 
 
 def bind_episode_numbers(env: MDP2RLEnv) -> None:
     """Give the replay event a view of the episode numbers that Isaac Lab updates before reset events."""
-    # Episode numbers belong to MDPState and have no FieldSelector. Bind the tensor itself so captured
-    # resets and explicit reset(seed=..., options={"episode_number": ...}) use the same device buffer.
-    env.state.caches[f"events.{REPLAY_EVENT}"]["episode_number"] = env.state.episode_number.torch
+    # TODO(xyao, 2026-12-17): When Lab exposes mdp2.episode_number as a FieldSelector, bind it directly
+    # in event() and remove this reset stage, the cache lookup and the episode_length dependency.
+    # Keep a view of Lab's device buffer so captured resets and explicit episode offsets share the same counter.
+    env.state.caches[_REPLAY_USE]["episode_number"] = env.state.episode_number.torch
 
 
 class EpisodeReplay:
@@ -45,7 +47,7 @@ class EpisodeReplay:
         table = torch.tensor(values, dtype=torch.float32).reshape(len(values), -1)
         name = f"sample_{len(self.tables)}"
         self.tables[name] = table
-        return mdp2.term_state(f"events.{REPLAY_EVENT}", name)
+        return mdp2.term_state(_REPLAY_USE, name)
 
     def event(self) -> mdp2.Event:
         """Select the same recorded episode for all replayed variations."""
