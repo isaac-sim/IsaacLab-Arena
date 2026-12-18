@@ -168,8 +168,9 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
 
 
 def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
-    """Assert that MDP2 can capture every term of the task config in CUDA graphs, except relation placement's event."""
+    """Allow host callbacks only for relation placement and live scene resets."""
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
+    from isaaclab_arena.mdp2.scene_events import reset_selected_assets
 
     uses_by_name = {}
     for kind in ("actions", "commands", "quantities", "rewards", "terminations", "events"):
@@ -185,8 +186,12 @@ def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
     for name, use in uses_by_name.items():
         # Direct actions and time limits have no term; MDP2 generates their kernels.
         term = getattr(use, "term", None)
-        if term is not None and not term.capturable and name not in known_exceptions:
-            not_capturable.append(name)
+        if term is None or term.capturable or name in known_exceptions:
+            continue
+        # Asset names are user-defined. Identify the reset by the callback that needs explicit environment IDs.
+        if isinstance(use, mdp2.Event) and term.torch is not None and term.torch.compute is reset_selected_assets:
+            continue
+        not_capturable.append(name)
     for subtask in task_cfg.subtasks.values():
         _assert_terms_capturable(subtask)
     assert not not_capturable, f"MDP2 runs the terms {not_capturable} on the host between the CUDA graphs"

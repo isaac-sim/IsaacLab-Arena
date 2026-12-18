@@ -140,10 +140,12 @@ class Scene:
         """Restore scene assets to their defaults before placement and variations run."""
         from isaaclab_experimental import mdp2
 
-        for name, paths in self.get_background_physics_paths().items():
-            assert not paths, f"MDP2 cannot reset nested physics in background '{name}'"
+        from isaaclab_arena.mdp2.scene_events import background_physics_event
 
         events = {}
+        if self._background_physics_paths:
+            # Restore nested physics first. Explicit asset resets own the referenced roots.
+            events["reset_background_physics"] = background_physics_event(self)
         for asset in self.assets.values():
             for name, event in asset.get_mdp2_events().items():
                 assert name not in events, f"Duplicate MDP2 scene event '{name}'"

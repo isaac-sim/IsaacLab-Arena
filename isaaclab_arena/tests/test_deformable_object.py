@@ -66,6 +66,12 @@ def _test_backend_specific_deformable_config(simulation_app) -> bool:
     updated_pose = Pose(position_xyz=(0.4, 0.0, 0.5))
     soft_cube.set_initial_pose(updated_pose)
     assert physx_cfg.init_state.pos == updated_pose.position_xyz
+    newton_cube = _make_soft_cube(PhysicsBackend.NEWTON, initial_pose=pose)
+    newton_cube.set_initial_pose(updated_pose, create_reset_event=False)
+    assert newton_cube.get_pose_reset_event_cfg().params["pose"] == pose
+    assert "soft_cube" in newton_cube.get_mdp2_events()
+    newton_cube.clear_pose_reset_event()
+    assert not newton_cube.get_event_cfgs() and not newton_cube.get_mdp2_events()
     with pytest.raises(AssertionError, match="fixed Pose or PosePerEnv"):
         soft_cube.set_initial_pose(PoseRange())
     return True

@@ -52,7 +52,7 @@ class DeformableObject(ObjectBase):
         self.initial_pose = initial_pose
         self.initial_velocity: Velocity | None = None
         self.object_cfg = self._build_object_cfg()
-        self._pose_event_cfg = self._build_reset_event()
+        self._pose_on_reset = initial_pose
 
     def validate_simulation_cfg(self, sim_cfg: SimulationCfg) -> None:
         """Validate the simulation backend and solver support this deformable."""
@@ -141,24 +141,42 @@ class DeformableObject(ObjectBase):
     def set_initial_velocity(self, velocity: Velocity) -> None:
         """Set the linear velocity restored by the deformable reset event."""
         self.initial_velocity = velocity
-        self._pose_event_cfg = self._build_reset_event()
+        self._configure_pose_reset()
 
-    def _build_reset_event(self) -> EventTermCfg | None:
+    def _configure_pose_reset(self) -> None:
+        """Preserve the reset pose when placement changes only the construction pose."""
+        self._pose_on_reset = self.initial_pose
+
+    def has_pose_reset_event(self) -> bool:
+        return self._pose_on_reset is not None
+
+    def clear_pose_reset_event(self) -> None:
+        self._pose_on_reset = None
+
+    def get_mdp2_events(self):
+        """Restore the deformable's nodal state for each resetting environment."""
+        from isaaclab_arena.mdp2.scene_events import deformable_reset_event
+
+        if self._pose_on_reset is None:
+            return {}
+        return {self.name: deformable_reset_event(self.name, self._pose_on_reset, self.initial_velocity)}
+
+    def get_pose_reset_event_cfg(self) -> EventTermCfg | None:
         """Build a nodal reset event for the configured centroid pose."""
-        if self.initial_pose is None:
+        if self._pose_on_reset is None:
             return None
-        if isinstance(self.initial_pose, PosePerEnv):
+        if isinstance(self._pose_on_reset, PosePerEnv):
             return EventTermCfg(
                 func=set_deformable_object_pose_per_env,
                 mode="reset",
-                params={"asset_cfg": SceneEntityCfg(self.name), "pose_list": self.initial_pose.poses},
+                params={"asset_cfg": SceneEntityCfg(self.name), "pose_list": self._pose_on_reset.poses},
             )
         return EventTermCfg(
             func=set_deformable_object_pose,
             mode="reset",
             params={
                 "asset_cfg": SceneEntityCfg(self.name),
-                "pose": self.initial_pose,
+                "pose": self._pose_on_reset,
                 "velocity": self.initial_velocity,
             },
         )

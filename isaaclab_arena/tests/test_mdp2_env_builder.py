@@ -44,6 +44,7 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
 
     from isaaclab_arena.mdp2.env_builder import _assert_terms_capturable
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
+    from isaaclab_arena.mdp2.scene_events import cable_reset_event
 
     def zeros(value: torch.Tensor) -> torch.Tensor:
         return torch.zeros_like(value)
@@ -54,17 +55,17 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
     def quantity(term: mdp2.Term) -> mdp2.Quantity:
         return mdp2.Quantity(term, inputs={"value": mdp2.Entity("robot").joint_pos})
 
-    # Capturable terms pass, and so does relation placement's event, the one term allowed to run on the host.
+    # Placement and live asset resets need the IDs of the environments that reset.
     _assert_terms_capturable(
         mdp2.TaskCfg(
             quantities={"zeros": quantity(capturable), "removed": None},
             terminations={"time_out": mdp2.TimeLimit(episode_length_s=1.0)},
-            events={LAYOUT_EVENT_NAME: mdp2.Event(not_capturable)},
+            events={LAYOUT_EVENT_NAME: mdp2.Event(not_capturable), "cable": cable_reset_event("cable")},
         )
     )
     rejected_task_cfgs = [
         mdp2.TaskCfg(quantities={"host_zeros": quantity(not_capturable)}),
-        mdp2.TaskCfg(events={"host_event": mdp2.Event(not_capturable)}),
+        mdp2.TaskCfg(events={"cable": mdp2.Event(not_capturable)}),
         mdp2.TaskCfg(observations={"policy": {"host_zeros": mdp2.Observation(not_capturable)}}),
         mdp2.TaskCfg(subtasks={"lift": mdp2.TaskCfg(quantities={"host_zeros": quantity(not_capturable)})}),
         # The exception covers the layout event only, not other terms with its name.
