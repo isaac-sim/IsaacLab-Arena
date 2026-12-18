@@ -25,7 +25,7 @@ def build_runtime_variations_task_cfg(
     for key, variation in runtime_variations.items():
         part = variation.get_mdp2_task_cfg(replay_sample=replay.variation_input(key))
         parts.append(part)
-    return mdp2.compose(replay.task_cfg(), *parts)
+    return mdp2.compose(replay.build_sample_selection_task_cfg(), *parts)
 
 
 def recorded_state(event: str, state: str) -> mdp2.Quantity:
