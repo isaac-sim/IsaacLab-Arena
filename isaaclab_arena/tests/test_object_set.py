@@ -246,7 +246,7 @@ def _test_object_set_spawns_members_from_their_own_spawn_cfgs(simulation_app, tm
 
     import isaaclab.sim as sim_utils
 
-    from isaaclab_arena.assets.object import Object
+    from isaaclab_arena.assets.object import RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY, Object
     from isaaclab_arena.assets.object_set import RigidObjectSet
     from isaaclab_arena.assets.object_type import ObjectType
 
@@ -279,6 +279,9 @@ def _test_object_set_spawns_members_from_their_own_spawn_cfgs(simulation_app, tm
     assert usd_entry.scale == (2.0, 2.0, 2.0)
     assert usd_entry.mass_props.mass == 0.5
     assert usd_entry.activate_contact_sensors is True
+    assert usd_entry.rigid_props.max_depenetration_velocity == RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY
+    # A set-level value would replace each member's own rigid_props.
+    assert spawn_cfg.rigid_props is None
     assert isinstance(primitive_entry, sim_utils.CuboidCfg)
     assert primitive_entry.size == (0.1, 0.2, 0.3)
     assert primitive_entry.mass_props.mass == 1.5

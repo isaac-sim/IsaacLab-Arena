@@ -14,9 +14,9 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 MAX_DEPENETRATION_VELOCITY_ATTRIBUTE = "physxRigidBody:maxDepenetrationVelocity"
 
 
-def _write_rigid_box_asset(path: Path) -> None:
-    """Write a USD with one rigid body that sets no PhysX rigid body attributes."""
-    from pxr import Usd, UsdGeom, UsdPhysics
+def _write_rigid_box_asset(path: Path, max_depenetration_velocity: float | None = None) -> None:
+    """Write a USD with one rigid body, which sets a depenetration velocity limit only when one is given."""
+    from pxr import PhysxSchema, Usd, UsdGeom, UsdPhysics
 
     stage = Usd.Stage.CreateNew(str(path))
     box = UsdGeom.Xform.Define(stage, "/Box").GetPrim()
@@ -25,6 +25,8 @@ def _write_rigid_box_asset(path: Path) -> None:
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     UsdPhysics.RigidBodyAPI.Apply(box)
     UsdPhysics.MassAPI.Apply(box).CreateMassAttr(0.1)
+    if max_depenetration_velocity is not None:
+        PhysxSchema.PhysxRigidBodyAPI.Apply(box).CreateMaxDepenetrationVelocityAttr(max_depenetration_velocity)
     collider = UsdGeom.Cube.Define(stage, "/Box/collision")
     collider.CreateSizeAttr(0.05)
     UsdPhysics.CollisionAPI.Apply(collider.GetPrim())
@@ -48,6 +50,17 @@ def _test_rigid_object_max_depenetration_velocity(simulation_app, tmp_path: Path
     spawn_cfg = box.object_cfg.spawn
     box_prim = spawn_cfg.func("/World/Box", spawn_cfg)
     assert box_prim.GetAttribute(MAX_DEPENETRATION_VELOCITY_ATTRIBUTE).Get() == pytest.approx(
+        RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY
+    )
+
+    # Arena's limit replaces a limit set in the USD.
+    usd_limit = 2.0
+    asset_with_usd_limit_path = tmp_path / "box_with_usd_limit.usda"
+    _write_rigid_box_asset(asset_with_usd_limit_path, max_depenetration_velocity=usd_limit)
+    box_with_usd_limit = Object(name="box_with_usd_limit", usd_path=str(asset_with_usd_limit_path))
+    spawn_cfg = box_with_usd_limit.object_cfg.spawn
+    box_with_usd_limit_prim = spawn_cfg.func("/World/BoxWithUsdLimit", spawn_cfg)
+    assert box_with_usd_limit_prim.GetAttribute(MAX_DEPENETRATION_VELOCITY_ATTRIBUTE).Get() == pytest.approx(
         RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY
     )
 
