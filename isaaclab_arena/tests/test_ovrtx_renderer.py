@@ -49,7 +49,7 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
         for name in cameras.camera_names():
             setattr(env_cfg.scene, name, getattr(cameras, name))
         # Scene cameras outside the observation terms must keep their lazy readout.
-        env_cfg.scene.unobserved_camera = cameras.left.replace(prim_path="{ENV_REGEX_NS}/Unobserved")
+        env_cfg.scene.unobserved_camera = camera_cfg("cube/Unobserved", 0.0)
         env_cfg.observations = make_camera_observation_cfg(cameras)
         return env_cfg
 
@@ -70,11 +70,25 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
         env.reset()
         actions = torch.zeros(env.action_space.shape, device=env.unwrapped.device)
         cameras = [env.unwrapped.scene[name] for name in rig.camera_names()]
+        mounted = env.unwrapped.scene["unobserved_camera"]
+        assert mounted.cfg.renderer_cfg.renderer_type == "ovrtx"
+        t_W_camera_start = mounted.data.pos_w.torch.clone()
+        cube_asset = env.unwrapped.scene["cube"]
+        t_W_cube_start = cube_asset.data.root_pos_w.torch.clone()
+        root_velocity_W = torch.zeros((2, 6), device=env.unwrapped.device)
+        root_velocity_W[:, 2] = 1.0
+        cube_asset.write_root_velocity_to_sim_index(root_velocity=root_velocity_W)
         renderer = cameras[0]._renderer
         assert isinstance(renderer, UntiledOVRTXRenderer)
         assert all(camera._renderer is renderer for camera in cameras)
         assert all(camera._render_data.num_envs_per_render_product == 1 for camera in cameras)
-        with patch.object(renderer, "render_batch", wraps=renderer.render_batch) as render_batch:
+        assert mounted._renderer is not renderer
+        with (
+            patch.object(renderer, "render_batch", wraps=renderer.render_batch) as render_batch,
+            patch.object(
+                mounted._renderer, "render_batch", wraps=mounted._renderer.render_batch
+            ) as mounted_render_batch,
+        ):
             for _ in range(2):
                 render_batch.reset_mock()
                 observations, _, _, _, _ = env.step(actions)
@@ -86,6 +100,12 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
                     env.unwrapped.observation_manager.compute()
                     update.assert_not_called()
                 render_batch.assert_called_once()
+            mounted_render_batch.assert_not_called()
+            delta_t_W_camera = mounted.data.pos_w.torch - t_W_camera_start
+            mounted_render_batch.assert_called_once()
+        delta_t_W_cube = cube_asset.data.root_pos_w.torch - t_W_cube_start
+        assert torch.all(delta_t_W_cube[:, 2] > 0.01)
+        torch.testing.assert_close(delta_t_W_camera, delta_t_W_cube, atol=1e-4, rtol=0)
         for name in rig.camera_names():
             image = observations["camera_obs"][f"{name}_rgb"]
             camera_cfg = getattr(rig, name)

@@ -95,8 +95,7 @@ Isaac Lab and could lead to errors when running with ``num_envs > 1``.
 Camera renderer
 ---------------
 
-The embodiment cameras render with OVRTX by default with either physics backend. The legacy ``isaac_rtx``
-renderer selector also selects OVRTX.
+The embodiment cameras render with OVRTX by default with either physics backend. The ``rtx`` selector is an alias for ``ovrtx``.
 ``ArenaEnvBuilderCfg.cameras.renderer`` selects Newton's Warp ray tracer instead,
 which renders on the GPU and supports cameras mounted on moving bodies with Newton and OVPhysX.
 

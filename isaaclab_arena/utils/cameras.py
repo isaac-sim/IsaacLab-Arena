@@ -83,20 +83,15 @@ class ArenaCameraCfg:
         rig = self.copy()
         for name in rig.camera_names():
             camera_cfg = getattr(rig, name)
-            if self._renderer is CameraRenderer.NEWTON_WARP:
-                assert self._use_tiled_camera, (
-                    f"Camera '{name}' requires independent calibration, but Newton Warp renders tiled cameras only. "
-                    "Select OVRTX when using camera intrinsics variations."
+            assert self.use_tiled_camera or self._renderer is CameraRenderer.OVRTX, (
+                f"Camera '{name}' requires independent calibration, but Newton Warp renders tiled cameras only. "
+                "Select OVRTX when using camera intrinsics variations."
+            )
+            _set_camera_renderer(camera_cfg, self._renderer)
+            if not self.use_tiled_camera:
+                camera_cfg.renderer_cfg.class_type = ResolvableString(
+                    "isaaclab_arena.utils.untiled_ovrtx_renderer:UntiledOVRTXRenderer"
                 )
-                camera_cfg.renderer_cfg = _to_newton_warp_renderer_cfg(camera_cfg)
-            else:
-                camera_cfg.renderer_cfg = _to_ovrtx_renderer_cfg(camera_cfg.renderer_cfg)
-                if not self.use_tiled_camera:
-                    camera_cfg.renderer_cfg.class_type = ResolvableString(
-                        "isaaclab_arena.utils.untiled_ovrtx_renderer:UntiledOVRTXRenderer"
-                    )
-            # Both renderers read the world pose from camera data, including for cameras on moving links.
-            camera_cfg.update_latest_camera_pose = True
         return rig
 
 
@@ -109,13 +104,16 @@ def _segmentation_settings(renderer_cfg: Any) -> dict[str, Any]:
     }
 
 
-def _to_ovrtx_renderer_cfg(renderer_cfg: Any) -> Any:
-    """Use the native OVRTX camera config, retaining existing OVRTX settings."""
-    from isaaclab_ov.renderers import OVRTXRendererCfg
+def _set_camera_renderer(camera_cfg: CameraCfg, renderer: CameraRenderer) -> None:
+    """Select the renderer and refresh the world pose it reads for mounted cameras."""
+    if renderer is CameraRenderer.NEWTON_WARP:
+        camera_cfg.renderer_cfg = _to_newton_warp_renderer_cfg(camera_cfg)
+    else:
+        from isaaclab_ov.renderers import OVRTXRendererCfg
 
-    if isinstance(renderer_cfg, OVRTXRendererCfg):
-        return renderer_cfg
-    return OVRTXRendererCfg(**_segmentation_settings(renderer_cfg))
+        if not isinstance(camera_cfg.renderer_cfg, OVRTXRendererCfg):
+            camera_cfg.renderer_cfg = OVRTXRendererCfg(**_segmentation_settings(camera_cfg.renderer_cfg))
+    camera_cfg.update_latest_camera_pose = True
 
 
 def set_ovrtx_on_default_cameras(scene_cfg: Any) -> None:
@@ -126,7 +124,7 @@ def set_ovrtx_on_default_cameras(scene_cfg: Any) -> None:
             "auto_rtx",
             "isaac_rtx",
         ):
-            camera_cfg.renderer_cfg = _to_ovrtx_renderer_cfg(camera_cfg.renderer_cfg)
+            _set_camera_renderer(camera_cfg, CameraRenderer.OVRTX)
 
 
 def _to_newton_warp_renderer_cfg(camera_cfg: CameraCfg) -> Any:

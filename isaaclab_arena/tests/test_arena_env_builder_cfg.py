@@ -144,7 +144,7 @@ def test_builder_configuration_rejects_unknown_camera_resolution_modes(camera_re
         EmbodimentCamerasCfg(resolution_mode=camera_resolution_mode)
 
 
-@pytest.mark.parametrize("camera_renderer", ["ovrtx", "isaac_rtx", "newton_warp"])
+@pytest.mark.parametrize("camera_renderer", ["ovrtx", "rtx", "newton_warp"])
 def test_builder_configuration_accepts_camera_renderer_strings(camera_renderer):
     """Convert plain value strings into the CameraRenderer enum, as done for the physics backend."""
     assert EmbodimentCamerasCfg(renderer=camera_renderer).renderer is CameraRenderer(camera_renderer)
@@ -155,7 +155,7 @@ def test_builder_configuration_defaults_to_ovrtx_cameras():
     assert ArenaEnvBuilderCfg().cameras.renderer is CameraRenderer.OVRTX
 
 
-@pytest.mark.parametrize("camera_renderer", ["", "warp", "NEWTON_WARP"])
+@pytest.mark.parametrize("camera_renderer", ["", "warp", "NEWTON_WARP", "isaac_rtx", "isaacsim_rtx"])
 def test_builder_configuration_rejects_unknown_camera_renderers(camera_renderer):
     """Reject anything other than the two CameraRenderer values."""
     with pytest.raises(ValueError):

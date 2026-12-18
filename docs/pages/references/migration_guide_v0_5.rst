@@ -67,10 +67,9 @@ pixels than the policy reads and the policy downsamples them. A scale other than
 Physics, rendering, and teleoperation
 -------------------------------------
 
-Arena now runs OVPhysX and OVRTX outside Kit. Existing ``--presets physx`` and
-``--camera_renderer isaac_rtx`` commands select these backends. You can also use
-``--presets ovphysx`` and ``--camera_renderer ovrtx``. The Environment Runner now supports
-``--presets newton`` as well.
+Arena now runs OVPhysX and OVRTX outside Kit. Use ``--presets ovphysx`` and ``--camera_renderer ovrtx``,
+or their aliases ``physx`` and ``rtx``. In Experiment YAML, use ``renderer: OVRTX`` under
+``environment_builder.cameras``. The Environment Runner also supports ``--presets newton``.
 
 * **Viewport and video.** Use ``--viz newton`` for OpenGL or ``--viz newton_rtx`` for an OVRTX
   viewport with either physics backend. Without ``--viz``, ``--record_viewport_video`` starts a
