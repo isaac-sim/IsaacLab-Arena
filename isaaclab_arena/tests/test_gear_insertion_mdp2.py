@@ -546,7 +546,7 @@ def _test_mdp2_variation_round_trip(simulation_app, output_dir) -> bool:
 
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, EmbodimentCamerasCfg
-    from isaaclab_arena.recording.episode_results import read_episode_records
+    from isaaclab_arena.recording.episode_results import read_episode_records, write_mdp2_episode_records
     from isaaclab_arena_environments.gear_insertion_environment import (
         GearInsertionEnvironment,
         GearInsertionEnvironmentCfg,
@@ -582,7 +582,7 @@ def _test_mdp2_variation_round_trip(simulation_app, output_dir) -> bool:
             starts.append(_variation_snapshots(env)[1])
             _drop_gears(env)
             assert env.step(actions)[2].all()
-            builder.mdp2_variation_recorder.write_episode_records(env.episode_records(), results)
+            write_mdp2_episode_records(env.episode_records(), results, builder.mdp2_variation_recorder)
         finally:
             env.close()
 

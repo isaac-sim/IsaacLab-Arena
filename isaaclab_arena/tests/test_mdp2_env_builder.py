@@ -230,13 +230,14 @@ def _test_mdp2_replay_reset_stage(simulation_app) -> bool:
 
     from isaaclab_arena.mdp2.embodiment_terms import reset_joint_targets_to_default_event
     from isaaclab_arena.mdp2.episode_replay import REPLAY_EVENT, EpisodeReplay, bind_episode_numbers
-    from isaaclab_arena.variations.mdp2_variation import build_runtime_variations_task_cfg
+    from isaaclab_arena.variations.mdp2_variation import build_runtime_variation_tasks
     from isaaclab_arena.variations.object_mass_variation import ObjectMassVariation
     from isaaclab_arena.variations.recorded_variation_samples import EpisodeVariationRecord
 
     variations = {"gear.mass": ObjectMassVariation("gear")}
     live = EpisodeReplay([])
-    task = build_runtime_variations_task_cfg(variations, live)
+    parts = build_runtime_variation_tasks(variations, live)
+    task = mdp2.compose(live.build_sample_selection_task_cfg(), *parts.values())
     assert task.events["gear_mass_variation"].term.random
     # A live task can use the same event name without needing replay's episode-number binding.
     task.events[REPLAY_EVENT] = reset_joint_targets_to_default_event(mdp2.Entity("robot"))
@@ -246,7 +247,8 @@ def _test_mdp2_replay_reset_stage(simulation_app) -> bool:
     assert cfg.reset_step == steps
 
     replay = EpisodeReplay([EpisodeVariationRecord(runtime_samples={"gear.mass": [0.1]})])
-    task = build_runtime_variations_task_cfg(variations, replay)
+    parts = build_runtime_variation_tasks(variations, replay)
+    task = mdp2.compose(replay.build_sample_selection_task_cfg(), *parts.values())
     assert list(task.events) == [REPLAY_EVENT, "gear_mass_variation"]
     # The replay event provides the sample, so the mass event needs no random stream.
     assert not task.events["gear_mass_variation"].term.random
@@ -355,13 +357,14 @@ def _test_mdp2_variation_source(simulation_app, redirect, message) -> bool:
 
     from isaaclab_arena.assets.object_library import GearInsertionBase
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.environments.arena_env_builder_cfg import EmbodimentCamerasCfg
     from isaaclab_arena_environments.gear_insertion_environment import (
         GearInsertionEnvironment,
         GearInsertionEnvironmentCfg,
     )
 
     arena = GearInsertionEnvironment().build(
-        GearInsertionEnvironmentCfg(embodiment="droid_abs_joint_pos", enable_cameras=False, hdr=None)
+        GearInsertionEnvironmentCfg(embodiment="droid_abs_joint_pos", enable_cameras=redirect == "camera", hdr=None)
     )
     original = arena.env_cfg_callback
 
@@ -375,6 +378,8 @@ def _test_mdp2_variation_source(simulation_app, redirect, message) -> bool:
             base = mdp2.Entity("gear_insertion_base")
             cfg.task.events[name].inputs["body_ids"] = base.bodies(".*")
             cfg.task.events[name].outputs["asset"] = base
+        elif redirect == "camera":
+            cfg.task.events["wrist_camera_extrinsics_variation"].params["camera_name"] = "external_camera"
         else:
             cfg.scene.gear_insertion_medium_gear.spawn.usd_path = GearInsertionBase.usd_path
         return cfg
@@ -382,13 +387,16 @@ def _test_mdp2_variation_source(simulation_app, redirect, message) -> bool:
     arena.env_cfg_callback = redirect_sample
     builder = ArenaEnvBuilder(
         arena,
-        ArenaEnvBuilderCfg(env_type="mdp2", seed=42, solve_relations=False),
+        ArenaEnvBuilderCfg(
+            env_type="mdp2", seed=42, solve_relations=False, cameras=EmbodimentCamerasCfg(renderer="newton_warp")
+        ),
         hydra_overrides=[
             "gear_insertion_medium_gear.mass.enabled=true",
             "gear_insertion_base.disappear.enabled=true",
             "gear_insertion_medium_gear.asset_selection.enabled=true",
             "gear_insertion_medium_gear.asset_selection.sampler_cfg.choices=[gear_insertion_medium_gear]",
-        ],
+        ]
+        + (["droid_abs_joint_pos.camera_extrinsics_wrist_camera.enabled=true"] if redirect == "camera" else []),
     )
     with pytest.raises(AssertionError, match=message):
         builder.build_env_cfg()
@@ -402,6 +410,7 @@ def _test_mdp2_variation_source(simulation_app, redirect, message) -> bool:
     [
         ("quantity", "gear_insertion_medium_gear.mass.*source"),
         ("event", "gear_insertion_medium_gear_mass_variation.*changed"),
+        ("camera", "wrist_camera_extrinsics_variation.*changed"),
         ("asset", "gear_insertion_medium_gear.asset_selection.*different asset"),
     ],
 )
