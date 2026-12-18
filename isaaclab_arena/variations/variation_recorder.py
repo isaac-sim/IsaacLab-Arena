@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, get_enabled_variations_by_key
+from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
 
 if TYPE_CHECKING:
     from isaaclab_arena.variations.sampler_base import SamplerBase
@@ -123,11 +123,9 @@ class VariationRecorder:
                 samples[key] = value.tolist() if isinstance(value, torch.Tensor) else value
         return samples
 
-    def attach(self, variations: dict[str, list[VariationBase]], *, build_time_only: bool = False) -> None:
-        """Attach enabled variations by key, optionally restricting recording to build-time draws."""
+    def attach(self, variations: dict[str, list[VariationBase]]) -> None:
+        """Attach every enabled variation in ``variations`` under "{asset_name}.{variation_name}"."""
         for variation_key, variation in get_enabled_variations_by_key(variations).items():
-            if build_time_only and not isinstance(variation, BuildTimeVariationBase):
-                continue
             assert (
                 variation_key not in self.records
             ), f"VariationRecorder: variation '{variation_key}' is already attached."

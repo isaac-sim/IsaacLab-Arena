@@ -64,7 +64,12 @@ from isaaclab_arena.utils.multiprocess import get_local_rank
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations import variations_hydra, variations_printing
 from isaaclab_arena.variations.recorded_variation_replay import configure_recorded_variation_replay
-from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBase, get_enabled_variations_by_key
+from isaaclab_arena.variations.variation_base import (
+    BuildTimeVariationBase,
+    RunTimeVariationBase,
+    VariationBase,
+    get_enabled_variations_by_key,
+)
 from isaaclab_arena.variations.variation_recorder import VariationRecorder
 from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
 
@@ -358,8 +363,15 @@ class ArenaEnvBuilder:
                 self.cfg.recorded_variation_samples_path, variations, for_mdp2=is_mdp2
             )
 
+        listener_variations = variations
+        if is_mdp2:
+            # Only build-time draws use Arena's sampler listeners in MDP2.
+            # Isaac Lab draws runtime samples on the device and records them as task quantities.
+            listener_variations = {}
+            for asset_name, asset_variations in variations.items():
+                listener_variations[asset_name] = [v for v in asset_variations if isinstance(v, BuildTimeVariationBase)]
         variation_recorder = VariationRecorder()
-        variation_recorder.attach(variations, build_time_only=is_mdp2)
+        variation_recorder.attach(listener_variations)
 
         # Build-time variations can change geometry. Apply them before placement and scene construction.
         for key, variation in enabled_variations.items():
