@@ -57,6 +57,9 @@ def read_absolute_command_indices(env) -> AbsoluteCommandIndices | None:
     Returns:
         Command indices for unscaled absolute targets without offsets or clipping, or None.
     """
+    if hasattr(env.unwrapped, "mdp"):
+        return _mdp2_command_indices(env.unwrapped)
+
     from isaaclab.envs.mdp.actions.binary_joint_actions import BinaryJointPositionAction
     from isaaclab.envs.mdp.actions.joint_actions import JointPositionAction
     from isaaclab.envs.mdp.actions.task_space_actions import DifferentialInverseKinematicsAction
@@ -66,7 +69,7 @@ def read_absolute_command_indices(env) -> AbsoluteCommandIndices | None:
     manager = env.unwrapped.action_manager
     poses, joints, grippers = [], [], []
     first_index = 0
-    # Diff controller could have diff indices for pose, joint, and gripper
+    # Each controller contributes its own consecutive columns to the action vector.
     for name, dimension in zip(manager.active_terms, manager.action_term_dim, strict=True):
         term = manager.get_term(name)
         cfg = term.cfg
@@ -94,6 +97,36 @@ def read_absolute_command_indices(env) -> AbsoluteCommandIndices | None:
     if first_index == 0 or first_index != manager.total_action_dim:
         return None
     return AbsoluteCommandIndices(first_index, tuple(poses), tuple(joints), tuple(grippers))
+
+
+def _mdp2_command_indices(env) -> AbsoluteCommandIndices | None:
+    """Find absolute joint and gripper commands in Lab's compiled action vector.
+
+    Lab assigns the columns. The task config tells us what the values mean. Return
+    None if writing a target into those columns would require inverting a controller.
+    """
+    from isaaclab_experimental import mdp2
+    from isaaclab_experimental.mdp2 import mdp
+
+    joints, grippers = [], []
+    for slot in env.mdp.action_slots:
+        action = env.cfg.task.actions.get(slot.name)
+        if len(slot.ops) != 1 or slot.partial:
+            return None
+        if isinstance(action, mdp2.DirectAction) and action.target.field == "joint_pos_target":
+            if action.scale != 1.0 or action.offset != 0.0 or action.clip is not None:
+                return None
+            joints.append(slot.columns)
+        elif isinstance(action, mdp2.Action) and action.term is mdp.binary_joint_position:
+            low = float(action.params["threshold"])
+            # Choose values on opposite sides of Lab's strict greater-than threshold.
+            opened, closed = (0.0, 1.0) if 0 <= low < 1 else (low, low + 1.0)
+            if not action.params["close_above"]:
+                opened, closed = closed, opened
+            grippers.append(GripperCommandIndex(slot.columns.start, slot.name, opened, closed))
+        else:
+            return None
+    return AbsoluteCommandIndices(env.mdp.action_dim, (), tuple(joints), tuple(grippers))
 
 
 def _read_pose_indices(cfg, indices: slice) -> PoseCommandIndices | None:
