@@ -50,7 +50,8 @@ def placement_quantity(
             "object_pose_w": obj.root_link_pose_w,
             "object_vel_w": obj.root_com_vel_w,
             "destination_pose_w": target,
-            "normal_force_matrix_w": mdp2.Entity(sensor).normal_force_matrix_w,
+            # Include friction when checking support on sloped surfaces.
+            "force_matrix_w": mdp2.Entity(sensor).force_matrix_w,
         },
         params={
             "destination_name": destination_name,
@@ -116,7 +117,7 @@ def _on_destination(
     object_pose_w: torch.Tensor,
     object_vel_w: torch.Tensor,
     destination_pose_w: torch.Tensor,
-    normal_force_matrix_w: torch.Tensor,
+    force_matrix_w: torch.Tensor,
     object_center: torch.Tensor,
     destination_min: torch.Tensor,
     destination_max: torch.Tensor,
@@ -142,9 +143,7 @@ def _on_destination(
     )
     # A cavity can have several filtered colliders. Any one may support the object.
     support = (
-        contact_force_is_upward_support(
-            normal_force_matrix_w.reshape(-1, 3), force_threshold, support_cone_half_angle_rad
-        )
+        contact_force_is_upward_support(force_matrix_w.reshape(-1, 3), force_threshold, support_cone_half_angle_rad)
         .reshape(object_pose_w.shape[0], -1)
         .any(dim=1)
     )
@@ -157,7 +156,7 @@ def _init_on_destination(ctx: TermContext, *, destination_name: str, **_) -> Non
 
     scene = ctx.scene_data.scene
     object_bounds = compute_spawned_geometry_bounds_in_local_frame(scene, ctx.selectors["object_pose_w"].entity)
-    # The pose may come from a quantity, but geometry always belongs to the scene asset.
+    # A referenced destination's pose comes from a quantity. Its geometry still belongs to the scene asset.
     destination_bounds = compute_spawned_geometry_bounds_in_local_frame(scene, destination_name)
     for name, value in (
         ("object_center", object_bounds.center),

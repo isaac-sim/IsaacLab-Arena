@@ -14,6 +14,8 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import Term
 from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
+from isaaclab_arena.utils.math import joint_positions_with_gaussian_offset
+
 end_effector_pos_w = Term(
     torch=lambda body_link_pose_w, body_ids: body_link_pose_w[:, body_ids][:, 0, :3], shape=("worlds", 3)
 )
@@ -108,23 +110,20 @@ def _randomize_joints_by_gaussian_offset(
     joint_ids: torch.Tensor,
     rng: torch.Tensor,
     *,
-    mean: float,
     std: float,
 ) -> None:
-    # Transform Lab's uniform random draws to Gaussian offsets. The inverse CDF is infinite at zero.
+    # The inverse normal CDF of a uniform draw, kept above 0 where it is infinite.
     quantiles = mdp2.uniform(rng, 0.0, 1.0, (len(joint_ids),)).clamp(min=2**-25)
-    position = default_joint_pos[:, joint_ids] + mean + std * torch.special.ndtri(quantiles)
-    limits = soft_joint_pos_limits[:, joint_ids]
-    position = position.clamp(limits[..., 0], limits[..., 1])
-    # If only the position changed, the controller would immediately drive the joint back.
+    position = joint_positions_with_gaussian_offset(
+        default_joint_pos[:, joint_ids], soft_joint_pos_limits[:, joint_ids], torch.special.ndtri(quantiles), std
+    )
     for field in (joint_pos, joint_pos_target):
         field[:, joint_ids] = torch.where(mask[:, None], position, field[:, joint_ids])
 
 
 randomize_joints_by_gaussian_offset = Term(torch=_randomize_joints_by_gaussian_offset, random=True)
-"""Set the positions and position targets of the ``joint_ids`` joints of the reset worlds to their defaults plus
-Gaussian noise of ``mean`` and ``std`` [rad or m], within the soft limits, as ``randomize_joint_by_gaussian_offset``
-does. Bind ``joint_pos`` and ``joint_pos_target`` as outputs."""
+"""Set the selected joint positions and targets to their defaults plus zero-mean Gaussian noise with standard
+deviation ``std`` [rad or m], clamped to the soft limits. Bind ``joint_pos`` and ``joint_pos_target`` as outputs."""
 
 
 def reset_joint_pos_vel_to_default_event(robot: mdp2.Entity, joint_names: str = ".*") -> mdp2.Event:
@@ -151,9 +150,7 @@ def reset_joint_targets_to_default_event(robot: mdp2.Entity) -> mdp2.Event:
     )
 
 
-def randomize_joints_by_gaussian_offset_event(
-    robot: mdp2.Entity, joint_names: str, mean: float, std: float
-) -> mdp2.Event:
+def randomize_joints_by_gaussian_offset_event(robot: mdp2.Entity, joint_names: str, std: float) -> mdp2.Event:
     """Return an event that sets the matching joints of ``robot`` to their default positions plus Gaussian noise."""
     return mdp2.Event(
         randomize_joints_by_gaussian_offset,
@@ -163,5 +160,5 @@ def randomize_joints_by_gaussian_offset_event(
             "joint_ids": robot.joints(joint_names),
         },
         outputs={"joint_pos": robot.joint_pos, "joint_pos_target": robot.joint_pos_target},
-        params={"mean": mean, "std": std},
+        params={"std": std},
     )

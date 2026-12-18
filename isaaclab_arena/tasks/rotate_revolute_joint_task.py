@@ -55,14 +55,13 @@ class RotateRevoluteJointTask(TaskBase):
         from isaaclab_experimental import mdp2
 
         from isaaclab_arena.mdp2 import joint_terms
-        from isaaclab_arena.mdp2.task_configs import evaluation_task
 
         asset = mdp2.Entity(self.openable_object.name)
         joint = self.openable_object.openable_joint_name
         threshold = self.target_joint_percentage_threshold
         if threshold is None:
             threshold = self.openable_object.openable_threshold
-        task = evaluation_task(self.episode_length_s)
+        task = mdp2.TaskCfg()
         task.events["reset_door"] = joint_terms.reset_joint(asset, joint, self.reset_openness)
         task.quantities["openness"] = joint_terms.joint_fraction(asset, joint)
         openness = mdp2.quantities.openness

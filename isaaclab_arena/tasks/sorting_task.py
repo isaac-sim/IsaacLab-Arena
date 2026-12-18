@@ -65,9 +65,9 @@ class SortMultiObjectTask(TaskBase):
 
         from isaaclab_arena.mdp2.object_reference_terms import pose_input
         from isaaclab_arena.mdp2.pick_and_place_terms import placement_quantity
-        from isaaclab_arena.mdp2.task_configs import evaluation_task, object_dropped
+        from isaaclab_arena.mdp2.task_configs import object_dropped
 
-        task = evaluation_task(self.episode_length_s)
+        task = mdp2.TaskCfg()
         placements = {}
         pairs = zip(
             self.pick_up_object_list, self.destination_location_list, self.contact_sensor_name_list, strict=True

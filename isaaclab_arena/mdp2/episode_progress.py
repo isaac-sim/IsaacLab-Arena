@@ -23,6 +23,15 @@ def tasks_with_paths(task: mdp2.TaskCfg, path: str = "") -> Iterator[tuple[str, 
         yield from tasks_with_paths(child, f"{path}.{name}" if path else name)
 
 
+def needs_progress_before_reset(cfg) -> bool:
+    """Capture only progress details that Lab will discard on reset."""
+    records_events = cfg.episode_budget is not None and cfg.record_episode_events
+    for _, task in tasks_with_paths(cfg.task):
+        if task.hold > 1 or (task.repeat and not records_events):
+            return True
+    return sum(not subtask.tracked for subtask in cfg.task.subtasks.values()) > 1
+
+
 def _milestone_paths(task: mdp2.TaskCfg, path: str = "") -> Iterator[str]:
     """Yield milestones in task order, excluding events tracked independently of success."""
     if task.tracked:
@@ -48,6 +57,11 @@ class MDP2EpisodeProgress:
         self.repeated_paths = list(
             dict.fromkeys(node.path for tree in lab.mdp.tasks for node in tree.nodes if node.repeat)
         )
+        # Lab's optional event log reserves one row per possible step, episode and repeat.
+        # Reuse it when enabled. Otherwise keep only occurrences in the current episodes.
+        self.use_lab_events = (
+            bool(self.repeated_paths) and lab.cfg.episode_budget is not None and lab.cfg.record_episode_events
+        )
         self.leaves = tuple(_milestone_paths(lab.cfg.task))
         self.sequences = {}
         tasks = dict(tasks_with_paths(lab.cfg.task))
@@ -65,6 +79,16 @@ class MDP2EpisodeProgress:
             path: task.hold for path, task in tasks_with_paths(lab.cfg.task) if path in self.leaves and task.hold > 1
         }
         self.tracked_once = [path for path, task in tasks_with_paths(lab.cfg.task) if task.tracked and not task.repeat]
+
+    def read_episode_events(self, events: dict, rows: list[dict]) -> None:
+        """Join Lab's event history to the episodes that finished on this step."""
+        for path, columns in events.items():
+            for row in rows:
+                world = int(row["world"])
+                # The history also contains earlier episodes and worlds still running.
+                match = (columns["world"] == world) & (columns["episode"] == int(row["episode"]))
+                for step in columns["step"][match].tolist():
+                    self.events[world].append({"name": path, "step": step})
 
     def record_occurrences(self, lab, active, done):
         """Keep the step of each repeat so the report can show more than an event count."""

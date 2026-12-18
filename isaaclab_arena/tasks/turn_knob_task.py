@@ -51,13 +51,10 @@ class TurnKnobTask(TaskBase):
         from isaaclab_experimental import mdp2
 
         from isaaclab_arena.mdp2 import joint_terms
-        from isaaclab_arena.mdp2.task_configs import evaluation_task
 
         knob = self.turnable_object
         asset = mdp2.Entity(knob.name)
-        task = evaluation_task(
-            self.episode_length_s, turn_knob=mdp2.sequence(is_at_level=mdp2.Milestone(mdp2.quantities.is_at_level))
-        )
+        task = mdp2.compose(turn_knob=mdp2.sequence(is_at_level=mdp2.Milestone(mdp2.quantities.is_at_level)))
         task.events["reset_knob"] = joint_terms.reset_joint(
             asset, knob.turnable_joint_name, knob.angle_for_level(self.reset_level), normalized=False
         )

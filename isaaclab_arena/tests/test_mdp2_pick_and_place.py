@@ -9,6 +9,8 @@ import h5py
 import numpy as np
 import torch
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -47,12 +49,41 @@ def test_lift_uses_first_settled_height_per_env(velocity_index):
     assert run_function_with_persistent_simulation_app(_test_lift, velocity_index=velocity_index)
 
 
+def _test_placement_inputs(simulation_app):
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.assets.object_reference import ObjectReference
+    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena.tasks.pick_and_place_task import PickAndPlaceTask
+    from isaaclab_arena.utils.pose import Pose
+
+    cube = SimpleNamespace(name="cube", object_type=ObjectType.RIGID)
+    shelf = Mock(spec=ObjectReference, object_type=ObjectType.BASE)
+    shelf.name = "shelf"
+    shelf.parent_asset = SimpleNamespace(object_type=ObjectType.BASE)
+    shelf.object_cfg = None
+    shelf.get_initial_pose.return_value = Pose.identity()
+    task = PickAndPlaceTask(cube, shelf, SimpleNamespace(object_min_z=-1.0), episode_length_s=5.0)
+    quantities = task.get_mdp2_task_cfg().quantities
+    placement = quantities["object_on_destination"]
+    assert placement.inputs["force_matrix_w"] == mdp2.Entity(task.contact_sensor_name).force_matrix_w
+    assert placement.inputs["destination_pose_w"] == mdp2.quantities.destination_pose_w
+    assert placement.params["destination_name"] == "shelf"
+    assert quantities["destination_pose_w"].inputs["env_origins"] == mdp2.Entity("scene").env_origins
+    return True
+
+
+def test_placement_uses_total_force_and_referenced_destination():
+    assert run_function_with_persistent_simulation_app(_test_placement_inputs)
+
+
 def _test_support(simulation_app, force, speed, offset, expected):
     from isaaclab_arena.mdp2.pick_and_place_terms import _on_destination
 
     T_W_D = torch.tensor([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]])
-    T_W_C = T_W_D.clone()
-    T_W_C[:, 2] = 0.1
+    # The root is just inside the left rim. A half-turn points the local +X
+    # offset out of the bowl. Ignoring the rotation would put the center inside.
+    T_W_C = torch.tensor([[-0.04, 0.0, 0.1, 0.0, 0.0, 1.0, 0.0]])
     supported = _on_destination(
         T_W_C,
         torch.tensor([[speed, 0.0, 0.0, 0.0, 0.0, 0.0]]),
@@ -61,7 +92,7 @@ def _test_support(simulation_app, force, speed, offset, expected):
         torch.tensor([[offset, 0.0, 0.0]]),
         torch.full((1, 3), -0.05),
         torch.full((1, 3), 0.05),
-        destination_name="destination_location",
+        destination_name="bowl",
         force_threshold=0.1,
         max_linear_speed=0.01,
         support_cone_half_angle_rad=0.5,
@@ -78,7 +109,7 @@ def _test_support(simulation_app, force, speed, offset, expected):
         pytest.param([1.0, 0.0, 0.1], 0.0, 0.0, False, id="side-contact"),
         pytest.param([0.0, 0.0, -1.0], 0.0, 0.0, False, id="downward-contact"),
         pytest.param([0.0, 0.0, 1.0], 0.01, 0.0, False, id="still-moving"),
-        pytest.param([0.0, 0.0, 1.0], 0.0, 0.06, False, id="geometry-center-outside"),
+        pytest.param([0.0, 0.0, 1.0], 0.0, 0.02, False, id="geometry-center-outside"),
     ],
 )
 def test_placement_requires_stable_support(force, speed, offset, expected):
@@ -88,13 +119,17 @@ def test_placement_requires_stable_support(force, speed, offset, expected):
 
 
 def _test_parallel_pick_and_place(simulation_app, output_dir):
+    import gymnasium as gym
+
     from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
+    from isaaclab_arena.evaluation.episode_state import get_arena_world, get_episode_state
     from isaaclab_arena.evaluation.run_execution import build_arena_builder_from_run_cfg
     from isaaclab_arena.mdp2.evaluation import build_evaluation_env
+    from isaaclab_arena.policy.idle_envs import idle_env_ids
 
     # Keep the example's actual robot and physics settings. Move the cubes directly
     # so that the three episode outcomes are independent of policy performance.
-    source = Path(TestConstants.repo_root) / "isaaclab_arena_examples/unified_mdp2/cube_into_bowl.yaml"
+    source = Path(TestConstants.repo_root) / "isaaclab_arena_examples/mdp2/cube_into_bowl.yaml"
     experiment = load_arena_experiment_from_config_file(
         source,
         device="cuda:0",
@@ -113,9 +148,19 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
     results = output_dir / "episode_results_rebuild0.jsonl"
     env = build_evaluation_env(run, builder, results, 0, VideoRecordingCfg(), None, run.rollout_limit.num_episodes)
     try:
+        # A user can wrap an evaluation without losing Arena state or modifying Lab's environment.
+        wrapped = gym.Wrapper(env)
+        assert get_arena_world(wrapped) is env.arena_world
+        assert not hasattr(env.unwrapped, "arena_world")
+        state = get_episode_state(wrapped)
+        assert state is env.arena_episode_state
         env.reset()
         lab = env.unwrapped
         scene = lab.scene
+        cube = scene["pick_up_object"]
+        # Trajectories store positions relative to the environment origin.
+        t_E_C = (cube.data.root_link_pose_w.torch[:, :3] - scene.env_origins).cpu().numpy()
+        initial_positions = {(0, 0): t_E_C[0], (1, 0): t_E_C[1]}
         actions = torch.zeros(2, 8, device=lab.device)
         actions[:, :7] = scene["robot"].data.default_joint_pos.torch[:, :7]
         # Establish a settled reference height before lifting.
@@ -124,7 +169,6 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         # Change the gripper command to distinguish the recorded action from its
         # processed angle and the previous command in the policy observation.
         actions[:, 7] = 1.0
-        cube = scene["pick_up_object"]
         T_W_C = cube.data.root_link_pose_w.torch.clone()
         T_W_C[0, :3] = scene["destination_location"].data.root_link_pose_w.torch[0, :3]
         T_W_C[0, 2] += 0.055
@@ -136,14 +180,20 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         # milestone until it has rested in the bowl for the full hold time.
         _, _, terminated, _, _ = env.step(actions)
         assert terminated.tolist() == [False, True]
-        state = env.arena_episode_state
         assert state.reset_env_ids.tolist() == [1]
+        assert state.completed_episode_count == lab.episodes_completed == 1
+        assert state.get_episode_index(1) == 1
+        assert state.recording_episode_index(1) == 0
+        initial_positions[1, 1] = (cube.data.root_link_pose_w.torch[1, :3] - scene.env_origins[1]).cpu().numpy()
         for _ in range(lab.max_episode_length):
             env.step(actions)
             assert not len(state.reset_env_ids)
             if state.completed_episode_count == 3:
                 break
-        assert state.completed_episode_count == 3
+        assert state.completed_episode_count == lab.episodes_completed == 3
+        assert idle_env_ids(wrapped) == [0, 1]
+        # Environment 0 sat idle while 1 timed out. No samples should remain after its export.
+        assert not env.arena_episode_state.trajectories.get_episode(0).data
     finally:
         env.close()
 
@@ -188,7 +238,7 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
             assert (poses[-1, 2] < task.background_scene.object_min_z) == (key == (1, 0))
             np.testing.assert_allclose(
                 demo["initial_state/rigid_object/pick_up_object/root_pose"][0, :3],
-                row["placement"]["poses"]["pick_up_object"]["position_xyz"],
+                initial_positions[key],
                 atol=1e-5,
             )
     assert not records

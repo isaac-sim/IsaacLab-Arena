@@ -49,7 +49,6 @@ class PressButtonTask(TaskBase):
         from isaaclab_experimental import mdp2
 
         from isaaclab_arena.mdp2 import joint_terms
-        from isaaclab_arena.mdp2.task_configs import evaluation_task
 
         asset = mdp2.Entity(self.pressable_object.name)
         joint = self.pressable_object.pressable_joint_name
@@ -58,9 +57,7 @@ class PressButtonTask(TaskBase):
             threshold = self.pressable_object.pressedness_threshold
         # PressEventCfg passes this value to unpress() as the released fraction.
         pressed = 0.0 if self.reset_pressedness is None else 1.0 - self.reset_pressedness
-        task = evaluation_task(
-            self.episode_length_s, press_button=mdp2.sequence(is_pressed=mdp2.Milestone(mdp2.quantities.is_pressed))
-        )
+        task = mdp2.compose(press_button=mdp2.sequence(is_pressed=mdp2.Milestone(mdp2.quantities.is_pressed)))
         task.events["reset_button"] = joint_terms.reset_joint(asset, joint, pressed)
         task.quantities["pressedness"] = joint_terms.joint_fraction(asset, joint)
         task.quantities["is_pressed"] = joint_terms.threshold(mdp2.quantities.pressedness, threshold)

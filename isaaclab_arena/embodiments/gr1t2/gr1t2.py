@@ -144,29 +144,23 @@ class GR1T2JointEmbodiment(GR1T2EmbodimentBase):
             damping=1e9,
         )
 
-    def get_mdp2_actions(self):
-        """Use the same arm and hand joints, in articulation order, as the joint policy."""
+    def get_mdp2_task_cfg(self):
+        """Use the arm and hand joints in articulation order, as in the joint policy."""
         from isaaclab_experimental import mdp2
 
-        robot = mdp2.Entity("robot")
-        return {"joint_pos": mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints(*ARM_JOINT_NAMES_LIST))}
-
-    def get_mdp2_observations(self):
-        from isaaclab_arena.mdp2.gr1 import observations
-
-        return observations(self)
-
-    def get_mdp2_events(self):
-        """Scene assets reset their own joints. Reset the GR1 joints and drives here."""
-        from isaaclab_experimental import mdp2
-
-        from isaaclab_arena.mdp2 import embodiment_terms
+        from isaaclab_arena.mdp2 import embodiment_terms, gr1
 
         robot = mdp2.Entity("robot")
-        return {
-            "reset_robot_joints": embodiment_terms.reset_joint_pos_vel_to_default_event(robot),
-            "reset_robot_joint_targets": embodiment_terms.reset_joint_targets_to_default_event(robot),
-        }
+        return mdp2.TaskCfg(
+            actions={
+                "joint_pos": mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints(*ARM_JOINT_NAMES_LIST))
+            },
+            observations=gr1.observations(self),
+            events={
+                "reset_robot_joints": embodiment_terms.reset_joint_pos_vel_to_default_event(robot),
+                "reset_robot_joint_targets": embodiment_terms.reset_joint_targets_to_default_event(robot),
+            },
+        )
 
 
 @register_asset

@@ -739,6 +739,30 @@ def test_invalid_goals_are_rejected_before_motion_generation(backend):
     assert backend.client.chat.completions.create.call_count == 2
 
 
+def test_mdp2_goal_checks_action_width_and_holds_idle_commands(backend):
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena_vlm_agent.absolute_action_adapter import AbsoluteGoalActionAdapter
+
+    backend.client.chat.completions.create.return_value = response('{"values": [1, 2]}')
+    policy = make_multi_step_policy(backend, AbsoluteGoalActionAdapter(JointMotionGenerator()))
+    env, observation = inputs()
+    base = env.unwrapped
+    del base.action_manager
+    slot = SimpleNamespace(name="arm", columns=slice(0, 2), ops=(object(),), partial=False)
+    base.mdp = SimpleNamespace(action_dim=2, action_slots=[slot])
+    arm = mdp2.DirectAction(mdp2.Entity("robot").joint_pos_target)
+    base.cfg = SimpleNamespace(task=mdp2.TaskCfg(actions={"arm": arm}))
+    base.actions = SimpleNamespace(torch=torch.tensor([[0.0, 0.0], [0.5, -0.5]]))
+    env.arena_episode_state = SimpleNamespace(active_episode_mask=torch.tensor([True, False]))
+    torch.testing.assert_close(policy.get_action(env, observation), torch.tensor([[0.25, 0.25], [0.5, -0.5]]))
+    assert backend.client.chat.completions.create.call_count == 1
+
+    base.mdp.action_dim = 3
+    with pytest.raises(AssertionError, match="dimension 3"):
+        policy.get_action(env, observation)
+
+
 @pytest.mark.parametrize("command", [np.array([np.inf, 0]), np.zeros(1), np.zeros((1, 2)), np.empty(0)])
 def test_motion_generator_output_is_validated_before_conversion(backend, command):
     backend.client.chat.completions.create.return_value = response('{"target": [1, 2]}')

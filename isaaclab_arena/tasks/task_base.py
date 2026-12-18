@@ -53,11 +53,9 @@ class TaskBase(ABC):
         raise NotImplementedError("Function not implemented yet.")
 
     def get_mdp2_task_cfg(self) -> mdp2.TaskCfg | None:
-        """Define how Lab evaluates task progress, ends episodes and records task metrics.
+        """Return the task's MDP2 goals, failures and metrics.
 
-        The builder adds the embodiment and placement events separately. Declare any
-        task-specific resets here. Use a subtask with ``tracked=True`` to report an event
-        without making it a success requirement. Set ``repeat=True`` to count each occurrence.
+        The builder adds the episode time limit and ends successful episodes when the goals are complete.
 
         Returns:
             The partial task config, or None if the task has no MDP2 version.

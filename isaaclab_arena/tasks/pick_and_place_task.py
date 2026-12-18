@@ -55,7 +55,7 @@ class PickAndPlaceTask(TaskBase):
         episode_length_s: Maximum episode duration in seconds.
         task_description: Natural-language task instruction. When omitted, get_task_description() names the
             pick-up object and the destination by their registry_name, or by their name when they have none.
-        force_threshold: Minimum filtered normal force exerted on the object by the destination, in newtons.
+        force_threshold: Minimum total contact force exerted on the object by the destination, in newtons.
         velocity_threshold: Object linear-speed threshold in meters per second. Speed must be below it.
         mimic_env_cfg_factory: Optional factory for a custom Mimic environment configuration.
         support_cone_half_angle_rad: Maximum angle in radians between the filtered contact force and
@@ -211,7 +211,7 @@ class PickAndPlaceTask(TaskBase):
 
         from isaaclab_arena.mdp2 import pick_and_place_terms
         from isaaclab_arena.mdp2.object_reference_terms import pose_input
-        from isaaclab_arena.mdp2.task_configs import evaluation_task, object_dropped
+        from isaaclab_arena.mdp2.task_configs import object_dropped
 
         assert self.contact_sensor_name is not None, (
             "The MDP2 pick-and-place task requires rigid-object support forces. "
@@ -223,7 +223,7 @@ class PickAndPlaceTask(TaskBase):
                 mdp2.quantities.object_on_destination, hold=self.placement_consecutive_steps
             ),
         )
-        task = evaluation_task(self.episode_length_s, pick_and_place=placement)
+        task = mdp2.compose(pick_and_place=placement)
         obj = mdp2.Entity(self.pick_up_object.name)
         target = pose_input(task.quantities, self.destination_location, "destination_pose_w")
         task.quantities["object_is_above_height"] = pick_and_place_terms.lift_quantity(obj, distance=1e-2)

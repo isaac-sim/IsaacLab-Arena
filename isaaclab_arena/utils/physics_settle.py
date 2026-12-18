@@ -38,15 +38,14 @@ def are_all_objects_settled_per_env(
     ang_vel_thresh: float,
 ) -> list[bool]:
     """Check all objects against the speed limits and return one result per requested environment."""
-    from isaaclab_arena.environments.arena_world import ArenaWorld
+    from isaaclab_arena.evaluation.episode_state import get_arena_world
     from isaaclab_arena.tasks.predicates.object_settling import compute_objects_settled_mask
 
     if not env_ids:
         return []
-    # Placement validation can run before the evaluation wrapper attaches an ArenaWorld.
     scene = env.unwrapped.scene
     settled_mask = compute_objects_settled_mask(
-        ArenaWorld(scene),
+        get_arena_world(env),
         scene,
         object_names,
         lin_vel_thresh,

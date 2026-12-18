@@ -3,11 +3,17 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Vary an asset at scene construction or at the start of each episode.
+"""Variation abstract base classes.
 
-Variations start disabled. Build-time variations change an asset config once per
-build, such as choosing a dome-light HDR. Runtime variations can draw a new value
-for each resetting environment, such as the mass of an object.
+A :class:`VariationBase` pairs a target asset with a sampler and a hook that
+realises one tweak to the scene. Variations attach to any
+:class:`~isaaclab_arena.assets.asset.Asset` and start disabled. Concrete
+variations subclass one of two flavors:
+
+* :class:`RunTimeVariationBase` — realised via an event term during simulation
+  (e.g. per-reset randomization).
+* :class:`BuildTimeVariationBase` — sampled once and applied to asset configs
+  before the env cfg is composed (e.g. picking a dome-light HDR).
 """
 
 from __future__ import annotations
@@ -25,7 +31,7 @@ from isaaclab_arena.utils.random import derive_seed
 from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
 
 if TYPE_CHECKING:
-    from isaaclab.scene import InteractiveScene
+    from isaaclab_experimental import mdp2
 
 
 @configclass
@@ -53,6 +59,9 @@ class VariationBase(ABC):
     name: str
     """Identifier under which this variation is registered on its asset."""
 
+    mdp2_unsupported_reason: str | None = None
+    """Why MDP2 environments cannot run or show this kind of variation, or None if they can."""
+
     def __init__(self, cfg: VariationBaseCfg, name: str):
         self.name = name
         self._sampler: SamplerBase
@@ -73,6 +82,14 @@ class VariationBase(ABC):
     def disable(self) -> None:
         """Mark this variation as inactive."""
         self.cfg.enabled = False
+
+    def assert_supported_in_mdp2(self) -> None:
+        """Assert that this variation runs, and shows, in MDP2 environments, which run on Newton and render their cameras
+        with Newton Warp. The builder checks every enabled variation before it builds an MDP2 environment.
+        """
+        assert (
+            self.mdp2_unsupported_reason is None
+        ), f"{type(self).__name__} '{self.name}' cannot run in MDP2 environments: {self.mdp2_unsupported_reason}"
 
     @property
     def sampler(self) -> SamplerBase:
@@ -172,22 +189,30 @@ def get_enabled_variations_by_key(variations: dict[str, list[VariationBase]]) ->
 
 
 class RunTimeVariationBase(VariationBase):
-    """Apply sampled values to the live scene when an episode starts.
+    """Variation realised at run time via an ``EventTermCfg``.
 
-    MDP2 calls bind_reset() at startup. The manager-based builder requests an
-    event term via build_event_cfg(). Both can share the same operation on the scene.
+    Use when the underlying property can be flipped during simulation (e.g.
+    visual color, initial pose, mass).
     """
 
-    def bind_reset(self, scene: InteractiveScene) -> Callable[[torch.Tensor], None]:
-        """Look up live assets once and return a function that takes the resetting environment IDs.
-
-        Draw samples inside the returned function so each new episode gets its own values.
-        """
-        raise NotImplementedError(f"Implement bind_reset() for {type(self).__name__} to use it in MDP2")
-
+    @abstractmethod
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
-        """Return the named reset term for a manager-based environment."""
-        raise NotImplementedError(f"Implement build_event_cfg() for {type(self).__name__} to use it with managers")
+        """Return the ``(name, cfg)`` event term that realises this variation."""
+        ...
+
+    def assert_supported_in_mdp2(self) -> None:
+        super().assert_supported_in_mdp2()
+        assert (
+            type(self).get_mdp2_task_cfg is not RunTimeVariationBase.get_mdp2_task_cfg
+        ), f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet: it has no get_mdp2_task_cfg()."
+        assert type(self.sampler).sample_from_mdp2_rng is not SamplerBase.sample_from_mdp2_rng, (
+            f"{type(self).__name__} '{self.name}' cannot run in MDP2 environments with a {type(self.sampler).__name__},"
+            " which does not support MDP2 random streams."
+        )
+
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+        """Return the MDP2 reset event and recorded quantities for this variation."""
+        raise NotImplementedError(f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet.")
 
 
 class BuildTimeVariationBase(VariationBase):

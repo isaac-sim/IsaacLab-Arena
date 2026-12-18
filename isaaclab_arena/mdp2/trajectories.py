@@ -16,6 +16,7 @@ import torch
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import warp as wp
 from isaaclab.envs.mdp.recorders.recorders_cfg import InitialStateRecorderCfg, PostStepStatesRecorderCfg
 from isaaclab.managers import RecorderManager, RecorderManagerBaseCfg, RecorderTerm, RecorderTermCfg
 from isaaclab.utils import configclass
@@ -162,11 +163,27 @@ class MDP2Trajectories(RecorderManager):
         episode.seed = self._env.cfg.seed
         return episode
 
-    def start(self, worlds: torch.Tensor) -> None:
-        """Capture initial states only for environments starting a new episode."""
-        if len(worlds):
-            self.reset(worlds)
-            self.record_post_reset(worlds)
+    def start(self, active_mask: torch.Tensor, reset_env_ids: torch.Tensor | None = None) -> None:
+        """Update the recording set after exports, then capture only new episodes' initial states."""
+        # Lab changes its mask during step(). Keep the previous IDs through the final transition
+        # and refresh them only at episode boundaries, once for all recorder fields.
+        active_ids = active_mask.nonzero().flatten()
+        self._recording_ids = None if len(active_ids) == self._env.num_envs else active_ids
+        if reset_env_ids is None:
+            reset_env_ids = active_ids
+        if len(reset_env_ids):
+            self.reset(reset_env_ids)
+            self.record_post_reset(reset_env_ids)
+
+    def add_to_episodes(self, key, value, env_ids=None) -> None:
+        """Skip idle rows in full-batch step data. Reset and export callbacks already select their rows."""
+        # Lab visits nested dictionaries recursively through this method.
+        if key is not None and env_ids is None and self._recording_ids is not None and not isinstance(value, dict):
+            env_ids = self._recording_ids
+            if isinstance(value, wp.array):
+                value = wp.to_torch(value)
+            value = value[env_ids.to(value.device)]
+        super().add_to_episodes(key, value, env_ids)
 
     def before_reset(self, lab) -> None:
         """Record the transition on every step, including the step that ends an episode."""

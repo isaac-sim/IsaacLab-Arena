@@ -205,22 +205,11 @@ class FrankaJointPosEmbodiment(FrankaEmbodimentBase):
         if initial_joint_pose is not None:
             self.set_initial_joint_pose(initial_joint_pose)
 
-    def get_mdp2_actions(self):
-        """Keep the policy's training offsets even when a scene changes the spawn pose."""
-        from isaaclab_arena.mdp2.franka import joint_actions
-
-        arm = self.action_config.arm_action
-        return joint_actions(arm.scale, arm.offset)
-
-    def get_mdp2_observations(self):
-        from isaaclab_arena.mdp2.franka import observations
-
-        return observations(self)
-
-    def get_mdp2_events(self):
+    def get_mdp2_task_cfg(self):
+        """Use the training offsets for arm commands even when the scene changes the spawn pose."""
         from isaaclab_experimental import mdp2
 
-        from isaaclab_arena.mdp2 import embodiment_terms
+        from isaaclab_arena.mdp2 import embodiment_terms, franka
 
         robot = mdp2.Entity("robot")
         events = {
@@ -229,10 +218,14 @@ class FrankaJointPosEmbodiment(FrankaEmbodimentBase):
         }
         noise = self.event_config.randomize_franka_joint_state if self.event_config is not None else None
         if noise is not None:
+            assert noise.params["mean"] == 0.0, "MDP2 joint reset noise must have zero mean"
             events["randomize_robot_joints"] = embodiment_terms.randomize_joints_by_gaussian_offset_event(
-                robot, "panda_joint.*", mean=noise.params["mean"], std=noise.params["std"]
+                robot, "panda_joint.*", std=noise.params["std"]
             )
-        return events
+        arm = self.action_config.arm_action
+        return mdp2.TaskCfg(
+            actions=franka.joint_actions(arm.scale, arm.offset), observations=franka.observations(self), events=events
+        )
 
     def get_command_body_name(self) -> str:
         return "panda_hand"

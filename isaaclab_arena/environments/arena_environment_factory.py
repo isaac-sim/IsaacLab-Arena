@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 if TYPE_CHECKING:
@@ -31,7 +31,7 @@ class LabMDP2EnvironmentCfg(ArenaEnvironmentCfg):
     so the environment needs no Arena factory.
     """
 
-    gym_id: str = ""
+    gym_id: str = field(kw_only=True)
     """Gym environment ID, optionally prefixed by the Python module that registers it and a colon."""
 
 

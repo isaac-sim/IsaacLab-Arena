@@ -147,9 +147,9 @@ class CompositeTaskBase(TaskBase):
         """Give Lab one progress tree and one episode budget for all of the subtasks."""
         from isaaclab_experimental import mdp2
 
-        from isaaclab_arena.mdp2.task_configs import add_subtask, evaluation_task, set_final_conditions
+        from isaaclab_arena.mdp2.task_configs import add_subtask, set_final_conditions
 
-        task = evaluation_task(self.episode_length_s)
+        task = mdp2.TaskCfg()
         if self.subtasks_are_sequential:
             task.mode = mdp2.TaskMode.SEQUENCE
         for index, subtask in enumerate(self.subtasks):

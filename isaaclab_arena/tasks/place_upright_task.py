@@ -54,7 +54,6 @@ class PlaceUprightTask(TaskBase):
         from isaaclab_arena.mdp2.task_terms import is_placed_upright
 
         return object_pose_task(
-            self.episode_length_s,
             self.placeable_object.name,
             "place_upright",
             "is_placed_upright",

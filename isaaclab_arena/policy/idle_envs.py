@@ -15,6 +15,8 @@ from __future__ import annotations
 import gymnasium as gym
 from typing import TYPE_CHECKING
 
+from isaaclab_arena.evaluation.episode_state import get_episode_state
+
 if TYPE_CHECKING:
     import torch
 
@@ -27,7 +29,7 @@ def idle_env_ids(env: gym.Env) -> list[int]:
     Args:
         env: Arena environment, optionally gym-wrapped.
     """
-    state = getattr(env, "arena_episode_state", env.unwrapped)
+    state = get_episode_state(env)
     return (~state.active_episode_mask).nonzero(as_tuple=True)[0].tolist()
 
 

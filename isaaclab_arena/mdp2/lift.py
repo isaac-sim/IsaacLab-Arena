@@ -15,7 +15,7 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import mdp
 from isaaclab_experimental.mdp2.mdp.commands import uniform_pose_command
 
-from isaaclab_arena.mdp2.task_configs import evaluation_task, object_dropped
+from isaaclab_arena.mdp2.task_configs import object_dropped
 
 if TYPE_CHECKING:
     from isaaclab_arena.tasks.reinforcement_learning.lift_object_task import LiftObjectTaskRL
@@ -35,8 +35,7 @@ def commanded_lift_task(task: LiftObjectTaskRL) -> mdp2.TaskCfg:
     """Sample a goal in the robot base frame and expose the trained policy's ten task inputs."""
     robot = mdp2.Entity(task.embodiment.get_scene_key())
     obj = mdp2.Entity(task.lift_object.name)
-    cfg = evaluation_task(
-        task.episode_length_s,
+    cfg = mdp2.compose(
         lift_object=mdp2.sequence(object_at_commanded_position=mdp2.Milestone(mdp2.quantities.at_goal)),
     )
     fixed = (0.0, 0.0)

@@ -21,6 +21,7 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import TermContext
 from isaaclab_experimental.mdp2.rng import uniform
 
+from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.terms.events import BackgroundPhysics, reset_cable_segments, reset_deformable_nodes
 from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 from isaaclab_arena.utils.velocity import Velocity
@@ -90,29 +91,24 @@ def _sample_root_pose(
     root_com_vel_w.masked_fill_(mask[:, None], 0.0)
 
 
-def scene_reset_event(
-    *operations: Callable[[InteractiveScene], Callable[[torch.Tensor], None]], commit: bool | None = None
-) -> mdp2.Event:
-    """Run live scene operations as a single reset event outside the CUDA graph.
+def scene_reset_event(bind: Callable[[InteractiveScene], Callable[[torch.Tensor], None]]) -> mdp2.Event:
+    """Bind a live asset once, then reset only the environments selected by Lab.
 
-    The set of resetting environments changes each step. Convert the mask to IDs once
-    and share those IDs across the operations.
-
-    Args:
-        operations: Each takes the live scene at startup and returns a function of the resetting environment IDs.
-        commit: Whether Lab should apply earlier events' writes to the scene before running these operations.
+    Converting a reset mask to a variable-length list of IDs requires a host callback
+    outside the CUDA graph.
     """
 
     def init(ctx: TermContext) -> None:
-        ctx.cache["resets"] = [bind(ctx.scene_data.scene) for bind in operations]
+        ctx.cache["reset"] = bind(ctx.scene_data.scene)
 
-    def reset(mask: torch.Tensor, cache: dict) -> None:
-        env_ids = mask.nonzero().flatten()
-        if env_ids.numel():
-            for apply in cache["resets"]:
-                apply(env_ids)
+    return mdp2.Event(mdp2.Term(init=init, torch=reset_selected_assets, capturable=False))
 
-    return mdp2.Event(mdp2.Term(init=init, torch=reset, capturable=False), commit=commit)
+
+def reset_selected_assets(mask: torch.Tensor, cache: dict) -> None:
+    """Pass the resetting environments to the live scene operation bound at startup."""
+    env_ids = mask.nonzero().flatten()
+    if env_ids.numel():
+        cache["reset"](env_ids)
 
 
 def background_physics_event(scene: Scene) -> mdp2.Event:
@@ -120,6 +116,12 @@ def background_physics_event(scene: Scene) -> mdp2.Event:
     prim_paths = scene.get_background_physics_prim_paths()
     physics_paths = scene.get_background_physics_paths()
     referenced_paths = scene.get_background_physics_referenced_paths()
+    for name, paths in physics_paths.items():
+        for path, kind in paths.items():
+            assert kind in (
+                ObjectType.RIGID,
+                ObjectType.ARTICULATION,
+            ), f"MDP2 cannot reset {kind} at '{path}' in background '{name}'"
 
     def bind(live_scene: InteractiveScene):
         background = BackgroundPhysics(prim_paths, physics_paths, referenced_paths)

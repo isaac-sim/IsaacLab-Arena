@@ -137,9 +137,8 @@ class GearInsertionTask(TaskBase):
             )
         }
 
-    def get_mdp2_task_cfg(self):
-        """Return gear insertion's MDP2 task config: the ``insert_gear`` milestone, its terminations, and the gear's
-        peak speed."""
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+        """Return the insertion milestone, dropped-gear failure and peak speed."""
         criteria = self.success_criteria
         gear = mdp2.Entity(self.held_asset.name)
         measurement_and_termination_terms = mdp2.TaskCfg(
@@ -170,8 +169,6 @@ class GearInsertionTask(TaskBase):
                 ),
             },
             terminations={
-                "time_out": mdp2.TimeLimit(episode_length_s=self.episode_length_s),
-                "success": mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done}),
                 "gear_dropped": mdp2.Termination(
                     mdp2_mdp.root_height_below_minimum,
                     inputs={"root_link_pose_w": gear.root_link_pose_w},

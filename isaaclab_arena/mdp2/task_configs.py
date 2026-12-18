@@ -11,17 +11,6 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import mdp
 
 
-def evaluation_task(episode_length_s: float, **criteria: mdp2.TaskCfg) -> mdp2.TaskCfg:
-    """End on timeout or when Lab reports completion of all required criteria."""
-    return mdp2.TaskCfg(
-        subtasks=criteria,
-        terminations={
-            "time_out": mdp2.TimeLimit(episode_length_s=episode_length_s),
-            "success": mdp2.Termination(mdp.is_true, inputs={"value": mdp2.progress.done}),
-        },
-    )
-
-
 def object_dropped(asset: mdp2.Entity, minimum_height: float) -> mdp2.Termination:
     """End the episode if the object falls below the scene's lower bound."""
     return mdp2.Termination(
@@ -31,15 +20,13 @@ def object_dropped(asset: mdp2.Entity, minimum_height: float) -> mdp2.Terminatio
     )
 
 
-def object_pose_task(
-    episode_length_s: float, object_name: str, criterion: str, predicate: str, term: mdp2.Term, params: dict
-) -> mdp2.TaskCfg:
+def object_pose_task(object_name: str, criterion: str, predicate: str, term: mdp2.Term, params: dict) -> mdp2.TaskCfg:
     """Check one pose condition and keep the object's peak linear speed for the report."""
     from isaaclab_arena.mdp2.task_terms import peak_speed
 
     asset = mdp2.Entity(object_name)
     milestone = mdp2.Milestone(getattr(mdp2.quantities, predicate))
-    task = evaluation_task(episode_length_s, **{criterion: mdp2.sequence(**{predicate: milestone})})
+    task = mdp2.compose(**{criterion: mdp2.sequence(**{predicate: milestone})})
     task.quantities[predicate] = mdp2.Quantity(term, inputs={"root_link_pose_w": asset.root_link_pose_w}, params=params)
     task.quantities["object_peak_speed"] = mdp2.Quantity(
         peak_speed, inputs={"root_com_vel_w": asset.root_com_vel_w}, record=True
@@ -74,9 +61,8 @@ def add_subtask(parent: mdp2.TaskCfg, index: int, child: mdp2.TaskCfg) -> None:
     for name, event in child.events.items():
         parent.events[name + suffix] = event
     for name, term in child.terminations.items():
-        if name not in ("time_out", "success"):
-            inputs = {key: scoped(value) for key, value in term.inputs.items()}
-            parent.terminations[name + suffix] = replace(term, inputs=inputs)
+        inputs = {key: scoped(value) for key, value in term.inputs.items()}
+        parent.terminations[name + suffix] = replace(term, inputs=inputs)
     criterion, progress = next(iter(child.subtasks.items()))
     parent.subtasks[f"subtask_{index}/{criterion}"] = milestone_tree(progress)
 

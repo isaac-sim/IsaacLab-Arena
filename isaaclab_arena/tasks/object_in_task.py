@@ -72,10 +72,8 @@ class ObjectInTask(TaskBase):
 
         from isaaclab_arena.mdp2 import containment_terms
         from isaaclab_arena.mdp2.object_reference_terms import pose_input
-        from isaaclab_arena.mdp2.task_configs import evaluation_task
 
-        task = evaluation_task(
-            self.episode_length_s,
+        task = mdp2.compose(
             object_in=mdp2.sequence(
                 object_in_target_aabb=mdp2.Milestone(mdp2.quantities.contained),
                 object_settled_in_target_aabb=mdp2.Milestone(
@@ -95,7 +93,7 @@ class ObjectInTask(TaskBase):
             inputs={
                 "contained": mdp2.quantities.contained,
                 "velocity_w": asset.root_com_vel_w,
-                "forces_w": mdp2.Entity(self.contact_sensor_cfg.name).normal_force_matrix_w,
+                "forces_w": mdp2.Entity(self.contact_sensor_cfg.name).force_matrix_w,
             },
             params={
                 "force_threshold": self.contact_force_threshold,

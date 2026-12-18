@@ -57,14 +57,15 @@ def read_absolute_command_indices(env) -> AbsoluteCommandIndices | None:
     Returns:
         Command indices for unscaled absolute targets without offsets or clipping, or None.
     """
+    if hasattr(env.unwrapped, "mdp"):
+        return _mdp2_command_indices(env.unwrapped)
+
     from isaaclab.envs.mdp.actions.binary_joint_actions import BinaryJointPositionAction
     from isaaclab.envs.mdp.actions.joint_actions import JointPositionAction
     from isaaclab.envs.mdp.actions.task_space_actions import DifferentialInverseKinematicsAction
 
     from isaaclab_arena.embodiments.droid.actions import BinaryJointPositionZeroToOneAction
 
-    if not hasattr(env.unwrapped, "action_manager"):
-        return _mdp2_command_indices(env.unwrapped)
     manager = env.unwrapped.action_manager
     poses, joints, grippers = [], [], []
     first_index = 0

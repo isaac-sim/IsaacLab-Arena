@@ -263,26 +263,11 @@ class EmbodimentBase(PlaceableAsset):
         # Merge the pose reset last so it runs after joint/root resets in ``event_config``.
         return combine_configclass_instances("EventsCfg", self.event_config, pose_reset_cfg)
 
-    def get_mdp2_actions(self) -> dict[str, mdp2.Action | mdp2.DirectAction] | None:
-        """Define how Lab maps the policy's action vector to robot commands.
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg | None:
+        """Return the embodiment's MDP2 task config, or None for an unsupported control mode."""
 
-        Keep the terms in the order the policy supplies them. Returning None means
-        this embodiment does not yet support MDP2.
-        """
-
-    def get_mdp2_observations(self) -> dict[str, mdp2.ObservationGroup]:
-        """Return the named observation groups the policy and camera recorder can read."""
-        return {}
-
-    def get_mdp2_events(self) -> dict[str, mdp2.Event]:
-        """Return robot-specific events such as restoring joint positions and actuator targets."""
-        return {}
-
-    def get_mdp2_terminations(self) -> dict[str, mdp2.Termination]:
-        """Return the embodiment's MDP2 terminations: one per articulation, ending episodes where its state is not finite.
-
-        They match ``robot_state_non_finite`` of ``get_termination_cfg()``.
-        """
+    def get_mdp2_articulation_terminations(self) -> dict[str, mdp2.Termination]:
+        """End episodes when an articulation's state is non-finite, as in the manager-based environment."""
         from isaaclab_experimental import mdp2
 
         from isaaclab_arena.mdp2.termination_terms import articulation_state_non_finite

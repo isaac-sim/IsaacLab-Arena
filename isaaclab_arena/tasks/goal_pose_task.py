@@ -64,7 +64,6 @@ class GoalPoseTask(TaskBase):
 
         ranges = (self.target_x_range, self.target_y_range, self.target_z_range)
         return object_pose_task(
-            self.episode_length_s,
             self.object.name,
             "reach_goal_pose",
             "at_goal_pose",

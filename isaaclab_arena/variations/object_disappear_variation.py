@@ -3,31 +3,40 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Randomly move an object out of view in each resetting environment.
+"""Variation that removes an object from the scene with a given probability.
 
-Run this variation after placement so the sampled layout cannot move the object
-back into view. To reappear in a later episode the object needs either relation
-placement or its own pose reset event to restore it.
+Typical use is thinning out distractor clutter, so a policy sees a different subset of
+non-task objects from episode to episode.
+
+Each resetting environment draws independently. A draw of zero leaves the object where it is.
+To bring a parked object back, configure relation placement or a pose reset for the object.
+Without either, it stays away in both manager-based and MDP2 environments.
+
+Parking is realized in a reset event rather than a spawn pose because relation placement rewrites
+every non-anchor object's pose on reset, and per-object pose events restore their own. Variation
+events are composed after both, so the park is what survives.
 """
 
 from __future__ import annotations
 
 import torch
 from dataclasses import field
-from functools import partial
 from typing import TYPE_CHECKING
 
 from isaaclab.managers import EventTermCfg, SceneEntityCfg
 from isaaclab.utils.configclass import configclass
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import State, Term
 
-from isaaclab_arena.terms.events import set_scene_object_pose
+from isaaclab_arena.terms.events import set_object_pose
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler, BernoulliSamplerCfg
+from isaaclab_arena.variations.mdp2_variation import recorded_state
+from isaaclab_arena.variations.sampler_base import SamplerBase
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-    from isaaclab.scene import InteractiveScene
 
 
 @configclass
@@ -58,17 +67,11 @@ def set_object_poses_with_probability(
     """Reset event that moves the object to ``pose`` in the resetting envs whose draw says so."""
     if env_ids is None or len(env_ids) == 0:
         return
-    _hide_objects(env.scene, asset_cfg.name, pose, sampler, torch.as_tensor(env_ids, device=env.device).reshape(-1))
-
-
-def _hide_objects(
-    scene: InteractiveScene, asset_name: str, pose: Pose, sampler: BernoulliSampler, env_ids: torch.Tensor
-) -> None:
-    """Move only the instances selected by this reset's draw to the configured away pose."""
-    disappeared = torch.as_tensor(sampler.sample(num_samples=len(env_ids), env_ids=env_ids), device=env_ids.device)
+    env_ids = torch.as_tensor(env_ids, device=env.device).reshape(-1)
+    disappeared = torch.as_tensor(sampler.sample(num_samples=len(env_ids), env_ids=env_ids), device=env.device)
     away_env_ids = env_ids[disappeared]
     if len(away_env_ids) > 0:
-        set_scene_object_pose(scene, away_env_ids, asset_name, pose)
+        set_object_pose(env, away_env_ids, asset_cfg=asset_cfg, pose=pose)
 
 
 class ObjectDisappearVariation(RunTimeVariationBase):
@@ -94,10 +97,6 @@ class ObjectDisappearVariation(RunTimeVariationBase):
         super().__init__(cfg=cfg if cfg is not None else ObjectDisappearVariationCfg(), name=name)
         self.asset_name = asset_name
 
-    def bind_reset(self, scene: InteractiveScene):
-        away = Pose(position_xyz=tuple(self.cfg.away_position_xyz))
-        return partial(_hide_objects, scene, self.asset_name, away, self.sampler)
-
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
         assert self._sampler is not None, f"ObjectDisappearVariation on '{self.asset_name}': sampler not set."
         return (
@@ -113,3 +112,49 @@ class ObjectDisappearVariation(RunTimeVariationBase):
                 },
             ),
         )
+
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+        assert len(self.cfg.away_position_xyz) == 3, "away_position_xyz must hold three values"
+        event = f"{self.asset_name}_{self.name}"
+        park = Term(
+            torch=_park_object_in_mdp2,
+            random=True,
+            state={"value": State(persistent=True)},
+        )
+        entity = mdp2.Entity(self.asset_name)
+        event_cfg = mdp2.Event(
+            park,
+            inputs={"env_origins": mdp2.Entity("scene").env_origins},
+            outputs={"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w},
+            params={
+                "sampler": self.sampler,
+                "away_position_xyz": tuple(map(float, self.cfg.away_position_xyz)),
+            },
+        )
+        return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
+
+
+def _park_object_in_mdp2(
+    mask: torch.Tensor,
+    env_origins: torch.Tensor,
+    root_link_pose_w: torch.Tensor,
+    root_com_vel_w: torch.Tensor,
+    value: torch.Tensor,
+    rng: torch.Tensor,
+    *,
+    sampler: SamplerBase,
+    away_position_xyz: tuple[float, float, float],
+) -> None:
+    """MDP2 reset event: move the object, at rest, to ``away_position_xyz`` in its world's frame in the episodes whose
+    draw from ``sampler`` is 1, and keep the draw, 1 or 0, as the state ``value``."""
+    drawn = sampler.sample_from_mdp2_rng(rng)
+    value.copy_(torch.where(mask, drawn, value))
+    away = (mask & (value > 0.5))[:, None]
+    # The away position in each world's frame, unrotated: element by element, so that no host data is copied while a
+    # graph captures the step.
+    T_W_A = torch.zeros_like(root_link_pose_w)
+    for axis in range(3):
+        T_W_A[:, axis] = env_origins[:, axis] + away_position_xyz[axis]
+    T_W_A[:, 6] = 1.0
+    root_link_pose_w.copy_(torch.where(away, T_W_A, root_link_pose_w))
+    root_com_vel_w.copy_(torch.where(away, torch.zeros_like(root_com_vel_w), root_com_vel_w))

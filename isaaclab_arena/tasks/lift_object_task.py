@@ -73,11 +73,10 @@ class LiftObjectTask(TaskBase):
         from isaaclab_experimental import mdp2
 
         from isaaclab_arena.mdp2.pick_and_place_terms import lift_quantity
-        from isaaclab_arena.mdp2.task_configs import evaluation_task, object_dropped
+        from isaaclab_arena.mdp2.task_configs import object_dropped
 
         asset = mdp2.Entity(self.lift_object.name)
-        task = evaluation_task(
-            self.episode_length_s,
+        task = mdp2.compose(
             lift_object=mdp2.sequence(object_is_above_height=mdp2.Milestone(mdp2.quantities.object_is_above_height)),
         )
         task.quantities["object_is_above_height"] = lift_quantity(asset, distance=self.minimum_lift_m)

@@ -9,29 +9,32 @@ Adds a small sampler-drawn translation to a camera's nominal local position so
 its observed pose drifts from the calibrated reference, modelling a mounting or
 calibration error.
 
-Offsets use the camera's ROS optical frame (+X right, +Y down, +Z forward).
+Sampled decalibration vectors are expressed in the camera's ROS optical frame:
++X right, +Y down, +Z forward. See :class:`CameraExtrinsicsVariationCfg` for the
+sampler axis convention.
 """
 
 from __future__ import annotations
 
 import torch
 from dataclasses import field
-from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import warp as wp
 from isaaclab.managers import EventTermCfg, ManagerTermBase, SceneEntityCfg
 from isaaclab.sensors import Camera, TiledCamera
 from isaaclab.utils.configclass import configclass
 from isaaclab.utils.math import quat_apply
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import State, Term, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
+from isaaclab_arena.variations.mdp2_variation import recorded_state
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
-    from isaaclab.scene import InteractiveScene
 
 
 @configclass
@@ -82,9 +85,6 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
         super().__init__(cfg=cfg, name=name)
         self.camera_name = camera_name
 
-    def bind_reset(self, scene: InteractiveScene):
-        return partial(_CameraExtrinsicsReset(scene, self.camera_name, self.sampler), sampler=self.sampler)
-
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
         assert self._sampler is not None, (
             f"CameraExtrinsicsVariation on '{self.camera_name}' is enabled but no sampler is set; "
@@ -101,6 +101,83 @@ class CameraExtrinsicsVariation(RunTimeVariationBase):
         )
         return event_name, event_cfg
 
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+        assert isinstance(self.sampler, ContinuousSampler) and tuple(self.sampler.shape_per_sample) == (3,), (
+            f"CameraExtrinsicsVariation on '{self.camera_name}' draws a three-axis offset per episode; got"
+            f" {type(self.sampler).__name__} with another shape."
+        )
+        event = f"{self.camera_name}_extrinsics_variation"
+        offset_camera = Term(
+            torch=_offset_camera_in_mdp2,
+            init=_init_camera_offset_in_mdp2,
+            random=True,
+            state={
+                "value_x": State(persistent=True),
+                "value_y": State(persistent=True),
+                "value_z": State(persistent=True),
+                "nominal_pos": State(("worlds", 3), persistent=True),
+                "nominal_quat": State(("worlds", 4), persistent=True),
+            },
+        )
+        event_cfg = mdp2.Event(
+            offset_camera,
+            params={
+                "camera_name": self.camera_name,
+                "sampler": self.sampler,
+            },
+        )
+        quantities = {f"{event}_{axis}": recorded_state(event, f"value_{axis}") for axis in "xyz"}
+        return mdp2.TaskCfg(events={event: event_cfg}, quantities=quantities)
+
+
+_ROS_TO_CAMERA = (1.0, -1.0, -1.0)
+"""Signs that take an offset from a camera's ROS optical frame (+X right, +Y down, +Z forward) to its frame in Isaac
+Lab (+X right, +Y up, -Z forward): a half turn about +X."""
+
+
+def _offset_camera_in_mdp2(
+    mask: torch.Tensor,
+    cache: dict[str, Any],
+    value_x: torch.Tensor,
+    value_y: torch.Tensor,
+    value_z: torch.Tensor,
+    rng: torch.Tensor,
+    nominal_pos: torch.Tensor,
+    nominal_quat: torch.Tensor,
+    *,
+    sampler: ContinuousSampler,
+) -> None:
+    """MDP2 reset event: move the camera from its nominal mount by an offset in its ROS optical frame [m], which
+    ``sampler`` draws per episode, and keep it as the states ``value_x``, ``value_y``, and ``value_z``."""
+    offsets = sampler.sample_from_mdp2_rng(rng)
+    t_C_Cnew = []
+    for axis, value in enumerate((value_x, value_y, value_z)):
+        value.copy_(torch.where(mask, offsets[:, axis], value))
+        t_C_Cnew.append(value * _ROS_TO_CAMERA[axis])
+    # Every world's camera at its nominal mount on its parent P, moved by its offset, which only reset worlds changed.
+    t_P_Cnew = nominal_pos + quat_apply(nominal_quat, torch.stack(t_C_Cnew, dim=1))
+    # A Newton camera takes its pose from a site: its parent body's pose and its local transform, (x, y, z, qx, qy, qz,
+    # qw) per site, which its renderer reads after the step. The frame view's writers would also mirror the pose to
+    # Fabric on the host, for Kit, which Newton's renderers do not read.
+    view = cache["view"]
+    site_local = wp.to_torch(view._site_local)
+    site_local[wp.to_torch(view._site_indices).long(), :3] = t_P_Cnew
+
+
+def _init_camera_offset_in_mdp2(ctx: TermContext, camera_name: str, **_) -> None:
+    """Keep the nominal mount of the camera on its parent in every world."""
+    # MDP2 lets only observations bind cameras, so the event finds its camera by name.
+    view = ctx.scene_data.entity(camera_name)._view
+    assert hasattr(view, "_site_local"), (
+        "Camera extrinsics in MDP2 environments move the Newton site that a camera's pose follows, but the camera's"
+        f" frame view is a {type(view).__name__}"
+    )
+    assert view.count == ctx.num_worlds, f"Expected one camera per world; got {view.count} for {ctx.num_worlds} worlds"
+    t_P_C, q_P_C = view.get_local_poses()
+    ctx.state["nominal_pos"].copy_(t_P_C.torch)
+    ctx.state["nominal_quat"].copy_(q_P_C.torch)
+    ctx.cache["view"] = view
+
 
 class apply_camera_extrinsics_from_sampler(ManagerTermBase):
     """Event term: offset a camera's local position by a sampler-drawn delta.
@@ -113,27 +190,14 @@ class apply_camera_extrinsics_from_sampler(ManagerTermBase):
 
     def __init__(self, cfg: EventTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
-        asset_cfg = cfg.params["asset_cfg"]
-        self._apply = _CameraExtrinsicsReset(env.scene, asset_cfg.name, cfg.params["sampler"])
 
-    def __call__(
-        self,
-        env: ManagerBasedEnv,  # noqa: ARG002
-        env_ids: torch.Tensor,
-        asset_cfg: SceneEntityCfg,  # noqa: ARG002
-        sampler: ContinuousSampler,
-    ):
-        self._apply(env_ids, sampler)
+        asset_cfg: SceneEntityCfg = cfg.params["asset_cfg"]
+        sampler: ContinuousSampler = cfg.params["sampler"]
 
-
-class _CameraExtrinsicsReset:
-    """Offset the original camera mount on each reset so repeated draws do not drift."""
-
-    def __init__(self, scene: InteractiveScene, asset_name: str, sampler: ContinuousSampler):
-        camera = scene[asset_name]
+        camera = env.scene[asset_cfg.name]
         assert isinstance(camera, (Camera, TiledCamera)), (
             "apply_camera_extrinsics_from_sampler expects a Camera or TiledCamera at "
-            f"scene['{asset_name}']; got {type(camera).__name__}."
+            f"scene['{asset_cfg.name}']; got {type(camera).__name__}."
         )
         assert tuple(sampler.shape_per_sample) == (3,), (
             "apply_camera_extrinsics_from_sampler expects a sampler with shape_per_sample (3,) over XYZ; "
@@ -145,7 +209,13 @@ class _CameraExtrinsicsReset:
         self._t_parent_C_in_parent: torch.Tensor | None = None
         self._q_parent_C_xyzw: torch.Tensor | None = None
 
-    def __call__(self, env_ids: torch.Tensor, sampler: ContinuousSampler) -> None:
+    def __call__(
+        self,
+        env: ManagerBasedEnv,  # noqa: ARG002
+        env_ids: torch.Tensor,
+        asset_cfg: SceneEntityCfg,  # noqa: ARG002
+        sampler: ContinuousSampler,
+    ):
         view = self._camera._view
         assert view is not None, "Camera view was not initialized."
         if self._t_parent_C_in_parent is None:

@@ -13,6 +13,7 @@ from abc import ABC, abstractmethod
 from scipy.spatial.transform import Rotation
 from typing import Any
 
+from isaaclab_arena.evaluation.episode_state import get_arena_world
 from isaaclab_arena_vlm_agent.image_utils import extract_rgb_images_from_camera_observations
 from isaaclab_arena_vlm_agent.pose_utils import poses_in_robot_roots, read_robot_root_poses_w
 
@@ -166,12 +167,12 @@ def _extract_camera_geometry(env, images: dict[str, np.ndarray], env_id: int) ->
     """
     base = env.unwrapped
     sensors = _rgb_camera_sensors(base)
-    roots = read_robot_root_poses_w(base, env_id)
+    roots = read_robot_root_poses_w(env, env_id)
     geometry = {}
     for key, image in images.items():
         sensor = base.scene[sensors[key]]
         # C is the optical frame (+X right, +Y down, +Z forward).
-        t_W_C, q_W_C = _read_mounted_camera_pose_w(base, sensor.cfg, env_id)
+        t_W_C, q_W_C = _read_mounted_camera_pose_w(env, sensor.cfg, env_id)
         intrinsics = sensor.data.intrinsic_matrices.torch[env_id]
         geometry[key] = {
             "image_size_px": [image.shape[1], image.shape[0]],
@@ -184,13 +185,13 @@ def _extract_camera_geometry(env, images: dict[str, np.ndarray], env_id: int) ->
     return geometry
 
 
-def _read_mounted_camera_pose_w(base, camera_cfg, env_id: int) -> tuple[np.ndarray, np.ndarray]:
+def _read_mounted_camera_pose_w(env, camera_cfg, env_id: int) -> tuple[np.ndarray, np.ndarray]:
     """Compose a camera's parent-link pose with its mount offset.
 
     Camera extrinsics variations perturb the rendered view but not this nominal calibration.
 
     Args:
-        base: Unwrapped Arena environment.
+        env: Arena evaluation environment.
         camera_cfg: Camera configuration whose prim is a direct child of an articulation link.
         env_id: Environment index whose camera pose is requested.
 
@@ -203,12 +204,12 @@ def _read_mounted_camera_pose_w(base, camera_cfg, env_id: int) -> tuple[np.ndarr
     parent_path, _ = camera_cfg.prim_path.rsplit("/", 1)
     asset_names = [
         name
-        for name, articulation in base.scene.articulations.items()
+        for name, articulation in env.unwrapped.scene.articulations.items()
         if parent_path.startswith(f"{articulation.cfg.prim_path}/")
     ]
     assert len(asset_names) == 1, f"Expected one articulation mounting camera '{camera_cfg.prim_path}'"
     body_name = parent_path.rsplit("/", 1)[1]
-    T_W_B = base.arena_world.get_body_pose_w(asset_names[0], body_name)[env_id].detach().cpu().numpy()
+    T_W_B = get_arena_world(env).get_body_pose_w(asset_names[0], body_name)[env_id].detach().cpu().numpy()
     offset = camera_cfg.offset
     q_B_C = convert_camera_frame_orientation_convention(
         torch.tensor(offset.rot, dtype=torch.float64), origin=offset.convention, target="ros"
