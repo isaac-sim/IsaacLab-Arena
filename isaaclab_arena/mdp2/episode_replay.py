@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Replay variation samples by Isaac Lab episode number."""
+"""Replay variation samples and scene poses by Isaac Lab episode number."""
 
 from __future__ import annotations
 
@@ -45,14 +45,19 @@ class EpisodeReplay:
             return None
         values = [record.runtime_samples[key] for record in self._records]
         table = torch.tensor(values, dtype=torch.float32).reshape(len(values), -1)
+        return self.add_table(table)
+
+    def add_table(self, table: torch.Tensor) -> mdp2.FieldSelector:
+        """Return the per-world input for a table indexed by recorded episode."""
+        assert len(table) == len(self._records), "All replay tables must have one row per episode"
         name = f"sample_{len(self._tables)}"
         self._tables[name] = table
         return mdp2.term_state(_REPLAY_USE, name)
 
     def build_sample_selection_task_cfg(self) -> mdp2.TaskCfg:
-        """Build the reset event that selects one recorded row per episode for all replayed variations.
+        """Build the reset event that selects one recorded row per episode for placement and variations.
 
-        Return an empty task config when all runtime variations are sampled live.
+        Return an empty task config when no reset event reads recorded samples.
         """
         if not self._tables:
             return mdp2.TaskCfg()

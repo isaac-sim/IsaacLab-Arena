@@ -86,13 +86,14 @@ def _make_mdp2_gear_env(
         solve_relations=solve_relations,
         cameras=EmbodimentCamerasCfg(renderer="newton_warp"),
     )
-    cfg, _ = ArenaEnvBuilder(arena, builder_cfg, hydra_overrides=hydra_overrides).build_env_cfg()
+    builder = ArenaEnvBuilder(arena, builder_cfg, hydra_overrides=hydra_overrides)
+    cfg, _ = builder.build_env_cfg()
     # The builder applies the environment callback, which tunes gear insertion's Newton physics and control rate.
     assert cfg.decimation == 2 and cfg.sim.physics.num_substeps == 16
     assert "robot_state_non_finite" in cfg.task.terminations
     cfg.sim.device = "cuda:0"
     cfg.episode_budget = episode_budget
-    return MDP2RLEnv(cfg), arena, args.position_randomization_m
+    return MDP2RLEnv(cfg), builder, args.position_randomization_m
 
 
 def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
@@ -102,7 +103,8 @@ def _test_mdp2_gear_insertion_episodes(simulation_app) -> bool:
 
     from isaaclab_arena_environments.gear_insertion_environment import GEAR_BASE_XY, GEAR_INITIAL_XY
 
-    env, arena, offset = _make_mdp2_gear_env(episode_budget=BUDGET)
+    env, builder, offset = _make_mdp2_gear_env(episode_budget=BUDGET)
+    arena = builder.arena_env
     try:
         # Gear insertion turns off DROID's joint reset noise, so episodes start from the approach pose.
         assert "randomize_robot_joints" not in env.cfg.task.events
@@ -277,13 +279,13 @@ def _test_mdp2_gear_insertion_variations(simulation_app, partial_reset: bool, re
 
     first_drops = [1] if partial_reset else [0, 1]
     budget = NUM_ENVS + len(first_drops)
-    env, arena, _ = _make_mdp2_gear_env(
+    env, builder, _ = _make_mdp2_gear_env(
         episode_budget=budget, hydra_overrides=VARIATION_OVERRIDES + CAMERA_VARIATION_OVERRIDES, replay_path=replay_path
     )
     try:
         # The build-time variation drew the dome light's intensity, which the scene's light takes and the cameras
         # convert to radiance.
-        dome_intensity = arena.scene.assets["light"].spawner_cfg.intensity
+        dome_intensity = builder.arena_env.scene.assets["light"].spawner_cfg.intensity
         assert 500.0 <= dome_intensity <= 1500.0
         assert env.cfg.scene.light.spawn.intensity == pytest.approx(dome_intensity)
 
@@ -476,17 +478,93 @@ def _test_mdp2_mass_preserves_joint_reset_noise(simulation_app) -> bool:
     return True
 
 
-def _test_mdp2_episode_replay(simulation_app, replay_path: str) -> bool:
+def _recorded_gear_placement(index: int) -> dict:
+    from isaaclab_arena.utils.pose import Pose
+
+    return {
+        "layout_id": f"layout_{index}",
+        "poses": {
+            GEAR_NAME: Pose(position_xyz=(0.4 + index * 0.01, 0.17, 0.15)).to_dict(),
+            BASE_NAME: Pose(position_xyz=(0.55, -0.08, 0.15)).to_dict(),
+        },
+    }
+
+
+def _test_mdp2_placement_round_trip(simulation_app, directory) -> bool:
+    """Record live poses before any physics, then replay the file with a different starting episode."""
+    from isaaclab_arena.mdp2.placement import record_mdp2_placements
+    from isaaclab_arena.recording.episode_results import read_episode_records, write_mdp2_episode_records
+
+    def initial_poses(env, world):
+        poses = {}
+        for name in (GEAR_NAME, BASE_NAME):
+            T_W_R = env.scene[name].data.root_link_pose_w.torch[world]
+            t_E_R = T_W_R[:3] - env.scene.env_origins[world]
+            poses[name] = (t_E_R.tolist(), T_W_R[3:].tolist())
+        return poses
+
+    def run(output, first, source=None):
+        env, builder, _ = _make_mdp2_gear_env(episode_budget=3, enable_cameras=False, replay_path=source)
+        try:
+            with record_mdp2_placements(env) as placement_for_episode:
+                env.reset(seed=7, options={"episode_number": first})
+                starts = [initial_poses(env, world) for world in (0, 1)]
+                actions = _hold_actions(env)
+                env.step(actions)
+                env.step(actions)
+                assert env.is_captured
+                _drop_gears(env, [1])
+                assert env.step(actions)[2].tolist() == [False, True]
+                starts.append(initial_poses(env, 1))
+                _drop_gears(env)
+                assert env.step(actions)[2].all()
+            write_mdp2_episode_records(
+                env.episode_records(), output, builder.mdp2_variation_recorder, placement_for_episode
+            )
+        finally:
+            env.close()
+
+        rows = read_episode_records(output)
+        assert [row["episode_number"] for row in rows] == [first + 1, first, first + 2]
+        for row, poses in zip(rows, (starts[1], starts[0], starts[2]), strict=True):
+            for name, (t_E_R, q_E_R) in poses.items():
+                pose = row["placement"]["poses"][name]
+                assert pose["position_xyz"] == pytest.approx(t_E_R, abs=1e-5)
+                assert pose["rotation_xyzw"] == pytest.approx(q_E_R, abs=1e-5)
+        return rows
+
+    source = directory / "layouts.jsonl"
+    recorded = run(source, first=0)
+    assert len({row["placement"]["layout_id"] for row in recorded}) == 3
+    replayed = run(directory / "results.jsonl", first=1, source=str(source))
+    assert [row["replay_source_record_index"] for row in replayed] == [2, 1, 0]
+    for row in replayed:
+        assert row["placement"] == recorded[row["replay_source_record_index"]]["placement"]
+    return True
+
+
+@pytest.mark.with_newton
+def test_mdp2_placement_round_trip(tmp_path):
+    assert run_function_with_persistent_simulation_app(_test_mdp2_placement_round_trip, directory=tmp_path)
+
+
+def _test_mdp2_episode_replay(simulation_app, replay_path: str, with_placement: bool) -> bool:
     """Partial resets replay one source row per Lab episode, including after graph capture and reseeding."""
     import json
     from pathlib import Path
 
+    from isaaclab_arena.mdp2.placement import record_mdp2_placements
+    from isaaclab_arena.recording.episode_results import read_episode_records, write_mdp2_episode_records
+
     rows = []
     for index, mass in enumerate((0.015, 0.025, 0.035)):
         variations = {MASS: [mass], DOME_INTENSITY: [777.0], DISAPPEAR: index == 1}
-        rows.append({"variations": variations})
+        row = {"variations": variations}
+        if with_placement:
+            row["placement"] = _recorded_gear_placement(index)
+        rows.append(row)
     Path(replay_path).write_text("".join(json.dumps(row) + "\n" for row in rows))
-    env, _, _ = _make_mdp2_gear_env(
+    env, builder, _ = _make_mdp2_gear_env(
         episode_budget=3,
         enable_cameras=False,
         replay_path=replay_path,
@@ -499,27 +577,44 @@ def _test_mdp2_episode_replay(simulation_app, replay_path: str) -> bool:
             gear = env.scene[GEAR_NAME].data
             assert gear.body_mass.torch[world, 0].item() == pytest.approx(row["variations"][MASS][0])
             origin = env.scene.env_origins[world]
+            if with_placement:
+                t_E_G = gear.root_link_pose_w.torch[world, :3] - origin
+                assert t_E_G.tolist() == pytest.approx(row["placement"]["poses"][GEAR_NAME]["position_xyz"], abs=1e-5)
             t_E_B = env.scene[BASE_NAME].data.root_link_pose_w.torch[world, :3] - origin
             assert (t_E_B[0].item() > 900) == row["variations"][DISAPPEAR]
 
         assert env.cfg.scene.light.spawn.intensity == 777.0
-        env.reset()
-        check_start(0, 0)
-        check_start(1, 1)
-        actions = _hold_actions(env)
-        env.step(actions)
-        env.step(actions)
-        assert env.is_captured
-        _drop_gears(env, [1])
-        _, _, terminated, _, _ = env.step(actions)
-        assert terminated.tolist() == [False, True]
-        check_start(1, 2)
-        _drop_gears(env)
-        env.step(actions)
+        with record_mdp2_placements(env) as placement_for_episode:
+            env.reset()
+            check_start(0, 0)
+            check_start(1, 1)
+            actions = _hold_actions(env)
+            env.step(actions)
+            env.step(actions)
+            assert env.is_captured
+            _drop_gears(env, [1])
+            _, _, terminated, _, _ = env.step(actions)
+            assert terminated.tolist() == [False, True]
+            check_start(1, 2)
+            _drop_gears(env)
+            env.step(actions)
         records = env.episode_records()
         assert records["episode_number"].tolist() == [1, 0, 2]
         assert records[MASS_COLUMN].tolist() == pytest.approx([0.025, 0.015, 0.035])
         assert records[DISAPPEAR_COLUMN].tolist() == [1, 0, 0]
+
+        output = Path(replay_path).with_name("results.jsonl")
+        write_mdp2_episode_records(records, output, builder.mdp2_variation_recorder, placement_for_episode)
+        results = read_episode_records(output)
+        assert [result["replay_source_record_index"] for result in results] == [1, 0, 2]
+        for result in results:
+            source = rows[result["replay_source_record_index"]]
+            if with_placement:
+                assert result["placement"] == source["placement"]
+            else:
+                assert result["placement"]["poses"][BASE_NAME]["position_xyz"][0] < 1.0
+            assert result["variations"][MASS] == pytest.approx(source["variations"][MASS])
+            assert result["variations"][DISAPPEAR] is source["variations"][DISAPPEAR]
 
         first = 2**24 + 1
         env.reset(seed=7, options={"episode_number": first})
@@ -534,9 +629,10 @@ def _test_mdp2_episode_replay(simulation_app, replay_path: str) -> bool:
 
 
 @pytest.mark.with_newton
-def test_mdp2_episode_replay(tmp_path):
+@pytest.mark.parametrize("with_placement", [True, False], ids=["recorded_layout", "live_layout"])
+def test_mdp2_episode_replay(tmp_path, with_placement):
     assert run_function_with_persistent_simulation_app(
-        _test_mdp2_episode_replay, replay_path=str(tmp_path / "episodes.jsonl")
+        _test_mdp2_episode_replay, replay_path=str(tmp_path / "episodes.jsonl"), with_placement=with_placement
     )
 
 

@@ -8,6 +8,8 @@
 import torch
 from types import SimpleNamespace
 
+import pytest
+
 ORIGINS = torch.tensor([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [20.0, 0.0, 0.0]])
 """Origins of three worlds in the simulation world."""
 
@@ -16,6 +18,7 @@ class _FakeSampler:
     """Return, for each reset world, a sample that places the ``k``-th scene root at ``(env_id, k, 1)``."""
 
     def __init__(self, scene_keys: tuple[str, ...] = ("box",)) -> None:
+        self.assets = []
         self.scene_keys = scene_keys
         self.calls: list[list[int]] = []
 
@@ -80,6 +83,49 @@ def test_layout_placement_draws_nothing_without_reset_worlds():
 
     assert sampler.calls == []
     torch.testing.assert_close(fields["pose_0"], torch.full((3, 7), -1.0))
+
+
+def test_replayed_poses_only_replace_reset_worlds():
+    from isaaclab_arena.mdp2.placement import LayoutPlacement
+
+    sampler = _FakeSampler()
+    fields = _fields()
+    T_E_B = torch.tensor([0.25, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]).repeat(3, 1, 1)
+    LayoutPlacement(sampler, ["box"])(
+        mask=torch.tensor([False, True, False]), env_origins=ORIGINS, replay_poses=T_E_B, **fields
+    )
+
+    assert sampler.calls == []
+    torch.testing.assert_close(fields["pose_0"][1], torch.tensor([10.25, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]))
+    torch.testing.assert_close(fields["vel_0"][1], torch.zeros(6))
+    torch.testing.assert_close(fields["pose_0"][[0, 2]], torch.full((2, 7), -1.0))
+    torch.testing.assert_close(fields["vel_0"][[0, 2]], torch.full((2, 6), 5.0))
+
+
+def test_live_placement_recording_is_scoped_to_one_run():
+    from isaaclab_experimental.mdp2 import Term
+
+    from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME, LayoutPlacement, record_mdp2_placements
+
+    hook = LayoutPlacement(_FakeSampler(), ["box"])
+    event = SimpleNamespace(term=Term(torch=hook, capturable=False))
+    cfg = SimpleNamespace(task=SimpleNamespace(events={LAYOUT_EVENT_NAME: event}), episode_budget=3)
+    numbers = SimpleNamespace(torch=torch.tensor([2**24 + 1, 5, 6]))
+    cache = {}
+    state = SimpleNamespace(episode_number=numbers, caches={f"events.{LAYOUT_EVENT_NAME}": cache})
+    env = SimpleNamespace(cfg=cfg, state=state)
+    with pytest.raises(RuntimeError, match="interrupted"):
+        with record_mdp2_placements(env) as first_run:
+            hook(mask=torch.tensor([True, False, False]), env_origins=ORIGINS, cache=cache, **_fields())
+            raise RuntimeError("interrupted")
+    assert first_run(2**24 + 1).layout_id == "layout_0"
+    with record_mdp2_placements(env) as next_run:
+        with pytest.raises(AssertionError, match="No placement"):
+            next_run(2**24 + 1)
+        hook(mask=torch.tensor([False, True, False]), env_origins=ORIGINS, cache=cache, **_fields())
+    assert next_run(5).layout_id == "layout_1"
+    with pytest.raises(AssertionError, match="No placement"):
+        first_run(5)
 
 
 def test_get_placement_sampler_finds_the_sampler_of_an_mdp2_env():

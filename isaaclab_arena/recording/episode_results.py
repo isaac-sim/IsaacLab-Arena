@@ -14,12 +14,17 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     import torch
+    from collections.abc import Callable
 
+    from isaaclab_arena.relations.runtime.placement_sampler import PlacementSample
     from isaaclab_arena.variations.mdp2_variation import MDP2VariationRecorder
 
 
 def write_mdp2_episode_records(
-    records: dict[str, torch.Tensor], path: str | Path, variation_recorder: MDP2VariationRecorder | None = None
+    records: dict[str, torch.Tensor],
+    path: str | Path,
+    variation_recorder: MDP2VariationRecorder | None = None,
+    placement_for_episode: Callable[[int], PlacementSample] | None = None,
 ) -> None:
     """Write completed Lab episodes in completion order, replacing the file only after all rows succeed.
 
@@ -27,6 +32,7 @@ def write_mdp2_episode_records(
         records: Columns returned by ``env.episode_records()`` for a run with an episode budget.
         path: Destination JSONL file for this build.
         variation_recorder: The builder's recorder for adding replayable variation samples, if enabled.
+        placement_for_episode: Lookup from ``record_mdp2_placements`` for adding each episode's starting layout.
     """
     path = Path(path)
     assert path.suffix.lower() == ".jsonl", "Variation replay requires a JSONL file"
@@ -35,6 +41,10 @@ def write_mdp2_episode_records(
     assert all(len(column) == count for column in records.values()), "Episode columns have different lengths"
     if variation_recorder is not None:
         assert not {"variations", "replay_source_record_index"}.intersection(records), "Reserved variation field"
+
+    if placement_for_episode is not None:
+        assert "episode_number" in records, "Placement recording requires episode numbers"
+        assert "placement" not in records, "Reserved placement field"
 
     # Keep the temporary file on the destination filesystem for an atomic rename.
     with TemporaryDirectory(dir=path.parent) as directory:
@@ -48,6 +58,8 @@ def write_mdp2_episode_records(
                     row = dict(zip(records, values, strict=True))
                     if variation_recorder is not None:
                         row.update(variation_recorder.episode_fields(row))
+                    if placement_for_episode is not None:
+                        row["placement"] = placement_for_episode(int(row["episode_number"])).to_record()
                     stream.write(json.dumps(row, allow_nan=False) + "\n")
         temporary.replace(path)
 
