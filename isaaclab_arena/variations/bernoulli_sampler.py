@@ -44,6 +44,15 @@ class BernoulliSampler(SamplerBase):
 
         return (mdp2.uniform(rng, 0.0, 1.0) < self.probability).float()
 
+    @property
+    def shape_per_sample(self) -> torch.Size:
+        return torch.Size([])
+
+    def serialize_mdp2_sample(self, key: str, values: list[float]) -> bool:
+        """Convert the single recorded flag back to a JSON boolean."""
+        assert values in ([0.0], [1.0]), f"Invalid Bernoulli sample for variation '{key}'"
+        return bool(values[0])
+
     def sample(self, num_samples: int, env_ids: torch.Tensor | None = None) -> list[bool]:
         """Draw ``num_samples`` independent booleans, ``True`` with probability ``self.probability``.
 

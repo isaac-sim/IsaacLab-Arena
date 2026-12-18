@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import json
-import math
 from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
@@ -17,13 +16,11 @@ from typing import TYPE_CHECKING, Any
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
-from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler
-from isaaclab_arena.variations.sampler_base import SamplerBase
-
 if TYPE_CHECKING:
     import torch
 
     from isaaclab_arena.mdp2.episode_replay import EpisodeReplay
+    from isaaclab_arena.variations.sampler_base import SamplerBase
     from isaaclab_arena.variations.variation_base import RunTimeVariationBase
 
 
@@ -33,22 +30,20 @@ class MDP2VariationRecorder:
     def __init__(self, build_time_samples: dict[str, Any], replay_row_count: int) -> None:
         self._build_time_samples = build_time_samples
         self._replay_row_count = replay_row_count
-        self._columns: dict[str, dict[str, mdp2.Quantity]] = {}
         self._events: dict[str, mdp2.Event] = {}
-        self._boolean_keys: set[str] = set()
+        self._sources: dict[str, tuple[SamplerBase, dict[str, mdp2.Quantity]]] = {}
 
     def register(self, key: str, sampler: SamplerBase, part: mdp2.TaskCfg) -> None:
         """Snapshot each recorded source before callbacks can edit the task in place."""
         columns = {name: deepcopy(term) for name, term in part.quantities.items() if term and term.record}
         assert columns, f"MDP2 variation '{key}' must record its sample"
-        self._columns[key] = columns
+        expected = sampler.shape_per_sample.numel()
+        assert len(columns) == expected, f"MDP2 variation '{key}' must record {expected} components, got {len(columns)}"
+        self._sources[key] = (sampler, columns)
         for name, event in part.events.items():
             if event is not None:
                 # Lab copies sampler instances when building the config. Compare the event's bindings.
                 self._events[name] = deepcopy(replace(event, params={}))
-        if isinstance(sampler, BernoulliSampler):
-            assert len(columns) == 1, f"Bernoulli variation '{key}' must record one flag"
-            self._boolean_keys.add(key)
 
     def validate_task(self, task: mdp2.TaskCfg) -> None:
         """Check that the final task applies and records each sample on its intended target."""
@@ -57,7 +52,7 @@ class MDP2VariationRecorder:
             assert (
                 event is not None and replace(event, params={}) == expected
             ), f"MDP2 variation reset event '{name}' changed after registration"
-        for key, columns in self._columns.items():
+        for key, (_, columns) in self._sources.items():
             for name, expected in columns.items():
                 quantity = task.quantities.get(name)
                 assert (
@@ -71,14 +66,9 @@ class MDP2VariationRecorder:
     def episode_fields(self, record: dict[str, Any]) -> dict[str, Any]:
         """Return the variations and optional source index for one completed Lab episode."""
         samples = self._build_time_samples.copy()
-        for key, columns in self._columns.items():
+        for key, (sampler, columns) in self._sources.items():
             values = [record[name] for name in columns]
-            assert all(math.isfinite(value) for value in values), f"Non-finite sample for variation '{key}'"
-            if key in self._boolean_keys:
-                assert values[0] in (0, 1), f"Invalid Bernoulli sample for variation '{key}'"
-                samples[key] = bool(values[0])
-            else:
-                samples[key] = values
+            samples[key] = sampler.serialize_mdp2_sample(key, values)
         fields: dict[str, Any] = {"variations": samples}
         if self._replay_row_count:
             # Lab records the outgoing number before resetting the world.

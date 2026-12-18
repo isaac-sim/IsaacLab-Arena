@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import math
 from abc import ABC
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
@@ -56,6 +57,21 @@ class SamplerBase(ABC):
             Samples as floats, one row per world.
         """
         raise NotImplementedError(f"{type(self).__name__} does not support MDP2 random streams.")
+
+    @property
+    def shape_per_sample(self) -> torch.Size:
+        """Shape of one draw, excluding the world dimension, for samplers that support MDP2 recording."""
+        raise NotImplementedError(f"{type(self).__name__} does not support MDP2 recording.")
+
+    def serialize_mdp2_sample(self, key: str, values: list[float]) -> Any:
+        """Return one episode's sample in the JSON format used for replay.
+
+        Args:
+            key: Variation name for validation errors.
+            values: Recorded components in sampler order.
+        """
+        assert all(math.isfinite(value) for value in values), f"Non-finite sample for variation '{key}'"
+        return values
 
     def mdp2_reset_event(
         self,
