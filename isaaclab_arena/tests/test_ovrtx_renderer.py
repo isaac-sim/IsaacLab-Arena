@@ -15,6 +15,7 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
     import isaaclab.sim as sim_utils
     from isaaclab.sensors import CameraCfg
     from isaaclab.utils import configclass
+    from isaaclab_ov.renderers import OVRTXRendererCfg
 
     from isaaclab_arena.assets.object import Object
     from isaaclab_arena.assets.object_type import ObjectType
@@ -25,7 +26,7 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
     from isaaclab_arena.scene.scene import Scene
     from isaaclab_arena.utils.cameras import ArenaCameraCfg, make_camera_observation_cfg
 
-    def camera_cfg(name, x):
+    def camera_cfg(name, x, **kwargs):
         return CameraCfg(
             prim_path=f"{{ENV_REGEX_NS}}/{name}",
             height=64,
@@ -33,6 +34,7 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
             data_types=["rgb", "rgba"],
             spawn=sim_utils.PinholeCameraCfg(focal_length=24.0, horizontal_aperture=24.0),
             offset=CameraCfg.OffsetCfg(pos=(x, 0.0, 2.0), convention="opengl"),
+            **kwargs,
         )
 
     @configclass
@@ -48,8 +50,13 @@ def _test_ovrtx_renderer_produces_images_and_cleans_up(simulation_app):
         for name in cameras.camera_names():
             setattr(env_cfg.scene, name, getattr(cameras, name))
         # Scene cameras outside the observation terms must keep their lazy readout.
-        env_cfg.scene.unobserved_camera = camera_cfg("cube/Unobserved", 0.0)
-        env_cfg.scene.unobserved_camera.max_envs_per_render_product = "all"
+        env_cfg.scene.unobserved_camera = camera_cfg(
+            "cube/Unobserved",
+            0.0,
+            renderer_cfg=OVRTXRendererCfg(),
+            update_latest_camera_pose=True,
+            max_envs_per_render_product="all",
+        )
         env_cfg.observations = make_camera_observation_cfg(cameras)
         return env_cfg
 

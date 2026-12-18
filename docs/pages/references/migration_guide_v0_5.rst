@@ -74,6 +74,9 @@ or their aliases ``physx`` and ``rtx``. In Experiment YAML, use ``renderer: OVRT
 * **Viewport and video.** Use ``--viz newton`` for OpenGL or ``--viz newton_rtx`` for an OVRTX
   viewport with either physics backend. Without ``--viz``, ``--record_viewport_video`` starts a
   headless Newton viewer. Use ``--viz none`` for camera-only recording.
+* **Callback cameras.** When an environment callback adds a plain Lab ``CameraCfg`` for OVRTX, set
+  ``renderer_cfg=OVRTXRendererCfg()``. For cameras mounted on moving bodies, also set
+  ``update_latest_camera_pose=True`` so the camera follows its parent.
 * **Camera batching and tiling.** Arena refreshes observed OVRTX cameras in a batch before computing
   full observations. Untiled cameras use one render product per environment to preserve individual
   lens calibration. Tiled and untiled cameras currently use separate renderer instances. Camera

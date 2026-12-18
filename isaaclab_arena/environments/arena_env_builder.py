@@ -58,7 +58,6 @@ from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 from isaaclab_arena.tasks.terminations import task_success_from_progress
 from isaaclab_arena.terms.events import ResetBackgroundPhysics
 from isaaclab_arena.terms.recorders import ArenaEnvRecorderManagerCfg
-from isaaclab_arena.utils.cameras import set_ovrtx_on_default_cameras
 from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
 from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
 from isaaclab_arena.utils.isaaclab_utils.simulation_app import prepare_standalone_runtime
@@ -411,7 +410,6 @@ class ArenaEnvBuilder:
                 "variation_replay_scheduler": variation_replay_scheduler,
             }
 
-        set_ovrtx_on_default_cameras(env_cfg.scene)
         # Include cameras added by the environment callback when converting Arena's lights to radiance.
         configure_arena_newton_warp_renderer(env_cfg.scene)
         self._apply_visualizer_selection(env_cfg)

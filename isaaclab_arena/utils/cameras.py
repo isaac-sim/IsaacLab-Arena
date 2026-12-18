@@ -111,17 +111,6 @@ def _set_camera_renderer(camera_cfg: CameraCfg, renderer: CameraRenderer) -> Non
     camera_cfg.update_latest_camera_pose = True
 
 
-def set_ovrtx_on_default_cameras(scene_cfg: Any) -> None:
-    """Assign OVRTX to cameras that use the default renderer, including cameras added by callbacks."""
-    for camera_cfg in vars(scene_cfg).values():
-        if isinstance(camera_cfg, CameraCfg) and getattr(camera_cfg.renderer_cfg, "renderer_type", "default") in (
-            "default",
-            "auto_rtx",
-            "isaac_rtx",
-        ):
-            _set_camera_renderer(camera_cfg, CameraRenderer.OVRTX)
-
-
 def _to_newton_warp_renderer_cfg(camera_cfg: CameraCfg) -> Any:
     """Preserve the camera's common output settings when selecting Newton Warp."""
     from isaaclab_newton.renderers import NewtonWarpRendererCfg
