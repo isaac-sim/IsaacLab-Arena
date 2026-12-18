@@ -115,7 +115,7 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
 
     def build(part):
         task = SimpleNamespace(get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5)
-        return build_mdp2_task_cfg(embodiment, task, reset_cfg=mdp2.TaskCfg())
+        return build_mdp2_task_cfg(embodiment, task, placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg())
 
     timeout_only = build(mdp2.TaskCfg())
     assert timeout_only.terminations == {"time_out": mdp2.TimeLimit(episode_length_s=12.5)}
@@ -150,6 +150,7 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
 
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.variations.light_direction_variation import quat_xyzw_from_azimuth_elevation
+    from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
     from isaaclab_arena_environments.gear_insertion_environment import (
         GearInsertionEnvironment,
         GearInsertionEnvironmentCfg,
@@ -204,13 +205,17 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
         builder.cfg.recorded_variation_samples_path = str(path)
         assert build(builder) == samples
 
-        # A layout ID alone cannot restore the scene.
+        # Reject mixed input before any variation changes the scene.
         path.write_text(json.dumps({"variations": samples, "placement": {"layout_id": "layout_0"}}) + "\n")
         builder = make_builder(seed=7)
         builder.cfg.recorded_variation_samples_path = str(path)
-        with pytest.raises(AssertionError, match="Placement poses must be a nonempty mapping"):
+        intensity = get_enabled_variations_by_key(builder.get_variations_with_overrides())["light.intensity"]
+        observed = []
+        intensity.add_sample_listener(lambda sample, _env_ids: observed.append(sample))
+        with pytest.raises(AssertionError, match="cannot replay recorded placement"):
             builder.build_env_cfg()
         assert builder.build_time_variation_samples == {}
+        assert not observed
     return True
 
 

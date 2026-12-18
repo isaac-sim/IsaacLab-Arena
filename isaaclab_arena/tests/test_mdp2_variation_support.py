@@ -85,3 +85,43 @@ def _test_mdp2_mass_lower_bound(simulation_app) -> bool:
 
 def test_mdp2_mass_lower_bound():
     assert run_function_with_persistent_simulation_app(_test_mdp2_mass_lower_bound)
+
+
+def _test_mdp2_sample_serialization(simulation_app) -> bool:
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.variations.bernoulli_sampler import BernoulliSampler
+    from isaaclab_arena.variations.mdp2_variation import MDP2VariationRecorder, recorded_state
+    from isaaclab_arena.variations.uniform_sampler import UniformSampler
+
+    def task(*names: str) -> mdp2.TaskCfg:
+        return mdp2.TaskCfg(quantities={name: recorded_state("reset", name) for name in names})
+
+    recorder = MDP2VariationRecorder(build_time_samples={}, replay_row_count=0)
+    flag = BernoulliSampler(0.5)
+    offset = UniformSampler([-1.0] * 3, [1.0] * 3)
+    with pytest.raises(AssertionError, match="disappear"):
+        recorder.register("disappear", flag, task("a", "b"))
+    with pytest.raises(AssertionError, match="camera"):
+        recorder.register("camera", offset, task("x", "y"))
+
+    recorder.register("disappear", flag, task("hidden"))
+    recorder.register("mass", UniformSampler([0.1], [1.0]), task("kg"))
+    recorder.register("camera", offset, task("x", "y", "z"))
+    record = {"hidden": 0.0, "kg": 0.5, "z": 0.3, "y": -0.2, "x": 0.1}
+    samples = recorder.episode_fields(record)["variations"]
+    assert samples["disappear"] is False
+    assert samples["mass"] == [0.5]
+    assert samples["camera"] == [0.1, -0.2, 0.3]
+    assert recorder.episode_fields({**record, "hidden": 1.0})["variations"]["disappear"] is True
+    with pytest.raises(AssertionError, match="disappear"):
+        recorder.episode_fields({**record, "hidden": 0.5})
+    with pytest.raises(AssertionError, match="mass"):
+        recorder.episode_fields({**record, "kg": float("inf")})
+    with pytest.raises(AssertionError, match="camera"):
+        recorder.episode_fields({**record, "y": float("nan")})
+    return True
+
+
+def test_mdp2_sample_serialization():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_sample_serialization)

@@ -46,6 +46,10 @@ def configure_recorded_variation_replay(
     variation_record = load_validated_variation_record(source, variations)
     enabled = get_enabled_variations_by_key(variations)
     if for_mdp2:
+        # TODO(xyao, 2026-12-17): Remove this check when MDP2 can replay recorded placement poses.
+        assert (
+            not variation_record.has_placement_samples
+        ), "MDP2 cannot replay recorded placement. Use a variation file without placement data."
         enabled = {
             key: variation for key, variation in enabled.items() if isinstance(variation, BuildTimeVariationBase)
         }

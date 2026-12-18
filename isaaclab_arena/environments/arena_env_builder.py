@@ -119,7 +119,7 @@ class ArenaEnvBuilder:
         self.placement_diagnostics: PlacementDiagnostics | None = None
         self._build_time_variation_samples: dict[str, Any] = {}
         self.mdp2_variation_recorder: MDP2VariationRecorder | None = None
-        """Episode fields for MDP2 variation recording and replay, including placement-only replay."""
+        """Variation fields for completed MDP2 episodes, or None when no variations are enabled."""
 
     @property
     def build_time_variation_samples(self) -> dict[str, Any]:
@@ -391,10 +391,7 @@ class ArenaEnvBuilder:
             from isaaclab_arena.variations.mdp2_variation import MDP2VariationRecorder
 
             records = variation_replay_scheduler.variation_record.episode_records if variation_replay_scheduler else ()
-            # Placement-only replay also needs the source row when episodes finish out of order.
-            recorder = None
-            if enabled_variations or records:
-                recorder = MDP2VariationRecorder(build_time_samples, len(records))
+            recorder = MDP2VariationRecorder(build_time_samples, len(records)) if enabled_variations else None
             env_cfg = build_mdp2_env_cfg(
                 self.arena_env.scene,
                 embodiment,
