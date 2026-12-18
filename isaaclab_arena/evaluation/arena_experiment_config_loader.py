@@ -73,10 +73,11 @@ def build_arena_experiment_cfg(untyped_experiment: dict[str, Any], *, device: st
 def _registered_environment_cfg_types() -> dict[str, type[ArenaEnvironmentCfg]]:
     """Return registered environment selector names and their config types."""
     from isaaclab_arena.assets.registries import EnvironmentRegistry
+    from isaaclab_arena.environments.arena_environment_factory import LabMDP2EnvironmentCfg
     from isaaclab_arena_environments.cli import ensure_environments_registered
 
     ensure_environments_registered()
-    return EnvironmentRegistry().get_environment_cfg_types()
+    return {**EnvironmentRegistry().get_environment_cfg_types(), "lab_mdp2": LabMDP2EnvironmentCfg}
 
 
 def resolve_policy_type_from_name_or_class_path(policy_name_or_class_path: str) -> type[PolicyBase]:

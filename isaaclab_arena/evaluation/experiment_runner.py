@@ -31,7 +31,10 @@ def list_variations(experiment_cfg: ArenaExperimentCfg) -> None:
     for run_cfg in experiment_cfg.runs.values():
         arena_builder = build_arena_builder_from_run_cfg(run_cfg)
         print(f"=== Variations for run '{run_cfg.name}' ===", flush=True)
-        print(arena_builder.get_variations_catalogue_as_string(), flush=True)
+        catalogue = (
+            arena_builder.get_variations_catalogue_as_string() if arena_builder else "No Arena variations declared."
+        )
+        print(catalogue, flush=True)
 
 
 def _experiment_requires_cameras(untyped_experiment: dict[str, Any]) -> bool:

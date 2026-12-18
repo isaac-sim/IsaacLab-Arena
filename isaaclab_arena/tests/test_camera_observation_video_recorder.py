@@ -134,6 +134,7 @@ class _FakeVideoWriter:
 
     def write_frame(self, frame):
         self.frames_written += 1
+        self.last_pixel = int(frame[0, 0, 0])
 
     def close(self):
         self.closed = True
@@ -425,6 +426,36 @@ def test_no_timing_recorded_without_camera_observations(tmp_path):
         recorder.step(None)  # _StubEnv returns an empty obs until _configure_step is called
 
         assert "record_camera_frames" not in get_timer_stats()
+
+
+@pytest.mark.parametrize("timeout", [False, True], ids=["terminated", "truncated"])
+def test_mdp2_uses_terminal_image_and_outgoing_episode_number(tmp_path, timeout):
+    """One step can finish a clip, even when Lab marks the environment idle on that step."""
+    env = _make_env()
+    _configure_step(env, n_envs=3)
+    obs, _, terminated, truncated, _ = env._step_return
+    (truncated if timeout else terminated)[1] = True
+    # Env 0 still runs, env 1 just finished, and env 2 was already idle. The regular
+    # observation of env 1 shows a reset image. Only final_obs has its last frame.
+    final_frames = torch.full((3, H, W, C), 42, dtype=torch.uint8)
+    extras = {"final_obs": {CAMERA_OBS_GROUP_KEY: {"front_rgb": final_frames}}}
+    env._step_return = obs, None, terminated, truncated, extras
+    with _patched_writers() as writers:
+        recorder = CameraObsVideoRecorder(
+            env,
+            video_folder=str(tmp_path),
+            rgb_names={"front_rgb"},
+            active_mask=torch.tensor([True, False, False]),
+            episode_index=[2, 5, 0].__getitem__,
+        )
+        recorder.step(None)
+        assert len(writers) == 2
+        running, finished = sorted(writers, key=lambda writer: writer.filename)
+        assert running.filename.endswith("env0-front_rgb-episode-2.mp4")
+        assert running.last_pixel == 0 and not running.closed
+        assert finished.filename.endswith("env1-front_rgb-episode-5.mp4")
+        assert finished.last_pixel == 42 and finished.frames_written == 1 and finished.closed
+        recorder.close()
 
 
 def test_post_reset_frame_not_recorded(tmp_path):
