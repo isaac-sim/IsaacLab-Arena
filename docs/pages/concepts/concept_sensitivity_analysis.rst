@@ -140,9 +140,13 @@ every recorded variation is analyzed.
 
 The report stops before fitting unless at least five episodes match the observation, and each choice of
 a categorical factor was drawn in at least five episodes. The fit trains on a random 90% of the
-episodes, and an outcome or choice missing from them stalls or breaks it. If fewer than five episodes
-failed, look at those episodes directly. :doc:`../example_workflows/analysis/recorded_variations`
-shows how to record each episode's variations and replay them.
+episodes, and an outcome or choice missing from them leaves nothing to fit it on. With five episodes,
+this happens at most about once in 100,000 fits. If it happens to the episodes that match the
+observation, the report stops after the fit. If it happens to a choice, the fit stops with an sbi
+error about tensor sizes. In both cases, run the report again with another ``--seed``. If fewer
+than five episodes failed, look at those episodes directly.
+:doc:`../example_workflows/analysis/recorded_variations` shows how to record each episode's
+variations and replay them.
 
 Trying it on synthetic data
 ---------------------------
@@ -241,8 +245,9 @@ effect is averaged into these curves and makes them slightly flatter, a differen
 this figure. To draw this figure yourself, run ``python -m isaaclab_arena.tests.sensitivity_synthetic --kind compare``.
 
 Because each curve is divided by its Run's overall success rate, two Runs that a factor affects
-in the same way can look differently sensitive when their success rates differ. Take two Runs
-whose success depends on light in the same way, one succeeding 72% of the time and the other 28%.
+in the same way can look differently sensitive when their success rates differ. Take two Runs in
+which light changes the odds of success by the same factor, one succeeding 72% of the time and the
+other 28%.
 Conditioned on success, the 28% Run's light curve shifts about 2.5 times as far toward bright
 light. Conditioned on failure (``--observation 0``), the 72% Run's curve shifts about 2.5 times as
 far toward dim light. When the Runs' success rates differ, draw the report for both observations.
@@ -256,8 +261,43 @@ five, the Run that light affects was drawn at or below a Run that light doesn't 
 that behave the same differed by at least half the true shift in half of the reports. With 300
 episodes per Run, the curve showed about nine tenths of its shift, the order was always right, and
 two Runs that behave the same differed that much in one report out of ten. A Run with fewer
-episodes is drawn closer to its prior, so give the Runs similar numbers of episodes. With only tens
-of episodes per Run, compare the Runs' success rates instead.
+episodes is drawn closer to its prior, so give the Runs similar numbers of episodes.
+
+These numbers come from 30 reports per size, each fitted with the default seed. Each report drew
+three Runs from the synthetic simulator, which varies light, object mass, and camera distance. Light
+raised success in two of the Runs and not in the third, and mass and distance affected all three in
+the same way. A curve's shift is how far the mean of its samples moves from the middle of the light
+range.
+How many episodes a comparison needs depends on how strongly the factors affect success and on how
+many factors vary, so these sizes are an example, not a threshold.
+
+Check the curves against the episodes themselves. For each Run, count the successes and compare
+each continuous factor's mean over the successful episodes with its mean over all episodes. For a
+categorical factor, count the successes for each choice. Unlike the curves, these numbers aren't
+drawn toward the prior. In the same test with 32 episodes per Run, the difference between light's
+two means showed the full shift on average and always put the Run that light affects above the Run
+it doesn't. Two
+Runs that behave the same differed by at least half the true shift in about one report out of four.
+Where these numbers and the curves disagree, look at the episodes before reading the curves. This
+script prints them for each Run:
+
+.. code-block:: python
+
+   from isaaclab_arena.analysis.sensitivity.episode_results_reader import dataset_from_episode_results
+
+   runs = {"pi0": "eval/pi0_run/sensitivity_input.jsonl", "gr00t": "eval/gr00t_run/sensitivity_input.jsonl"}
+   for label, path in runs.items():
+       dataset = dataset_from_episode_results(path)
+       succeeded = dataset.x[:, 0] == 1
+       print(f"{label}: {int(succeeded.sum())} of {dataset.num_episodes} episodes succeeded")
+       for factor in dataset.factors:
+           values = dataset.theta[:, dataset.factor_columns[factor.name]].squeeze(-1)
+           if factor.type == "continuous":
+               print(f"  {factor.name}: mean {values.mean():.3g} overall, {values[succeeded].mean():.3g} in successes")
+           else:
+               for code, choice in enumerate(factor.choices):
+                   drawn = values == code
+                   print(f"  {factor.name} = {choice}: {int(succeeded[drawn].sum())} of {int(drawn.sum())} succeeded")
 
 Current scope
 -------------
@@ -274,8 +314,8 @@ Current scope
   sampling frequency. The analyzer warns when a categorical is sampled unevenly, but the clean
   fix is to balance the draws in the sweep.
 - The drawn curve drops at both edges of the range even where the posterior does not, because the
-  smoothing that draws it spreads density past the range limits. When fewer than a few hundred
-  episodes match the observation, for example succeed, the estimate is also noisy: a real effect
+  smoothing that draws it spreads density past the range limits. When few episodes match the
+  observation, for example succeed, the estimate is also noisy: a real effect
   looks weaker than it is (see :ref:`sensitivity-comparing-runs`), and a factor without effect can
   lean slightly toward the middle of the range. An edge drop or a small peak is not by itself a
   finding.

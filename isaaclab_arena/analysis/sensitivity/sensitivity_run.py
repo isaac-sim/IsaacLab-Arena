@@ -17,8 +17,9 @@ MIN_EPISODES_TO_FIT = 5
 """Fewest episodes that must match the observation, and that each categorical choice must have, in a Run.
 
 sbi trains on a random 90% of the episodes and holds out the rest for validation, so an outcome or
-choice in fewer episodes can be missing from training, which stalls or breaks the fit. With five
-episodes, the chance that all of them are held out is at most about 1 in 100,000.
+choice in fewer episodes can be missing from training. The posterior then can't be sampled at that
+outcome, or the fit fails for that choice. With five episodes, the chance that all of them are held out
+is at most about 1 in 100,000.
 """
 
 
@@ -37,12 +38,12 @@ class SensitivityRun:
 
     def num_observed_episodes(self, observation: torch.Tensor) -> int:
         """Number of the Run's episodes whose outcomes all equal observation."""
-        return _num_matching_episodes(self.dataset, observation)
+        return _num_matching_episodes(self.dataset.x, observation)
 
 
-def _num_matching_episodes(dataset: SensitivityDataset, observation: torch.Tensor) -> int:
-    """Number of the dataset's episodes whose outcomes all equal observation."""
-    return int(torch.all(dataset.x == observation.to(dataset.x), dim=1).sum())
+def _num_matching_episodes(outcomes: torch.Tensor, observation: torch.Tensor) -> int:
+    """Number of rows of outcomes, one per episode, that all equal observation."""
+    return int(torch.all(outcomes == observation.to(outcomes), dim=1).sum())
 
 
 def _rare_choices(dataset: SensitivityDataset) -> dict[str, dict[str, int]]:
@@ -68,7 +69,8 @@ def analyze_runs(
     record binary (0/1) outcomes, and observation needs a 0 or 1 for each outcome. In every Run, at
     least MIN_EPISODES_TO_FIT episodes must have outcomes equal to observation, and each categorical
     choice must be drawn in at least that many episodes. These are checked before the first fit, so
-    invalid input fails before any slow training.
+    invalid input fails before any slow training. After each fit, the Run fails if sbi held out every
+    episode with outcomes equal to observation, which a rerun with another seed usually avoids.
 
     Args:
         datasets_by_run: Each Run's episodes, keyed by the Run's label, in report order.
@@ -91,9 +93,8 @@ def analyze_runs(
         assert set(dataset.x.flatten().tolist()).issubset(
             {0.0, 1.0}
         ), f"Run {label!r} has outcomes other than 0 and 1; the analysis needs binary outcomes."
-        # If no training episode has the observed outcomes, sampling the posterior there accepts almost no draws and
-        # never ends.
-        num_matching_episodes = _num_matching_episodes(dataset, observation)
+        # If no training episode has the observed outcomes, the posterior can't be sampled there.
+        num_matching_episodes = _num_matching_episodes(dataset.x, observation)
         assert num_matching_episodes >= MIN_EPISODES_TO_FIT, (
             f"Run {label!r} has outcomes {observation.tolist()} in {num_matching_episodes} of its"
             f" {dataset.num_episodes} episodes, and its posterior needs at least {MIN_EPISODES_TO_FIT}: the fit"
@@ -114,6 +115,14 @@ def analyze_runs(
             torch.manual_seed(seed)
         analyzer = SensitivityAnalyzer(dataset)
         analyzer.fit()
+        # The pre-check counts all episodes, but sbi trains on a random 90% of them. Sampling the posterior at
+        # outcomes that no training episode had accepts no draws.
+        training_outcomes = dataset.x[analyzer.training_episode_indices]
+        assert _num_matching_episodes(training_outcomes, observation) > 0, (
+            f"sbi held out all {_num_matching_episodes(dataset.x, observation)} episodes of Run {label!r} with"
+            f" outcomes {observation.tolist()} for validation, so its posterior was fitted without them and can't be"
+            " sampled there. Run the report again with another --seed, which draws another split."
+        )
         posterior_samples = analyzer.sample_posterior(observation)
         runs.append(SensitivityRun(label, dataset, posterior_samples))
     return runs
