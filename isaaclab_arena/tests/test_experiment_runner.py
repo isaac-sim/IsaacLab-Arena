@@ -502,6 +502,81 @@ def test_experiment_runner_replays_recorded_variation_samples(tmp_path):
 
 
 @pytest.mark.with_subprocess
+@pytest.mark.with_newton
+def test_experiment_runner_loads_native_mdp2_by_gym_id(tmp_path):
+    """A native Lab registration supplies the scene and appears under its Gym name in the report."""
+    output = tmp_path / "output"
+    gym_id = "isaaclab_tasks_experimental:Isaac-Cartpole-MDP2"
+    run_experiment_runner(
+        None,
+        extra_args=[
+            "--experiment_output_directory",
+            str(output),
+            "--viz",
+            "none",
+            "runs.balance.environment.type=lab_mdp2",
+            f"runs.balance.environment.gym_id={gym_id}",
+            "runs.balance.environment_builder.num_envs=2",
+            "runs.balance.policy.type=zero_action",
+            "runs.balance.rollout_limit.num_episodes=3",
+        ],
+    )
+    run = ArenaExperimentResult.from_experiment_output(output).runs["balance"]
+    assert run["status"] == "completed"
+    assert run["environment"] == {"name": "Isaac-Cartpole-MDP2", "definition": gym_id, "tags": []}
+    episodes = run["rebuilds"][0]["episodes"]
+    assert len(episodes) == 3
+    assert all(row["success"] is None for row in episodes)
+    assert (output / "index.html").is_file()
+
+
+@pytest.mark.with_subprocess
+@pytest.mark.with_newton
+@pytest.mark.parametrize("budgeted", [False, True], ids=["partial-final-episode", "single-frame-episodes"])
+def test_mdp2_experiment_records_cube_progress_and_videos(tmp_path, budgeted):
+    """Match video filenames to episode IDs across step limits and immediate automatic resets."""
+    source = Path(TestConstants.repo_root) / "isaaclab_arena_examples/mdp2/cube_into_bowl.yaml"
+    run = yaml.safe_load(source.read_text(encoding="utf-8"))["runs"]["cube_into_bowl"]
+    run["policy"] = {"type": "zero_action"}
+    # At 15 Hz the first case ends mid-episode. In the other, Lab increments the
+    # episode index before the camera recorder even opens the outgoing clip.
+    run["environment"]["episode_length_s"] = 0.05 if budgeted else 0.2
+    run["rollout_limit"] = {"num_episodes": 2} if budgeted else {"num_steps": 7}
+    builder = run["environment_builder"]
+    builder["cameras"]["resolution_mode"] = "embodiment_default"
+    cameras = ("external_camera", "external_camera_2", "wrist_camera")
+    for camera in cameras:
+        builder["env_cfg_override"]["scene"][camera] = {"width": 320, "height": 180}
+
+    output = tmp_path / "output"
+    name = "cube_into_bowl"
+    config = tmp_path / "experiment.yaml"
+    config.write_text(yaml.safe_dump({"runs": {name: run}}), encoding="utf-8")
+    run_experiment_runner(
+        str(config),
+        extra_args=["--experiment_output_directory", str(output), "--viz", "none", "--record_camera_video"],
+    )
+
+    assert read_run_statuses(output) == {name: "completed"}
+    rows = read_episode_records(output / name / "episode_results_rebuild0.jsonl")
+    assert [row["episode_in_env"] for row in rows] == [0, 1]
+    overview = (output / "index.html").read_text(encoding="utf-8")
+    assert f"report/task_{name}.html" in overview
+    assert f"job_{name}.html" in (output / "report" / f"task_{name}.html").read_text(encoding="utf-8")
+    report = (output / "report" / f"job_{name}.html").read_text(encoding="utf-8")
+    assert len(list((output / name).glob("*.mp4"))) == len(rows) * len(cameras)
+    for row in rows:
+        assert row["episode_length"] == (1 if budgeted else 3)
+        assert row["termination_reasons"] == ["time_out"]
+        assert "pick_and_place" in row["progress"]["criteria_by_name"]
+        for camera in cameras:
+            filename = f"robot-cam-rebuild0-env{row['env_id']}-{camera}_rgb-episode-{row['episode_in_env']}.mp4"
+            assert f"../{name}/{filename}" in report
+            with imageio.get_reader(output / name / filename) as video:
+                assert video.count_frames() == row["episode_length"]
+
+
+@pytest.mark.with_subprocess
 def test_experiment_runner_finishes_episode_budget_across_rebuilds(tmp_path):
     """Override the timeout through the CLI and match each rebuild's episode allocation to trajectories."""
     import h5py

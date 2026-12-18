@@ -106,14 +106,20 @@ def _materialize_targets(
         assert fields_by_name[key].metadata.get(
             _ALLOW_CONFIG_OVERRIDE_METADATA_KEY, True
         ), f"'{child_path}' cannot be overridden"
-        annotation = config_type_utils.field_annotation(target_cls, key)
+        current_value = None if isinstance(target, type) else getattr(target, key)
+        # A merged scene can carry forward references from several source modules.
+        # For an in-place nested update the existing config supplies the concrete type.
+        if isinstance(value, dict) and _HYDRA_TARGET_KEY not in value and dataclasses.is_dataclass(current_value):
+            annotation = type(current_value)
+        else:
+            annotation = config_type_utils.field_annotation(target_cls, key)
         values[key] = _materialize_value(
             annotation,
             value,
             path=child_path,
             construct_structured=construct_structured,
             strict=strict,
-            current_value=None if isinstance(target, type) else getattr(target, key),
+            current_value=current_value,
         )
 
 

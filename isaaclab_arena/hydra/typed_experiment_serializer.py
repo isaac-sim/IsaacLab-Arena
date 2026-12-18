@@ -66,6 +66,10 @@ def _environment_yaml_values(
     dumped_environment_values: dict[str, Any],
 ) -> dict[str, Any]:
     """Return one Run's environment section."""
+    from isaaclab_arena.environments.arena_environment_factory import LabMDP2EnvironmentCfg
+
+    if isinstance(run_cfg.environment, LabMDP2EnvironmentCfg):
+        return {"type": "lab_mdp2", **dumped_environment_values}
     if isinstance(run_cfg.environment, LegacyGraphEnvironmentCfg):
         return {"type": run_cfg.environment.env_spec_path, **run_cfg.environment.per_run_overrides}
     else:

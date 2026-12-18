@@ -58,16 +58,16 @@ class EmbodimentCamerasCfg:
 
 
 class EnvType(str, Enum):
-    """Which kind of Isaac Lab environment the builder builds."""
+    """Select the Lab environment class for an Arena-authored scene."""
 
     MANAGER_BASED = "manager_based"
     """A manager-based environment, whose managers compute the MDP's terms in Python on every step."""
 
     MDP2 = "mdp2"
-    """An Isaac Lab MDP2 environment, ``MDP2RLEnv``, whose step replays as CUDA graphs.
+    """Build Lab's experimental MDP2RLEnv using Newton.
 
-    Experimental: the embodiment and the task must declare MDP2 terms, and Arena builds it on Newton only, although
-    Isaac Lab also runs MDP2 on OvPhysX.
+    Both the embodiment and task must supply MDP2 terms. Lab can replay the parts
+    of the step that run entirely on the GPU as CUDA graphs.
     """
 
     def __str__(self) -> str:
@@ -90,9 +90,9 @@ class ArenaEnvBuilderCfg:
     disable_fabric: bool = False
     mimic: bool = False
     env_type: EnvType = EnvType.MANAGER_BASED
-    """Which kind of Isaac Lab environment to build: manager-based, or an experimental MDP2 environment.
+    """Choose how to build an Arena-authored environment. Existing runs default to manager-based.
 
-    The policy runner and Experiment Runs support manager-based environments only.
+    A run with ``environment.type: lab_mdp2`` loads an existing Gym registration directly.
     """
     presets: PhysicsBackend | None = None
     device: str = "cuda:0"
@@ -109,9 +109,6 @@ class ArenaEnvBuilderCfg:
 
     cameras: EmbodimentCamerasCfg = field(default_factory=EmbodimentCamerasCfg)
     """Image size and renderer of the embodiment cameras."""
-
-    visualizer: list[str] | None = None
-    """Isaac Lab visualizers selected with --viz, or None to use the environment's declarations."""
 
     visualizer: list[str] | None = None
     """Isaac Lab visualizers selected with --viz, or None to use the environment's declarations."""

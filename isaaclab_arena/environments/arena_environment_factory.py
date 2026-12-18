@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 if TYPE_CHECKING:
@@ -21,6 +21,18 @@ class ArenaEnvironmentCfg:
 
     enable_cameras: bool = False
     """Spawn the embodiment's cameras."""
+
+
+@dataclass
+class LabMDP2EnvironmentCfg(ArenaEnvironmentCfg):
+    """Select an existing Lab environment with ``type: lab_mdp2`` in an Arena experiment.
+
+    This holds the lookup key. Gym's registration supplies the actual MDP2RLEnvCfg,
+    so the environment needs no Arena factory.
+    """
+
+    gym_id: str = field(kw_only=True)
+    """Gym environment ID, optionally prefixed by the Python module that registers it and a colon."""
 
 
 ArenaEnvironmentCfgT = TypeVar("ArenaEnvironmentCfgT", bound=ArenaEnvironmentCfg)

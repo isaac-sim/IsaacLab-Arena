@@ -18,29 +18,12 @@ def _builder(**cfg_options) -> SimpleNamespace:
     return SimpleNamespace(
         resolved_physics_backend=PhysicsBackend.NEWTON,
         arena_env=SimpleNamespace(embodiment=object(), task=object()),
-        hydra_overrides=[],
-        get_all_variations=lambda: {},
         cfg=ArenaEnvBuilderCfg(**cfg_options),
     )
 
 
 def test_assert_mdp2_buildable_accepts_default_options():
     assert_mdp2_buildable(_builder())
-
-
-@pytest.mark.parametrize(
-    "cfg_options, message",
-    [
-        ({"env_cfg_override": {"decimation": 2}}, "env_cfg_override"),
-        ({"record_trajectories": True}, "record trajectories"),
-        ({"recorder_dataset_filename": "dataset"}, "record trajectories"),
-        ({"recorder_dataset_export_dir_path": "/tmp"}, "record trajectories"),
-        ({"language_instruction": "Insert the gear."}, "task description"),
-    ],
-)
-def test_assert_mdp2_buildable_rejects_unsupported_options(cfg_options, message):
-    with pytest.raises(AssertionError, match=message):
-        assert_mdp2_buildable(_builder(**cfg_options))
 
 
 def test_assert_mdp2_buildable_rejects_unsupported_environments():
@@ -104,6 +87,7 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.mdp2.env_builder import build_mdp2_task_cfg
+    from isaaclab_arena.scene.scene import Scene
 
     class TestEmbodiment(EmbodimentBase):
         registry_name = "test_embodiment"
@@ -114,8 +98,10 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
     embodiment = TestEmbodiment()
 
     def build(part):
-        task = SimpleNamespace(get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5)
-        return build_mdp2_task_cfg(embodiment, task, placement_sampler=None, runtime_variations={})
+        task = SimpleNamespace(
+            get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5, get_tracked_events=list
+        )
+        return build_mdp2_task_cfg(Scene(), embodiment, task, placement_sampler=None, runtime_variations={})
 
     timeout_only = build(mdp2.TaskCfg())
     assert timeout_only.terminations == {"time_out": mdp2.TimeLimit(episode_length_s=12.5)}
