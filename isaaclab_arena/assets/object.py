@@ -8,6 +8,7 @@ import torch
 from copy import deepcopy
 from typing import Any
 
+import isaaclab.sim as sim_utils
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg, RigidObjectCfg
 from isaaclab.sensors.contact_sensor.contact_sensor_cfg import ContactSensorCfg
 from isaaclab.sim.spawners.from_files import spawn_from_usd
@@ -28,6 +29,13 @@ from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import has_light, open_stage
 from isaaclab_arena.utils.usd.rigid_bodies import read_asset_rigid_body_paths
 from isaaclab_arena.variations.rigid_asset_selection_variation import RigidAssetSelectionVariation
+
+RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY = 0.3
+"""Highest speed, in m/s, at which PhysX pushes a rigid object out of an overlap with another body.
+
+PhysX's 3 m/s default, which most asset USDs keep, can fling an object released while pressed into a container.
+PhysX uses the lower limit of the two bodies in a contact, so this also limits contacts with the robot.
+"""
 
 
 class Object(RootedObjectBase):
@@ -214,6 +222,12 @@ class Object(RootedObjectBase):
             spawn=self._get_spawn_cfg(activate_contact_sensors=True),
             **self.asset_cfg_addon,
         )
+        # A set's MultiAssetSpawnerCfg is skipped: Isaac Lab copies its rigid_props over every member's own, and the
+        # members already passed this check in their own objects.
+        if isinstance(object_cfg.spawn, UsdFileCfg) and object_cfg.spawn.rigid_props is None:
+            object_cfg.spawn.rigid_props = sim_utils.RigidBodyPropertiesCfg(
+                max_depenetration_velocity=RIGID_OBJECT_MAX_DEPENETRATION_VELOCITY
+            )
         return self._add_initial_pose_to_cfg(object_cfg)
 
     def _generate_articulation_cfg(self) -> ArticulationCfg:
