@@ -21,7 +21,9 @@ import subprocess
 import torch
 
 import pytest
+from sbi.inference.trainers.base import NeuralInference
 
+from isaaclab_arena.analysis.sensitivity import analyzer as analyzer_module
 from isaaclab_arena.analysis.sensitivity import generate_report as generate_report_module
 from isaaclab_arena.analysis.sensitivity.analyzer import SensitivityAnalyzer
 from isaaclab_arena.analysis.sensitivity.dataset import FactorSpec, SensitivityDataset
@@ -459,6 +461,66 @@ def test_analyze_runs_fits_a_rare_failure_and_a_rare_choice():
 
     assert tuple(run.posterior_samples.shape) == (_NUM_SAMPLES, 2)
     assert run.num_observed_episodes(torch.zeros(1)) == 5
+
+
+class _StopAtSplit(Exception):
+    """Stops a fit once sbi has split the episodes into training and validation."""
+
+
+def _held_out_episode_indices(monkeypatch, dataset: SensitivityDataset) -> list[int]:
+    """Indices of the episodes that sbi holds out for validation when a fit of dataset starts from torch seed 0."""
+    split_episodes = NeuralInference.get_dataloaders
+    held_out = []
+
+    def record_split(inference, *args, **kwargs):
+        split_episodes(inference, *args, **kwargs)
+        held_out.extend(inference.val_indices.tolist())
+        raise _StopAtSplit()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(NeuralInference, "get_dataloaders", record_split)
+        torch.manual_seed(0)
+        with pytest.raises(_StopAtSplit):
+            SensitivityAnalyzer(dataset).fit()
+    return held_out
+
+
+def _dataset_failing_at(episode_indices: list[int], num_episodes: int = 200) -> SensitivityDataset:
+    """Two continuous factors over num_episodes episodes, which all succeed except those at episode_indices."""
+    factors = [
+        FactorSpec("camera.offset", "continuous", range=(0.0, 1.0)),
+        FactorSpec("light", "continuous", range=(0.0, 1.0)),
+    ]
+    theta = torch.rand(num_episodes, 2, generator=torch.Generator().manual_seed(0))
+    successes = torch.ones(num_episodes, 1)
+    successes[episode_indices] = 0.0
+    return SensitivityDataset(factors, theta, successes)
+
+
+def test_analyze_runs_stops_when_sbi_holds_out_every_matching_episode(monkeypatch):
+    """A Run whose failures all fall in sbi's held-out episodes fails after its fit; one failure in training is enough."""
+    # The split depends only on the number of episodes and the seed, so every dataset here is split the same way.
+    held_out = _held_out_episode_indices(monkeypatch, _dataset_failing_at([]))
+    in_training = sorted(set(range(200)) - set(held_out))
+    one_in_training = _dataset_failing_at(held_out[:4] + in_training[:1])
+    all_held_out = _dataset_failing_at(held_out[:5])
+
+    with pytest.raises(
+        AssertionError, match=r"sbi held out all 5 episodes of Run 'all_held_out' with outcomes \[0\.0\]"
+    ):
+        analyze_runs({"one_in_training": one_in_training, "all_held_out": all_held_out}, torch.zeros(1))
+
+
+def test_sample_posterior_stops_when_it_accepts_no_draws(monkeypatch):
+    """Sampling a posterior fitted without any episode that matches the observation stops after the time limit."""
+    held_out = _held_out_episode_indices(monkeypatch, _dataset_failing_at([]))
+    monkeypatch.setattr(analyzer_module, "MAX_SAMPLING_SECONDS", 1.0)
+    torch.manual_seed(0)
+    analyzer = SensitivityAnalyzer(_dataset_failing_at(held_out[:5]))
+    analyzer.fit()
+
+    with pytest.raises(RuntimeError, match="max_sampling_time"):
+        analyzer.sample_posterior(torch.zeros(1))
 
 
 def _without_choice(dataset: SensitivityDataset, factor_name: str, removed_choice: str) -> SensitivityDataset:

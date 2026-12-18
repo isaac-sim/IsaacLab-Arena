@@ -13,6 +13,13 @@ from sbi.utils import BoxUniform
 
 from isaaclab_arena.analysis.sensitivity.dataset import SensitivityDataset
 
+MAX_SAMPLING_SECONDS = 60.0
+"""Longest time, in seconds, that sampling the posterior may take before it stops with an error.
+
+sbi keeps only the draws inside the factor ranges. A posterior that puts almost no density there,
+such as one fitted without any episode matching the observation, can otherwise keep sampling without end.
+"""
+
 
 class SensitivityAnalyzer:
     """Fits a neural posterior over all factors, conditioned on all outcomes.
@@ -37,6 +44,8 @@ class SensitivityAnalyzer:
     def __init__(self, dataset: SensitivityDataset):
         self.dataset = dataset
         self.posterior = None
+        self.training_episode_indices: torch.Tensor | None = None
+        """Indices of the episodes the last fit trained on. sbi holds out the other 10% for validation."""
         continuous_factors = [factor for factor in dataset.factors if factor.type == "continuous"]
         # theta is laid out continuous-first then categorical — built that way by
         # SensitivityDataset and defined by its factor_columns — so the leading
@@ -111,6 +120,7 @@ class SensitivityAnalyzer:
             )
         inference.append_simulations(self._normalize(self.dataset.theta), self.dataset.x)
         density_estimator = inference.train(training_batch_size=training_batch_size)
+        self.training_episode_indices = inference.train_indices
         self.posterior = inference.build_posterior(density_estimator)
         return self.posterior
 
@@ -125,5 +135,7 @@ class SensitivityAnalyzer:
         if observation is None:
             observation = self.dataset.default_observation()
         with torch.no_grad():
-            normalized_samples = self.posterior.sample((num_samples,), x=observation)
+            normalized_samples = self.posterior.sample(
+                (num_samples,), x=observation, max_sampling_time=MAX_SAMPLING_SECONDS
+            )
         return self._denormalize(normalized_samples)
