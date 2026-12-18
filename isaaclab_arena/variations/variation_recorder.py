@@ -34,8 +34,8 @@ class VariationRecord:
         self.cfg = cfg
         # Run-time draw, one per (env id, episode index).
         self._samples_by_env_episode: dict[EnvEpisodeKey, Any] = {}
-        # Build-time (all-envs) draw; applies to every episode of every env.
-        self._build_time_sample: Any = None
+        # Sample shared by every episode in this build, or None for a run-time variation.
+        self.build_time_sample: Any = None
 
     def record_runtime_sample(self, sample: Any, env_ids: Sequence[int], episode_indices: Sequence[int]) -> None:
         """Record each row of ``sample`` against the (env id, episode index) it was drawn for.
@@ -59,7 +59,7 @@ class VariationRecord:
         assert (
             len(sample) == 1
         ), f"Variation '{self.name}' build-time draw expected a single sample for all envs; got {len(sample)}."
-        self._build_time_sample = sample[0]
+        self.build_time_sample = sample[0]
 
     def sample_for_episode(self, env_id: int, episode_idx: int) -> Any:
         """Return the value drawn for ``env_id``'s ``episode_idx``, or ``None`` if none was drawn.
@@ -70,7 +70,7 @@ class VariationRecord:
         key = EnvEpisodeKey(env_id, episode_idx)
         if key in self._samples_by_env_episode:
             return self._samples_by_env_episode[key]
-        return self._build_time_sample
+        return self.build_time_sample
 
     def clear_runtime_samples(self) -> None:
         """Discard per-episode samples while retaining the build-time draw."""
@@ -113,6 +113,15 @@ class VariationRecorder:
             record.release_episode(env_id, episode_idx)
         if self.placement_record is not None:
             self.placement_record.release_episode(env_id, episode_idx)
+
+    def build_time_samples(self) -> dict[str, Any]:
+        """Return the build-time draws in the JSON format of an episode's ``variations`` field."""
+        samples = {}
+        for key, record in self.records.items():
+            value = record.build_time_sample
+            if value is not None:
+                samples[key] = value.tolist() if isinstance(value, torch.Tensor) else value
+        return samples
 
     def attach(self, variations: dict[str, list[VariationBase]]) -> None:
         """Attach every enabled variation in ``variations`` under "{asset_name}.{variation_name}"."""

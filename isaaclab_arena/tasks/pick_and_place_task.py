@@ -7,8 +7,7 @@ import math
 import numpy as np
 from collections.abc import Callable
 from dataclasses import MISSING
-from functools import cached_property, partial
-from typing import TYPE_CHECKING
+from functools import partial
 
 import isaaclab.envs.mdp as mdp_isaac_lab
 from isaaclab.envs.common import ViewerCfg
@@ -17,7 +16,6 @@ from isaaclab.managers import SceneEntityCfg, TerminationTermCfg
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.assets.asset import Asset
-from isaaclab_arena.assets.object_reference import ObjectReference
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.register import register_task
 from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry
@@ -33,9 +31,6 @@ from isaaclab_arena.tasks.task_transition import Relocate, TaskTransition
 from isaaclab_arena.terms.episode_recorders import ObjectMaximumDisplacement
 from isaaclab_arena.utils.cameras import get_viewer_cfg_look_at_object
 from isaaclab_arena.utils.configclass import make_configclass
-
-if TYPE_CHECKING:
-    from isaaclab_experimental import mdp2
 
 
 @register_task
@@ -56,7 +51,7 @@ class PickAndPlaceTask(TaskBase):
         episode_length_s: Maximum episode duration in seconds.
         task_description: Natural-language task instruction. When omitted, get_task_description() names the
             pick-up object and the destination by their registry_name, or by their name when they have none.
-        force_threshold: Minimum total contact force exerted on the object by the destination, in newtons.
+        force_threshold: Minimum filtered normal force exerted on the object by the destination, in newtons.
         velocity_threshold: Object linear-speed threshold in meters per second. Speed must be below it.
         mimic_env_cfg_factory: Optional factory for a custom Mimic environment configuration.
         support_cone_half_angle_rad: Maximum angle in radians between the filtered contact force and
@@ -90,6 +85,7 @@ class PickAndPlaceTask(TaskBase):
         self.contact_sensor_name = (
             None if pick_up_object.object_type == ObjectType.DEFORMABLE else f"contact_sensor_{pick_up_object.name}"
         )
+        self.contact_sensor_cfg = SceneEntityCfg(self.contact_sensor_name) if self.contact_sensor_name else None
         self.force_threshold = force_threshold
         assert velocity_threshold >= 0.0, f"velocity_threshold must be non-negative, got {velocity_threshold}"
         self.velocity_threshold = velocity_threshold
@@ -121,20 +117,15 @@ class PickAndPlaceTask(TaskBase):
         """The robot must reach the object it picks up and the location it places onto."""
         self._apply_reachability_constraints([self.pick_up_object, self.destination_location])
 
-    @cached_property
-    def contact_sensor_cfg(self) -> SceneEntityCfg | None:
-        """Build the sensor reference when a manager-based predicate needs it."""
-        return SceneEntityCfg(self.contact_sensor_name) if self.contact_sensor_name else None
-
     def get_scene_cfg(self):
-        if self.contact_sensor_name is None:
+        if self.contact_sensor_cfg is None:
             return None
         sensor_cfg = self.pick_up_object.get_contact_sensor_cfg(
             contact_against_object=self.destination_location,
         )
         scene_cfg_type = make_configclass(
             "SceneCfg",
-            [(self.contact_sensor_name, type(sensor_cfg), sensor_cfg)],
+            [(self.contact_sensor_cfg.name, type(sensor_cfg), sensor_cfg)],
         )
         return scene_cfg_type()
 
@@ -200,92 +191,6 @@ class PickAndPlaceTask(TaskBase):
                 func=ObjectMaximumDisplacement, params={"object_name": self.pick_up_object.name}
             )
         }
-
-    def get_mdp2_task_cfg(self) -> "mdp2.TaskCfg":
-        """Require a lift followed by stable placement, as in get_termination_cfg().
-
-        Quantities describe the current step. The sequence remembers the lift while
-        the object is lowered and counts consecutive steps of support at the destination.
-        A fall below the scene limit or a timeout can end the episode early.
-        """
-        from isaaclab_experimental import mdp2
-        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
-
-        from isaaclab_arena.mdp2 import pick_and_place_terms
-        from isaaclab_arena.mdp2.object_reference_terms import object_reference_pose_w_quantity
-        from isaaclab_arena.tasks.predicates.object_settling import (
-            DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
-            DEFAULT_LINEAR_VELOCITY_THRESHOLD,
-        )
-
-        assert self.contact_sensor_name is not None, (
-            "The MDP2 pick-and-place task takes the destination's support from a contact sensor, which a deformable"
-            " object does not have"
-        )
-        pick_up_object = mdp2.Entity(self.pick_up_object.name)
-        destination = self.destination_location
-        # A shelf inside a background can have a scene name without its own simulated root.
-        pose_quantities = {}
-        if isinstance(destination, ObjectReference):
-            pose_quantities["destination_pose_w"] = object_reference_pose_w_quantity(destination)
-            destination_pose_w = mdp2.quantities.destination_pose_w
-        else:
-            destination_pose_w = mdp2.Entity(destination.name).root_link_pose_w
-        quantities = {
-            **pose_quantities,
-            "object_is_above_height": mdp2.Quantity(
-                pick_and_place_terms.above_rest_height,
-                inputs={
-                    "root_link_pose_w": pick_up_object.root_link_pose_w,
-                    "root_com_vel_w": pick_up_object.root_com_vel_w,
-                },
-                # Measure lift from the first settled height. The object may spawn above its support.
-                params={
-                    "max_linear_speed": DEFAULT_LINEAR_VELOCITY_THRESHOLD,
-                    "max_angular_speed": DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
-                    "distance": 1e-2,
-                },
-            ),
-            "object_on_destination": mdp2.Quantity(
-                pick_and_place_terms.on_destination,
-                inputs={
-                    "object_pose_w": pick_up_object.root_link_pose_w,
-                    "object_vel_w": pick_up_object.root_com_vel_w,
-                    "destination_pose_w": destination_pose_w,
-                    # Include friction, as in object_on_destination on a sloped support.
-                    "force_matrix_w": mdp2.Entity(self.contact_sensor_name).force_matrix_w,
-                },
-                params={
-                    "destination_name": destination.name,
-                    "force_threshold": self.force_threshold,
-                    "max_linear_speed": self.velocity_threshold,
-                    "support_cone_half_angle_rad": self.support_cone_half_angle_rad,
-                },
-            ),
-            # Record the same metric as the manager-based task without adding a success condition.
-            "object_maximum_displacement": mdp2.Quantity(
-                pick_and_place_terms.maximum_displacement,
-                inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
-                record=True,
-            ),
-        }
-        terminations = {
-            "object_dropped": mdp2.Termination(
-                mdp2_mdp.root_height_below_minimum,
-                inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
-                params={"minimum_height": self.background_scene.object_min_z},
-            ),
-        }
-        # The builder ends the episode successfully when this sequence completes.
-        return mdp2.compose(
-            mdp2.TaskCfg(quantities=quantities, terminations=terminations),
-            pick_and_place=mdp2.sequence(
-                object_is_above_height=mdp2.Milestone(mdp2.quantities.object_is_above_height),
-                object_on_destination=mdp2.Milestone(
-                    mdp2.quantities.object_on_destination, hold=self.placement_consecutive_steps
-                ),
-            ),
-        )
 
     def get_viewer_cfg(self) -> ViewerCfg:
         return get_viewer_cfg_look_at_object(

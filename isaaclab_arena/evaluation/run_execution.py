@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 import traceback
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import fields, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -145,37 +145,14 @@ def build_and_run(
                 viewport_name_prefix=f"viewport-rebuild{rebuild_index}",
             )
             rebuild_cfg = _cfg_for_rebuild(cfg, rebuild_index)
-            # A Lab Gym ID selects MDP2 directly. An Arena-authored scene selects it through env_type.
-            uses_mdp2 = (
-                isinstance(rebuild_cfg.environment, LabMDP2EnvironmentCfg)
-                or rebuild_cfg.environment_builder.env_type is EnvType.MDP2
+            env, diagnostics = build_evaluation_env(
+                rebuild_cfg, rebuild_video_cfg, Path(output_dir), rebuild_index, num_episodes
             )
-            results_path = Path(output_dir) / f"episode_results_rebuild{rebuild_index}.jsonl"
-            if not uses_mdp2:
-                env = _build_environment_from_cfg(
-                    rebuild_cfg, rebuild_video_cfg, output_dir=output_dir, rebuild_index=rebuild_index
-                )
-                # Resets during rollout can refill the placement pool and replace the build diagnostics.
-                diagnostics = get_placement_diagnostics(env)
-                if diagnostics is not None:
-                    placement_diagnostics_per_rebuild.append(diagnostics)
-                env.unwrapped.episode_recorder.set_job_name(cfg.name)
-                env.unwrapped.episode_recorder.set_output_path(str(results_path))
-
+            if diagnostics is not None:
+                placement_diagnostics_per_rebuild.append(diagnostics)
             policy = _build_policy_from_cfg(rebuild_cfg)
             num_steps, num_episodes = _resolve_rollout_limit(rebuild_cfg, policy, num_episodes)
-            if uses_mdp2:
-                # Lab needs the rollout budget at construction to allocate its episode records.
-                from isaaclab_arena.mdp2.evaluation import build_evaluation_env
-
-                builder = build_arena_builder_from_run_cfg(rebuild_cfg, rebuild_index)
-                env = build_evaluation_env(
-                    rebuild_cfg, builder, results_path, rebuild_index, rebuild_video_cfg, num_steps, num_episodes
-                )
-                if builder is not None and builder.placement_diagnostics is not None:
-                    placement_diagnostics_per_rebuild.append(builder.placement_diagnostics)
-            else:
-                env = wrap_env_for_video(env, rebuild_video_cfg, num_steps, num_episodes)
+            env = wrap_env_for_video(env, rebuild_video_cfg, num_steps, num_episodes)
             rollout_policy(env, policy, num_steps=num_steps, num_episodes=num_episodes)
         except Exception as error:
             # A failed fill leaves no pool to read its diagnostics from, so they are taken from its error.
@@ -222,6 +199,65 @@ def _cfg_for_rebuild(cfg: ArenaRunCfg, rebuild_index: int) -> ArenaRunCfg:
         cfg.environment_builder.recorded_variation_samples_path = cfg.recorded_variation_samples_paths[rebuild_index]
         cfg.recorded_variation_samples_paths = None
     return cfg
+
+
+def build_evaluation_env(
+    run: ArenaRunCfg, video: VideoRecordingCfg, output_dir: Path, rebuild: int, num_episodes: int | None
+) -> tuple[gym.Env, PlacementDiagnostics | None]:
+    """Prepare the environment and capture placement diagnostics before resets can refill the pool."""
+    path = output_dir / f"episode_results_rebuild{rebuild}.jsonl"
+    if isinstance(run.environment, LabMDP2EnvironmentCfg) or run.environment_builder.env_type is EnvType.MDP2:
+        return _build_mdp2_environment(run, video, path, rebuild, num_episodes)
+
+    env = _build_environment_from_cfg(run, video, output_dir=str(output_dir), rebuild_index=rebuild)
+    try:
+        env.unwrapped.episode_recorder.set_job_name(run.name)
+        env.unwrapped.episode_recorder.set_output_path(str(path))
+        return env, get_placement_diagnostics(env)
+    except Exception:
+        env.close()
+        raise
+
+
+def _build_mdp2_environment(
+    run: ArenaRunCfg, video: VideoRecordingCfg, path: Path, rebuild: int, num_episodes: int | None
+) -> tuple[gym.Env, PlacementDiagnostics | None]:
+    """Apply run settings before Lab allocates its episode buffers and captures the step graph."""
+    from isaaclab_arena.environments.arena_environment_factory import load_lab_environment
+    from isaaclab_arena.environments.mdp2_evaluation import make_mdp2_evaluation
+    from isaaclab_arena.recording.mdp2_episode_recorder import episode_metrics_cfg
+    from isaaclab_arena.recording.mdp2_trajectories import dataset_recorder_cfg
+    from isaaclab_arena.video.video_recording import add_mdp2_recording_observations
+
+    assert not run.environment_builder.mimic, "Mimic data generation requires its manager-based environment."
+    builder = build_arena_builder_from_run_cfg(run, rebuild)
+    instruction = run.environment_builder.language_instruction
+    if builder is None:
+        gym_id, cfg = load_lab_environment(run)
+    else:
+        gym_id, registered_cfg, _ = builder.build_registered()
+        # Per-run changes must not leak into the Gym registration.
+        cfg = copy(registered_cfg)
+        if instruction is None:
+            instruction = builder.arena_env.task.get_task_description()
+    cfg.episode_budget = num_episodes
+    if video.record_viewport_video:
+        add_viewport_visualizer(cfg)
+    hide_camera_obs = video.record_camera_video and add_mdp2_recording_observations(cfg)
+    dataset = dataset_recorder_cfg(run, builder, path, rebuild)
+    if dataset:
+        cfg.env_name = run.environment.gym_id if builder is None else gym_id
+    env = make_mdp2_evaluation(
+        gym_id,
+        cfg,
+        job_name=run.name,
+        instruction=instruction,
+        results_path=path,
+        metric_cfg=episode_metrics_cfg(builder, cfg),
+        dataset=dataset,
+        hide_camera_obs=hide_camera_obs,
+    )
+    return env, builder.placement_diagnostics if builder is not None else None
 
 
 def _build_environment_from_cfg(

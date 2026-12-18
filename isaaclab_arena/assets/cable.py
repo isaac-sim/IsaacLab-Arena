@@ -45,20 +45,7 @@ class Cable(ObjectBase):
         self.object_cfg = self._init_object_cfg()
         if initial_pose is not None:
             self.set_initial_pose(initial_pose, create_reset_event=False)
-        # Cables restore the simulator's default segment states even without a spawn pose.
-        self._reset_segments = True
-
-    def has_pose_reset_event(self) -> bool:
-        return self._reset_segments
-
-    def clear_pose_reset_event(self) -> None:
-        self._reset_segments = False
-
-    def set_initial_pose(self, pose: Pose | PoseRange | PosePerEnv, create_reset_event: bool = True) -> None:
-        """Set the cable's spawn pose and optionally enable segment resets."""
-        self._set_initial_pose(pose)
-        if create_reset_event:
-            self._reset_segments = True
+        self._pose_event_cfg = self._build_reset_event()
 
     def _init_object_cfg(self) -> CableObjectCfg:
         """Create the Isaac Lab cable configuration."""
