@@ -7,15 +7,16 @@
 
 from __future__ import annotations
 
-import os
 import time
 import traceback
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import fields, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from isaaclab_arena.assets.registries import EnvironmentRegistry, PolicyRegistry
+from isaaclab_arena.environments.arena_env_builder_cfg import EnvType
+from isaaclab_arena.environments.arena_environment_factory import LabMDP2EnvironmentCfg
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_experiment_result import ARENA_SINGLE_RUN_PLACEMENT_DIAGNOSTICS_FILENAME
 from isaaclab_arena.evaluation.arena_run import ArenaRunCfg, ArenaRunResult
@@ -118,7 +119,11 @@ def build_and_run(
     output_dir: str | Path,
     video_cfg: VideoRecordingCfg | None = None,
 ) -> ArenaRunResult:
-    """Build and execute one typed Arena run, then return its result stamped with its start and end times."""
+    """Run the same policy rollout for each scene rebuild and collect placement diagnostics.
+
+    Manager-based environments own their episode recorders. For MDP2, Arena attaches
+    those evaluation features to the Lab environment before handing it to rollout_policy().
+    """
     start_timestamp_ns = time.time_ns()
     # TODO(xinjieyao, 2026-11-15): Move the per-rebuild collectors (placement diagnostics and the coming
     # inference usage) behind one interface with before_rollout(), after_rollout() and on_error() hooks, so this
@@ -140,26 +145,13 @@ def build_and_run(
                 viewport_name_prefix=f"viewport-rebuild{rebuild_index}",
             )
             rebuild_cfg = _cfg_for_rebuild(cfg, rebuild_index)
-            env = _build_environment_from_cfg(
-                rebuild_cfg,
-                rebuild_video_cfg,
-                output_dir=output_dir,
-                rebuild_index=rebuild_index,
+            env, diagnostics = build_evaluation_env(
+                rebuild_cfg, rebuild_video_cfg, Path(output_dir), rebuild_index, num_episodes
             )
-            # Read before the rollout, whose resets can refill the placement pool and replace its diagnostics.
-            placement_diagnostics = get_placement_diagnostics(env)
-            if placement_diagnostics is not None:
-                placement_diagnostics_per_rebuild.append(placement_diagnostics)
-            results_path = os.path.join(output_dir, f"episode_results_rebuild{rebuild_index}.jsonl")
-            env.unwrapped.episode_recorder.set_job_name(cfg.name)
-            env.unwrapped.episode_recorder.set_output_path(results_path)
-
+            if diagnostics is not None:
+                placement_diagnostics_per_rebuild.append(diagnostics)
             policy = _build_policy_from_cfg(rebuild_cfg)
-            num_steps, num_episodes = _resolve_rollout_limit(
-                rebuild_cfg,
-                policy,
-                num_episodes,
-            )
+            num_steps, num_episodes = _resolve_rollout_limit(rebuild_cfg, policy, num_episodes)
             env = wrap_env_for_video(env, rebuild_video_cfg, num_steps, num_episodes)
             rollout_policy(env, policy, num_steps=num_steps, num_episodes=num_episodes)
         except Exception as error:
@@ -209,17 +201,88 @@ def _cfg_for_rebuild(cfg: ArenaRunCfg, rebuild_index: int) -> ArenaRunCfg:
     return cfg
 
 
+def build_evaluation_env(
+    run: ArenaRunCfg, video: VideoRecordingCfg, output_dir: Path, rebuild: int, num_episodes: int | None
+) -> tuple[gym.Env, PlacementDiagnostics | None]:
+    """Build a manager-based or MDP2 environment and configure episode recording.
+
+    Args:
+        run: Run settings for this rebuild.
+        video: Camera and viewport recording options.
+        output_dir: Run directory for episode results and datasets.
+        rebuild: Zero-based rebuild index used in output filenames.
+        num_episodes: Episode limit for this rebuild, or None for a step limit.
+
+    Returns:
+        The environment and diagnostics from the initial placement pool fill.
+        Diagnostics are None if the build used no placement pool.
+    """
+    path = output_dir / f"episode_results_rebuild{rebuild}.jsonl"
+    if isinstance(run.environment, LabMDP2EnvironmentCfg) or run.environment_builder.env_type is EnvType.MDP2:
+        return _build_mdp2_environment(run, video, path, rebuild, num_episodes)
+
+    env = _build_environment_from_cfg(run, video, output_dir=str(output_dir), rebuild_index=rebuild)
+    try:
+        env.unwrapped.episode_recorder.set_job_name(run.name)
+        env.unwrapped.episode_recorder.set_output_path(str(path))
+        return env, get_placement_diagnostics(env)
+    except Exception:
+        env.close()
+        raise
+
+
+def _build_mdp2_environment(
+    run: ArenaRunCfg, video: VideoRecordingCfg, path: Path, rebuild: int, num_episodes: int | None
+) -> tuple[gym.Env, PlacementDiagnostics | None]:
+    """Apply run settings before Lab allocates its episode buffers and captures the step graph."""
+    from isaaclab_arena.environments.arena_environment_factory import load_lab_environment
+    from isaaclab_arena.environments.mdp2_evaluation import make_mdp2_evaluation
+    from isaaclab_arena.recording.mdp2_episode_recorder import episode_metrics_cfg
+    from isaaclab_arena.recording.mdp2_trajectories import dataset_recorder_cfg
+    from isaaclab_arena.video.video_recording import add_mdp2_recording_observations
+
+    assert not run.environment_builder.mimic, "Mimic data generation requires its manager-based environment."
+    builder = build_arena_builder_from_run_cfg(run, rebuild)
+    instruction = run.environment_builder.language_instruction
+    if builder is None:
+        gym_id, cfg = load_lab_environment(run)
+    else:
+        gym_id, registered_cfg, _ = builder.build_registered()
+        # Per-run changes must not leak into the Gym registration.
+        cfg = copy(registered_cfg)
+        if instruction is None:
+            instruction = builder.arena_env.task.get_task_description()
+    cfg.episode_budget = num_episodes
+    if video.record_viewport_video:
+        add_viewport_visualizer(cfg)
+    hide_camera_obs = video.record_camera_video and add_mdp2_recording_observations(cfg)
+    dataset = dataset_recorder_cfg(run, builder, path, rebuild)
+    if dataset:
+        cfg.env_name = run.environment.gym_id if builder is None else gym_id
+    env = make_mdp2_evaluation(
+        gym_id,
+        cfg,
+        job_name=run.name,
+        instruction=instruction,
+        results_path=path,
+        metric_cfg=episode_metrics_cfg(builder, cfg),
+        dataset=dataset,
+        hide_camera_obs=hide_camera_obs,
+    )
+    return env, builder.placement_diagnostics if builder is not None else None
+
+
 def _build_environment_from_cfg(
     cfg: ArenaRunCfg,
     video_cfg: VideoRecordingCfg,
     output_dir: str | Path,
     rebuild_index: int = 0,
 ) -> gym.Env:
-    """Compile and instantiate a run's environment.
+    """Build a manager-based environment with its dataset recorder configured for this rebuild.
 
     Args:
         cfg: The run whose environment is being built.
-        video_cfg: Video recording options; viewport recording adds a visualizer to the environment.
+        video_cfg: Recording options. Viewport recording adds a visualizer to the environment.
         output_dir: Directory the run's recorded dataset is exported to.
         rebuild_index: Index of the rebuild this environment serves.
     """
@@ -229,19 +292,23 @@ def _build_environment_from_cfg(
     run_cfg.environment_builder.recorder_dataset_export_dir_path = str(output_dir)
     run_cfg.environment_builder.recorder_dataset_filename = f"dataset_{cfg.name}_rebuild{rebuild_index}"
     arena_builder = build_arena_builder_from_run_cfg(run_cfg, rebuild_index=rebuild_index)
+    assert arena_builder is not None
     env_cfg, env_kwargs = arena_builder.build_env_cfg()
     if video_cfg.record_viewport_video:
         add_viewport_visualizer(env_cfg)
     return arena_builder.make_registered(env_cfg, env_kwargs)
 
 
-def build_arena_builder_from_run_cfg(cfg: ArenaRunCfg, rebuild_index: int = 0) -> ArenaEnvBuilder:
-    """Build an Arena environment builder from one typed run config.
+def build_arena_builder_from_run_cfg(cfg: ArenaRunCfg, rebuild_index: int = 0) -> ArenaEnvBuilder | None:
+    """Return the Run's Arena builder, or None for a native Lab registration.
 
     Args:
         cfg: The run whose environment is being built.
         rebuild_index: Index of the rebuild the builder serves.
     """
+    if isinstance(cfg.environment, LabMDP2EnvironmentCfg):
+        # Gym-registered Lab environments already have a complete environment config.
+        return None
     hydra_overrides = overrides_from_dict(cfg.variations)
     # TODO(cvolk, 2026-07-07): [typed-config-migration] Remove the legacy branch when graph environments
     # have typed configs and no longer require the argparse construction path.
@@ -323,6 +390,7 @@ def _validate_replay_files(cfg: ArenaRunCfg) -> None:
     from isaaclab_arena.variations.recorded_variation_replay import load_validated_variation_record
 
     builder = build_arena_builder_from_run_cfg(_cfg_for_rebuild(cfg, 0))
+    assert builder is not None, f"Run '{cfg.name}' requires an Arena variation definition to replay samples"
     variations = builder.get_variations_with_overrides()
     for rebuild_index, replay_path in enumerate(replay_paths):
         try:

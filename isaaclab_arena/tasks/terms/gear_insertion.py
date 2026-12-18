@@ -3,14 +3,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""MDP2 terms of Arena tasks: success conditions and metrics."""
+"""MDP2 terms for gear insertion."""
 
 from __future__ import annotations
 
 import math
 import torch
 
-from isaaclab_experimental.mdp2 import State, Term
+from isaaclab_experimental.mdp2 import Term
 
 from isaaclab_arena.tasks.predicates.spatial import (
     axial_distances_to_target,
@@ -41,16 +41,9 @@ def _seated_at_target(
 
 
 seated_at_target = Term(torch=_seated_at_target)
-"""1.0 where the subject point sits at a target point of the receiver, else 0.0, as the ``lateral_in_proximity``,
-``depth_in_range``, ``tilt_axis_aligned``, and ``velocity_below_threshold`` predicates check together, with the same
-functions. The points are ``subject_offset_xyz`` in the subject frame and ``target_offset_xyz`` in the receiver frame
-[m]; distances are along and across the receiver's z axis."""
+"""Return 1 when the gear is aligned, seated at the target depth and moving slowly enough.
 
-
-def _peak_speed(root_com_vel_w: torch.Tensor, peak_speed: torch.Tensor) -> torch.Tensor:
-    torch.maximum(peak_speed, root_com_vel_w[:, :3].norm(dim=1), out=peak_speed)
-    return peak_speed.clone()
-
-
-peak_speed = Term(torch=_peak_speed, state={"peak_speed": State()})
-"""The highest linear speed [m/s] the object reached in the episode, like the ``ObjectPeakSpeed`` episode recorder."""
+Both offsets are in metres. ``subject_offset_xyz`` is in the subject frame and
+``target_offset_xyz`` is in the receiver frame.
+Depth is measured along the receiver's Z axis and lateral error perpendicular to it.
+"""

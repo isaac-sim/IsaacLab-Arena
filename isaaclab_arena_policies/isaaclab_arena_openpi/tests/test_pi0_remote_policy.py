@@ -265,7 +265,8 @@ def test_pi0_remote_policy_declares_the_adapter_image_size():
     assert Pi0DroidAdapter.target_image_size == (224, 224)
 
 
-def test_envs_that_finished_their_last_episode_hold_without_inference(monkeypatch):
+@pytest.mark.parametrize("env_type", ["manager_based", "mdp2"])
+def test_envs_that_finished_their_last_episode_hold_without_inference(monkeypatch, env_type):
     """An env outside the Arena env's active episode mask requests no chunk and holds; a reset restarts it."""
     infer_calls: list[int] = []
 
@@ -276,14 +277,22 @@ def test_envs_that_finished_their_last_episode_hold_without_inference(monkeypatc
     _patch_websocket_client(monkeypatch, infer_impl=counting_infer)
     policy = Pi0RemotePolicy(Pi0RemotePolicyCfg(policy_device="cpu"))
     policy.set_task_description("pick up the block")
-    env = _fake_env(num_envs=2)
-    env.unwrapped.active_episode_mask = torch.tensor([True, True])
-    env.unwrapped.action_manager.action = torch.full((2, 8), -1.0)  # The env's last processed action.
+    active = torch.tensor([True, True])
+    last_action = torch.full((2, 8), -1.0)
+    if env_type == "mdp2":
+        env = types.SimpleNamespace(
+            unwrapped=types.SimpleNamespace(num_envs=2, actions=types.SimpleNamespace(torch=last_action)),
+            arena_episode_state=types.SimpleNamespace(active_episode_mask=active),
+        )
+    else:
+        env = _fake_env(num_envs=2)
+        env.unwrapped.active_episode_mask = active
+        env.unwrapped.action_manager.action = last_action
     obs = _fake_observation(num_envs=2)
 
     policy.get_action(env, obs)  # Both envs fetch their first chunk.
     assert len(infer_calls) == 2
-    env.unwrapped.active_episode_mask[1] = False  # Env 1 finished its last episode; no replacement started.
+    active[1] = False  # Env 1 finished its last episode; no replacement started.
     for _ in range(15):
         action = policy.get_action(env, obs)  # Env 0 runs out of chunk on step 15 and refetches alone.
     assert len(infer_calls) == 3
@@ -291,7 +300,7 @@ def test_envs_that_finished_their_last_episode_hold_without_inference(monkeypatc
     assert torch.all(action[1] == -1.0)
     assert policy.idle_steps == [0, 15]
 
-    env.unwrapped.active_episode_mask[1] = True
+    active[1] = True
     policy.reset(env_ids=torch.tensor([1]))
     action = policy.get_action(env, obs)
     assert len(infer_calls) == 4

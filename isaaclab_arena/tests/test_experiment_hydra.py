@@ -16,6 +16,8 @@ from hydra import initialize
 from hydra.core.config_store import ConfigStore
 from hydra.core.global_hydra import GlobalHydra
 
+from isaaclab_arena.environments.arena_env_builder_cfg import EnvType
+from isaaclab_arena.environments.arena_environment_factory import LabMDP2EnvironmentCfg
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_run import RolloutLimitCfg
 from isaaclab_arena.evaluation.legacy_graph_environment_cli import LegacyGraphEnvironmentCfg
@@ -27,6 +29,7 @@ from isaaclab_arena.policy.replay_action_policy import ReplayActionPolicyCfg
 from isaaclab_arena.policy.zero_action_policy import ZeroActionPolicyCfg
 from isaaclab_arena.tests.utils.constants import TestConstants
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
+from isaaclab_arena_environments.gear_insertion_environment import GearInsertionEnvironmentCfg
 from isaaclab_arena_environments.kitchen_pick_and_place_environment import KitchenPickAndPlaceEnvironmentCfg
 from isaaclab_arena_environments.pick_and_place_maple_table_environment import PickAndPlaceMapleTableEnvironmentCfg
 
@@ -47,7 +50,9 @@ def _load_experiment(config_path: str | Path | None, overrides: list[str] | None
     return build_typed_experiment(
         read_untyped_experiment(config_path, overrides),
         environment_cfg_types={
+            "gear_insertion": GearInsertionEnvironmentCfg,
             "kitchen_pick_and_place": KitchenPickAndPlaceEnvironmentCfg,
+            "lab_mdp2": LabMDP2EnvironmentCfg,
             "pick_and_place_maple_table": PickAndPlaceMapleTableEnvironmentCfg,
         },
         policy_cfg_type_resolver=_policy_cfg_type_for_name_or_class_path,
@@ -317,6 +322,46 @@ def test_effective_experiment_serializes_to_reloadable_yaml(tmp_path):
 
     serialized_path = _write_experiment(tmp_path, serialized_experiment)
     assert _load_experiment(serialized_path) == experiment_cfg
+
+
+def test_mdp2_run_selectors_survive_yaml_round_trip(tmp_path):
+    """A Gym registration and an Arena builder select MDP2 independently in a mixed experiment."""
+    path = _write_experiment(
+        tmp_path,
+        """
+shared:
+  policy: {type: zero_action}
+  rollout_limit: {num_steps: 4}
+runs:
+  baseline:
+    environment: {type: pick_and_place_maple_table}
+  gear:
+    environment: {type: gear_insertion, embodiment: droid_abs_joint_pos}
+    environment_builder:
+      env_type: mdp2
+      presets: newton
+      cameras: {renderer: newton_warp}
+  balance:
+    environment:
+      type: lab_mdp2
+      gym_id: isaaclab_tasks_experimental:Isaac-Cartpole-MDP2
+""",
+    )
+    experiment = _load_experiment(path, ["runs.gear.environment_builder.num_envs=2"])
+    assert experiment.runs["baseline"].environment_builder.env_type is EnvType.MANAGER_BASED
+    assert experiment.runs["gear"].environment_builder.env_type is EnvType.MDP2
+    assert experiment.runs["gear"].environment_builder.num_envs == 2
+    assert experiment.runs["balance"].environment == LabMDP2EnvironmentCfg(
+        gym_id="isaaclab_tasks_experimental:Isaac-Cartpole-MDP2"
+    )
+    saved = tmp_path / "saved.yaml"
+    saved.write_text(serialize_arena_experiment_to_yaml(experiment), encoding="utf-8")
+    assert _load_experiment(saved) == experiment
+
+
+def test_native_mdp2_requires_gym_id():
+    with pytest.raises(ValueError, match="gym_id"):
+        _load_experiment(None, ["runs.balance.environment.type=lab_mdp2", "runs.balance.policy.type=zero_action"])
 
 
 def test_serializer_round_trips_the_name(tmp_path):

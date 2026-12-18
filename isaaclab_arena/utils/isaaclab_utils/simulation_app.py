@@ -43,6 +43,21 @@ def prepare_standalone_runtime() -> None:
     OvrtxLauncher()
 
 
+def configure_simulation_launch(env_cfg, *, visualizer: list[str] | None, device: str) -> None:
+    """Apply the viewer selection and check the environment against the active runtime.
+
+    Lab also resolves automatic physics and camera backends here, even for headless runs.
+    """
+    from isaaclab.app import validate_launch
+    from isaaclab_ov.app import OvrtxLauncher
+
+    configs, kit_sources = validate_launch(
+        env_cfg, {"visualizer": visualizer, "device": device, "require_kit": has_kit()}
+    )
+    if not kit_sources:
+        OvrtxLauncher.resolve_configs(configs)
+
+
 class _StandaloneSimulationApp:
     """Process-level lifecycle used by Arena runners without a Kit application."""
 

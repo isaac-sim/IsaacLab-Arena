@@ -17,7 +17,6 @@ from isaaclab.envs.mdp import time_out
 from isaaclab.managers import EventTermCfg, TerminationTermCfg
 from isaaclab.managers.recorder_manager import RecorderManagerBaseCfg
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.utils.version import has_kit
 from isaaclab_newton.physics import NewtonCfg
 from isaaclab_ov.physics import OvPhysxCfg
 from isaaclab_tasks.utils import parse_env_cfg
@@ -60,7 +59,7 @@ from isaaclab_arena.terms.events import ResetBackgroundPhysics
 from isaaclab_arena.terms.recorders import ArenaEnvRecorderManagerCfg
 from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
 from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
-from isaaclab_arena.utils.isaaclab_utils.simulation_app import prepare_standalone_runtime
+from isaaclab_arena.utils.isaaclab_utils.simulation_app import configure_simulation_launch, prepare_standalone_runtime
 from isaaclab_arena.utils.multiprocess import get_local_rank
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations import variations_hydra, variations_printing
@@ -394,6 +393,7 @@ class ArenaEnvBuilder:
                 runtime_variations,
                 self.cfg.seed,
                 self.arena_env.env_cfg_callback,
+                env_cfg_override=self.cfg.env_cfg_override,
                 episode_records=(
                     variation_replay_scheduler.variation_record.episode_records if variation_replay_scheduler else ()
                 ),
@@ -412,7 +412,7 @@ class ArenaEnvBuilder:
 
         # Include cameras added by the environment callback when converting Arena's lights to radiance.
         configure_arena_newton_warp_renderer(env_cfg.scene)
-        self._apply_visualizer_selection(env_cfg)
+        configure_simulation_launch(env_cfg, visualizer=self.cfg.visualizer, device=self.cfg.device)
         self._set_placement_diagnostics(placement_sampler)
         self._build_time_variation_samples = variation_recorder.build_time_samples()
         return env_cfg, env_kwargs
@@ -654,17 +654,6 @@ class ArenaEnvBuilder:
         )
         return embodiment, task, scene_cfg
 
-    def _apply_visualizer_selection(self, env_cfg: IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg) -> None:
-        """Validate the resolved environment configuration even when no visualizer is selected."""
-        from isaaclab.app import validate_launch
-        from isaaclab_ov.app import OvrtxLauncher
-
-        configs, kit_sources = validate_launch(
-            env_cfg, {"visualizer": self.cfg.visualizer, "device": self.cfg.device, "require_kit": has_kit()}
-        )
-        if not kit_sources:
-            OvrtxLauncher.resolve_configs(configs)
-
     def _set_placement_diagnostics(self, placement_sampler: PlacementSampler | RecordedPlacementSampler | None) -> None:
         """Record how live relation placement filled its pool, once the build has succeeded."""
         # Only live placement solves a pool. The sampler is a RecordedPlacementSampler when the build replays recorded
@@ -786,6 +775,14 @@ class ArenaEnvBuilder:
         Returns:
             A tuple containing the environment and the environment configuration.
         """
+        # Only the experiment runner attaches recorders and passes instructions to a policy.
+        if self.cfg.env_type is EnvType.MDP2:
+            assert not (
+                self.cfg.record_trajectories
+                or self.cfg.recorder_dataset_filename is not None
+                or self.cfg.recorder_dataset_export_dir_path is not None
+                or self.cfg.language_instruction is not None
+            ), "Use the Experiment Runner for MDP2 trajectory recording or language instructions."
         name, cfg, _ = self.build_registered(env_cfg, env_kwargs)
         env = gym.make(name, cfg=cfg, render_mode=render_mode)
         return env, cfg

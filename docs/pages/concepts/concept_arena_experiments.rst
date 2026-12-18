@@ -17,6 +17,9 @@ for managed execution.
    * a registered Python environment, selected by name in ``environment.type``; or
    * an existing ``ArenaEnvGraphSpec`` YAML file, selected by its path in ``environment.type``.
 
+   A Run can also load a registered Isaac Lab MDP2 environment directly.
+   See :ref:`the evaluation guide <experiment-mdp2>` for MDP2 workflows.
+
    Different Runs in the same Experiment can use different forms.
 
    The Experiment Definition describes the evaluation. The Environment Definition describes the

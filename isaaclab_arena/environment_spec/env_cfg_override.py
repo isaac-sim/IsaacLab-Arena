@@ -7,18 +7,23 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from isaaclab_arena.hydra.config_override import apply_config_override
 
 if TYPE_CHECKING:
+    from isaaclab_experimental.envs import MDP2RLEnvCfg
+
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import IsaacLabArenaManagerBasedRLEnvCfg
 
 
+EnvCfg = TypeVar("EnvCfg", "IsaacLabArenaManagerBasedRLEnvCfg", "MDP2RLEnvCfg")
+
+
 def apply_env_cfg_override(
-    env_cfg: IsaacLabArenaManagerBasedRLEnvCfg,
+    env_cfg: EnvCfg,
     override: dict[str, Any],
-) -> IsaacLabArenaManagerBasedRLEnvCfg:
+) -> EnvCfg:
     """Apply a validated ``env_cfg_override`` mapping in place."""
     apply_config_override(
         env_cfg,

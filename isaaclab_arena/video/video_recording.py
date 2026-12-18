@@ -8,6 +8,10 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import os
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from isaaclab_experimental.envs import MDP2RLEnvCfg
 
 RUN_DIR_TIMESTAMP_FORMAT = "%Y-%m-%d_%H-%M-%S"
 """strftime format of the timestamp that names a run directory, for example ``2026-06-16_14-42-54``."""
@@ -128,6 +132,54 @@ def _resolve_video_length(env, num_steps: int | None, num_episodes: int | None) 
     return num_episodes * env.unwrapped.max_episode_length
 
 
+def add_mdp2_recording_observations(cfg: MDP2RLEnvCfg) -> bool:
+    """Request terminal frames and return whether the RGB group is only for recording."""
+    from isaaclab.sensors import CameraCfg
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.mdp2.embodiment_terms import camera_rgb
+    from isaaclab_arena.recording.mdp2_episode_progress import tasks_with_paths
+
+    # The regular observations on a terminal step already show the next episode.
+    cfg.compute_final_obs = True
+    if any("camera_obs" in task.observations for _, task in tasks_with_paths(cfg.task)):
+        return False
+    cameras = {}
+    for name, sensor in vars(cfg.scene).items():
+        if isinstance(sensor, CameraCfg) and "rgb" in sensor.data_types:
+            cameras[name] = mdp2.Observation(camera_rgb, inputs={"image": mdp2.Entity(name).rgb})
+    assert cameras, "Camera recording was requested but the Lab scene declares no RGB cameras."
+    group = mdp2.ObservationGroup(terms=cameras, concatenate=False)
+    cfg.task = mdp2.compose(cfg.task, mdp2.TaskCfg(observations={"camera_obs": group}))
+    return True
+
+
+def _wrap_camera_recorder(env, video_cfg: VideoRecordingCfg, evaluation):
+    """Use Lab's live episode state for MDP2, including the last image of a retired world."""
+    from isaaclab_arena.environments.mdp2_evaluation import MDP2Evaluation
+    from isaaclab_arena.video.camera_observation_video_recorder import CameraObsVideoRecorder
+
+    if not isinstance(evaluation, MDP2Evaluation):
+        return CameraObsVideoRecorder(
+            env, video_folder=video_cfg.video_base_dir, name_prefix=video_cfg.camera_name_prefix
+        )
+    lab = env.unwrapped
+    cameras = lab.observations.get("camera_obs", {})
+    assert isinstance(cameras, dict), "Camera observations must be named per camera"
+    rgb = {name for name, frames in cameras.items() if frames.ndim == 4 and frames.shape[-1] == 3}
+    assert rgb, "Camera video requires RGB observations in the camera_obs group"
+    return CameraObsVideoRecorder(
+        env,
+        video_folder=video_cfg.video_base_dir,
+        name_prefix=video_cfg.camera_name_prefix,
+        rgb_names=rgb,
+        active_mask=evaluation.arena_episode_state.active_episode_mask,
+        episode_index=evaluation.arena_episode_state.recording_episode_index,
+        fps=round(1 / lab.step_dt),
+        hide_camera_obs=evaluation.hide_camera_obs,
+    )
+
+
 def wrap_env_for_video(
     env,
     video_cfg: VideoRecordingCfg,
@@ -155,6 +207,7 @@ def wrap_env_for_video(
     # Isaac Lab's viewport recorder runs inside env.step(), so sim_step includes viewport frame capture.
     from isaaclab_arena.utils.env_step_timer import EnvStepTimerWrapper
 
+    evaluation = env
     env = EnvStepTimerWrapper(env, timer_name="sim_step")
 
     # Record the viewport from a visualizer.
@@ -166,13 +219,7 @@ def wrap_env_for_video(
     # Record the embodiment-mounted cameras (from obs["camera_obs"]),
     # flushed at each episode reset rather than after a fixed number of steps.
     if video_cfg.record_camera_video:
-        from isaaclab_arena.video.camera_observation_video_recorder import CameraObsVideoRecorder
-
-        env = CameraObsVideoRecorder(
-            env,
-            video_folder=video_cfg.video_base_dir,
-            name_prefix=video_cfg.camera_name_prefix,
-        )
+        env = _wrap_camera_recorder(env, video_cfg, evaluation)
         print(f"Recording per-episode per-camera videos to: {video_cfg.video_base_dir}")
 
     return env

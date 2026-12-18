@@ -339,13 +339,15 @@ class JobSummary:
                         blocked=blocked,
                     )
                 )
-            total_sequences = _as_float(detail.get("total_sequences")) if isinstance(detail, dict) else None
+            max_score = (
+                _as_float(detail.get("max_score", detail.get("total_sequences"))) if isinstance(detail, dict) else None
+            )
             results.append(
                 CompletionCriteriaProgress(
                     name=name,
                     family=family,
                     score=_as_float(detail.get("score")) or 0.0 if isinstance(detail, dict) else 0.0,
-                    max_score=total_sequences if total_sequences and total_sequences > 0 else 1.0,
+                    max_score=max_score if max_score and max_score > 0 else 1.0,
                     is_complete=bool(detail.get("is_complete", False)) if isinstance(detail, dict) else False,
                     signals=signals,
                     blocked_predicates=[name for name in active_names if name not in matched_blocked],

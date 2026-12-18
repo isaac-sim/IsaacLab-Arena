@@ -10,6 +10,7 @@ from __future__ import annotations
 import tqdm
 from typing import TYPE_CHECKING
 
+from isaaclab_arena.evaluation.episode_state import get_episode_state
 from isaaclab_arena.utils.timer import Timer
 
 if TYPE_CHECKING:
@@ -22,18 +23,24 @@ def rollout_policy(
     num_steps: int | None,
     num_episodes: int | None,
 ) -> None:
+    """Step the policy until the run reaches its step limit or total episode budget.
+
+    Parallel environments finish independently. Reset the policy only for environments
+    starting a new episode so the others keep their action history.
+    """
     import torch
 
     assert num_steps is not None or num_episodes is not None, "Either num_steps or num_episodes must be provided"
     assert num_steps is None or num_episodes is None, "Only one of num_steps or num_episodes must be provided"
 
+    episode_state = get_episode_state(env)
     pbar = None
     try:
         if num_episodes is not None:
-            env.unwrapped.configure_episode_limit(num_episodes)
+            episode_state.configure_episode_limit(num_episodes)
         obs, _ = env.reset()
         policy.reset()
-        policy.set_task_description(env.unwrapped.get_language_instruction())
+        policy.set_task_description(episode_state.get_language_instruction())
 
         # Setup progress bar based on num_steps or num_episodes
         if num_steps is not None:
@@ -50,13 +57,13 @@ def rollout_policy(
                 with Timer("env_step"):
                     obs, _, _, _, _ = env.step(actions)
 
-                reset_env_ids = env.unwrapped.reset_env_ids
+                reset_env_ids = episode_state.reset_env_ids
                 if reset_env_ids.numel() > 0:
                     print(f"Resetting policy state for env_ids: {reset_env_ids}")
                     policy.reset(env_ids=reset_env_ids)
 
                 if num_episodes is not None:
-                    completed_episode_count = env.unwrapped.completed_episode_count
+                    completed_episode_count = episode_state.completed_episode_count
                     pbar.update(completed_episode_count - pbar.n)
                     if completed_episode_count == num_episodes:
                         break
