@@ -112,7 +112,8 @@ desktop image viewer:
    :alt: Posterior marginals for the three wrist-camera position offsets conditioned on success
    :align: center
 
-   Posterior marginals generated from the downloaded sample: 10 episodes, 7 of them successful.
+   Posterior marginals generated from the downloaded sample (10 episodes, 7 of them successful) by
+   an earlier version of the report.
 
 Each panel shows the marginal posterior for one component of the wrist-camera offset, measured in
 metres. In the camera's optical frame:
@@ -130,9 +131,10 @@ values are more strongly associated with successful episodes.
 Turn the posterior into practical takeaways
 -------------------------------------------
 
-With 10 episodes, each curve has several bumps, and the sample is too small to tie any offset to
-success. Run a larger sweep, as in the next section, before drawing conclusions about camera
-mounting, calibration, or additional training data.
+With 10 episodes, the sample is too small to tie any offset to success. For the same episodes, the
+current report draws curves with several bumps, not the smooth curves above. Run a larger sweep, as
+in the next section, before drawing conclusions about camera mounting, calibration, or additional
+training data.
 
 Finally, each panel is a marginal of the joint posterior. Even in a larger sweep, the peaks of the
 three panels do not necessarily form the best combined camera position: one offset may compensate for another. Use a
