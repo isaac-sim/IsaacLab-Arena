@@ -296,6 +296,7 @@ class ArenaExperimentResult:
 def build_arena_run_result_metadata(run_cfg: ArenaRunCfg) -> dict[str, Any]:
     """Build serializable environment and policy metadata for an effective Run."""
     from isaaclab_arena.assets.registries import EnvironmentRegistry, PolicyRegistry
+    from isaaclab_arena.environments.arena_environment_factory import LabMDP2EnvironmentCfg
 
     environment_cfg = run_cfg.environment
     # TODO(cvolk): Remove this structural check once graph-YAML environments use registered typed configurations.
@@ -312,6 +313,10 @@ def build_arena_run_result_metadata(run_cfg: ArenaRunCfg) -> dict[str, Any]:
             f"env_name in graph environment definition {environment_definition!r}",
         )
         environment_tags = list(environment_graph.get("tags") or [])
+    elif isinstance(environment_cfg, LabMDP2EnvironmentCfg):
+        environment_definition = environment_cfg.gym_id
+        environment_name = environment_definition.rsplit(":", 1)[-1]
+        environment_tags = []
     else:
         environment_factory_type = EnvironmentRegistry().get_factory_type_for_cfg(environment_cfg)
         environment_name = _require_nonempty_string(

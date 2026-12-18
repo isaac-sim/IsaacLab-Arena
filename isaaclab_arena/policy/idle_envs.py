@@ -5,22 +5,35 @@
 
 """Skip inference for environments that finished their last episode.
 
-With an episode limit, the Arena env stops replacing finished episodes once the limit is reached but keeps
-stepping those envs until the remaining episodes end. The env holds their robots in place and discards their
-actions, so a policy can skip inference for them and send any finite action in their rows.
+Parallel environments can finish at different times. Once all episodes have been
+assigned, some rows of the action batch are still required even though the policy
+has no more work to do for them.
 """
 
 from __future__ import annotations
 
 import gymnasium as gym
+from typing import TYPE_CHECKING
+
+from isaaclab_arena.evaluation.episode_state import get_episode_state
+
+if TYPE_CHECKING:
+    import torch
 
 
 def idle_env_ids(env: gym.Env) -> list[int]:
-    """Return the envs that finished their last episode and were not assigned a new one.
+    """Return the indices of environments with no active episode.
 
     Without an episode limit every finished episode is replaced at once, so the list is empty.
 
     Args:
         env: Arena environment, optionally gym-wrapped.
     """
-    return (~env.unwrapped.active_episode_mask).nonzero(as_tuple=True)[0].tolist()
+    state = get_episode_state(env)
+    return (~state.active_episode_mask).nonzero(as_tuple=True)[0].tolist()
+
+
+def last_applied_actions(env: gym.Env) -> torch.Tensor:
+    """Return the last action batch so policies can fill idle rows without running inference."""
+    base = env.unwrapped
+    return base.action_manager.action if hasattr(base, "action_manager") else base.actions.torch

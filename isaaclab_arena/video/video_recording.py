@@ -133,6 +133,8 @@ def wrap_env_for_video(
     video_cfg: VideoRecordingCfg,
     num_steps: int | None,
     num_episodes: int | None,
+    *,
+    camera_options: dict | None = None,
 ):
     """Attach the recorders enabled in ``video_cfg`` to ``env`` and return the env to step.
 
@@ -145,6 +147,7 @@ def wrap_env_for_video(
         video_cfg: The video recording configuration struct.
         num_steps: Step budget for the rollout, or ``None`` when episode-driven.
         num_episodes: Episode budget for the rollout, or ``None`` when step-driven.
+        camera_options: Optional native camera names, timing and episode information for the recorder.
     """
     if not video_cfg.enabled:
         return env
@@ -172,6 +175,7 @@ def wrap_env_for_video(
             env,
             video_folder=video_cfg.video_base_dir,
             name_prefix=video_cfg.camera_name_prefix,
+            **(camera_options or {}),
         )
         print(f"Recording per-episode per-camera videos to: {video_cfg.video_base_dir}")
 
