@@ -18,7 +18,7 @@ MIN_EPISODES_TO_FIT = 5
 
 sbi trains on a random 90% of the episodes and holds out the rest for validation, so an outcome or
 choice in fewer episodes can be missing from training. The posterior then can't be sampled at that
-outcome, or the fit fails for that choice. With five episodes, the chance that all of them are held out
+outcome, or is fitted without that choice. With five episodes, the chance that all of them are held out
 is at most about 1 in 100,000.
 """
 
@@ -46,15 +46,27 @@ def _num_matching_episodes(outcomes: torch.Tensor, observation: torch.Tensor) ->
     return int(torch.all(outcomes == observation.to(outcomes), dim=1).sum())
 
 
-def _rare_choices(dataset: SensitivityDataset) -> dict[str, dict[str, int]]:
-    """Categorical choices drawn in fewer than MIN_EPISODES_TO_FIT episodes, with their counts, by factor name."""
+def _choices_with_fewer_episodes(
+    dataset: SensitivityDataset, min_episodes: int, episode_indices: torch.Tensor | None = None
+) -> dict[str, dict[str, int]]:
+    """Categorical choices drawn in fewer than min_episodes episodes, with their counts, by factor name.
+
+    Args:
+        dataset: The Run's episodes.
+        min_episodes: Fewest episodes in which each choice must be drawn.
+        episode_indices: Indices of the episodes to count. Defaults to None, which counts every episode.
+
+    Returns:
+        For each factor with such choices, their episode counts keyed by choice.
+    """
+    theta = dataset.theta if episode_indices is None else dataset.theta[episode_indices]
     rare_choices_by_factor = {}
     for factor in dataset.factors:
         if factor.type != "categorical":
             continue
-        codes = dataset.theta[:, dataset.factor_columns[factor.name]].squeeze(-1).long()
+        codes = theta[:, dataset.factor_columns[factor.name]].squeeze(-1).long()
         counts = torch.bincount(codes, minlength=len(factor.choices)).tolist()
-        rare_choices = {choice: count for choice, count in zip(factor.choices, counts) if count < MIN_EPISODES_TO_FIT}
+        rare_choices = {choice: count for choice, count in zip(factor.choices, counts) if count < min_episodes}
         if rare_choices:
             rare_choices_by_factor[factor.name] = rare_choices
     return rare_choices_by_factor
@@ -70,7 +82,8 @@ def analyze_runs(
     least MIN_EPISODES_TO_FIT episodes must have outcomes equal to observation, and each categorical
     choice must be drawn in at least that many episodes. These are checked before the first fit, so
     invalid input fails before any slow training. After each fit, the Run fails if sbi held out every
-    episode with outcomes equal to observation, which a rerun with another seed usually avoids.
+    episode with outcomes equal to observation, or every episode that drew one of the categorical
+    choices. A rerun with another seed usually avoids both.
 
     Args:
         datasets_by_run: Each Run's episodes, keyed by the Run's label, in report order.
@@ -101,11 +114,11 @@ def analyze_runs(
             " trains on a random 90% of the episodes and can miss rarer ones. Look at those episodes directly, or"
             " leave the Run out."
         )
-        # A categorical choice missing from the training episodes breaks the fit.
-        rare_choices_by_factor = _rare_choices(dataset)
+        # A categorical choice missing from the training episodes breaks the fit or is left out of it.
+        rare_choices_by_factor = _choices_with_fewer_episodes(dataset, MIN_EPISODES_TO_FIT)
         assert not rare_choices_by_factor, (
             f"Run {label!r} has categorical choices drawn in fewer than {MIN_EPISODES_TO_FIT} episodes:"
-            f" {rare_choices_by_factor}. The fit trains on a random 90% of the episodes and fails when a choice is"
+            f" {rare_choices_by_factor}. The fit trains on a random 90% of the episodes and can't fit a choice"
             " missing from them. Leave the factor out with --factors, or leave out the episodes with those choices."
         )
 
@@ -122,6 +135,19 @@ def analyze_runs(
             f"sbi held out all {_num_matching_episodes(dataset.x, observation)} episodes of Run {label!r} with"
             f" outcomes {observation.tolist()} for validation, so its posterior was fitted without them and can't be"
             " sampled there. Run the report again with another --seed, which draws another split."
+        )
+        # sbi builds the estimator from the training episodes alone. A choice none of them drew gets no
+        # probability, and the fit raises no error unless that choice comes last.
+        missing_choices_by_factor = {
+            factor_name: list(counts)
+            for factor_name, counts in _choices_with_fewer_episodes(
+                dataset, 1, analyzer.training_episode_indices
+            ).items()
+        }
+        assert not missing_choices_by_factor, (
+            f"sbi held out every episode of Run {label!r} that drew the categorical choices"
+            f" {missing_choices_by_factor} for validation, so its posterior was fitted without them. Run the report"
+            " again with another --seed, which draws another split."
         )
         posterior_samples = analyzer.sample_posterior(observation)
         runs.append(SensitivityRun(label, dataset, posterior_samples))

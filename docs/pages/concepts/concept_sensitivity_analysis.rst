@@ -142,8 +142,8 @@ The report stops before fitting unless at least five episodes match the observat
 a categorical factor was drawn in at least five episodes. The fit trains on a random 90% of the
 episodes, and an outcome or choice missing from them leaves nothing to fit it on. With five episodes,
 this happens at most about once in 100,000 fits. If it happens to the episodes that match the
-observation, the report stops after the fit. If it happens to a choice, the fit stops with an sbi
-error about tensor sizes. In both cases, run the report again with another ``--seed``. If fewer
+observation, the report stops after the fit. If it happens to a choice, the report also stops after
+the fit, or the fit stops with an sbi error. In both cases, run the report again with another ``--seed``. If fewer
 than five episodes failed, look at those episodes directly.
 :doc:`../example_workflows/analysis/recorded_variations` shows how to record each episode's
 variations and replay them.
@@ -245,12 +245,13 @@ effect is averaged into these curves and makes them slightly flatter, a differen
 this figure. To draw this figure yourself, run ``python -m isaaclab_arena.tests.sensitivity_synthetic --kind compare``.
 
 Because each curve is divided by its Run's overall success rate, two Runs that a factor affects
-in the same way can look differently sensitive when their success rates differ. Take two Runs in
-which light changes the odds of success by the same factor, one succeeding 72% of the time and the
-other 28%.
-Conditioned on success, the 28% Run's light curve shifts about 2.5 times as far toward bright
-light. Conditioned on failure (``--observation 0``), the 72% Run's curve shifts about 2.5 times as
-far toward dim light. When the Runs' success rates differ, draw the report for both observations.
+in the same way can look differently sensitive when their success rates differ. Take two Runs whose
+factors are drawn uniformly and change the odds of success in the same way, one succeeding 72% of the
+time and the other 28%.
+Conditioned on success, the 28% Run's light curve shifts 72/28, about 2.6, times as far toward bright
+light. Conditioned on failure (``--observation 0``), the 72% Run's curve shifts about 2.6 times as
+far toward dim light. When the factors are drawn unevenly, the ratio differs. When the Runs' success
+rates differ, draw the report for both observations.
 If the Run that looks more sensitive changes, the difference can come from the success rates
 rather than from the factor.
 

@@ -523,6 +523,38 @@ def test_sample_posterior_stops_when_it_accepts_no_draws(monkeypatch):
         analyzer.sample_posterior(torch.zeros(1))
 
 
+def _dataset_with_billiard_at(episode_indices: list[int], num_episodes: int = 200) -> SensitivityDataset:
+    """A continuous factor and a background over num_episodes episodes; only those at episode_indices draw billiard."""
+    generator = torch.Generator().manual_seed(0)
+    offsets = torch.rand(num_episodes, generator=generator)
+    hdr_codes = torch.ones(num_episodes)
+    hdr_codes[episode_indices] = 0.0
+    successes = (torch.rand(num_episodes, 1, generator=generator) < 0.5).float()
+    factors = [
+        FactorSpec("camera.offset", "continuous", range=(0.0, 1.0)),
+        # Billiard comes first, so sbi fits without error when no training episode drew it.
+        FactorSpec("light.hdr_image", "categorical", choices=["billiard", "office"]),
+    ]
+    return SensitivityDataset(factors, torch.stack([offsets, hdr_codes], 1), successes)
+
+
+def test_analyze_runs_stops_when_sbi_holds_out_every_episode_of_a_choice(monkeypatch):
+    """A Run whose billiard episodes all fall in sbi's held-out episodes fails after its fit; one in training is enough."""
+    held_out = _held_out_episode_indices(monkeypatch, _dataset_with_billiard_at([]))
+    in_training = sorted(set(range(200)) - set(held_out))
+    one_in_training = _dataset_with_billiard_at(held_out[:4] + in_training[:1])
+    all_held_out = _dataset_with_billiard_at(held_out[:5])
+
+    with pytest.raises(
+        AssertionError,
+        match=(
+            r"sbi held out every episode of Run 'all_held_out' that drew the categorical choices"
+            r" \{'light\.hdr_image': \['billiard'\]\}"
+        ),
+    ):
+        analyze_runs({"one_in_training": one_in_training, "all_held_out": all_held_out}, torch.ones(1))
+
+
 def _without_choice(dataset: SensitivityDataset, factor_name: str, removed_choice: str) -> SensitivityDataset:
     """The dataset's episodes that did not draw removed_choice, with that choice dropped from the factor."""
     factor = next(factor for factor in dataset.factors if factor.name == factor_name)
