@@ -84,9 +84,7 @@ class VariationBase(ABC):
         self.cfg.enabled = False
 
     def assert_supported_in_mdp2(self) -> None:
-        """Assert that this variation runs, and shows, in MDP2 environments, which run on Newton and render their cameras
-        with Newton Warp. The builder checks every enabled variation before it builds an MDP2 environment.
-        """
+        """Check that MDP2 supports this variation before sampling it or changing the scene."""
         assert (
             self.mdp2_unsupported_reason is None
         ), f"{type(self).__name__} '{self.name}' cannot run in MDP2 environments: {self.mdp2_unsupported_reason}"

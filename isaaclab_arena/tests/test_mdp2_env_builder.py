@@ -13,26 +13,23 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
 
-def _builder(**cfg_options) -> SimpleNamespace:
-    """Return a stand-in builder of a Newton environment with an embodiment and a task, and the given options."""
-    return SimpleNamespace(
-        resolved_physics_backend=PhysicsBackend.NEWTON,
-        arena_env=SimpleNamespace(embodiment=object(), task=object()),
-        cfg=ArenaEnvBuilderCfg(**cfg_options),
-    )
+def _test_mdp2_physics_presets(simulation_app) -> bool:
+    from isaaclab_newton.physics import NewtonCfg
+    from isaaclab_ov.physics import OvPhysxCfg
+
+    from isaaclab_arena.mdp2.env_builder import build_mdp2_sim_cfg
+
+    assert isinstance(build_mdp2_sim_cfg(PhysicsBackend.PHYSX).physics, OvPhysxCfg)
+    assert isinstance(build_mdp2_sim_cfg(PhysicsBackend.NEWTON).physics, NewtonCfg)
+    return True
 
 
-def test_assert_mdp2_buildable_accepts_default_options():
-    assert_mdp2_buildable(_builder())
+def test_mdp2_physics_presets():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_physics_presets)
 
 
 def test_assert_mdp2_buildable_rejects_unsupported_environments():
-    builder = _builder()
-    builder.resolved_physics_backend = PhysicsBackend.PHYSX
-    with pytest.raises(AssertionError, match="Newton only"):
-        assert_mdp2_buildable(builder)
-    builder = _builder()
-    builder.arena_env.task = None
+    builder = SimpleNamespace(arena_env=SimpleNamespace(embodiment=object(), task=None))
     with pytest.raises(AssertionError, match="an embodiment and a task"):
         assert_mdp2_buildable(builder)
 

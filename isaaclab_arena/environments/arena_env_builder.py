@@ -392,7 +392,8 @@ class ArenaEnvBuilder:
                 placement_sampler,
                 runtime_variations,
                 self.cfg.seed,
-                self.arena_env.env_cfg_callback,
+                physics_backend=self.resolved_physics_backend,
+                env_cfg_callback=self.arena_env.env_cfg_callback,
                 env_cfg_override=self.cfg.env_cfg_override,
                 episode_records=(
                     variation_replay_scheduler.variation_record.episode_records if variation_replay_scheduler else ()
