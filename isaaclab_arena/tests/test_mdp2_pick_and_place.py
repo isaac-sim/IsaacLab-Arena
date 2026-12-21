@@ -118,30 +118,97 @@ def test_placement_requires_stable_support(force, speed, offset, expected):
     )
 
 
-def _test_parallel_pick_and_place(simulation_app, output_dir):
+def _openpi_run(*overrides):
+    from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
+
+    source = Path(TestConstants.arena_environments_dir) / "experiment_configs/droid_pnp_openpi_experiment.yaml"
+    experiment = load_arena_experiment_from_config_file(
+        source, device="cuda:0", overrides=["shared.environment_builder.env_type=mdp2", *overrides]
+    )
+    return experiment.runs["droid_pnp_openpi"]
+
+
+def _test_openpi_mdp2_defaults(simulation_app):
+    from isaaclab_experimental.envs import MDP2RLEnvCfg
+    from isaaclab_ov.physics import OvPhysxCfg
+    from isaaclab_ov.renderers import OVRTXRendererCfg
+
+    from isaaclab_arena.evaluation.run_execution import build_arena_builder_from_run_cfg
+
+    builder = build_arena_builder_from_run_cfg(_openpi_run())
+    cfg, _ = builder.build_env_cfg()
+    assert isinstance(cfg, MDP2RLEnvCfg)
+    assert isinstance(cfg.sim.physics, OvPhysxCfg)
+    for camera in (cfg.scene.external_camera, cfg.scene.external_camera_2, cfg.scene.wrist_camera):
+        assert isinstance(camera.renderer_cfg, OVRTXRendererCfg)
+
+    _check_terminal_camera_recording(cfg)
+    return True
+
+
+def _check_terminal_camera_recording(cfg):
+    from copy import copy
+
+    from isaaclab_experimental.envs import Step
+
+    from isaaclab_arena.video.video_recording import add_mdp2_recording_observations
+
+    # Preserve an explicit request for Lab's complete final observations.
+    explicit = copy(cfg)
+    explicit.compute_final_obs = True
+    add_mdp2_recording_observations(explicit)
+    assert explicit.compute_final_obs and explicit.step == cfg.step
+
+    added = add_mdp2_recording_observations(cfg)
+    assert not added and not cfg.compute_final_obs
+    capture = cfg.step[cfg.step.index(Step.RESET) - 1]
+    assert not capture.capturable
+    lab = Mock(extras={})
+    lab.transition.done.torch = torch.tensor([False, False])
+    capture.fn(lab)
+    lab._render.assert_not_called()
+
+    # The post-reset render reuses each sensor buffer. The outgoing image must survive it.
+    lab.transition.done.torch[1] = True
+    image = torch.tensor([0, 42], dtype=torch.uint8)
+    sensor = SimpleNamespace(data=SimpleNamespace(output={"rgb": SimpleNamespace(torch=image)}))
+    lab.scene.sensors = dict.fromkeys(("external_camera", "external_camera_2", "wrist_camera"), sensor)
+    capture.fn(lab)
+    lab._render.assert_called_once()
+    image.zero_()
+    frames = lab.extras["terminal_camera_obs"]
+    assert set(frames) == {"external_camera_rgb", "external_camera_2_rgb", "wrist_camera_rgb"}
+    assert all(frame[1] == 42 for frame in frames.values())
+    lab.transition.done.torch.zero_()
+    capture.fn(lab)
+    assert "terminal_camera_obs" not in lab.extras
+    lab._render.assert_called_once()
+
+
+def test_openpi_mdp2_defaults():
+    """Switch only the environment type and keep the experiment's physics and all three cameras."""
+    assert run_function_with_persistent_simulation_app(_test_openpi_mdp2_defaults)
+
+
+def _test_parallel_pick_and_place(simulation_app, output_dir, preset):
     import gymnasium as gym
     from unittest.mock import patch
 
-    from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
     from isaaclab_arena.evaluation.episode_state import get_arena_world, get_episode_state
     from isaaclab_arena.evaluation.run_execution import build_arena_builder_from_run_cfg, build_evaluation_env
     from isaaclab_arena.policy.idle_envs import idle_env_ids
 
-    # Keep the example's actual robot and physics settings. Move the cubes directly
-    # so that the three episode outcomes are independent of policy performance.
-    source = Path(TestConstants.repo_root) / "isaaclab_arena_examples/mdp2/cube_into_bowl.yaml"
-    experiment = load_arena_experiment_from_config_file(
-        source,
-        device="cuda:0",
-        overrides=[
-            "runs.cube_into_bowl.policy={type:zero_action}",
-            "runs.cube_into_bowl.environment.enable_cameras=false",
-            "runs.cube_into_bowl.environment.episode_length_s=6.0",
-            "runs.cube_into_bowl.environment_builder.num_envs=2",
-            "runs.cube_into_bowl.environment_builder.cameras.resolution_mode=embodiment_default",
-        ],
+    # Move the cubes directly so the three episode outcomes are independent of policy performance.
+    run = _openpi_run(
+        "runs.droid_pnp_openpi.policy={type:zero_action}",
+        "runs.droid_pnp_openpi.environment.enable_cameras=false",
+        "runs.droid_pnp_openpi.environment.episode_length_s=6.0",
+        "runs.droid_pnp_openpi.environment_builder.num_envs=2",
+        "shared.environment_builder.record_trajectories=true",
+        "shared.environment_builder.seed=42",
+        "shared.environment_builder.placement_seed=42",
+        f"shared.environment_builder.presets={preset}",
     )
-    run = experiment.runs["cube_into_bowl"]
     builder = build_arena_builder_from_run_cfg(run)
     task = builder.arena_env.task
     task.placement_consecutive_steps = 3
@@ -221,7 +288,7 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
     # The dropped cube's last pose must be below the table, even after the reset.
     records = {(1, 0): dropped, (0, 0): placed, (1, 1): timeout}
     _, closed = builder.arena_env.embodiment.get_gripper_open_close_positions()
-    with h5py.File(output_dir / "dataset_cube_into_bowl_rebuild0.hdf5") as dataset:
+    with h5py.File(output_dir / "dataset_droid_pnp_openpi_rebuild0.hdf5") as dataset:
         for demo in dataset["data"].values():
             key = int(demo["episode_id/env_id"][0]), int(demo["episode_id/episode_in_env"][0])
             row = records.pop(key)
@@ -246,6 +313,8 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
     return True
 
 
-@pytest.mark.with_newton
-def test_parallel_pick_and_place(tmp_path):
-    assert run_function_with_persistent_simulation_app(_test_parallel_pick_and_place, output_dir=tmp_path)
+@pytest.mark.parametrize("preset", ["physx", pytest.param("newton", marks=pytest.mark.with_newton)])
+def test_parallel_pick_and_place(tmp_path, preset):
+    assert run_function_with_persistent_simulation_app(
+        _test_parallel_pick_and_place, output_dir=tmp_path, preset=preset
+    )

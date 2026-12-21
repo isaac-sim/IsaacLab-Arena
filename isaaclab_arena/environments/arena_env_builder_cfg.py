@@ -64,10 +64,9 @@ class EnvType(str, Enum):
     """A manager-based environment, whose managers compute the MDP's terms in Python on every step."""
 
     MDP2 = "mdp2"
-    """An Isaac Lab MDP2 environment, ``MDP2RLEnv``, whose step replays as CUDA graphs.
+    """An experimental Isaac Lab MDP2 environment using the selected Arena physics backend.
 
-    Experimental: the embodiment and the task must declare MDP2 terms, and Arena builds it on Newton only, although
-    Isaac Lab also runs MDP2 on OvPhysX.
+    The embodiment and task must declare MDP2 terms. Lab captures supported stages of the step in CUDA graphs.
     """
 
     def __str__(self) -> str:

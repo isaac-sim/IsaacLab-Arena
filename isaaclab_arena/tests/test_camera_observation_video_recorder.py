@@ -429,16 +429,18 @@ def test_no_timing_recorded_without_camera_observations(tmp_path):
 
 
 @pytest.mark.parametrize("timeout", [False, True], ids=["terminated", "truncated"])
-def test_mdp2_uses_terminal_image_and_outgoing_episode_number(tmp_path, timeout):
+@pytest.mark.parametrize("source", ["final_obs", "terminal_camera_obs"])
+def test_mdp2_uses_terminal_image_and_outgoing_episode_number(tmp_path, timeout, source):
     """One step can finish a clip, even when Lab marks the environment idle on that step."""
     env = _make_env()
     _configure_step(env, n_envs=3)
     obs, _, terminated, truncated, _ = env._step_return
     (truncated if timeout else terminated)[1] = True
     # Env 0 still runs, env 1 just finished, and env 2 was already idle. The regular
-    # observation of env 1 shows a reset image. Only final_obs has its last frame.
+    # observation of env 1 shows a reset image. Only the pre-reset capture has its last frame.
     final_frames = torch.full((3, H, W, C), 42, dtype=torch.uint8)
-    extras = {"final_obs": {CAMERA_OBS_GROUP_KEY: {"front_rgb": final_frames}}}
+    cameras = {"front_rgb": final_frames}
+    extras = {source: {CAMERA_OBS_GROUP_KEY: cameras} if source == "final_obs" else cameras}
     env._step_return = obs, None, terminated, truncated, extras
     with _patched_writers() as writers:
         recorder = CameraObsVideoRecorder(

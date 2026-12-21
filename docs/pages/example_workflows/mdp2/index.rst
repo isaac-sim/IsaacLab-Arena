@@ -9,8 +9,8 @@ Arena uses manager-based environments by default. To evaluate a policy with Isaa
 **Use an Arena environment**
 
 Keep the environment name and set ``environment_builder.env_type`` to ``mdp2``.
-The task and embodiment must support MDP2. Arena currently requires Newton for these
-environments. Use the Newton Warp renderer for camera observations.
+The task and embodiment must support MDP2. The environment keeps its physics and camera
+settings. The examples below use Newton with Newton Warp and OVPhysX with OVRTX.
 
 Save this gear insertion example as ``gear.yaml``. It runs DROID with a zero-action
 policy so you can check the recordings without starting a policy server.
@@ -58,21 +58,22 @@ without placement data. Replaying recorded layouts is not supported yet.
 
 **Run the DROID pick-and-place example**
 
-DROID uses the OpenPI policy to move a Rubik's cube from the Maple Table into a bowl.
-Start the :doc:`OpenPI server <../../quickstart/running_a_real_policy/openpi>` with the
-default ``pi05`` checkpoint on port ``8000``. In a second terminal, run the following
-command from the repository root.
+The existing DROID OpenPI experiment uses OVPhysX and OVRTX to pick up a Rubik's cube
+and place it in a bowl. Start the :doc:`OpenPI server <../../quickstart/running_a_real_policy/openpi>`
+with the default ``pi05`` checkpoint on port 8000. In a second terminal, select MDP2 with
+a single override.
 
 .. code-block:: bash
 
    isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
-     --experiment_config isaaclab_arena_examples/mdp2/cube_into_bowl.yaml \
-     --viz newton --record_camera_video
+     --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_openpi_experiment.yaml \
+     --viz none \
+     --record_camera_video \
+     shared.environment_builder.env_type=mdp2
 
-Use ``--viz none`` to run headless. After the three episodes finish, open
-``outputs/<timestamp>/index.html`` to compare the lift and placement times with the videos
-from all three cameras. The ``cube_into_bowl/`` directory contains the episode records,
-videos and HDF5 trajectories.
+After three episodes, open ``outputs/<timestamp>/index.html`` to compare lift and placement
+times with all three camera views. Omit the final override to run the same experiment
+with the manager-based environment.
 
 **Episode results and tracked events**
 

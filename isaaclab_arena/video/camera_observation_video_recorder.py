@@ -166,7 +166,9 @@ class CameraObsVideoRecorder(gym.Wrapper):
             completed_env_ids = completed_episode_mask.nonzero().flatten().tolist()
             final_cameras = {}
             if self._episode_index is not None:
-                final_cameras = extras.get("final_obs", {}).get(CAMERA_OBS_GROUP_KEY, {})
+                final_cameras = extras.get(
+                    "terminal_camera_obs", extras.get("final_obs", {}).get(CAMERA_OBS_GROUP_KEY, {})
+                )
             active = self.unwrapped.active_episode_mask if self._active_mask is None else self._active_mask
             env_ids_to_record = (active & ~completed_episode_mask).nonzero().flatten().tolist()
 
