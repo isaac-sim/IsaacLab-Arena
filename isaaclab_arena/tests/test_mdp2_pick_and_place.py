@@ -172,8 +172,11 @@ def _compare_success_before_reset(env, task):
     def compare(lab):
         tracker.step(reference, step_index=lab.episode_length_buf)
         active = env.arena_episode_state.active_episode_mask
-        assert torch.equal(tracker.is_complete()[active], lab.state.arrays[mdp2.progress.done].torch[active])
-        finished = torch.where(lab.transition.done.torch | ~active)[0]
+        done = lab.transition.done.torch
+        # Lab already marks environments idle on the last step of their final episode.
+        stepped = active | done
+        assert torch.equal(tracker.is_complete()[stepped], lab.state.arrays[mdp2.progress.done].torch[stepped])
+        finished = torch.where(done | ~active)[0]
         tracker.reset(finished)
         reference.object_initial_rest_pose_recorder.reset(finished)
         record(lab)
