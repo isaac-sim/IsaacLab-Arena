@@ -245,15 +245,10 @@ effect is averaged into these curves and makes them slightly flatter, a differen
 this figure. To draw this figure yourself, run ``python -m isaaclab_arena.tests.sensitivity_synthetic --kind compare``.
 
 Because each curve is divided by its Run's overall success rate, two Runs that a factor affects
-in the same way can look differently sensitive when their success rates differ. Take two Runs whose
-factors are drawn uniformly and change the odds of success in the same way, one succeeding 72% of the
-time and the other 28%.
-Conditioned on success, the 28% Run's light curve shifts 72/28, about 2.6, times as far toward bright
-light. Conditioned on failure (``--observation 0``), the 72% Run's curve shifts about 2.6 times as
-far toward dim light. When the factors are drawn unevenly, the ratio differs. When the Runs' success
-rates differ, draw the report for both observations.
-If the Run that looks more sensitive changes, the difference can come from the success rates
-rather than from the factor.
+in the same way can look differently sensitive when their success rates differ. When the Runs'
+success rates differ, draw the report for success and for failure (``--observation 0``), and check the
+success counts with the script below. If the Run that looks more sensitive changes, the difference
+can come from the success rates rather than from the factor.
 
 The report doesn't test whether a difference between Runs is real, and with few episodes per Run
 the curves are mostly noise. In a synthetic test where light raised success from 12% to 88%, with
