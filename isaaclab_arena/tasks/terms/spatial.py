@@ -72,7 +72,7 @@ def _on_destination(
         T_W_D=destination_pose_w[:, :7],
         destination_bounds_D=AxisAlignedBoundingBox(min_point=destination_min, max_point=destination_max),
     )
-    # The contact sensor monitors one object body and filters against one destination body.
+    # TODO(peterd, 2026-12-21): Use mdp.resting_on with total force once Arena pins IsaacLab#9821.
     support = contact_force_is_upward_support(force_matrix_w[:, 0, 0, :], force_threshold, support_cone_half_angle_rad)
     return (over & support & object_is_moving_slowly(object_vel_w[:, :3], max_linear_speed)).float()
 
