@@ -29,10 +29,14 @@ def _test_native_ovphysx_preset(simulation_app):
         name="balance",
         environment=LabMDP2EnvironmentCfg(gym_id=CARTPOLE),
         policy=ZeroActionPolicyCfg(),
-        environment_builder=ArenaEnvBuilderCfg(presets="physx", visualizer=["none"]),
+        environment_builder=ArenaEnvBuilderCfg(
+            presets="physx", visualizer=["none"], env_cfg_override={"seed": 123, "scene": {"num_envs": 7}}
+        ),
     )
     _, cfg = load_lab_environment(run)
     assert isinstance(cfg.sim.physics, OvPhysxCfg)
+    assert cfg.seed == 123
+    assert run.environment_builder.num_envs == cfg.scene.num_envs == 7
     return True
 
 
@@ -69,12 +73,25 @@ def _test_native_evaluation(simulation_app, output_dir, limit, record, expected_
         assert row["success"] is None and row["success_rate"] == 1
         assert "progress" not in row
     if record:
-        with h5py.File(output_dir / "dataset_balance_rebuild0.hdf5") as dataset:
+        import torch
+
+        from isaaclab_arena.policy.replay_action_policy import ReplayActionPolicy, ReplayActionPolicyCfg
+
+        path = output_dir / "dataset_balance_rebuild0.hdf5"
+        with h5py.File(path) as dataset:
             assert len(dataset["data"]) == len(rows)
-            for demo in dataset["data"].values():
+            for name, demo in dataset["data"].items():
                 assert "success" not in demo.attrs
                 assert demo["actions"].shape == (3, 1)
                 assert demo["obs/policy"].shape == (3, 4)
+                policy = ReplayActionPolicy(
+                    ReplayActionPolicyCfg(replay_file_path=str(path), episode_name=name, device="cpu")
+                )
+                try:
+                    actions = torch.cat([policy.get_action(None, None) for _ in range(len(policy))])
+                    torch.testing.assert_close(actions, torch.from_numpy(demo["actions"][:]))
+                finally:
+                    policy.dataset_file_handler.close()
     else:
         assert not list(output_dir.rglob("*.hdf5"))
     assert not list(output_dir.rglob("*.mp4"))

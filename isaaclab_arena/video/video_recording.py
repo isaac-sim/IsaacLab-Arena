@@ -133,15 +133,13 @@ def _resolve_video_length(env, num_steps: int | None, num_episodes: int | None) 
 
 
 def add_mdp2_recording_observations(cfg: MDP2RLEnvCfg) -> bool:
-    """Request terminal frames and return whether the RGB group is only for recording."""
+    """Add an RGB group if needed and return whether to hide it from the policy."""
     from isaaclab.sensors import CameraCfg
     from isaaclab_experimental import mdp2
 
     from isaaclab_arena.mdp2.embodiment_terms import camera_rgb
     from isaaclab_arena.recording.mdp2_episode_progress import tasks_with_paths
 
-    # The regular observations on a terminal step already show the next episode.
-    cfg.compute_final_obs = True
     if any("camera_obs" in task.observations for _, task in tasks_with_paths(cfg.task)):
         return False
     cameras = {}
@@ -155,7 +153,7 @@ def add_mdp2_recording_observations(cfg: MDP2RLEnvCfg) -> bool:
 
 
 def _wrap_camera_recorder(env, video_cfg: VideoRecordingCfg, evaluation):
-    """Use Lab's live episode state for MDP2, including the last image of a retired world."""
+    """Use Lab's live episode state to name clips and skip inactive environments."""
     from isaaclab_arena.environments.mdp2_evaluation import MDP2Evaluation
     from isaaclab_arena.video.camera_observation_video_recorder import CameraObsVideoRecorder
 
@@ -174,7 +172,7 @@ def _wrap_camera_recorder(env, video_cfg: VideoRecordingCfg, evaluation):
         name_prefix=video_cfg.camera_name_prefix,
         rgb_names=rgb,
         active_mask=evaluation.arena_episode_state.active_episode_mask,
-        episode_index=evaluation.arena_episode_state.recording_episode_index,
+        episode_index=evaluation.arena_episode_state.get_episode_index,
         fps=round(1 / lab.step_dt),
         hide_camera_obs=evaluation.hide_camera_obs,
     )

@@ -40,7 +40,6 @@ class PickAndPlaceMapleTableEnvironment(ArenaEnvironmentFactory[PickAndPlaceMapl
 
     def build(self, cfg: PickAndPlaceMapleTableEnvironmentCfg) -> IsaacLabArenaEnvironment:
         """Build the environment from its typed configuration."""
-        from isaaclab.envs.common import ViewerCfg
         from isaaclab.visualizers import VisualizerCfg
 
         from isaaclab_arena.assets.object_reference import ObjectReference
@@ -109,12 +108,10 @@ class PickAndPlaceMapleTableEnvironment(ArenaEnvironmentFactory[PickAndPlaceMapl
         )
 
         def _set_viewer_cfg(env_cfg):
-            """Use the same DROID viewpoint for the manager-based viewer and the MDP2 visualizer."""
-            eye, lookat = (1.5, 0.0, 1.0), (0.2, 0.0, 0.0)
-            if hasattr(env_cfg, "viewer"):
-                env_cfg.viewer = ViewerCfg(eye=eye, lookat=lookat)
-            else:
-                env_cfg.sim.visualizer_cfgs = VisualizerCfg(eye=eye, lookat=lookat)
+            """Frame the table and gripper from the same viewpoint in every episode."""
+            view = VisualizerCfg(eye=(1.5, 0.0, 1.0), lookat=(0.2, 0.0, 0.0))
+            view.window.size = task.get_viewer_cfg().resolution
+            env_cfg.sim.visualizer_cfgs = [view]
             return env_cfg
 
         # Step 7: Assemble the environment

@@ -75,6 +75,7 @@ def _on_destination(
         destination_bounds_D=AxisAlignedBoundingBox(min_point=destination_min, max_point=destination_max),
     )
     # A cavity can have several filtered colliders. Any one may support the object.
+    # TODO(peterd, 2026-12-21): Use mdp.resting_on with total force once Arena pins IsaacLab#9821.
     support = (
         contact_force_is_upward_support(force_matrix_w.reshape(-1, 3), force_threshold, support_cone_half_angle_rad)
         .reshape(object_pose_w.shape[0], -1)

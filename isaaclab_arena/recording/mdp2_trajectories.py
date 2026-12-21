@@ -23,10 +23,9 @@ from isaaclab.utils import configclass
 
 from isaaclab_arena.mdp2.embodiment_terms import action_joint_targets
 from isaaclab_arena.terms.recorders import EndEffectorPosesRecorderCfg
-from isaaclab_arena.utils.configclass import combine_configclass_instances
 
 if TYPE_CHECKING:
-    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.evaluation.arena_run import ArenaRunCfg
 
 
@@ -50,9 +49,6 @@ class MDP2ActionRecorder(RecorderTerm):
             if read_state is not None:
                 self.kinematics[slot.name] = read_state
 
-    def record_pre_step(self):
-        return "actions", self._env.actions.torch
-
     def record_post_step(self):
         return "states/kinematics", {name: read(None) for name, read in self.kinematics.items()}
 
@@ -71,46 +67,28 @@ class MDP2ActionRecorderCfg(RecorderTermCfg):
     class_type: type[RecorderTerm] = MDP2ActionRecorder
 
 
-def requires_physics_step_recording(cfg: RecorderManagerBaseCfg) -> bool:
-    """Check for recorder callbacks that must run after each physics substep."""
-    default = RecorderTerm.record_post_physics_decimation_step
-    return any(
-        isinstance(term, RecorderTermCfg) and term.class_type.record_post_physics_decimation_step is not default
-        for term in vars(cfg).values()
-    )
+@configclass
+class MDP2TrajectoryCfg(RecorderManagerBaseCfg):
+    """Lab scene recorders plus MDP2 actions and gripper state."""
+
+    record_initial_state: InitialStateRecorderCfg = InitialStateRecorderCfg()
+    record_post_step_states: PostStepStatesRecorderCfg = PostStepStatesRecorderCfg()
+    record_mdp2_actions: MDP2ActionRecorderCfg = MDP2ActionRecorderCfg()
 
 
 def dataset_recorder_cfg(
-    run: ArenaRunCfg, builder: ArenaEnvBuilder | None, results_path: Path, rebuild: int
-) -> RecorderManagerBaseCfg | None:
-    """Combine task and robot recorder terms with optional trajectory recording.
-
-    Authored terms can request a dataset even when full trajectories are disabled.
-    Return None when neither source requests recording so the rollout skips the recorder.
-    """
-    task_terms = embodiment_terms = None
-    embodiment = None
-    if builder is not None:
-        embodiment = builder.arena_env.embodiment
-        task_terms = builder.arena_env.task.get_recorder_term_cfg()
-        if embodiment is not None:
-            embodiment_terms = embodiment.get_recorder_term_cfg(record_trajectories=False)
-    if not (run.environment_builder.record_trajectories or task_terms or embodiment_terms):
+    run: ArenaRunCfg, embodiment: EmbodimentBase | None, results_path: Path, rebuild: int
+) -> MDP2TrajectoryCfg | None:
+    """Configure an HDF5 dataset only for runs that request trajectories."""
+    if not run.environment_builder.record_trajectories:
         return None
-    cfg = combine_configclass_instances(
-        "MDP2RecordersCfg", task_terms, embodiment_terms, bases=(RecorderManagerBaseCfg,)
-    )
-    if run.environment_builder.record_trajectories:
-        # Lab's state recorders read the scene directly. Only the action and gripper data need MDP2 access.
-        cfg.record_initial_state = InitialStateRecorderCfg()
-        cfg.record_post_step_states = PostStepStatesRecorderCfg()
-        cfg.record_mdp2_actions = MDP2ActionRecorderCfg()
-        if embodiment is not None:
-            for index, sensor in enumerate(embodiment.get_ee_frame_transformer_names()):
-                term = EndEffectorPosesRecorderCfg(
-                    frame_transformer_name=sensor, asset_name=embodiment.get_ee_frame_asset_name(sensor)
-                )
-                setattr(cfg, f"record_end_effector_poses_{index}", term)
+    cfg = MDP2TrajectoryCfg()
+    if embodiment is not None:
+        for index, sensor in enumerate(embodiment.get_ee_frame_transformer_names()):
+            term = EndEffectorPosesRecorderCfg(
+                frame_transformer_name=sensor, asset_name=embodiment.get_ee_frame_asset_name(sensor)
+            )
+            setattr(cfg, f"record_end_effector_poses_{index}", term)
     cfg.dataset_export_dir_path = str(results_path.parent)
     cfg.dataset_filename = f"dataset_{run.name}_rebuild{rebuild}"
     return cfg
@@ -153,21 +131,23 @@ class MDP2Trajectories(RecorderManager):
 
     def before_reset(self, lab) -> None:
         """Record the transition on every step, including the step that ends an episode."""
+        # Lab keeps the action and its input observation until the next observation stage.
+        # The scene already contains the resulting state, including on the last step.
+        self.add_to_episodes("actions", lab.actions.torch)
+        if "policy" in lab.obs_buf:
+            self.add_to_episodes("obs/policy", lab.obs_buf["policy"])
         self.record_post_step()
-        if "record_mdp2_actions" in self.active_terms:
-            processed = self.get_term("record_mdp2_actions").processed_actions()
-            if processed is not None:
-                self.add_to_episodes("processed_actions", processed)
-            if "policy" in lab.obs_buf:
-                # Lab refreshes obs_buf later. This is the policy input that produced the recorded action.
-                self.add_to_episodes("obs/policy", lab.obs_buf["policy"])
-        ended = lab.transition.done.torch.nonzero().flatten()
-        if len(ended):
-            # Lab normally infers success from a termination manager. MDP2 reports it
-            # through the episode record, so defer export until finish() has that result.
-            self.record_pre_reset(ended, force_export_or_skip=False)
+        processed = self.get_term("record_mdp2_actions").processed_actions()
+        if processed is not None:
+            self.add_to_episodes("processed_actions", processed)
 
-    def finish(self, world: int, index: int, success: bool | None) -> None:
+    def finish(self, rows: list[dict], active_mask: torch.Tensor, reset_env_ids: torch.Tensor) -> None:
+        """Export completed episodes before starting their replacements."""
+        for row in rows:
+            self._export(row["env_id"], row["episode_in_env"], row["success"])
+        self.start(active_mask, reset_env_ids)
+
+    def _export(self, world: int, index: int, success: bool | None) -> None:
         """Export a completed episode with its report ID and outcome."""
         ids = [world]
         # Parallel episodes can finish out of order. The HDF5 demo number alone cannot identify a report row.

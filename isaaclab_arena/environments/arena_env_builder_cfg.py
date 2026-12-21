@@ -66,7 +66,7 @@ class EnvType(str, Enum):
     MDP2 = "mdp2"
     """An Isaac Lab ``MDP2RLEnv`` using the selected physics backend.
 
-    The embodiment and task must provide MDP2 terms. Lab captures the parts of each step supported by the backend.
+    Experimental: the embodiment and task must declare MDP2 terms and support the selected physics backend.
     """
 
     def __str__(self) -> str:

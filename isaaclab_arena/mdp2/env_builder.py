@@ -63,14 +63,18 @@ def build_mdp2_env_cfg(
     Returns:
         The environment config for ``MDP2RLEnv``, after ``env_cfg_callback`` tunes it.
     """
+    from isaaclab.visualizers import VisualizerCfg
+
+    assert not task.get_recorder_term_cfg() and not embodiment.get_recorder_term_cfg(), (
+        "Custom manager-based trajectory recorder terms cannot run in MDP2. "
+        "Use environment_builder.record_trajectories for the standard trajectory dataset."
+    )
     replay = EpisodeReplay(episode_records)
     runtime_variations_cfg = build_runtime_variations_task_cfg(runtime_variations, replay)
-    sim = build_mdp2_sim_cfg(physics_backend)
-    physics_type = type(sim.physics)
     if physics_backend is PhysicsBackend.NEWTON:
         scene_cfg.replicate_physics = True
     env_cfg = MDP2RLEnvCfg(
-        sim=sim,
+        sim=build_mdp2_sim_cfg(physics_backend),
         scene=scene_cfg,
         task=build_mdp2_task_cfg(scene, embodiment, task, placement_sampler, runtime_variations_cfg),
         # All random terms share this policy. Toggling a variation must preserve other terms' streams.
@@ -78,25 +82,31 @@ def build_mdp2_env_cfg(
         decimation=ARENA_DECIMATION,
         seed=seed,
     )
+    # MDP2 takes the viewport from the simulation, while Arena tasks still supply a ViewerCfg.
+    viewer = task.get_viewer_cfg()
+    view = VisualizerCfg(eye=viewer.eye, lookat=viewer.lookat)
+    view.window.size = viewer.resolution
+    env_cfg.sim.visualizer_cfgs = [view]
+    physics_type = type(env_cfg.sim.physics)
     if env_cfg_callback is not None:
         env_cfg = env_cfg_callback(env_cfg)
     if env_cfg_override:
         env_cfg = apply_env_cfg_override(env_cfg, env_cfg_override)
     assert isinstance(
         env_cfg.sim.physics, physics_type
-    ), f"Environment configuration changed the physics backend away from {physics_backend}."
+    ), f"Environment configuration changed the backend away from {physics_backend}."
     replay.configure_reset(env_cfg)
     return env_cfg
 
 
-def build_mdp2_sim_cfg(backend: PhysicsBackend) -> SimulationCfg:
-    """Use Arena's physics presets and control rate for Lab's MDP2 environment."""
+def build_mdp2_sim_cfg(physics_backend: PhysicsBackend) -> SimulationCfg:
+    """Use Arena's control rate and render once per policy step on the selected backend."""
     import isaaclab.sim as sim_utils
 
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import ArenaPhysicsCfg
 
     presets = ArenaPhysicsCfg()
-    physics = presets.newton if backend is PhysicsBackend.NEWTON else presets.physx
+    physics = presets.newton if physics_backend is PhysicsBackend.NEWTON else presets.physx
     return sim_utils.SimulationCfg(dt=ARENA_SIM_DT, render_interval=ARENA_DECIMATION, physics=physics)
 
 

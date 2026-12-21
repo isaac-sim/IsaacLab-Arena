@@ -392,13 +392,19 @@ class ArenaEnvBuilder:
                 placement_sampler,
                 runtime_variations,
                 self.cfg.seed,
-                self.resolved_physics_backend,
-                self.arena_env.env_cfg_callback,
+                physics_backend=self.resolved_physics_backend,
+                env_cfg_callback=self.arena_env.env_cfg_callback,
                 env_cfg_override=self.cfg.env_cfg_override,
                 episode_records=(
                     variation_replay_scheduler.variation_record.episode_records if variation_replay_scheduler else ()
                 ),
             )
+            # Detect metrics that would be missing from the report before starting the simulation.
+            recorded = {name for name, term in env_cfg.task.quantities.items() if term and term.record}
+            missing = (
+                task.get_episode_recorder_terms().keys() | self.arena_env.episode_recorder_terms.keys()
+            ) - recorded
+            assert not missing, f"Define MDP2 quantities with record=True for episode metrics {sorted(missing)}."
         else:
             # A RigidObjectSet's selected member is absent from pose-only samples, so skip unreplayable records.
             if placement_sampler is not None and supports_recorded_placement(self.arena_env.get_placement_assets()):

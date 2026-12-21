@@ -154,19 +154,15 @@ class CameraObsVideoRecorder(gym.Wrapper):
 
     def step(self, action):
         result = self.env.step(action)
-        obs, _, terminated, truncated, extras = result
+        obs, _, terminated, truncated, _ = result
         cam_obs = obs.get(CAMERA_OBS_GROUP_KEY, {}) if isinstance(obs, dict) else {}
 
         if cam_obs:
             n_envs = next(iter(cam_obs.values())).shape[0]
 
-            # Never append a reset image to the previous episode. For MDP2 the last frame
-            # is available separately, even if the environment has exhausted its episode budget.
+            # Terminal observations can already show the next episode after automatic reset.
             completed_episode_mask = terminated | truncated
             completed_env_ids = completed_episode_mask.nonzero().flatten().tolist()
-            final_cameras = {}
-            if self._episode_index is not None:
-                final_cameras = extras.get("final_obs", {}).get(CAMERA_OBS_GROUP_KEY, {})
             active = self.unwrapped.active_episode_mask if self._active_mask is None else self._active_mask
             env_ids_to_record = (active & ~completed_episode_mask).nonzero().flatten().tolist()
 
@@ -181,9 +177,6 @@ class CameraObsVideoRecorder(gym.Wrapper):
                         self.writers[camera_name] = [None] * n_envs
                     for env_idx in env_ids_to_record:
                         self._write_frame(camera_name, env_idx, _to_uint8(frames[env_idx]))
-                    if camera_name in final_cameras:
-                        for env_idx in completed_env_ids:
-                            self._write_frame(camera_name, env_idx, _to_uint8(final_cameras[camera_name][env_idx]))
 
             if completed_env_ids:
                 # The encoder shutdown that finalises one episode's mp4 files.
@@ -200,8 +193,6 @@ class CameraObsVideoRecorder(gym.Wrapper):
         )
         episode_writer = self.writers[camera_name][env_idx]
         if episode_writer is None:
-            # MDP2 may have already started the next episode. Its callback identifies the
-            # episode that produced this frame, even when the first frame is also the last.
             episode_num = (self._episode_index or self.unwrapped.get_episode_index)(env_idx)
             path = os.path.join(
                 self.video_folder,

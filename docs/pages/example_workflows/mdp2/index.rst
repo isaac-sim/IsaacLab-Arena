@@ -9,57 +9,33 @@ Arena uses manager-based environments by default. To evaluate a policy with Isaa
 **Use an Arena environment**
 
 Keep the environment name and set ``environment_builder.env_type`` to ``mdp2``.
-The task and embodiment must support MDP2. Arena uses the environment's default physics
-backend unless you select a preset. For example, use ``presets: physx`` with
-``cameras: {renderer: ovrtx}`` for OVPhysX and RTX camera observations.
+The task and embodiment must support MDP2. Arena keeps the environment's physics
+backend and camera renderer. Gear insertion uses Newton and Newton Warp cameras.
 
-Save this gear insertion example as ``gear.yaml``. It runs DROID with a zero-action
-policy so you can check the recordings without starting a policy server.
-
-.. code-block:: yaml
-
-   runs:
-     gear:
-       environment:
-         type: gear_insertion
-         embodiment: droid_abs_joint_pos
-         enable_cameras: true
-         hdr: null
-         camera_width: 320
-         camera_height: 180
-       environment_builder:
-         env_type: mdp2
-         presets: newton
-         cameras: {renderer: newton_warp}
-         record_trajectories: true
-         env_cfg_override:
-           task:
-             terminations:
-               time_out: {episode_length_s: 1.0}
-       policy: {type: zero_action}
-       rollout_limit: {num_episodes: 2}
-
-Run it from the repository root.
+Run the gear insertion example from the repository root. It uses a zero-action policy
+so you can check DROID's recordings without starting a policy server.
 
 .. code-block:: bash
 
    isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
-     --experiment_config gear.yaml --viz none --record_camera_video
+     --experiment_config isaaclab_arena_examples/mdp2/gear_insertion.yaml \
+     --viz none --record_camera_video
 
 Open ``outputs/<timestamp>/index.html`` to see task progress and camera videos. Each episode
 should time out after one second. The ``gear/`` directory contains the episode records,
-videos and an HDF5 dataset of actions and scene states.
+videos and HDF5 trajectories.
 
 Omit ``--record_camera_video`` to skip saving videos while keeping camera observations
 available to the policy. Set ``environment_builder.record_trajectories`` to ``false``
 to turn off trajectory recording.
 
-Arena-built MDP2 environments can replay recorded variation samples from files
-without placement data. Replaying recorded layouts is not supported yet.
+HDF5 trajectories include the final action and scene state. Camera videos skip the
+last frame because the environment may have already reset.
 
 **Run the DROID pick-and-place example**
 
-DROID uses the OpenPI policy to move a Rubik's cube from the Maple Table into a bowl.
+Run the existing DROID experiment with MDP2 to move a Rubik's cube into a bowl.
+It uses OVPhysX for physics and OVRTX for the three cameras.
 Start the :doc:`OpenPI server <../../quickstart/running_a_real_policy/openpi>` with the
 default ``pi05`` checkpoint on port ``8000``. In a second terminal, run the following
 command from the repository root.
@@ -67,32 +43,25 @@ command from the repository root.
 .. code-block:: bash
 
    isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
-     --experiment_config isaaclab_arena_examples/mdp2/cube_into_bowl.yaml \
-     --viz newton --record_camera_video
+     --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_openpi_experiment.yaml \
+     --viz none --record_camera_video \
+     shared.environment_builder.env_type=mdp2 \
+     shared.environment_builder.record_trajectories=true
 
-To run the same policy on OVPhysX with OVRTX cameras, use the following configuration.
-It keeps the same policy rate and omits the Newton-specific solver and actuator settings.
+Use ``--viz newton`` to watch the rollout in a window. This changes only the viewer.
+Omit ``shared.environment_builder.env_type=mdp2`` to run the same experiment with
+the manager-based environment.
 
-.. code-block:: bash
-
-   isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
-     --experiment_config isaaclab_arena_examples/mdp2/cube_into_bowl_ovphysx.yaml \
-     --viz none --record_camera_video
-
-Use ``--viz none`` to run headless. After the three episodes finish, open
+After the three episodes finish, open
 ``outputs/<timestamp>/index.html`` to compare the lift and placement times with the videos
-from all three cameras. The ``cube_into_bowl/`` directory contains the episode records,
+from all three cameras. The ``droid_pnp_openpi/`` directory contains the episode records,
 videos and HDF5 trajectories.
 
 **Episode results and tracked events**
 
-With ``num_episodes``, Lab assigns episode IDs and records outcomes, quantities and milestone
-times. With ``num_steps``, Arena captures those values before each automatic reset. Only completed
-episodes appear in the report.
-
-By default, Arena collects timestamps for repeated events and writes them to the episode record.
-If you enable ``record_episode_events`` with an episode budget and a time limit, Arena reads
-Lab's event history. Lab reserves 12 bytes per possible step per episode for each repeating task.
+The report shows task progress and tracked events for completed episodes. Each
+episode record also includes MDP2 quantities marked with ``record=True``, such as
+the gear's peak speed.
 
 **Use a registered Isaac Lab environment**
 

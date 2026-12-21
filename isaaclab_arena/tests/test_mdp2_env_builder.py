@@ -10,23 +10,26 @@ import pytest
 from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
 from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
+from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
 
-def _builder(**cfg_options) -> SimpleNamespace:
-    """Return a stand-in builder with an embodiment and a task."""
-    return SimpleNamespace(
-        arena_env=SimpleNamespace(embodiment=object(), task=object()),
-        cfg=ArenaEnvBuilderCfg(**cfg_options),
-    )
+def _test_mdp2_physics_presets(simulation_app) -> bool:
+    from isaaclab_newton.physics import NewtonCfg
+    from isaaclab_ov.physics import OvPhysxCfg
+
+    from isaaclab_arena.mdp2.env_builder import build_mdp2_sim_cfg
+
+    assert isinstance(build_mdp2_sim_cfg(PhysicsBackend.PHYSX).physics, OvPhysxCfg)
+    assert isinstance(build_mdp2_sim_cfg(PhysicsBackend.NEWTON).physics, NewtonCfg)
+    return True
 
 
-def test_assert_mdp2_buildable_accepts_default_options():
-    assert_mdp2_buildable(_builder())
+def test_mdp2_physics_presets():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_physics_presets)
 
 
 def test_assert_mdp2_buildable_rejects_unsupported_environments():
-    builder = _builder()
-    builder.arena_env.task = None
+    builder = SimpleNamespace(arena_env=SimpleNamespace(embodiment=object(), task=None))
     with pytest.raises(AssertionError, match="an embodiment and a task"):
         assert_mdp2_buildable(builder)
 
@@ -38,7 +41,6 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
 
     from isaaclab_arena.mdp2.env_builder import _assert_terms_capturable
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
-    from isaaclab_arena.mdp2.scene_events import cable_reset_event
 
     def zeros(value: torch.Tensor) -> torch.Tensor:
         return torch.zeros_like(value)
@@ -49,17 +51,17 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
     def quantity(term: mdp2.Term) -> mdp2.Quantity:
         return mdp2.Quantity(term, inputs={"value": mdp2.Entity("robot").joint_pos})
 
-    # Placement and live asset resets need the IDs of the environments that reset.
+    # Capturable terms pass, and so does relation placement's event, the one term allowed to run on the host.
     _assert_terms_capturable(
         mdp2.TaskCfg(
             quantities={"zeros": quantity(capturable), "removed": None},
             terminations={"time_out": mdp2.TimeLimit(episode_length_s=1.0)},
-            events={LAYOUT_EVENT_NAME: mdp2.Event(not_capturable), "cable": cable_reset_event("cable")},
+            events={LAYOUT_EVENT_NAME: mdp2.Event(not_capturable)},
         )
     )
     rejected_task_cfgs = [
         mdp2.TaskCfg(quantities={"host_zeros": quantity(not_capturable)}),
-        mdp2.TaskCfg(events={"cable": mdp2.Event(not_capturable)}),
+        mdp2.TaskCfg(events={"host_event": mdp2.Event(not_capturable)}),
         mdp2.TaskCfg(observations={"policy": {"host_zeros": mdp2.Observation(not_capturable)}}),
         mdp2.TaskCfg(subtasks={"lift": mdp2.TaskCfg(quantities={"host_zeros": quantity(not_capturable)})}),
         # The exception covers the layout event only, not other terms with its name.
@@ -133,6 +135,7 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
 
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
+    from isaaclab_arena.video.video_recording import add_viewport_visualizer
     from isaaclab_arena_environments.gear_insertion_environment import (
         GearInsertionEnvironment,
         GearInsertionEnvironmentCfg,
@@ -152,6 +155,10 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
         cfg, kwargs = builder.build_env_cfg()
         if builder.cfg.env_type == "mdp2":
             assert not kwargs
+            viewer = builder.arena_env.task.get_viewer_cfg()
+            add_viewport_visualizer(cfg)
+            (view,) = cfg.sim.visualizer_cfgs
+            assert (view.eye, view.lookat, view.window.size) == (viewer.eye, viewer.lookat, viewer.resolution)
             assert "gear_insertion_medium_gear_mass_variation" in cfg.task.events
         else:
             recorder = kwargs["variation_recorder"]
@@ -167,6 +174,13 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
     direct.cfg.record_trajectories = True
     with pytest.raises(AssertionError, match="Experiment Runner"):
         direct.make_registered()
+
+    custom = make_builder(seed=42)
+    custom.arena_env.episode_recorder_terms["custom_speed"] = custom.arena_env.task.get_episode_recorder_terms()[
+        "object_peak_speed"
+    ]
+    with pytest.raises(AssertionError, match="record=True.*custom_speed"):
+        custom.build_env_cfg()
 
     samples = build(make_builder(seed=42))
     assert build(make_builder(seed=42, env_type="manager_based")) == samples
