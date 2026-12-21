@@ -27,9 +27,8 @@ def tasks_with_paths(task: mdp2.TaskCfg, path: str = "") -> Iterator[tuple[str, 
 def needs_progress_before_reset(cfg) -> bool:
     """Capture only progress details that Lab will discard on reset."""
     records_events = cfg.episode_budget is not None and cfg.record_episode_events
-    for _, task in tasks_with_paths(cfg.task):
-        if task.hold > 1 or (task.repeat and not records_events):
-            return True
+    if any(task.hold > 1 or (task.repeat and not records_events) for _, task in tasks_with_paths(cfg.task)):
+        return True
     return any(_milestone_paths(cfg.task)) or sum(not child.tracked for child in cfg.task.subtasks.values()) > 1
 
 
