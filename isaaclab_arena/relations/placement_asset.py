@@ -94,11 +94,7 @@ class PlaceableAsset(Asset, ABC):
         """
         self._set_initial_pose(pose)
         if create_reset_event:
-            self._configure_pose_reset()
-
-    def _configure_pose_reset(self) -> None:
-        """Keep the configured reset independent of later changes to the construction pose."""
-        self._pose_event_cfg = self._build_reset_event()
+            self._pose_event_cfg = self._build_reset_event()
 
     def _set_initial_pose(self, pose: Pose | PoseRange | PosePerEnv) -> None:
         """Store the configured pose; subclasses also update any derived construction config."""

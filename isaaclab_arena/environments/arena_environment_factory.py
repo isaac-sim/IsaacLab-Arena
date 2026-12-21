@@ -28,6 +28,9 @@ class ArenaEnvironmentCfg:
     """Spawn the embodiment's cameras."""
 
 
+LAB_MDP2_ENV_TYPE = "lab_mdp2"
+
+
 @dataclass
 class LabMDP2EnvironmentCfg(ArenaEnvironmentCfg):
     """Select an existing Lab environment with ``type: lab_mdp2`` in an Arena experiment.
@@ -81,8 +84,6 @@ def load_lab_environment(run: ArenaRunCfg) -> tuple[str, MDP2RLEnvCfg]:
     # Lab calls the standalone PhysX preset "ovphysx". Unmatched names silently select the task default.
     preset = "ovphysx" if options.presets is PhysicsBackend.PHYSX else options.presets
     cfg = resolve_presets(cfg, [preset] if preset else [])
-    if options.env_cfg_override:
-        apply_env_cfg_override(cfg, options.env_cfg_override)
     cfg.scene.num_envs = options.num_envs
     cfg.sim.device = options.device
     if options.disable_fabric:
@@ -90,7 +91,9 @@ def load_lab_environment(run: ArenaRunCfg) -> tuple[str, MDP2RLEnvCfg]:
     if options.env_spacing != ArenaEnvBuilderCfg.env_spacing:
         cfg.scene.env_spacing = options.env_spacing
     cfg.seed = options.seed
-    configure_simulation_launch(cfg, visualizer=options.visualizer, device=options.device)
+    if options.env_cfg_override:
+        cfg = apply_env_cfg_override(cfg, options.env_cfg_override)
+    configure_simulation_launch(cfg, visualizer=options.visualizer, device=cfg.sim.device)
     if options.presets is not None:
         expected = OvPhysxCfg if options.presets is PhysicsBackend.PHYSX else NewtonCfg
         assert isinstance(

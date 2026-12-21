@@ -12,38 +12,14 @@ Keep the environment name and set ``environment_builder.env_type`` to ``mdp2``.
 The task and embodiment must support MDP2. Arena currently requires Newton for these
 environments. Use the Newton Warp renderer for camera observations.
 
-Save this gear insertion example as ``gear.yaml``. It runs DROID with a zero-action
-policy so you can check the recordings without starting a policy server.
-
-.. code-block:: yaml
-
-   runs:
-     gear:
-       environment:
-         type: gear_insertion
-         embodiment: droid_abs_joint_pos
-         enable_cameras: true
-         hdr: null
-         camera_width: 320
-         camera_height: 180
-       environment_builder:
-         env_type: mdp2
-         presets: newton
-         cameras: {renderer: newton_warp}
-         record_trajectories: true
-         env_cfg_override:
-           task:
-             terminations:
-               time_out: {episode_length_s: 1.0}
-       policy: {type: zero_action}
-       rollout_limit: {num_episodes: 2}
-
-Run it from the repository root.
+Run the gear insertion example from the repository root. It uses a zero-action policy
+so you can check DROID's recordings without starting a policy server.
 
 .. code-block:: bash
 
    isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
-     --experiment_config gear.yaml --viz none --record_camera_video
+     --experiment_config isaaclab_arena_examples/mdp2/gear_insertion.yaml \
+     --viz none --record_camera_video
 
 Open ``outputs/<timestamp>/index.html`` to see task progress and camera videos. Each episode
 should time out after one second. The ``gear/`` directory contains the episode records,
@@ -53,6 +29,11 @@ Omit ``--record_camera_video`` to skip saving videos while keeping camera observ
 available to the policy. Set ``environment_builder.record_trajectories`` to ``false``
 to turn off trajectory recording.
 
+Each clip skips the final step because its camera image can show the next episode.
+The HDF5 dataset includes the final action and state. You can read the actions with
+Arena's ``ReplayActionPolicy``. The dataset omits camera images, so it cannot be used
+directly with converters that require ``camera_obs``.
+
 Arena-built MDP2 environments can replay recorded variation samples from files
 without placement data. Replaying recorded layouts is not supported yet.
 
@@ -61,6 +42,9 @@ without placement data. Replaying recorded layouts is not supported yet.
 With ``num_episodes``, Lab assigns episode IDs and records outcomes, quantities and milestone
 times. With ``num_steps``, Arena captures those values before each automatic reset. Only completed
 episodes appear in the report.
+
+Use ``mdp2.Quantity(..., record=True)`` for episode metrics such as peak speed. Progress
+tracks when goals are reached. Manager-based Python recorder terms do not run in MDP2.
 
 By default, Arena collects timestamps for repeated events and writes them to the episode record.
 If you enable ``record_episode_events`` with an episode budget and a time limit, Arena reads

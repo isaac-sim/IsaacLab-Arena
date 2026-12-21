@@ -61,19 +61,30 @@ def build_mdp2_env_cfg(
     Returns:
         The environment config for ``MDP2RLEnv``, after ``env_cfg_callback`` tunes it.
     """
+    from isaaclab.visualizers import VisualizerCfg
     from isaaclab_newton.physics import NewtonCfg
 
+    _assert_scene_resets_supported(scene)
+    assert not task.get_recorder_term_cfg() and not embodiment.get_recorder_term_cfg(), (
+        "Custom manager-based trajectory recorder terms cannot run in MDP2. "
+        "Use environment_builder.record_trajectories for the standard trajectory dataset."
+    )
     replay = EpisodeReplay(episode_records)
     runtime_variations_cfg = build_runtime_variations_task_cfg(runtime_variations, replay)
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(),
         scene=scene_cfg,
-        task=build_mdp2_task_cfg(scene, embodiment, task, placement_sampler, runtime_variations_cfg),
+        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, runtime_variations_cfg),
         # All random terms share this policy. Toggling a variation must preserve other terms' streams.
         episode_streams=True,
         decimation=ARENA_DECIMATION,
         seed=seed,
     )
+    # MDP2 takes the viewport from the simulation, while Arena tasks still supply a ViewerCfg.
+    viewer = task.get_viewer_cfg()
+    view = VisualizerCfg(eye=viewer.eye, lookat=viewer.lookat)
+    view.window.size = viewer.resolution
+    env_cfg.sim.visualizer_cfgs = [view]
     if env_cfg_callback is not None:
         env_cfg = env_cfg_callback(env_cfg)
         assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment callback changed the physics away from Newton."
@@ -95,7 +106,6 @@ def build_mdp2_sim_cfg() -> SimulationCfg:
 
 
 def build_mdp2_task_cfg(
-    scene: Scene,
     embodiment: EmbodimentBase,
     task: TaskBase,
     placement_sampler: PlacementSampler | None,
@@ -104,7 +114,6 @@ def build_mdp2_task_cfg(
     """Combine the MDP2 task parts in the order their reset events should run.
 
     Args:
-        scene: The scene supplying asset reset events.
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         placement_sampler: The live placement sampler, or None when no relations place objects.
@@ -128,7 +137,7 @@ def build_mdp2_task_cfg(
     }
     if _has_completion(task_part):
         terminations["success"] = mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done})
-    parts = [scene.get_mdp2_task_cfg(), embodiment_part, task_part, mdp2.TaskCfg(terminations=terminations)]
+    parts = [embodiment_part, task_part, mdp2.TaskCfg(terminations=terminations)]
     if placement_sampler is not None:
         # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler))
@@ -165,6 +174,28 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
     assert (
         arena_env.embodiment is not None and arena_env.task is not None
     ), "An MDP2 environment needs an embodiment and a task"
+
+
+def _assert_scene_resets_supported(scene: Scene) -> None:
+    """Assert that the scene has no reset events that MDP2 builds drop, other than the pose resets of anchors.
+
+    MDP2 builds drop every scene reset event. They allow dropping an anchor's pose reset, since relation placement
+    never moves anchors, but an anchor that the robot moves is not moved back on reset.
+    """
+    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+
+    dropped = []
+    for asset in scene.assets.values():
+        allowed_event_cfg = None
+        if isinstance(asset, PlaceableAsset) and asset.is_anchor:
+            allowed_event_cfg = asset.get_pose_reset_event_cfg()
+        for event_name, event_cfg in asset.get_event_cfgs():
+            if event_cfg is not allowed_event_cfg:
+                dropped.append(event_name)
+    # TODO(xyao, 2026-12-14): Remove once MDP2 builds run the scene's reset events.
+    assert not dropped, f"MDP2 builds do not run the scene's reset events {dropped} yet"
+    # TODO(xyao, 2026-12-14): Remove once MDP2 builds reset the physics of backgrounds.
+    assert not scene.get_background_physics_paths(), "MDP2 builds do not reset the physics of backgrounds yet"
 
 
 def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
