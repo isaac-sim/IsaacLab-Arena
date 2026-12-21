@@ -23,19 +23,14 @@ so you can check DROID's recordings without starting a policy server.
 
 Open ``outputs/<timestamp>/index.html`` to see task progress and camera videos. Each episode
 should time out after one second. The ``gear/`` directory contains the episode records,
-videos and an HDF5 dataset of actions and scene states.
+videos and HDF5 trajectories.
 
 Omit ``--record_camera_video`` to skip saving videos while keeping camera observations
 available to the policy. Set ``environment_builder.record_trajectories`` to ``false``
 to turn off trajectory recording.
 
-Each clip skips the final step because its camera image can show the next episode.
-The HDF5 dataset includes the final action and state. You can read the actions with
-Arena's ``ReplayActionPolicy``. The dataset omits camera images, so it cannot be used
-directly with converters that require ``camera_obs``.
-
-Arena-built MDP2 environments can replay recorded variation samples from files
-without placement data. Replaying recorded layouts is not supported yet.
+HDF5 trajectories include the final action and scene state. Camera videos skip the
+last frame because the environment may have already reset.
 
 **Run the DROID pick-and-place example**
 
@@ -57,16 +52,9 @@ videos and HDF5 trajectories.
 
 **Episode results and tracked events**
 
-With ``num_episodes``, Lab assigns episode IDs and records outcomes, quantities and milestone
-times. With ``num_steps``, Arena captures those values before each automatic reset. Only completed
-episodes appear in the report.
-
-Use ``mdp2.Quantity(..., record=True)`` for episode metrics such as peak speed. Progress
-tracks when goals are reached. Manager-based Python recorder terms do not run in MDP2.
-
-By default, Arena collects timestamps for repeated events and writes them to the episode record.
-If you enable ``record_episode_events`` with an episode budget and a time limit, Arena reads
-Lab's event history. Lab reserves 12 bytes per possible step per episode for each repeating task.
+The report shows task progress and tracked events for completed episodes. Each
+episode record also includes MDP2 quantities marked with ``record=True``, such as
+the gear's peak speed.
 
 **Use a registered Isaac Lab environment**
 
