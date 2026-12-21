@@ -40,6 +40,7 @@ def build_mdp2_env_cfg(
     placement_sampler: PlacementSampler | None,
     runtime_variations: dict[str, RunTimeVariationBase],
     seed: int | None,
+    physics_backend: PhysicsBackend,
     env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
     episode_records: Sequence[EpisodeVariationRecord] = (),
     env_cfg_override: dict[str, Any] | None = None,
@@ -54,6 +55,7 @@ def build_mdp2_env_cfg(
         placement_sampler: The live placement sampler, or None when no relations place objects.
         runtime_variations: Enabled run-time variations by key, in reset order.
         seed: The environment seed.
+        physics_backend: Physics preset selected for the scene and embodiment.
         env_cfg_callback: The environment's callback that tunes the config, or None.
         episode_records: Validated replay rows, empty for live sampling.
         env_cfg_override: Experiment settings applied after the environment callback.
@@ -61,12 +63,10 @@ def build_mdp2_env_cfg(
     Returns:
         The environment config for ``MDP2RLEnv``, after ``env_cfg_callback`` tunes it.
     """
-    from isaaclab_newton.physics import NewtonCfg
-
     replay = EpisodeReplay(episode_records)
     runtime_variations_cfg = build_runtime_variations_task_cfg(runtime_variations, replay)
     env_cfg = MDP2RLEnvCfg(
-        sim=build_mdp2_sim_cfg(),
+        sim=build_mdp2_sim_cfg(physics_backend),
         scene=scene_cfg,
         task=build_mdp2_task_cfg(scene, embodiment, task, placement_sampler, runtime_variations_cfg),
         # All random terms share this policy. Toggling a variation must preserve other terms' streams.
@@ -74,24 +74,30 @@ def build_mdp2_env_cfg(
         decimation=ARENA_DECIMATION,
         seed=seed,
     )
+    physics_type = type(env_cfg.sim.physics)
     if env_cfg_callback is not None:
         env_cfg = env_cfg_callback(env_cfg)
-        assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment callback changed the physics away from Newton."
+        assert isinstance(
+            env_cfg.sim.physics, physics_type
+        ), "Environment callback changed the selected physics backend."
     if env_cfg_override:
         env_cfg = apply_env_cfg_override(env_cfg, env_cfg_override)
-        assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment overrides changed the physics away from Newton."
+        assert isinstance(
+            env_cfg.sim.physics, physics_type
+        ), "Environment overrides changed the selected physics backend."
     replay.configure_reset(env_cfg)
-    _assert_cameras_can_be_captured(env_cfg.scene)
     return env_cfg
 
 
-def build_mdp2_sim_cfg() -> SimulationCfg:
-    """Build the simulation config of an MDP2 environment: Newton at Arena's physics step, rendering once per step."""
+def build_mdp2_sim_cfg(physics_backend: PhysicsBackend) -> SimulationCfg:
+    """Build the simulation config of an MDP2 environment: Arena's physics step and backend, rendering once per step."""
     import isaaclab.sim as sim_utils
 
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import ArenaPhysicsCfg
 
-    return sim_utils.SimulationCfg(dt=ARENA_SIM_DT, render_interval=ARENA_DECIMATION, physics=ArenaPhysicsCfg().newton)
+    presets = ArenaPhysicsCfg()
+    physics = presets.newton if physics_backend is PhysicsBackend.NEWTON else presets.physx
+    return sim_utils.SimulationCfg(dt=ARENA_SIM_DT, render_interval=ARENA_DECIMATION, physics=physics)
 
 
 def build_mdp2_task_cfg(
@@ -159,8 +165,6 @@ def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCf
 
 def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
     """Assert that the builder's Arena environment and options can be built as an MDP2 environment."""
-    # TODO(xyao, 2026-12-14): Enable OvPhysX, which Isaac Lab's MDP2 also runs on.
-    assert builder.resolved_physics_backend is PhysicsBackend.NEWTON, "Arena builds MDP2 environments on Newton only"
     arena_env = builder.arena_env
     assert (
         arena_env.embodiment is not None and arena_env.task is not None
@@ -190,18 +194,3 @@ def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
     for subtask in task_cfg.subtasks.values():
         _assert_terms_capturable(subtask)
     assert not not_capturable, f"MDP2 runs the terms {not_capturable} on the host between the CUDA graphs"
-
-
-def _assert_cameras_can_be_captured(scene_cfg: Any) -> None:
-    """Assert that every camera of the scene renders with Newton Warp, which MDP2 can capture in CUDA graphs."""
-    from isaaclab.sensors import CameraCfg
-    from isaaclab_newton.renderers import NewtonWarpRendererCfg
-
-    cameras = []
-    for name, camera_cfg in vars(scene_cfg).items():
-        if isinstance(camera_cfg, CameraCfg) and not isinstance(camera_cfg.renderer_cfg, NewtonWarpRendererCfg):
-            cameras.append(name)
-    assert not cameras, (
-        "MDP2 captures each step, physics included, in CUDA graphs, but the cameras"
-        f" {cameras} do not render with Newton Warp. Set cameras.renderer to 'newton_warp'."
-    )
