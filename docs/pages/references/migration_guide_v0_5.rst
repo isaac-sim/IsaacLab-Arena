@@ -23,6 +23,13 @@ returned every time. ``registry_name`` is an optional category filter.
 A Lightwheel asset found in the SDK cache (``~/.cache/lightwheel_sdk``) is used without calling the
 Lightwheel servers.
 
+Behavior changes
+^^^^^^^^^^^^^^^^
+
+- **Rigid objects:** objects spawned from a USD file now get a ``max_depenetration_velocity`` of 0.3 m/s,
+  which replaces the PhysX default of 3 m/s and any value set in the USD. Objects that set ``rigid_props``
+  in ``spawn_cfg_addon`` get no limit from Arena.
+
 
 Experiment configuration
 ------------------------
