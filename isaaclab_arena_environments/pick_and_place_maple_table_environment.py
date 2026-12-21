@@ -41,7 +41,6 @@ class PickAndPlaceMapleTableEnvironment(ArenaEnvironmentFactory[PickAndPlaceMapl
     def build(self, cfg: PickAndPlaceMapleTableEnvironmentCfg) -> IsaacLabArenaEnvironment:
         """Build the environment from its typed configuration."""
         from isaaclab.envs.common import ViewerCfg
-        from isaaclab.visualizers import VisualizerCfg
 
         from isaaclab_arena.assets.object_reference import ObjectReference
         from isaaclab_arena.assets.object_type import ObjectType
@@ -114,7 +113,9 @@ class PickAndPlaceMapleTableEnvironment(ArenaEnvironmentFactory[PickAndPlaceMapl
             if hasattr(env_cfg, "viewer"):
                 env_cfg.viewer = ViewerCfg(eye=eye, lookat=lookat)
             else:
-                env_cfg.sim.visualizer_cfgs = VisualizerCfg(eye=eye, lookat=lookat)
+                # Keep the task's viewport resolution from the MDP2 builder.
+                view = env_cfg.sim.visualizer_cfgs[0]
+                view.eye, view.lookat = eye, lookat
             return env_cfg
 
         # Step 7: Assemble the environment

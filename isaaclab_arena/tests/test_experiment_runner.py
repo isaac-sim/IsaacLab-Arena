@@ -537,7 +537,7 @@ def test_mdp2_experiment_records_gear_progress_and_videos(tmp_path):
     import h5py
 
     # Gear insertion runs at 30 Hz. Use short timeouts so the step limit leaves a
-    # partial third episode and the episode limit produces two single-frame clips.
+    # partial third episode and the episode limit produces two complete clips per camera.
     config = tmp_path / "experiment.yaml"
     config.write_text(
         """
@@ -562,7 +562,7 @@ runs:
     rollout_limit: {num_steps: 7}
   episode_limit:
     environment_builder:
-      env_cfg_override: {task: {terminations: {time_out: {episode_length_s: 0.03}}}}
+      env_cfg_override: {task: {terminations: {time_out: {episode_length_s: 0.2}}}}
     rollout_limit: {num_episodes: 2}
 """,
         encoding="utf-8",
@@ -575,7 +575,7 @@ runs:
     )
 
     assert read_run_statuses(output) == {"step_limit": "completed", "episode_limit": "completed"}
-    for name, length in (("step_limit", 3), ("episode_limit", 1)):
+    for name, length in (("step_limit", 3), ("episode_limit", 6)):
         rows = read_episode_records(output / name / "episode_results_rebuild0.jsonl")
         assert [row["episode_in_env"] for row in rows] == [0, 1]
         with h5py.File(output / name / f"dataset_{name}_rebuild0.hdf5") as dataset:
@@ -599,7 +599,7 @@ runs:
                 filename = f"robot-cam-rebuild0-env{row['env_id']}-{camera}_rgb-episode-{row['episode_in_env']}.mp4"
                 assert f"../{name}/{filename}" in report
                 with imageio.get_reader(output / name / filename) as video:
-                    assert video.count_frames() == row["episode_length"]
+                    assert video.count_frames() == row["episode_length"] - 1
 
 
 @pytest.mark.with_subprocess

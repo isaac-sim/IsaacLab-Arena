@@ -17,7 +17,7 @@ def _test_progress(simulation_app, steps, path):
     from isaaclab.utils.warp import ProxyArray
     from isaaclab_experimental import mdp2
 
-    from isaaclab_arena.environments.mdp2_evaluation import MDP2EpisodeState
+    from isaaclab_arena.evaluation.episode_state import MDP2EpisodeState
     from isaaclab_arena.recording.mdp2_episode_recorder import MDP2EpisodeRecorder
 
     # Script the inputs to Lab's actual progress tracker. Contact on step 2 is
@@ -61,7 +61,7 @@ def _test_progress(simulation_app, steps, path):
     from isaaclab_arena.recording.episode_results import read_episode_records
 
     episodes = MDP2EpisodeState(lab, None)
-    recorder = MDP2EpisodeRecorder(lab, episodes, "move", path, None)
+    recorder = MDP2EpisodeRecorder(lab, episodes, "move", path)
     mask = ProxyArray(wp.ones(1, dtype=wp.bool, device="cpu"))
     mdp2.reset(mdp, state, mask)
     for _ in range(2):
@@ -70,7 +70,7 @@ def _test_progress(simulation_app, steps, path):
             recorder.before_reset()
             mdp2.reset(mdp, state, transition.done)
             if count := episodes.finish_step():
-                recorder.write_completed(count)
+                recorder.finish_step(count)
 
     rows = read_episode_records(path)
     assert [row["episode_in_env"] for row in rows] == [0, 1]
@@ -103,7 +103,7 @@ def test_mdp2_reports_progress_and_tracked_events_before_reset(steps, tmp_path):
 def _test_reserved_quantity(simulation_app, name, path):
     from isaaclab_experimental import mdp2
 
-    from isaaclab_arena.environments.mdp2_evaluation import MDP2EpisodeState
+    from isaaclab_arena.evaluation.episode_state import MDP2EpisodeState
     from isaaclab_arena.recording.mdp2_episode_recorder import MDP2EpisodeRecorder
 
     # A quantity recording the length of an object must never replace the episode length.
@@ -117,7 +117,7 @@ def _test_reserved_quantity(simulation_app, name, path):
         cfg=SimpleNamespace(task=task, episode_budget=None), mdp=builder.finalize(), device="cpu", num_envs=1
     )
     with pytest.raises(AssertionError, match=f"Recorded quantity '{name}'"):
-        MDP2EpisodeRecorder(lab, MDP2EpisodeState(lab, None), "run", path, None)
+        MDP2EpisodeRecorder(lab, MDP2EpisodeState(lab, None), "run", path)
     return True
 
 

@@ -87,7 +87,6 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.mdp2.env_builder import build_mdp2_task_cfg
-    from isaaclab_arena.scene.scene import Scene
 
     class TestEmbodiment(EmbodimentBase):
         registry_name = "test_embodiment"
@@ -101,9 +100,7 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
         task = SimpleNamespace(
             get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5, get_tracked_events=list
         )
-        return build_mdp2_task_cfg(
-            Scene(), embodiment, task, placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg()
-        )
+        return build_mdp2_task_cfg(embodiment, task, placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg())
 
     timeout_only = build(mdp2.TaskCfg())
     assert timeout_only.terminations == {"time_out": mdp2.TimeLimit(episode_length_s=12.5)}
@@ -138,6 +135,7 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
 
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
+    from isaaclab_arena.video.video_recording import add_viewport_visualizer
     from isaaclab_arena_environments.gear_insertion_environment import (
         GearInsertionEnvironment,
         GearInsertionEnvironmentCfg,
@@ -157,6 +155,10 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
         cfg, kwargs = builder.build_env_cfg()
         if builder.cfg.env_type == "mdp2":
             assert not kwargs
+            viewer = builder.arena_env.task.get_viewer_cfg()
+            add_viewport_visualizer(cfg)
+            (view,) = cfg.sim.visualizer_cfgs
+            assert (view.eye, view.lookat, view.window.size) == (viewer.eye, viewer.lookat, viewer.resolution)
             assert "gear_insertion_medium_gear_mass_variation" in cfg.task.events
         else:
             recorder = kwargs["variation_recorder"]
@@ -172,6 +174,13 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
     direct.cfg.record_trajectories = True
     with pytest.raises(AssertionError, match="Experiment Runner"):
         direct.make_registered()
+
+    custom = make_builder(seed=42)
+    custom.arena_env.episode_recorder_terms["custom_speed"] = custom.arena_env.task.get_episode_recorder_terms()[
+        "object_peak_speed"
+    ]
+    with pytest.raises(AssertionError, match="record=True.*custom_speed"):
+        custom.build_env_cfg()
 
     samples = build(make_builder(seed=42))
     assert build(make_builder(seed=42, env_type="manager_based")) == samples

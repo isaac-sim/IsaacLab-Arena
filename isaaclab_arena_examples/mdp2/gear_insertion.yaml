@@ -1,0 +1,25 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+runs:
+  gear:
+    environment:
+      type: gear_insertion
+      embodiment: droid_abs_joint_pos
+      enable_cameras: true
+      hdr: null
+      camera_width: 320
+      camera_height: 180
+    environment_builder:
+      env_type: mdp2
+      presets: newton
+      cameras: {renderer: newton_warp}
+      record_trajectories: true
+      env_cfg_override:
+        task:
+          terminations:
+            time_out: {episode_length_s: 1.0}
+    policy: {type: zero_action}
+    rollout_limit: {num_episodes: 2}

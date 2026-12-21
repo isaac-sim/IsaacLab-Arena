@@ -123,7 +123,7 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
     from unittest.mock import patch
 
     from isaaclab_arena.evaluation.arena_experiment_config_loader import load_arena_experiment_from_config_file
-    from isaaclab_arena.evaluation.episode_state import get_arena_world, get_episode_state
+    from isaaclab_arena.evaluation.episode_state import get_episode_state
     from isaaclab_arena.evaluation.run_execution import build_arena_builder_from_run_cfg, build_evaluation_env
     from isaaclab_arena.policy.idle_envs import idle_env_ids
 
@@ -151,8 +151,6 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
     try:
         # A user can wrap an evaluation without losing Arena state or modifying Lab's environment.
         wrapped = gym.Wrapper(env)
-        assert get_arena_world(wrapped) is env.arena_world
-        assert not hasattr(env.unwrapped, "arena_world")
         state = get_episode_state(wrapped)
         assert state is env.arena_episode_state
         env.reset()
@@ -184,7 +182,6 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         assert state.reset_env_ids.tolist() == [1]
         assert state.completed_episode_count == lab.episodes_completed == 1
         assert state.get_episode_index(1) == 1
-        assert state.recording_episode_index(1) == 0
         initial_positions[1, 1] = (cube.data.root_link_pose_w.torch[1, :3] - scene.env_origins[1]).cpu().numpy()
         for _ in range(lab.max_episode_length):
             env.step(actions)
@@ -199,6 +196,7 @@ def _test_parallel_pick_and_place(simulation_app, output_dir):
         env.close()
 
     dropped, placed, timeout = read_episode_records(results)
+    assert (dropped["env_id"], dropped["episode_in_env"]) == (1, 0)
     assert [row["termination_reasons"] for row in (dropped, placed, timeout)] == [
         ["object_dropped"],
         ["success"],

@@ -136,47 +136,32 @@ class EpisodeRecorderManager(ManagerBase):
             return
         for env_id in self._env_ids_to_list(env_ids):
             record = self._core_fields(env_id)
-            record.update(self.term_values(env_id, record["episode_in_env"], reserved=record))
-            append_episode_record(self._output_path, record)
-
-    def term_values(self, env_id: int, episode: int, *, reserved: dict | None = None) -> dict:
-        """Read the final metric values before the environment resets.
-
-        Args:
-            env_id: Environment that finished the episode.
-            episode: Episode index to include in warnings about non-finite values.
-            reserved: Record fields that metric names must not overwrite.
-
-        Returns:
-            Metric values keyed by term name. Terms that return None are omitted.
-        """
-        values = {}
-        for term_name, term_cfg in zip(self._term_names, self._term_cfgs):
-            # Term outputs are stored next to the core fields in the same record, so a term named like a
-            # core field (for example "success") would overwrite it.
-            assert reserved is None or term_name not in reserved, (
-                f"Episode recorder term '{term_name}' would overwrite the core record field of the same name;"
-                " choose another name."
-            )
-            if isinstance(term_cfg.func, EpisodeRecorderTerm):
-                output = term_cfg.func(self._env, env_id)
-            else:
-                output = term_cfg.func(self._env, env_id, **term_cfg.params)
-            if output is None:
-                continue
-            self._assert_json_value(term_name, output)
-            try:
-                json.dumps(output, allow_nan=False)
-            except ValueError:
-                # An unstable simulation can produce NaN or infinity. That is data about this episode, not a
-                # bug in the term, so record the episode instead of failing the Run.
-                warnings.warn(
-                    f"Episode recorder term '{term_name}' returned NaN or infinity for env {env_id}, episode"
-                    f" {episode}, writing it as null: {output!r}"
+            for term_name, term_cfg in zip(self._term_names, self._term_cfgs):
+                # Term outputs are stored next to the core fields in the same record, so a term named like a
+                # core field (for example "success") would overwrite it.
+                assert term_name not in record, (
+                    f"Episode recorder term '{term_name}' would overwrite the core record field of the same name;"
+                    " choose another name."
                 )
-                output = _non_finite_floats_to_none(output)
-            values[term_name] = output
-        return values
+                if isinstance(term_cfg.func, EpisodeRecorderTerm):
+                    output = term_cfg.func(self._env, env_id)
+                else:
+                    output = term_cfg.func(self._env, env_id, **term_cfg.params)
+                if output is None:
+                    continue
+                self._assert_json_value(term_name, output)
+                try:
+                    json.dumps(output, allow_nan=False)
+                except ValueError:
+                    # An unstable simulation can produce NaN or infinity. That is data about this episode, not a
+                    # bug in the term, so record the episode instead of failing the Run.
+                    warnings.warn(
+                        f"Episode recorder term '{term_name}' returned NaN or infinity for env {env_id}, episode"
+                        f" {record['episode_in_env']}; writing it as null: {output!r}"
+                    )
+                    output = _non_finite_floats_to_none(output)
+                record[term_name] = output
+            append_episode_record(self._output_path, record)
 
     def _core_fields(self, env_id: int) -> dict[str, Any]:
         """Return the core fields of env_id's finished episode."""
