@@ -141,7 +141,48 @@ def _test_openpi_mdp2_defaults(simulation_app):
     assert isinstance(cfg.sim.physics, OvPhysxCfg)
     for camera in (cfg.scene.external_camera, cfg.scene.external_camera_2, cfg.scene.wrist_camera):
         assert isinstance(camera.renderer_cfg, OVRTXRendererCfg)
+
+    _check_terminal_camera_recording(cfg)
     return True
+
+
+def _check_terminal_camera_recording(cfg):
+    from copy import copy
+
+    from isaaclab_experimental.envs import Step
+
+    from isaaclab_arena.video.video_recording import add_mdp2_recording_observations
+
+    # Preserve an explicit request for Lab's complete final observations.
+    explicit = copy(cfg)
+    explicit.compute_final_obs = True
+    add_mdp2_recording_observations(explicit)
+    assert explicit.compute_final_obs and explicit.step == cfg.step
+
+    added = add_mdp2_recording_observations(cfg)
+    assert not added and not cfg.compute_final_obs
+    capture = cfg.step[cfg.step.index(Step.RESET) - 1]
+    assert not capture.capturable
+    lab = Mock(extras={})
+    lab.transition.done.torch = torch.tensor([False, False])
+    capture.fn(lab)
+    lab._render.assert_not_called()
+
+    # The post-reset render reuses each sensor buffer. The outgoing image must survive it.
+    lab.transition.done.torch[1] = True
+    image = torch.tensor([0, 42], dtype=torch.uint8)
+    sensor = SimpleNamespace(data=SimpleNamespace(output={"rgb": SimpleNamespace(torch=image)}))
+    lab.scene.sensors = dict.fromkeys(("external_camera", "external_camera_2", "wrist_camera"), sensor)
+    capture.fn(lab)
+    lab._render.assert_called_once()
+    image.zero_()
+    frames = lab.extras["terminal_camera_obs"]
+    assert set(frames) == {"external_camera_rgb", "external_camera_2_rgb", "wrist_camera_rgb"}
+    assert all(frame[1] == 42 for frame in frames.values())
+    lab.transition.done.torch.zero_()
+    capture.fn(lab)
+    assert "terminal_camera_obs" not in lab.extras
+    lab._render.assert_called_once()
 
 
 def test_openpi_mdp2_defaults():

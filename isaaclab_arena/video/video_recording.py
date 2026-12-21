@@ -132,6 +132,44 @@ def _resolve_video_length(env, num_steps: int | None, num_episodes: int | None) 
     return num_episodes * env.unwrapped.max_episode_length
 
 
+def _record_terminal_rgb_before_reset(cfg: MDP2RLEnvCfg) -> bool:
+    """Render raw OVRTX images before reset only on steps where an episode ends."""
+    from isaaclab_experimental import mdp2
+    from isaaclab_experimental.envs import Stage, Step
+    from isaaclab_ov.renderers import OVRTXRendererCfg
+
+    from isaaclab_arena.mdp2.embodiment_terms import camera_rgb
+
+    # Only direct RGB observations can be copied from sensors without applying Lab's
+    # observation transforms. Keep graphable renderers on Lab's captured path.
+    group = cfg.task.observations.get("camera_obs")
+    if not isinstance(group, mdp2.ObservationGroup) or group.concatenate or not group.terms:
+        return False
+    cameras = {}
+    for name, obs in group.terms.items():
+        if obs is None or obs.term is not camera_rgb:
+            return False
+        sensor = obs.inputs["image"].entity
+        if obs != mdp2.Observation(camera_rgb, inputs={"image": mdp2.Entity(sensor).rgb}):
+            return False
+        if not isinstance(getattr(cfg.scene, sensor).renderer_cfg, OVRTXRendererCfg):
+            return False
+        cameras[name] = sensor
+
+    def capture_terminal_rgb(lab):
+        lab.extras.pop("terminal_camera_obs", None)
+        if lab.transition.done.torch.any():
+            # Use Lab's batch render and copy before the normal post-reset render reuses the buffers.
+            lab._render()
+            lab.extras["terminal_camera_obs"] = {
+                name: lab.scene.sensors[sensor].data.output["rgb"].torch.clone() for name, sensor in cameras.items()
+            }
+
+    cfg.step = list(cfg.step)
+    cfg.step.insert(cfg.step.index(Step.RESET), Stage(capture_terminal_rgb, capturable=False))
+    return True
+
+
 def add_mdp2_recording_observations(cfg: MDP2RLEnvCfg) -> bool:
     """Request terminal frames and return whether the RGB group is only for recording."""
     from isaaclab.sensors import CameraCfg
@@ -140,10 +178,12 @@ def add_mdp2_recording_observations(cfg: MDP2RLEnvCfg) -> bool:
     from isaaclab_arena.mdp2.embodiment_terms import camera_rgb
     from isaaclab_arena.recording.mdp2_episode_progress import tasks_with_paths
 
-    # The regular observations on a terminal step already show the next episode.
-    cfg.compute_final_obs = True
+    # Requesting final observations makes Lab render twice on every step.
     if any("camera_obs" in task.observations for _, task in tasks_with_paths(cfg.task)):
+        if not cfg.compute_final_obs and not _record_terminal_rgb_before_reset(cfg):
+            cfg.compute_final_obs = True
         return False
+    cfg.compute_final_obs = True
     cameras = {}
     for name, sensor in vars(cfg.scene).items():
         if isinstance(sensor, CameraCfg) and "rgb" in sensor.data_types:
