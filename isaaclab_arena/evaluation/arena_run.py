@@ -8,13 +8,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from prettytable import PrettyTable
 from typing import TYPE_CHECKING, Any
 
 from isaaclab_arena.assets.registries import PolicyRegistry
 from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
-from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg
+from isaaclab_arena.environments.arena_environment_factory import ArenaEnvironmentCfg, LabMDP2EnvironmentCfg
 from isaaclab_arena.evaluation.report_data import subtask_success_rates, success_rate_from_values
 from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.policy.policy_base import PolicyCfg
@@ -93,6 +93,11 @@ class ArenaRunCfg:
 
     def __post_init__(self) -> None:
         assert self.name, "run name must not be empty"
+        if isinstance(self.environment, LabMDP2EnvironmentCfg):
+            # Native Lab applies scene overrides last. Keep the policy batch size and run summary in sync.
+            scene = self.environment_builder.env_cfg_override.get("scene")
+            if isinstance(scene, dict) and "num_envs" in scene:
+                self.environment_builder = replace(self.environment_builder, num_envs=scene["num_envs"])
         if self.recorded_variation_samples_paths is not None:
             assert self.recorded_variation_samples_paths, "recorded_variation_samples_paths must not be empty"
             assert all(

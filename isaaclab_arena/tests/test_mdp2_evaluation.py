@@ -35,7 +35,8 @@ def _test_native_ovphysx_preset(simulation_app):
     )
     _, cfg = load_lab_environment(run)
     assert isinstance(cfg.sim.physics, OvPhysxCfg)
-    assert cfg.seed == 123 and cfg.scene.num_envs == 7
+    assert cfg.seed == 123
+    assert run.environment_builder.num_envs == cfg.scene.num_envs == 7
     return True
 
 
