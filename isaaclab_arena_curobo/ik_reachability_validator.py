@@ -19,7 +19,7 @@ import trimesh
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from isaaclab_arena.relations.geometry.background_collision_object import FixedCollisionObject
+from isaaclab_arena.relations.geometry.fixed_collision_object import FixedCollisionObject
 from isaaclab_arena.relations.optimization.placement_candidate_batch import PlacementCandidateBatch
 from isaaclab_arena.relations.placement_diagnostics import Rejection
 from isaaclab_arena.relations.relations import RequiresReachability, get_anchor_objects

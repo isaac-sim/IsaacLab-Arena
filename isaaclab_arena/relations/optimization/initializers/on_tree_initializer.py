@@ -22,7 +22,7 @@ from isaaclab_arena.relations.relations import AlignWith, NextTo, On, PositionLi
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
 if TYPE_CHECKING:
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 
 class OnTreeInitializer(PlacementInitializerBase):
@@ -33,23 +33,23 @@ class OnTreeInitializer(PlacementInitializerBase):
 
     def generate_initial_positions(
         self,
-        objects: list[PlaceableAsset],
-        anchor_objects: set[PlaceableAsset],
-        asset_to_bbox: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        objects: list[PlaceableObject],
+        anchor_objects: set[PlaceableObject],
+        asset_to_bbox: dict[PlaceableObject, AxisAlignedBoundingBox],
         generator: torch.Generator | None = None,
-    ) -> dict[PlaceableAsset, tuple[float, float, float]]:
+    ) -> dict[PlaceableObject, tuple[float, float, float]]:
         # Getting the first anchor's center, which will act as a fallback.
         first_anchor = next(obj for obj in objects if obj in anchor_objects)
         fallback_center = get_world_bbox_at_initial_pose(first_anchor, asset_to_bbox).center[0]
         fallback_position = (float(fallback_center[0]), float(fallback_center[1]), float(fallback_center[2]))
 
         # The position sampled for each object so far, in the world frame.
-        positions: dict[PlaceableAsset, tuple[float, float, float]] = {}
+        positions: dict[PlaceableObject, tuple[float, float, float]] = {}
         # Bounding boxes of the objects sampled so far, in the world frame, i.e. their local
         # bounding boxes translated by the position each one was just sampled at.
-        sampled_world_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox] = {}
+        sampled_world_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox] = {}
         # Sampling a child needs its parent's position, so visit parents first.
-        ordered_objects: list[PlaceableAsset] = _order_objects_for_sampling(objects, anchor_objects)
+        ordered_objects: list[PlaceableObject] = _order_objects_for_sampling(objects, anchor_objects)
         for obj in ordered_objects:
             if obj in anchor_objects:
                 positions[obj] = get_initial_pose_or_assert_fail(obj).position_xyz
@@ -78,9 +78,9 @@ class OnTreeInitializer(PlacementInitializerBase):
 
 
 def _order_objects_for_sampling(
-    objects: list[PlaceableAsset],
-    anchor_objects: set[PlaceableAsset],
-) -> list[PlaceableAsset]:
+    objects: list[PlaceableObject],
+    anchor_objects: set[PlaceableObject],
+) -> list[PlaceableObject]:
     """Order objects after their supports, preferring references needed to calculate bounds.
 
     Eligible objects form a frontier across On-tree levels. Prefer objects with all
@@ -95,9 +95,9 @@ def _order_objects_for_sampling(
     Returns:
         Objects ordered for support-based initialization, including every input object.
     """
-    ordered: list[PlaceableAsset] = []
-    remaining: list[PlaceableAsset] = []
-    dependencies: dict[PlaceableAsset, list[PlaceableAsset]] = {}
+    ordered: list[PlaceableObject] = []
+    remaining: list[PlaceableObject] = []
+    dependencies: dict[PlaceableObject, list[PlaceableObject]] = {}
     for obj in objects:
         on_relation = get_relation(obj, On)
         if obj in anchor_objects or on_relation is None:
@@ -141,9 +141,9 @@ def _order_objects_for_sampling(
 
 
 def _get_bounds_from_other_supported_relations(
-    obj: PlaceableAsset,
+    obj: PlaceableObject,
     child_bbox: AxisAlignedBoundingBox,
-    sampled_world_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+    sampled_world_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
 ) -> AxisAlignedBoundingBox:
     """Return the box obj's supported non-``On`` relations confine its position to.
 
@@ -190,7 +190,7 @@ class RelationToAABBStrategy(ABC):
     """Convert a relation to allowed origin bounds using its reference dependencies."""
 
     @abstractmethod
-    def get_dependencies(self, relation: RelationBase) -> tuple[PlaceableAsset, ...]:
+    def get_dependencies(self, relation: RelationBase) -> tuple[PlaceableObject, ...]:
         """Return references whose world bounds must be available before get_bounds."""
 
     @abstractmethod
@@ -198,7 +198,7 @@ class RelationToAABBStrategy(ABC):
         self,
         relation: RelationBase,
         subject_bbox: AxisAlignedBoundingBox,
-        sampled_world_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        sampled_world_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
     ) -> AxisAlignedBoundingBox:
         """Return allowed subject-origin bounds once all sampling dependencies are available.
 
@@ -212,14 +212,14 @@ class RelationToAABBStrategy(ABC):
 class PositionLimitsBoxToAABBStrategy(RelationToAABBStrategy):
     """Narrow origins to absolute position limits without reference dependencies."""
 
-    def get_dependencies(self, relation: RelationBase) -> tuple[PlaceableAsset, ...]:
+    def get_dependencies(self, relation: RelationBase) -> tuple[PlaceableObject, ...]:
         return ()
 
     def get_bounds(
         self,
         relation: RelationBase,
         subject_bbox: AxisAlignedBoundingBox,
-        sampled_world_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        sampled_world_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
     ) -> AxisAlignedBoundingBox:
         return _bounds_from_position_limits_box(relation)
 
@@ -227,14 +227,14 @@ class PositionLimitsBoxToAABBStrategy(RelationToAABBStrategy):
 class AlignWithToAABBStrategy(RelationToAABBStrategy):
     """Narrow origins to an alignment band after its reference has been sampled."""
 
-    def get_dependencies(self, relation: RelationBase) -> tuple[PlaceableAsset, ...]:
+    def get_dependencies(self, relation: RelationBase) -> tuple[PlaceableObject, ...]:
         return (relation.parent,)
 
     def get_bounds(
         self,
         relation: RelationBase,
         subject_bbox: AxisAlignedBoundingBox,
-        sampled_world_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        sampled_world_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
     ) -> AxisAlignedBoundingBox:
         return _bounds_from_align_with(relation, subject_bbox, sampled_world_bboxes[relation.parent])
 
@@ -242,14 +242,14 @@ class AlignWithToAABBStrategy(RelationToAABBStrategy):
 class NextToToAABBStrategy(RelationToAABBStrategy):
     """Narrow origins to the requested side and gap after the reference has been sampled."""
 
-    def get_dependencies(self, relation: RelationBase) -> tuple[PlaceableAsset, ...]:
+    def get_dependencies(self, relation: RelationBase) -> tuple[PlaceableObject, ...]:
         return (relation.parent,)
 
     def get_bounds(
         self,
         relation: RelationBase,
         subject_bbox: AxisAlignedBoundingBox,
-        sampled_world_bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        sampled_world_bboxes: dict[PlaceableObject, AxisAlignedBoundingBox],
     ) -> AxisAlignedBoundingBox:
         return _bounds_from_next_to(relation, subject_bbox, sampled_world_bboxes[relation.parent])
 

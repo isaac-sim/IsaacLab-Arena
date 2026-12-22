@@ -24,7 +24,7 @@ from isaaclab_arena.utils.yaw import rotate_points_by_yaw_batch, yaw_from_quat_x
 if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
     from isaaclab_arena.relations.geometry.warp_mesh_manager import WarpMeshAndSphereCache
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
 
@@ -32,7 +32,7 @@ def compute_no_overlap_loss_mesh(
     state: RelationSolverState,
     mesh_cache: MeshPairCache | None,
     mesh_manager: WarpMeshAndSphereCache,
-    orientations: list[dict[PlaceableAsset, float]] | None,
+    orientations: list[dict[PlaceableObject, float]] | None,
     clearance_m: float,
     slope: float,
     debug: bool,
@@ -144,7 +144,7 @@ def compute_no_overlap_loss_mesh(
 
 def _batched_pair_yaws(
     mesh_cache: MeshPairCache,
-    orientations: list[dict[PlaceableAsset, float]] | None,
+    orientations: list[dict[PlaceableObject, float]] | None,
     batch_size: int,
     device: torch.device,
 ) -> tuple[torch.Tensor, torch.Tensor, bool]:
@@ -222,7 +222,7 @@ def _collect_mesh_pairs(
     state: RelationSolverState,
     manager: WarpMeshAndSphereCache,
     non_anchor_objects: list,
-    fixed_obstacles: list[PlaceableAsset | CollisionObject],
+    fixed_obstacles: list[PlaceableObject | CollisionObject],
     on_pairs: set[tuple[int, int]],
     device: torch.device,
     warned_no_mesh: set[str],
@@ -377,7 +377,7 @@ def _collect_mesh_pairs(
 def _get_subject_spheres(
     mesh: trimesh.Trimesh | None,
     bbox: AxisAlignedBoundingBox,
-    obj: PlaceableAsset,
+    obj: PlaceableObject,
     manager: WarpMeshAndSphereCache,
     device: torch.device,
 ) -> torch.Tensor | None:

@@ -15,7 +15,7 @@ import warp as wp
 
 if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 
 class MeshPairEntry(NamedTuple):
@@ -24,10 +24,10 @@ class MeshPairEntry(NamedTuple):
     Dimensions: S = sphere count for this pair's subject, B = batch_size.
     """
 
-    subject: PlaceableAsset
+    subject: PlaceableObject
     """Subject (sphere source) object."""
 
-    obstacle: PlaceableAsset | CollisionObject
+    obstacle: PlaceableObject | CollisionObject
     """Obstacle (mesh target) object."""
 
     obstacle_is_fixed: bool
@@ -87,10 +87,10 @@ class MeshPairCache:
     all_radii: torch.Tensor
     """(S,) sphere radii, concatenated across pairs."""
 
-    pair_subject_objs: list[PlaceableAsset]
+    pair_subject_objs: list[PlaceableObject]
     """(P,) subject (sphere source) object reference per pair."""
 
-    pair_obstacle_objs: list[PlaceableAsset | CollisionObject]
+    pair_obstacle_objs: list[PlaceableObject | CollisionObject]
     """(P,) obstacle (mesh target) object reference per pair."""
 
     pair_subject_applies_yaw: list[bool]

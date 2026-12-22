@@ -17,6 +17,7 @@ import torch
 from abc import ABC, abstractmethod
 
 from isaaclab_arena.utils.pose import Pose
+from isaaclab_arena.utils.quaternion import matrix_from_quat, quat_apply, quat_mul
 
 
 class BoundingBox(ABC):
@@ -77,8 +78,6 @@ class BoundingBox(ABC):
         Returns:
             OrientedBoundingBox in frame A.
         """
-        from isaaclab.utils.math import quat_apply, quat_mul
-
         center_W, half_extents, q_W_B = self._get_finite_geometry()
         t_A_W = _batched_tensor(t_A_W, 3, center_W.device)
         q_A_W = _unit_quaternion(_batched_tensor(q_A_W, 4, center_W.device))
@@ -132,8 +131,6 @@ class BoundingBox(ABC):
             margin: Finite nonnegative length added to other's projected radii.
                 Positive margins make the result asymmetric.
         """
-        from isaaclab.utils.math import matrix_from_quat
-
         # Here A and B are the local frames of this box and other.
         center_a_W, half_extents_a, q_W_A, center_b_W, half_extents_b, q_W_B = self._get_paired_geometry(other)
         overlap_bound = CachedOverlapVolumeUpperBound(
@@ -155,8 +152,6 @@ class BoundingBox(ABC):
 
     def _sat_depths(self, other: "BoundingBox", margin: float) -> tuple[torch.Tensor, torch.Tensor]:
         """Return projected depths and axis norms (N, 15) over the separating-axis candidates."""
-        from isaaclab.utils.math import matrix_from_quat
-
         _assert_valid_margin(margin)
         center_a_W, half_extents_a, q_W_A, center_b_W, half_extents_b, q_W_B = self._get_paired_geometry(other)
         # Here A and B are the local frames of this box and other. Rows are each box's local axes in W.
@@ -257,8 +252,6 @@ class OrientedBoundingBox(BoundingBox):
         +Z face, each in counterclockwise order about local +Z. The first four need not
         be lowest along W's Z axis.
         """
-        from isaaclab.utils.math import matrix_from_quat
-
         center_W, half_extents, q_W_B = self._get_finite_geometry()
         if pos is not None:
             offset_W = _batched_tensor(pos, 3, center_W.device)
@@ -281,8 +274,6 @@ class OrientedBoundingBox(BoundingBox):
 
     def get_axis_aligned_bounds(self) -> tuple[torch.Tensor, torch.Tensor]:
         """Return enclosing min/max points in W, each with shape (N, 3)."""
-        from isaaclab.utils.math import matrix_from_quat
-
         center_W, half_extents, q_W_B = self._get_finite_geometry()
         R_W_B = matrix_from_quat(q_W_B)
         radius_W = (R_W_B.abs() @ half_extents.unsqueeze(-1)).squeeze(-1)

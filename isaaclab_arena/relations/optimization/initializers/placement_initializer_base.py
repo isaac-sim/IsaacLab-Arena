@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
 if TYPE_CHECKING:
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 
 class InitializerType(Enum):
@@ -35,11 +35,11 @@ class PlacementInitializerBase(ABC):
     @abstractmethod
     def generate_initial_positions(
         self,
-        objects: list[PlaceableAsset],
-        anchor_objects: set[PlaceableAsset],
-        asset_to_bbox: dict[PlaceableAsset, AxisAlignedBoundingBox],
+        objects: list[PlaceableObject],
+        anchor_objects: set[PlaceableObject],
+        asset_to_bbox: dict[PlaceableObject, AxisAlignedBoundingBox],
         generator: torch.Generator | None = None,
-    ) -> dict[PlaceableAsset, tuple[float, float, float]]:
+    ) -> dict[PlaceableObject, tuple[float, float, float]]:
         """Return one starting position per object for a single solver candidate.
 
         Args:

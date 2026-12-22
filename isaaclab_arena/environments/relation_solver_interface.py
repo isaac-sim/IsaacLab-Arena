@@ -25,6 +25,7 @@ from isaaclab_arena.relations.runtime.placement_sampler import (
     validate_root_reset_for_placement_replay,
 )
 from isaaclab_arena.utils.pose import Pose, PosePerEnv
+from isaaclab_arena.utils.timer import Timer
 
 if TYPE_CHECKING:
     from isaaclab.managers import EventTermCfg
@@ -35,6 +36,20 @@ if TYPE_CHECKING:
     from isaaclab_arena.relations.placement_asset import PlaceableAsset
     from isaaclab_arena.relations.placement_result import PlacementResult
     from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
+
+
+def _assign_object_set_members(assets: list[PlaceableAsset], num_envs: int, placement_seed: int | None) -> None:
+    """Assign one member to each environment of every object set in assets, before placement reads their bounds.
+
+    A seeded assignment adds each set's index among the sets to the seed, so the sets draw different sequences.
+    """
+    # Import after SimulationApp starts to avoid preloading USD before Kit.
+    from isaaclab_arena.assets.object_set import RigidObjectSet
+
+    object_sets = [asset for asset in assets if isinstance(asset, RigidObjectSet)]
+    for set_index, object_set in enumerate(object_sets):
+        variant_seed = None if placement_seed is None else placement_seed + set_index
+        object_set.assign_variants(num_envs, variant_seed=variant_seed)
 
 
 def prepare_live_relation_placement(
@@ -73,6 +88,7 @@ def prepare_live_relation_placement(
         placer_params = copy.copy(placer_params)
 
     placer_params.apply_positions_to_objects = False
+    placer_params.section_timer = Timer
     # Note(xinjieyao, 2026-07-23): The build-time IK-reachability check reads the embodiment only while its validator is built (during the
     # pool construction below). Copy the config so the live embodiment can be dropped afterwards without
     # mutating the caller.
@@ -84,6 +100,7 @@ def prepare_live_relation_placement(
         collision_objects = get_placement_collision_objects(
             assets, scene_assets, placer_params.solver_params.collision_mode
         )
+    _assign_object_set_members(assets, num_envs, placer_params.placement_seed)
     placement_pool = PooledObjectPlacer(
         objects=assets,
         placer_params=placer_params,

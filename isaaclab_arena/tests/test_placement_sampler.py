@@ -17,6 +17,7 @@ from isaaclab_arena.relations.runtime.placement_sampler import (
     deserialize_placement_samples,
     serialize_placement_samples,
     supports_recorded_placement,
+    validate_placement_sample_assets,
 )
 
 
@@ -102,10 +103,16 @@ def test_deserialize_placement_samples_rejects_inconsistent_roots() -> None:
         deserialize_placement_samples([_record(), second])
 
 
-def test_recorded_placement_does_not_support_rigid_object_sets() -> None:
+def test_recorded_placement_does_not_support_assets_with_variants() -> None:
     from isaaclab_arena.assets.object_set import RigidObjectSet
 
     object_set = RigidObjectSet.__new__(RigidObjectSet)
+    asset = Mock(has_variants=False)
+    custom_asset_with_variants = Mock(has_variants=True)
 
-    assert supports_recorded_placement([Mock()])
-    assert not supports_recorded_placement([Mock(), object_set])
+    assert supports_recorded_placement([asset])
+    assert not supports_recorded_placement([asset, object_set])
+    assert not supports_recorded_placement([asset, custom_asset_with_variants])
+    samples = deserialize_placement_samples([_record()])
+    with pytest.raises(AssertionError, match="assets without variants"):
+        validate_placement_sample_assets(samples, [custom_asset_with_variants])

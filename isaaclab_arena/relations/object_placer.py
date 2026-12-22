@@ -10,11 +10,7 @@ import torch
 from typing import TYPE_CHECKING
 
 from isaaclab_arena.relations.collision_mode import object_uses_mesh_collision
-from isaaclab_arena.relations.geometry.bounding_box_helpers import (
-    assign_variants_for_envs,
-    build_per_env_bounding_boxes,
-    update_candidate_bounds,
-)
+from isaaclab_arena.relations.geometry.bounding_box_helpers import build_per_env_bounding_boxes, update_candidate_bounds
 from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
 from isaaclab_arena.relations.optimization.placement_candidate_batch import PlacementCandidateBatch
 from isaaclab_arena.relations.optimization.placement_candidate_generator import PlacementCandidateGenerator
@@ -25,12 +21,11 @@ from isaaclab_arena.relations.validation.placement_validation_runner import Plac
 from isaaclab_arena.relations.validation.placement_visualizer import get_or_create_placement_visualizer
 from isaaclab_arena.relations.validation.pre_physics import build_validators
 from isaaclab_arena.utils.pose import Pose, PosePerEnv
-from isaaclab_arena.utils.timer import Timer
 from isaaclab_arena.utils.yaw import rotate_quat_by_yaw, yaw_from_quat_xyzw, yaw_toward_positions
 
 if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
     from isaaclab_arena.relations.placement_diagnostics import BatchValidationDiagnostics
     from isaaclab_arena.relations.validation.pre_physics import PrePhysicsPlacementValidator
     from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
@@ -67,7 +62,7 @@ class ObjectPlacer:
 
     def place(
         self,
-        objects: list[PlaceableAsset],
+        objects: list[PlaceableObject],
         num_envs: int = 1,
         collision_objects: list[CollisionObject] | None = None,
     ) -> list[PlacementResult]:
@@ -120,7 +115,7 @@ class ObjectPlacer:
 
     def place_ranked_per_env(
         self,
-        objects: list[PlaceableAsset],
+        objects: list[PlaceableObject],
         num_envs: int,
         results_per_env: int,
         collision_objects: list[CollisionObject] | None = None,
@@ -155,11 +150,12 @@ class ObjectPlacer:
 
     def _prepare_placement(
         self,
-        objects: list[PlaceableAsset],
-    ) -> tuple[set[PlaceableAsset], torch.Generator | None]:
+        objects: list[PlaceableObject],
+    ) -> tuple[set[PlaceableObject], torch.Generator | None]:
         """Validate placement inputs and allocate an RNG seeded per candidate later."""
         object_set = set(objects)
         for obj in objects:
+            assert isinstance(getattr(obj, "name", None), str), f"{type(obj).__name__} must set name before placement."
             assert obj.get_relations(), (
                 f"Object '{obj.name}' has no relations. All objects passed to place() must have "
                 "at least one relation (e.g., On(), NextTo(), or IsAnchor())."
@@ -203,8 +199,8 @@ class ObjectPlacer:
 
     def _place_ranked(
         self,
-        objects: list[PlaceableAsset],
-        anchor_objects_set: set[PlaceableAsset],
+        objects: list[PlaceableObject],
+        anchor_objects_set: set[PlaceableObject],
         num_envs: int,
         candidates_per_env: int,
         attempts_per_result: int,
@@ -218,18 +214,16 @@ class ObjectPlacer:
         candidate is never compared against another env's geometry.
         """
         collision_objects = collision_objects or []
-        # Variant assignment fixes the env-to-USD mapping before bbox expansion.
-        assign_variants_for_envs(objects, num_envs, placement_seed=self.params.placement_seed)
         num_candidates = num_envs * candidates_per_env
         env_bboxes = build_per_env_bounding_boxes(objects, num_envs).get_bounding_boxes_for_all_envs()
         batch = self._candidate_generator.generate_candidates(
             objects, anchor_objects_set, env_bboxes, candidates_per_env, generator, collision_objects
         )
-        with Timer("optimize"):
+        with self.params.time_section("optimize"):
             self._solver.solve_candidates(objects, batch, collision_objects)
             self._finish_candidate_geometry(batch, env_bboxes)
             self._assert_finite_solver_output(batch)
-        with Timer("validate"):
+        with self.params.time_section("validate"):
             self.last_batch_validation_diagnostics = self._validation.validate_candidates(batch, collision_objects)
         ranked_batches = self._rank_candidates(batch, num_envs)
 
@@ -253,7 +247,7 @@ class ObjectPlacer:
     def _finish_candidate_geometry(
         self,
         batch: PlacementCandidateBatch,
-        env_bboxes: list[dict[PlaceableAsset, AxisAlignedBoundingBox]],
+        env_bboxes: list[dict[PlaceableObject, AxisAlignedBoundingBox]],
     ) -> None:
         """Update FaceTo headings from solved positions and refit bounds from the original geometry."""
         self._apply_face_to_orientations(
@@ -294,8 +288,8 @@ class ObjectPlacer:
 
     @staticmethod
     def _apply_face_to_orientations(
-        positions_per_candidate: list[dict[PlaceableAsset, tuple[float, float, float]]],
-        orientations_per_candidate: list[dict[PlaceableAsset, float]],
+        positions_per_candidate: list[dict[PlaceableObject, tuple[float, float, float]]],
+        orientations_per_candidate: list[dict[PlaceableObject, float]],
     ) -> None:
         """Write defined FaceTo yaws into each candidate's orientation dictionary in place.
 
@@ -317,9 +311,9 @@ class ObjectPlacer:
 
     def _apply_poses(
         self,
-        positions_per_env: list[dict[PlaceableAsset, tuple[float, float, float]]],
-        anchor_objects: set[PlaceableAsset],
-        orientations_per_env: list[dict[PlaceableAsset, float]],
+        positions_per_env: list[dict[PlaceableObject, tuple[float, float, float]]],
+        anchor_objects: set[PlaceableObject],
+        orientations_per_env: list[dict[PlaceableObject, float]],
     ) -> None:
         """Apply solved positions and orientations to non-anchor objects.
 

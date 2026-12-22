@@ -15,11 +15,10 @@ from isaaclab_arena.relations.object_placer_params import ObjectPlacerParams
 from isaaclab_arena.relations.placement_diagnostics import PlacementDiagnostics
 from isaaclab_arena.relations.placement_result import PlacementResult
 from isaaclab_arena.utils.random import derive_seed, get_rngs
-from isaaclab_arena.utils.timer import Timer
 
 if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
 
 
 class PlacementPoolFillError(RuntimeError):
@@ -86,7 +85,7 @@ class PooledObjectPlacer:
 
     def __init__(
         self,
-        objects: list[PlaceableAsset],
+        objects: list[PlaceableObject],
         placer_params: ObjectPlacerParams,
         pool_size: int = 100,
         num_envs: int | None = None,
@@ -173,7 +172,7 @@ class PooledObjectPlacer:
 
             batch_size = max_missing * self._num_envs
             allow_fallback = self._allow_best_loss_fallbacks and batch_idx == max_solve_batches - 1
-            with Timer("placement"):
+            with self._placer.params.time_section("placement"):
                 ranked_results_per_env, layouts_per_env = self._solve_env_ranked_layouts(batch_size)
             self._last_fill_diagnostics.batches.append(self._placer.last_batch_validation_diagnostics)
             self._store_env_matched_results(
@@ -351,7 +350,7 @@ class PooledObjectPlacer:
     # ------------------------------------------------------------------
 
     @property
-    def objects(self) -> list[PlaceableAsset]:
+    def objects(self) -> list[PlaceableObject]:
         """All objects (including anchors) participating in relation solving."""
         return self._objects
 

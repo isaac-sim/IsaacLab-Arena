@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox, BoundingBox, OrientedBoundingBox
 
 if TYPE_CHECKING:
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
+    from isaaclab_arena.relations.placeable_object import PlaceableObject
     from isaaclab_arena.relations.validation.types import PlacementValidationResults
 
 
@@ -26,11 +26,11 @@ class PlacementCandidate:
     """Environment whose geometry and object variants this layout uses."""
     candidate_id: int
     """Sample index within the environment, unchanged by filtering or ranking."""
-    positions: dict[PlaceableAsset, tuple[float, float, float]]
+    positions: dict[PlaceableObject, tuple[float, float, float]]
     """Object origins in the local environment frame, in metres; each value has shape (3,)."""
-    orientations: dict[PlaceableAsset, float]
+    orientations: dict[PlaceableObject, float]
     """Absolute world Z headings in radians. Missing objects retain their marker rotation."""
-    bboxes: dict[PlaceableAsset, AxisAlignedBoundingBox]
+    bboxes: dict[PlaceableObject, AxisAlignedBoundingBox]
     """Bounds enclosing each object's orientation, relative to its origin; min/max tensors have shape (1, 3)."""
     loss: float | None = None
     """Final solver loss, or None before solving."""
@@ -44,7 +44,7 @@ class PlacementCandidateBatch:
 
     candidates: list[PlacementCandidate]
     """Layouts in batch order, each with its own identity, geometry and results."""
-    collision_bboxes: dict[PlaceableAsset, BoundingBox] | None = None
+    collision_bboxes: dict[PlaceableObject, BoundingBox] | None = None
     """Rotation-preserving bounds with N rows per object, in candidate order.
 
     Enclosing candidate.bboxes cannot recover this geometry. None uses those enclosing bounds.
@@ -69,7 +69,7 @@ class PlacementCandidateBatch:
                     )
         return selected
 
-    def stacked_bboxes(self) -> dict[PlaceableAsset, AxisAlignedBoundingBox]:
+    def stacked_bboxes(self) -> dict[PlaceableObject, AxisAlignedBoundingBox]:
         """Stack bounds into (N, 3) tensors in candidate order."""
         assert self.candidates, "Cannot stack bounds for an empty candidate batch"
         return {
@@ -80,7 +80,7 @@ class PlacementCandidateBatch:
             for obj in self.candidates[0].bboxes
         }
 
-    def stacked_collision_bboxes(self) -> dict[PlaceableAsset, BoundingBox]:
+    def stacked_collision_bboxes(self) -> dict[PlaceableObject, BoundingBox]:
         """Return collision bounds in candidate order, using enclosing input bounds when omitted."""
         assert self.candidates, "Cannot stack bounds for an empty candidate batch"
         if self.collision_bboxes is not None:

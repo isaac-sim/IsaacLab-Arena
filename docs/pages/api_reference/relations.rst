@@ -54,7 +54,7 @@ Enum parameters take their string values, for example ``side: positive_x``.
    :member-order: bysource
    :exclude-members: index
 
-.. py:class:: PlaceableAsset
-   :module: isaaclab_arena.relations.placement_asset
+.. py:class:: PlaceableObject
+   :module: isaaclab_arena.relations.placeable_object
 
-   An asset that relations can place. In YAML, a relation's ``parent`` is its ``reference`` node.
+   An object that relations can place. In YAML, a relation's ``parent`` is its ``reference`` node.
