@@ -29,6 +29,7 @@ from isaaclab_arena.relations.optimization.placement_candidate_batch import Plac
 from isaaclab_arena.relations.optimization.relation_solver_state import RelationSolverState
 from isaaclab_arena.relations.relation_solver_params import RelationSolverParams
 from isaaclab_arena.relations.relations import Relation, RelationBase, UnaryRelation
+from isaaclab_arena.utils.bounding_box import quaternion_to_90_deg_z_quarters
 
 if TYPE_CHECKING:
     from isaaclab_arena.relations.geometry.collision_object import CollisionObject
@@ -229,10 +230,16 @@ class RelationSolver:
         collision_objects: list[CollisionObject],
     ) -> None:
         """Update candidates in place with solved positions and losses, clearing previous validation."""
+        env_bboxes = batch.stacked_bboxes()
+        for obj in objects:
+            if obj.is_anchor:
+                # Candidate bounds include an anchor's fixed rotation, which the solver state applies itself.
+                quarters = quaternion_to_90_deg_z_quarters(obj.get_bounding_box_rotation())
+                env_bboxes[obj] = env_bboxes[obj].rotated_90_around_z(-quarters)
         positions = self.solve(
             objects,
             [candidate.positions for candidate in batch.candidates],
-            env_bboxes=batch.stacked_bboxes(),
+            env_bboxes=env_bboxes,
             env_bboxes_include_yaw=any(candidate.orientations for candidate in batch.candidates),
             orientations=[candidate.orientations for candidate in batch.candidates],
             collision_objects=collision_objects,
@@ -266,7 +273,8 @@ class RelationSolver:
             env_bboxes: Optional per-env bounding boxes keyed by object.
                 ObjectPlacer always supplies these, with each
                 AxisAlignedBoundingBox shaped (batch, 3). Direct solver calls
-                may omit them to use each object's default get_bounding_box().
+                may omit them to use each object's default get_bounding_box(). An anchor's bounds
+                exclude its fixed rotation, which the solver applies.
             env_bboxes_include_yaw: Whether supplied env_bboxes already enclose each object's
                 yawed footprint and serve as its collision bounds unchanged; otherwise they are rotated
                 by orientations. Direct callers should leave this False unless they expanded the supplied bboxes.
