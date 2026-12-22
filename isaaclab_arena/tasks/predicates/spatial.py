@@ -372,14 +372,18 @@ def velocity_below_threshold(
     )
 
 
+DEFAULT_LIFT_DISTANCE = 1e-2
+"""Lift threshold [m] measured from the object's reference height."""
+
+
 def object_is_above_height(
     env: IsaacLabArenaManagerBasedRLEnv,
     object_name: str,
     surface_height: float | None = None,
     use_settled_state: bool = False,
-    distance: float = 1e-2,
+    distance: float = DEFAULT_LIFT_DISTANCE,
 ) -> torch.Tensor:
-    """Return whether an object is at least ``distance`` m above a reference height.
+    """Return whether an object is more than ``distance`` m above a reference height.
 
     The reference is either a fixed ``surface_height`` or, when ``use_settled_state`` is set, the object's
     first resting height in the episode. With ``use_settled_state``, each call records that height in

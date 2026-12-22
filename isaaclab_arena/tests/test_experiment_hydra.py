@@ -653,8 +653,9 @@ def _test_builder_env_cfg_override_applies_after_environment_callback(simulation
     if environment_type == "graph":
         assert env_cfg.sim.physics.max_velocity_iteration_count == 1
     else:
-        assert env_cfg.viewer.eye == (1.5, 0.0, 1.0)
-        assert env_cfg.viewer.lookat == (0.2, 0.0, 0.0)
+        (view,) = env_cfg.sim.visualizer_cfgs
+        assert view.eye == (1.5, 0.0, 1.0)
+        assert view.lookat == (0.2, 0.0, 0.0)
     assert env_cfg.terminations.time_out.func is time_out
     assert env_cfg.terminations.time_out.time_out
     task_termination = builder.arena_env.task.get_termination_cfg()

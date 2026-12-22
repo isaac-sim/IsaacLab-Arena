@@ -32,6 +32,31 @@ to turn off trajectory recording.
 HDF5 trajectories include the final action and scene state. Camera videos skip the
 last frame because the environment may have already reset.
 
+**Run the DROID pick-and-place example**
+
+Run the existing DROID experiment with MDP2 to move a Rubik's cube into a bowl.
+It uses OVPhysX for physics and OVRTX for the three cameras.
+Start the :doc:`OpenPI server <../../quickstart/running_a_real_policy/openpi>` with the
+default ``pi05`` checkpoint on port ``8000``. In a second terminal, run the following
+command from the repository root.
+
+.. code-block:: bash
+
+   isaaclab -p isaaclab_arena/evaluation/experiment_runner.py \
+     --experiment_config isaaclab_arena_environments/experiment_configs/droid_pnp_openpi_experiment.yaml \
+     --viz none --record_camera_video \
+     shared.environment_builder.env_type=mdp2 \
+     shared.environment_builder.record_trajectories=true
+
+Use ``--viz newton`` to watch the rollout in a window. This changes only the viewer.
+Omit ``shared.environment_builder.env_type=mdp2`` to run the same experiment with
+the manager-based environment.
+
+After the three episodes finish, open
+``outputs/<timestamp>/index.html`` to compare the lift and placement times with the videos
+from all three cameras. The ``droid_pnp_openpi/`` directory contains the episode records,
+videos and HDF5 trajectories.
+
 **Episode results and tracked events**
 
 The report shows task progress and tracked events for completed episodes. Each
