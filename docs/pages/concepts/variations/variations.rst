@@ -176,6 +176,13 @@ variations are sampled once and applied to asset configs before the environment 
        recorded values against the choices. Rebuild k spawns the k-th name, or a random one with
        ``sampler_cfg.random_choice: true``. Episode rows record the name. See the ``swap_objects``
        Run of the :ref:`first Arena Experiment <first-arena-experiment>`.
+   * - ``CosmosPromptVariation``
+     - build-time
+     - Selects the prompt file of a Cosmos Transfer camera from ``prompt_files``. Rebuild k takes
+       the k-th label of ``sampler_cfg.choices``, which defaults to every file. Episode rows record
+       the file name without its extension. An environment attaches it with the camera's Cosmos
+       client configuration. See
+       :doc:`Compare Cosmos Prompts under Recorded Conditions <../../example_workflows/analysis/cosmos_prompt_sensitivity>`.
    * - ``CameraExtrinsicsVariation``
      - run-time
      - Adds a small sampled offset to a camera's nominal local position on every reset.
