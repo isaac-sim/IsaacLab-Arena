@@ -13,43 +13,23 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 
 
-def _builder(**cfg_options) -> SimpleNamespace:
-    """Return a stand-in builder of a Newton environment with an embodiment and a task, and the given options."""
-    return SimpleNamespace(
-        resolved_physics_backend=PhysicsBackend.NEWTON,
-        arena_env=SimpleNamespace(embodiment=object(), task=object()),
-        hydra_overrides=[],
-        get_all_variations=lambda: {},
-        cfg=ArenaEnvBuilderCfg(**cfg_options),
-    )
+def _test_mdp2_physics_presets(simulation_app) -> bool:
+    from isaaclab_newton.physics import NewtonCfg
+    from isaaclab_ov.physics import OvPhysxCfg
+
+    from isaaclab_arena.mdp2.env_builder import build_mdp2_sim_cfg
+
+    assert isinstance(build_mdp2_sim_cfg(PhysicsBackend.PHYSX).physics, OvPhysxCfg)
+    assert isinstance(build_mdp2_sim_cfg(PhysicsBackend.NEWTON).physics, NewtonCfg)
+    return True
 
 
-def test_assert_mdp2_buildable_accepts_default_options():
-    assert_mdp2_buildable(_builder())
-
-
-@pytest.mark.parametrize(
-    "cfg_options, message",
-    [
-        ({"env_cfg_override": {"decimation": 2}}, "env_cfg_override"),
-        ({"record_trajectories": True}, "record trajectories"),
-        ({"recorder_dataset_filename": "dataset"}, "record trajectories"),
-        ({"recorder_dataset_export_dir_path": "/tmp"}, "record trajectories"),
-        ({"language_instruction": "Insert the gear."}, "task description"),
-    ],
-)
-def test_assert_mdp2_buildable_rejects_unsupported_options(cfg_options, message):
-    with pytest.raises(AssertionError, match=message):
-        assert_mdp2_buildable(_builder(**cfg_options))
+def test_mdp2_physics_presets():
+    assert run_function_with_persistent_simulation_app(_test_mdp2_physics_presets)
 
 
 def test_assert_mdp2_buildable_rejects_unsupported_environments():
-    builder = _builder()
-    builder.resolved_physics_backend = PhysicsBackend.PHYSX
-    with pytest.raises(AssertionError, match="Newton only"):
-        assert_mdp2_buildable(builder)
-    builder = _builder()
-    builder.arena_env.task = None
+    builder = SimpleNamespace(arena_env=SimpleNamespace(embodiment=object(), task=None))
     with pytest.raises(AssertionError, match="an embodiment and a task"):
         assert_mdp2_buildable(builder)
 
@@ -114,7 +94,9 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
     embodiment = TestEmbodiment()
 
     def build(part):
-        task = SimpleNamespace(get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5)
+        task = SimpleNamespace(
+            get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5, get_tracked_events=list
+        )
         return build_mdp2_task_cfg(embodiment, task, placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg())
 
     timeout_only = build(mdp2.TaskCfg())
@@ -150,6 +132,7 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
 
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
     from isaaclab_arena.variations.variation_base import get_enabled_variations_by_key
+    from isaaclab_arena.video.video_recording import add_viewport_visualizer
     from isaaclab_arena_environments.gear_insertion_environment import (
         GearInsertionEnvironment,
         GearInsertionEnvironmentCfg,
@@ -169,6 +152,10 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
         cfg, kwargs = builder.build_env_cfg()
         if builder.cfg.env_type == "mdp2":
             assert not kwargs
+            viewer = builder.arena_env.task.get_viewer_cfg()
+            add_viewport_visualizer(cfg)
+            (view,) = cfg.sim.visualizer_cfgs
+            assert (view.eye, view.lookat, view.window.size) == (viewer.eye, viewer.lookat, viewer.resolution)
             assert "gear_insertion_medium_gear_mass_variation" in cfg.task.events
         else:
             recorder = kwargs["variation_recorder"]
@@ -179,6 +166,18 @@ def _test_mdp2_build_time_variation_replay(simulation_app) -> bool:
         snapshot["light.intensity"][0] = -1.0
         assert builder.build_time_variation_samples["light.intensity"] == [cfg.scene.light.spawn.intensity]
         return builder.build_time_variation_samples
+
+    direct = make_builder(seed=42)
+    direct.cfg.record_trajectories = True
+    with pytest.raises(AssertionError, match="Experiment Runner"):
+        direct.make_registered()
+
+    custom = make_builder(seed=42)
+    custom.arena_env.episode_recorder_terms["custom_speed"] = custom.arena_env.task.get_episode_recorder_terms()[
+        "object_peak_speed"
+    ]
+    with pytest.raises(AssertionError, match="record=True.*custom_speed"):
+        custom.build_env_cfg()
 
     samples = build(make_builder(seed=42))
     assert build(make_builder(seed=42, env_type="manager_based")) == samples

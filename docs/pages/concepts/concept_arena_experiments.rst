@@ -11,16 +11,16 @@ for managed execution.
 
 .. note::
 
-   A Run can reuse either form of :doc:`Environment Definition
-   <environment/environment_definition>`:
+   Each Run uses ``environment.type`` to select its environment.
 
-   * a registered Python environment, selected by name in ``environment.type``; or
-   * an existing ``ArenaEnvGraphSpec`` YAML file, selected by its path in ``environment.type``.
+   * For a registered Arena environment, use its name.
+   * For an ``ArenaEnvGraphSpec`` YAML file, use its path.
+   * For a :ref:`registered Isaac Lab MDP2 environment <experiment-mdp2>`, use
+     ``lab_mdp2`` and set ``environment.gym_id`` to its Gymnasium ID.
 
-   Different Runs in the same Experiment can use different forms.
-
-   The Experiment Definition describes the evaluation. The Environment Definition describes the
-   scene, embodiment, and task. Each Run builds a fresh runtime environment from that definition.
+   The Experiment Definition describes the evaluation. The :doc:`Environment Definition
+   <environment/environment_definition>` describes the scene, embodiment, and task.
+   Each Run builds a fresh environment.
 
 .. grid:: 1 1 3 3
    :gutter: 2

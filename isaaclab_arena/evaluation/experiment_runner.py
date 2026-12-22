@@ -26,12 +26,15 @@ if TYPE_CHECKING:
 # Run orchestration belongs in evaluation; catalogue formatting belongs in variations.
 def list_variations(experiment_cfg: ArenaExperimentCfg) -> None:
     """Print the Hydra-configurable variations for each run's environment."""
+    from isaaclab_arena.environments.arena_environment_factory import LabMDP2EnvironmentCfg
     from isaaclab_arena.evaluation.run_execution import build_arena_builder_from_run_cfg
 
     for run_cfg in experiment_cfg.runs.values():
-        arena_builder = build_arena_builder_from_run_cfg(run_cfg)
         print(f"=== Variations for run '{run_cfg.name}' ===", flush=True)
-        print(arena_builder.get_variations_catalogue_as_string(), flush=True)
+        if isinstance(run_cfg.environment, LabMDP2EnvironmentCfg):
+            print("No Arena variations declared.", flush=True)
+        else:
+            print(build_arena_builder_from_run_cfg(run_cfg).get_variations_catalogue_as_string(), flush=True)
 
 
 def _enable_cameras_for_camera_video(untyped_experiment: dict[str, Any]) -> None:

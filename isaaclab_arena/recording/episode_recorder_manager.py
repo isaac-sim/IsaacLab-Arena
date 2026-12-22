@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import datetime
 import inspect
 import json
 import math
@@ -20,6 +19,8 @@ from typing import Any
 
 from isaaclab.managers import ManagerBase, ManagerTermBase, ManagerTermBaseCfg
 from isaaclab.utils.configclass import configclass
+
+from isaaclab_arena.recording.episode_results import append_episode_record, episode_record
 
 
 @configclass
@@ -65,7 +66,7 @@ class EpisodeRecorderTerm(ManagerTermBase):
 
 
 class EpisodeRecorderManager(ManagerBase):
-    """Records per-episode data, described by terms. Written out as JSONL on request."""
+    """Sample per-step metrics and collect their final values when an episode ends."""
 
     def __init__(self, cfg: object, env) -> None:
         """Initialize the manager and its episode-recording state.
@@ -160,7 +161,7 @@ class EpisodeRecorderManager(ManagerBase):
                     )
                     output = _non_finite_floats_to_none(output)
                 record[term_name] = output
-            self._append_record(record)
+            append_episode_record(self._output_path, record)
 
     def _core_fields(self, env_id: int) -> dict[str, Any]:
         """Return the core fields of env_id's finished episode."""
@@ -168,25 +169,19 @@ class EpisodeRecorderManager(ManagerBase):
         success = None
         if "success" in env.termination_manager.active_terms:
             success = bool(env.termination_manager.get_term("success")[env_id].item())
-        fields = {
-            "job_name": self._job_name,
-            "env_id": env_id,
-            "episode_in_env": env.get_episode_index(env_id),
-            "seed": env.cfg.seed,
-            "success": success,
-            "episode_length": int(env.episode_length_buf[env_id].item()),
-            "language_instruction": env.get_language_instruction(),
-            "timestamp": datetime.datetime.now().isoformat(),
-        }
+        fields = episode_record(
+            job_name=self._job_name,
+            env_id=env_id,
+            episode_in_env=env.get_episode_index(env_id),
+            seed=env.cfg.seed,
+            success=success,
+            episode_length=int(env.episode_length_buf[env_id].item()),
+            language_instruction=env.get_language_instruction(),
+        )
         scheduler = env.variation_replay_scheduler
         if scheduler is not None:
             fields["replay_source_record_index"] = scheduler.source_record_index_for_env(env_id)
         return fields
-
-    def _append_record(self, record: dict[str, Any]) -> None:
-        """Append one record to the output JSONL, one object per line."""
-        with open(self._output_path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(record, allow_nan=False) + "\n")
 
     def _env_ids_to_list(self, env_ids: Sequence[int] | torch.Tensor | None) -> list[int]:
         """Return environment IDs as a list of ints; ``None`` selects all environments."""

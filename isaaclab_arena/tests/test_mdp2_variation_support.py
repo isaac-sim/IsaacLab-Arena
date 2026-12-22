@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for which variations MDP2 environments run and show, which the builder checks before it builds anything."""
+"""Check MDP2 variation support and camera renderer limits before sampling."""
 
 import pytest
 
@@ -14,6 +14,7 @@ def _test_mdp2_variation_support(simulation_app) -> bool:
     from isaaclab_experimental import mdp2
 
     from isaaclab_arena.assets.registries import AssetRegistry
+    from isaaclab_arena.utils.camera_renderer import CameraRenderer
     from isaaclab_arena.variations.camera_extrinsics_variation import CameraExtrinsicsVariation
     from isaaclab_arena.variations.camera_intrinsics_variation import CameraIntrinsicsVariation
     from isaaclab_arena.variations.hdr_image_variation import HDRImageVariation
@@ -33,18 +34,24 @@ def _test_mdp2_variation_support(simulation_app) -> bool:
 
     # Newton Warp cameras render a dome light without a texture, as ambient light, and the distant light.
     for variation_type in dome_variations:
-        variation_type(plain_dome).assert_supported_in_mdp2()
+        variation_type(plain_dome).assert_supported_by_renderer(CameraRenderer.NEWTON_WARP)
     for variation_type in (LightDirectionVariation, *dome_variations):
-        variation_type(sun).assert_supported_in_mdp2()
-    # They ignore HDR textures, and so a textured dome light altogether, and the sphere lights of each world.
-    with pytest.raises(AssertionError, match="HDR texture"):
-        HDRImageVariation(plain_dome).assert_supported_in_mdp2()
-    for variation_type in dome_variations:
+        variation_type(sun).assert_supported_by_renderer(CameraRenderer.NEWTON_WARP)
+
+    # OVRTX renders HDR domes and per-environment lights. Newton Warp ignores them.
+    hdr_variations = [HDRImageVariation(plain_dome)]
+    hdr_variations.extend(variation_type(textured_dome) for variation_type in dome_variations)
+    for variation in hdr_variations:
+        variation.assert_supported_in_mdp2()
+        variation.assert_supported_by_renderer(CameraRenderer.OVRTX)
         with pytest.raises(AssertionError, match="HDR texture"):
-            variation_type(textured_dome).assert_supported_in_mdp2()
+            variation.assert_supported_by_renderer(CameraRenderer.NEWTON_WARP)
     for variation_type in (LightIntensityVariation, LightColorVariation):
+        variation = variation_type(sphere)
+        variation.assert_supported_in_mdp2()
+        variation.assert_supported_by_renderer(CameraRenderer.OVRTX)
         with pytest.raises(AssertionError, match="lights of each world"):
-            variation_type(sphere).assert_supported_in_mdp2()
+            variation.assert_supported_by_renderer(CameraRenderer.NEWTON_WARP)
 
     # Each supported run-time variation contributes its reset event and recorded quantities directly.
     for variation in (
@@ -57,7 +64,7 @@ def _test_mdp2_variation_support(simulation_app) -> bool:
         assert isinstance(part, mdp2.TaskCfg)
         assert part.events and part.quantities
         assert all(quantity.record for quantity in part.quantities.values())
-    with pytest.raises(AssertionError, match="one set of intrinsics"):
+    with pytest.raises(AssertionError, match="no get_mdp2_task_cfg"):
         CameraIntrinsicsVariation(camera_name="wrist_camera", camera_rig=None).assert_supported_in_mdp2()
     return True
 

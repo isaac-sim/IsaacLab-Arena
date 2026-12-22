@@ -14,6 +14,7 @@ from isaaclab_experimental import mdp2
 from isaaclab_experimental.envs import MDP2RLEnvCfg
 from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
+from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
 from isaaclab_arena.environments.control_rate import ARENA_DECIMATION, ARENA_SIM_DT
 from isaaclab_arena.mdp2.episode_replay import EpisodeReplay
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
@@ -39,8 +40,10 @@ def build_mdp2_env_cfg(
     placement_sampler: PlacementSampler | None,
     runtime_variations: dict[str, RunTimeVariationBase],
     seed: int | None,
+    physics_backend: PhysicsBackend,
     env_cfg_callback: Callable[[MDP2RLEnvCfg], MDP2RLEnvCfg] | None = None,
     episode_records: Sequence[EpisodeVariationRecord] = (),
+    env_cfg_override: dict[str, Any] | None = None,
 ) -> MDP2RLEnvCfg:
     """Build the MDP2 environment config from the configured embodiment, task, and merged scene config.
 
@@ -51,20 +54,26 @@ def build_mdp2_env_cfg(
         scene_cfg: The merged scene config of the scene, embodiment, and task.
         placement_sampler: The live placement sampler, or None when no relations place objects.
         runtime_variations: Enabled run-time variations by key, in reset order.
-        episode_records: Validated replay rows, empty for live sampling.
         seed: The environment seed.
+        physics_backend: The same physics preset used to configure the embodiment.
         env_cfg_callback: The environment's callback that tunes the config, or None.
+        episode_records: Validated replay rows, empty for live sampling.
+        env_cfg_override: Experiment settings applied after the environment callback.
 
     Returns:
         The environment config for ``MDP2RLEnv``, after ``env_cfg_callback`` tunes it.
     """
-    from isaaclab_newton.physics import NewtonCfg
+    from isaaclab.visualizers import VisualizerCfg
 
     _assert_scene_resets_supported(scene)
+    assert not task.get_recorder_term_cfg() and not embodiment.get_recorder_term_cfg(), (
+        "Custom manager-based trajectory recorder terms cannot run in MDP2. "
+        "Use environment_builder.record_trajectories for the standard trajectory dataset."
+    )
     replay = EpisodeReplay(episode_records)
     runtime_variations_cfg = build_runtime_variations_task_cfg(runtime_variations, replay)
     env_cfg = MDP2RLEnvCfg(
-        sim=build_mdp2_sim_cfg(),
+        sim=build_mdp2_sim_cfg(physics_backend),
         scene=scene_cfg,
         task=build_mdp2_task_cfg(embodiment, task, placement_sampler, runtime_variations_cfg),
         # All random terms share this policy. Toggling a variation must preserve other terms' streams.
@@ -72,21 +81,32 @@ def build_mdp2_env_cfg(
         decimation=ARENA_DECIMATION,
         seed=seed,
     )
+    # MDP2 takes the viewport from the simulation, while Arena tasks still supply a ViewerCfg.
+    viewer = task.get_viewer_cfg()
+    view = VisualizerCfg(eye=viewer.eye, lookat=viewer.lookat)
+    view.window.size = viewer.resolution
+    env_cfg.sim.visualizer_cfgs = [view]
+    physics_type = type(env_cfg.sim.physics)
     if env_cfg_callback is not None:
         env_cfg = env_cfg_callback(env_cfg)
-        assert isinstance(env_cfg.sim.physics, NewtonCfg), "Environment callback changed the physics away from Newton."
+    if env_cfg_override:
+        env_cfg = apply_env_cfg_override(env_cfg, env_cfg_override)
+    assert isinstance(
+        env_cfg.sim.physics, physics_type
+    ), f"Environment configuration changed the backend away from {physics_backend}."
     replay.configure_reset(env_cfg)
-    _assert_cameras_can_be_captured(env_cfg.scene)
     return env_cfg
 
 
-def build_mdp2_sim_cfg() -> SimulationCfg:
-    """Build the simulation config of an MDP2 environment: Newton at Arena's physics step, rendering once per step."""
+def build_mdp2_sim_cfg(physics_backend: PhysicsBackend) -> SimulationCfg:
+    """Use Arena's control rate and render once per policy step on the selected backend."""
     import isaaclab.sim as sim_utils
 
     from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import ArenaPhysicsCfg
 
-    return sim_utils.SimulationCfg(dt=ARENA_SIM_DT, render_interval=ARENA_DECIMATION, physics=ArenaPhysicsCfg().newton)
+    presets = ArenaPhysicsCfg()
+    physics = presets.newton if physics_backend is PhysicsBackend.NEWTON else presets.physx
+    return sim_utils.SimulationCfg(dt=ARENA_SIM_DT, render_interval=ARENA_DECIMATION, physics=physics)
 
 
 def build_mdp2_task_cfg(
@@ -95,7 +115,7 @@ def build_mdp2_task_cfg(
     placement_sampler: PlacementSampler | None,
     runtime_variations_cfg: mdp2.TaskCfg,
 ) -> mdp2.TaskCfg:
-    """Build the MDP2 task config by merging the parts of the embodiment, task, relation placement, and variations.
+    """Combine the MDP2 task parts in the order their reset events should run.
 
     Args:
         embodiment: The embodiment, configured for the build.
@@ -108,6 +128,13 @@ def build_mdp2_task_cfg(
     assert embodiment_part is not None, f"The embodiment '{embodiment.name}' has no MDP2 version"
     task_part = task.get_mdp2_task_cfg()
     assert task_part is not None, f"The task '{type(task).__name__}' has no MDP2 version"
+    # Catch recurring events omitted when porting a manager-based task to MDP2.
+    for event in task.get_tracked_events():
+        native_event = task_part.subtasks.get(event.name)
+        assert (
+            native_event and native_event.tracked and native_event.repeat
+        ), f"Define an MDP2 tracked event for '{event.name}' to record this Arena event during an MDP2 rollout"
+
     terminations: dict[str, mdp2.TimeLimit | mdp2.Termination] = {
         "time_out": mdp2.TimeLimit(episode_length_s=task.get_episode_length_s()),
         **embodiment.get_mdp2_articulation_terminations(),
@@ -145,22 +172,10 @@ def build_placement_task_cfg(placement_sampler: PlacementSampler) -> mdp2.TaskCf
 
 def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
     """Assert that the builder's Arena environment and options can be built as an MDP2 environment."""
-    # TODO(xyao, 2026-12-14): Enable OvPhysX, which Isaac Lab's MDP2 also runs on.
-    assert builder.resolved_physics_backend is PhysicsBackend.NEWTON, "Arena builds MDP2 environments on Newton only"
     arena_env = builder.arena_env
     assert (
         arena_env.embodiment is not None and arena_env.task is not None
     ), "An MDP2 environment needs an embodiment and a task"
-    # MDP2 builds do not apply these yet. Reject them rather than build an environment without them.
-    # TODO(xyao, 2026-12-14): Remove once MDP2 builds apply env_cfg_override.
-    assert not builder.cfg.env_cfg_override, "MDP2 builds do not apply env_cfg_override yet"
-    # TODO(xyao, 2026-12-14): Remove once MDP2 builds record trajectories and datasets.
-    assert not (
-        builder.cfg.record_trajectories
-        or builder.cfg.recorder_dataset_filename is not None
-        or builder.cfg.recorder_dataset_export_dir_path is not None
-    ), "MDP2 builds do not record trajectories or datasets yet"
-    assert builder.cfg.language_instruction is None, "MDP2 configs have no task description to set"
 
 
 def _assert_scene_resets_supported(scene: Scene) -> None:
@@ -208,18 +223,3 @@ def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
     for subtask in task_cfg.subtasks.values():
         _assert_terms_capturable(subtask)
     assert not not_capturable, f"MDP2 runs the terms {not_capturable} on the host between the CUDA graphs"
-
-
-def _assert_cameras_can_be_captured(scene_cfg: Any) -> None:
-    """Assert that every camera of the scene renders with Newton Warp, which MDP2 can capture in CUDA graphs."""
-    from isaaclab.sensors import CameraCfg
-    from isaaclab_newton.renderers import NewtonWarpRendererCfg
-
-    cameras = []
-    for name, camera_cfg in vars(scene_cfg).items():
-        if isinstance(camera_cfg, CameraCfg) and not isinstance(camera_cfg.renderer_cfg, NewtonWarpRendererCfg):
-            cameras.append(name)
-    assert not cameras, (
-        "MDP2 captures each step, physics included, in CUDA graphs, but the cameras"
-        f" {cameras} do not render with Newton Warp. Set cameras.renderer to 'newton_warp'."
-    )

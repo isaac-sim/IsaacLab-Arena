@@ -68,11 +68,6 @@ class CameraIntrinsicsVariation(RunTimeVariationBase):
 
     cfg: CameraIntrinsicsVariationCfg
 
-    mdp2_unsupported_reason = (
-        "their Newton Warp cameras trace the rays of every world from one set of intrinsics, so the intrinsics cannot"
-        " vary per world."
-    )
-
     def __init__(
         self,
         camera_name: str,

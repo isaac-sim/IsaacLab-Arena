@@ -66,8 +66,7 @@ class EnvType(str, Enum):
     MDP2 = "mdp2"
     """An Isaac Lab MDP2 environment, ``MDP2RLEnv``, whose step replays as CUDA graphs.
 
-    Experimental: the embodiment and the task must declare MDP2 terms, and Arena builds it on Newton only, although
-    Isaac Lab also runs MDP2 on OvPhysX.
+    Experimental: the embodiment and task must declare MDP2 terms and support the selected physics backend.
     """
 
     def __str__(self) -> str:
@@ -90,15 +89,16 @@ class ArenaEnvBuilderCfg:
     disable_fabric: bool = False
     mimic: bool = False
     env_type: EnvType = EnvType.MANAGER_BASED
-    """Which kind of Isaac Lab environment to build: manager-based, or an experimental MDP2 environment.
+    """Choose how to build an Arena-authored environment. Existing runs default to manager-based.
 
-    The policy runner and Experiment Runs support manager-based environments only.
+    A run with ``environment.type: lab_mdp2`` loads an existing Gym registration directly.
     """
     presets: PhysicsBackend | None = None
     device: str = "cuda:0"
     language_instruction: str | None = None
+    """Instruction for the policy. In MDP2 this requires the Experiment Runner."""
     record_trajectories: bool = False
-    """Whether to extend the recorder manager with per-step trajectory terms."""
+    """Save episode trajectories to HDF5. In MDP2 this requires the Experiment Runner."""
     recorder_dataset_export_dir_path: str | None = None
     """If set, overrides the recorder manager's dataset export directory."""
     recorder_dataset_filename: str | None = None
