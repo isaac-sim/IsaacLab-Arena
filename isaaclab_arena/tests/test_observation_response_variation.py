@@ -106,10 +106,12 @@ def test_observation_response_variation_end_to_end_and_config_validate() -> None
     variation.configure_at_build_time(seed=42, variation_key="robot.observation_response_tactile_right")
 
     # Verify configclass validate() succeeds (same pre-manager check run by ManagerBasedEnv.__init__),
-    # and rejects an unseeded ObservationResponseNoiseModelCfg.
+    # and rejects missing ObservationResponseNoiseModelCfg.seed or ObservationResponseVariationCfg.sampler_cfg.
     validate(obs_cfg)
     with pytest.raises(TypeError):
         validate(ObservationResponseNoiseModelCfg())
+    with pytest.raises(TypeError):
+        validate(ObservationResponseVariationCfg())
 
     assert obs_cfg.tactile.enable_corruption is True
     event_name, event_cfg = variation.build_event_cfg()
@@ -165,7 +167,14 @@ def test_identity_preserves_signed_and_large_values_without_clamp() -> None:
         sensors: ObservationGroupCfg = SignedGroupCfg()
 
     obs_cfg = SignedObsCfg()
-    variation = ObservationResponseVariation(obs_cfg, group_name="sensors", term_name="force")
+    variation = ObservationResponseVariation(
+        obs_cfg,
+        group_name="sensors",
+        term_name="force",
+        cfg=ObservationResponseVariationCfg(
+            sampler_cfg=UniformSamplerCfg(low=[0.9, 0.0, 0.0, -1.0], high=[1.1, 0.0, 0.0, 1.0])
+        ),
+    )
     variation.configure_at_build_time(seed=7, variation_key="robot.force_response")
     validate(obs_cfg)
 
@@ -212,11 +221,24 @@ def test_variation_seeded_noise_is_isolated_from_global_torch_rng() -> None:
     assert torch.equal(out_a2, out_b2)
     assert not torch.equal(out_a1, out_a2)
 
+    # A different environment seed gives a different noise stream even when sampled parameters are identical.
+    obs_cfg_c = _make_obs_cfg()
+    var_c = ObservationResponseVariation(obs_cfg_c, group_name="tactile", term_name="right", cfg=cfg)
+    var_c.configure_at_build_time(seed=124, variation_key="robot.tactile_right")
+    _, event_c = var_c.build_event_cfg()
+    env_c = _make_env_with_obs_manager(obs_cfg_c, num_envs=3)
+    ApplyObservationResponseFromSampler(event_c, env_c)(env_c, None, **event_c.params)
+    assert not torch.equal(env_c.observation_manager.compute()["tactile"]["right"], out_a1)
+
 
 def test_multiple_variations_isolated_and_conflicts_rejected() -> None:
+    unit_cfg = ObservationResponseVariationCfg(
+        enabled=True,
+        sampler_cfg=UniformSamplerCfg(low=[1.0, 0.0, 0.0, 0.0], high=[1.0, 0.0, 0.0, 0.0]),
+    )
     # Fail fast if enabling corruption on a group with enable_corruption=False would activate sibling term noise.
     noisy_sibling_cfg = _make_obs_cfg(include_dormant_noisy_sibling=True)
-    sibling_var = ObservationResponseVariation(noisy_sibling_cfg, group_name="tactile", term_name="right")
+    sibling_var = ObservationResponseVariation(noisy_sibling_cfg, group_name="tactile", term_name="right", cfg=unit_cfg)
     with pytest.raises(AssertionError, match="would also turn on noise for"):
         sibling_var.configure_at_build_time(seed=1, variation_key="robot.right_tactile")
 
@@ -248,7 +270,7 @@ def test_multiple_variations_isolated_and_conflicts_rejected() -> None:
         obs_cfg,
         group_name="tactile",
         term_name="right",
-        cfg=ObservationResponseVariationCfg(enabled=True),
+        cfg=unit_cfg,
         name="duplicate_right",
     )
     with pytest.raises(AssertionError, match="already has a noise configuration"):
@@ -328,7 +350,7 @@ def test_observation_response_variation_replay_exact_match() -> None:
         enabled=True,
         sampler_cfg=UniformSamplerCfg(
             low=[0.7, 0.0, 0.0, -4.0],
-            high=[1.3, 0.2, 2.0, 4.0],
+            high=[1.3, 0.0, 0.0, 4.0],
         ),
     )
     variation = ObservationResponseVariation(obs_cfg_rec, group_name="tactile", term_name="right", cfg=cfg)
@@ -353,10 +375,10 @@ def test_observation_response_variation_replay_exact_match() -> None:
     with pytest.raises(AssertionError):
         variation_replay.validate_replay_samples([[1.0, 1.2, 0.0, 0.0]])
 
-    # Replay valid recorded samples into a fresh ObservationManager (with the same variation seed/key)
-    # and verify identical observations even when noise and dropout are active.
+    # Replay valid recorded samples into a fresh ObservationManager under a different seed
+    # and verify identical observations driven by the replayed rows.
     variation_replay.validate_replay_samples(recorded)
-    variation_replay.configure_at_build_time(seed=77, variation_key="robot.observation_response")
+    variation_replay.configure_at_build_time(seed=78, variation_key="robot.observation_response")
     cursor = {"idx": 0}
 
     def _replay_sampler(num_samples: int, _env_ids: torch.Tensor | None) -> list[list[float]]:
@@ -369,4 +391,5 @@ def test_observation_response_variation_replay_exact_match() -> None:
     env_rep = _make_env_with_obs_manager(obs_cfg_rep, num_envs=3)
     ApplyObservationResponseFromSampler(replay_event_cfg, env_rep)(env_rep, None, **replay_event_cfg.params)
     replayed_obs = env_rep.observation_manager.compute()["tactile"]["right"]
+    assert cursor["idx"] == len(recorded)
     assert torch.allclose(replayed_obs, expected_obs, atol=1e-6)

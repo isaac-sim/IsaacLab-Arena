@@ -17,7 +17,7 @@ configure output clamping via ``ObservationTermCfg.clip`` when needed.
 from __future__ import annotations
 
 import torch
-from dataclasses import MISSING, field
+from dataclasses import MISSING
 from enum import IntEnum
 from typing import TYPE_CHECKING, Any
 
@@ -190,13 +190,8 @@ class ObservationResponseNoiseModelCfg(NoiseModelCfg):
 class ObservationResponseVariationCfg(VariationBaseCfg):
     """Configuration for :class:`ObservationResponseVariation`."""
 
-    sampler_cfg: UniformSamplerCfg = field(
-        default_factory=lambda: UniformSamplerCfg(
-            low=[0.8, 0.0, 0.0, -0.05],
-            high=[1.2, 0.1, 0.05, 0.05],
-        )
-    )
-    """Uniform distribution over :class:`ObservationResponseParam` columns in term units."""
+    sampler_cfg: UniformSamplerCfg = MISSING
+    """Uniform distribution over :class:`ObservationResponseParam` columns in the target term's units."""
 
 
 class ObservationResponseVariation(RunTimeVariationBase):
@@ -218,7 +213,7 @@ class ObservationResponseVariation(RunTimeVariationBase):
         observations_cfg: Observations configclass (or mapping) owning the target group.
         group_name: Name of the ``ObservationGroupCfg`` on ``observations_cfg``.
         term_name: Name of the ``ObservationTermCfg`` inside ``group_name``.
-        cfg: Tunable parameters. Override the parameter bounds via ``cfg.sampler_cfg``.
+        cfg: Tunable parameters specifying ``sampler_cfg`` bounds in the target term's units.
         name: Identifier under which this variation is registered on the asset.
             Defaults to ``"observation_response_{group_name}_{term_name}"``.
     """
@@ -230,21 +225,24 @@ class ObservationResponseVariation(RunTimeVariationBase):
         observations_cfg: Any,
         group_name: str,
         term_name: str,
-        cfg: ObservationResponseVariationCfg | None = None,
+        cfg: ObservationResponseVariationCfg,
         name: str | None = None,
     ):
         self._observations_cfg = observations_cfg
         self.group_name = group_name
         self.term_name = term_name
         self._noise_seed: int | None = None
-        resolved_cfg = cfg if cfg is not None else ObservationResponseVariationCfg()
         resolved_name = name if name is not None else f"observation_response_{group_name}_{term_name}"
-        super().__init__(cfg=resolved_cfg, name=resolved_name)
+        super().__init__(cfg=cfg, name=resolved_name)
 
     def apply_cfg(self, cfg: VariationBaseCfg) -> None:
         """Apply ``cfg`` and check that every value between the sampler bounds is a valid response parameter."""
         assert isinstance(cfg, ObservationResponseVariationCfg), (
             f"ObservationResponseVariation expects ObservationResponseVariationCfg; got {type(cfg).__name__}."
+        )
+        assert isinstance(cfg.sampler_cfg, UniformSamplerCfg), (
+            "ObservationResponseVariationCfg.sampler_cfg must be a UniformSamplerCfg; "
+            f"got {type(cfg.sampler_cfg).__name__}."
         )
         super().apply_cfg(cfg)
         assert tuple(self._sampler.shape_per_sample) == (OBSERVATION_RESPONSE_DIM,), (
@@ -258,7 +256,7 @@ class ObservationResponseVariation(RunTimeVariationBase):
 
     def configure_at_build_time(self, seed: int, variation_key: str, rebuild_index: int = 0) -> None:
         """Derive isolated sampler and noise-model seeds and attach the observation noise model."""
-        self._noise_seed = derive_seed(seed, variation_key, rebuild_index, "noise")
+        self._noise_seed = derive_seed(seed, variation_key, "noise")
         super().configure_at_build_time(seed=seed, variation_key=variation_key, rebuild_index=rebuild_index)
 
     def _prepare_at_build_time(self) -> None:
