@@ -62,10 +62,7 @@ class MDP2EpisodeProgress:
         # Lab's optional event log reserves one row per possible step, episode and repeat.
         # Reuse it when enabled. Otherwise keep only occurrences in the current episodes.
         self.use_lab_events = (
-            bool(self.repeated_paths)
-            and lab.cfg.episode_budget is not None
-            and lab.cfg.record_episode_events
-            and not getattr(lab.cfg, "record_step_results", False)
+            bool(self.repeated_paths) and lab.cfg.episode_budget is not None and lab.cfg.record_episode_events
         )
         self.milestones = {}
         indices = Counter()
@@ -90,12 +87,6 @@ class MDP2EpisodeProgress:
             indices[criterion] += 1
         self.holds = {path: tasks[path].hold for path in self.milestones if tasks[path].hold > 1}
         self.tracked_once = [path for path, task in tasks.items() if task.tracked and not task.repeat]
-
-    def read_step_events(self, events: dict) -> None:
-        """Append this step's occurrences before a completed world's report is written."""
-        for path, steps in events.items():
-            for world in steps.nonzero().flatten().tolist():
-                self.events[world].append({"name": path, "step": int(steps[world])})
 
     def read_episode_events(self, events: dict, rows: list[dict]) -> None:
         """Join Lab's event history to the episodes that finished on this step."""

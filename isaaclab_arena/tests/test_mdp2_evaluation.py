@@ -19,6 +19,22 @@ from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_wi
 CARTPOLE = "isaaclab_tasks_experimental:Isaac-Cartpole-MDP2"
 
 
+def _test_lab_episode_api(simulation_app):
+    from dataclasses import fields
+
+    from isaaclab_experimental.envs import MDP2RLEnvCfg
+
+    assert "record_step_results" not in {field.name for field in fields(MDP2RLEnvCfg)}, (
+        "This Lab version provides per-step episode results. Address the IsaacLab#9821 TODOs "
+        "in Arena's evaluation and recording code, then remove this test."
+    )
+    return True
+
+
+def test_lab_episode_api():
+    assert run_function_with_persistent_simulation_app(_test_lab_episode_api)
+
+
 def _test_native_ovphysx_preset(simulation_app):
     from isaaclab_ov.physics import OvPhysxCfg
 

@@ -353,10 +353,11 @@ class ArenaEnvBuilder:
 
         variations = self.get_variations_with_overrides()
         enabled_variations = get_enabled_variations_by_key(variations)
-        if is_mdp2:
-            # Reject unsupported variations before any build-time samples change the scene.
-            for variation in enabled_variations.values():
+        # Check the renderer independently of the environment type before sampling changes the scene.
+        for variation in enabled_variations.values():
+            if is_mdp2:
                 variation.assert_supported_in_mdp2()
+            variation.assert_supported_by_renderer(self.cfg.cameras.renderer)
 
         variation_replay_scheduler = None
         if self.cfg.recorded_variation_samples_path is not None:
