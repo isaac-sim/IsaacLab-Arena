@@ -41,25 +41,23 @@ class MDP2EpisodeRecorder:
         # Lab stores recorded quantities alongside the episode identity and duration.
         # By the time Arena reads a row, a duplicate key has already replaced the original value.
         lab_fields = {"world", "episode", "length", "terminated", "truncated"}
-        if state.budgeted or state.step_results:
+        if state.budgeted:
             if env.state.episode_number is not None:
                 lab_fields.add("episode_number")
             if env.state.revision is not None:
                 lab_fields.add("revision")
         for name in self.quantity_names:
             assert name not in lab_fields, f"Recorded quantity '{name}' would replace a Lab episode field. Rename it."
-        self.timeout_name = None
-        if not state.step_results:
-            # On the current pin the time limit is absent from Lab's termination columns.
-            self.timeout_name = next(
-                (
-                    f"{path}.{key}" if path else key
-                    for path, task in tasks_with_paths(env.cfg.task)
-                    for key, term in task.terminations.items()
-                    if isinstance(term, mdp2.TimeLimit)
-                ),
-                None,
-            )
+        # TODO(peterd, 2026-12-22): Read timeouts from Lab's termination columns once Arena pins IsaacLab#9821.
+        self.timeout_name = next(
+            (
+                f"{path}.{key}" if path else key
+                for path, task in tasks_with_paths(env.cfg.task)
+                for key, term in task.terminations.items()
+                if isinstance(term, mdp2.TimeLimit)
+            ),
+            None,
+        )
 
     def before_reset(self) -> None:
         """Sample the outgoing episode while its scene and task state are still available."""
@@ -78,13 +76,9 @@ class MDP2EpisodeRecorder:
 
     def finish_step(self, count: int) -> list[dict]:
         """Write only this step's finished episodes and return their rows for trajectory export."""
-        if self.state.step_results and self.progress.repeated_paths:
-            self.progress.read_step_events(self.env.step_events())
         if not count:
             return []
-        if self.state.step_results:
-            rows = _rows(self.env.completed_episode_records())
-        elif self.state.budgeted:
+        if self.state.budgeted:
             # Lab appends one row per completed world, including worlds retiring on this step.
             rows = _rows({key: col[-count:] for key, col in self.env.episode_records().items()})
         else:

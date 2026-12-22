@@ -41,8 +41,7 @@ class MDP2Evaluation(gym.Wrapper):
         """Sample the final state before Lab overwrites it with the next episode."""
         if self.trajectories:
             self.trajectories.before_reset(lab)
-        if not self.arena_episode_state.step_results:
-            self.recorder.before_reset()
+        self.recorder.before_reset()
 
     def step(self, actions):
         result = self.env.step(actions)
@@ -78,12 +77,8 @@ def _add_recording_stage(cfg: MDP2RLEnvCfg, dataset: RecorderManagerBaseCfg | No
         if evaluation is not None:
             evaluation.before_reset(lab)
 
-    # TODO(peterd, 2026-12-21): Drop the fallback once Arena pins IsaacLab#9821.
-    if hasattr(cfg, "record_step_results"):
-        cfg.record_step_results = True
-        needs_snapshot = False
-    else:
-        needs_snapshot = cfg.episode_budget is None or needs_progress_before_reset(cfg)
+    # TODO(peterd, 2026-12-21): Once Arena pins IsaacLab#9821, only trajectories need this stage.
+    needs_snapshot = cfg.episode_budget is None or needs_progress_before_reset(cfg)
     if dataset or needs_snapshot:
         cfg.step = list(cfg.step)
         cfg.step.insert(cfg.step.index(Step.RESET), Stage(before_reset, capturable=False))

@@ -33,6 +33,8 @@ from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
 if TYPE_CHECKING:
     from isaaclab_experimental import mdp2
 
+    from isaaclab_arena.utils.camera_renderer import CameraRenderer
+
 
 @configclass
 class VariationBaseCfg:
@@ -60,7 +62,7 @@ class VariationBase(ABC):
     """Identifier under which this variation is registered on its asset."""
 
     mdp2_unsupported_reason: str | None = None
-    """Why MDP2 environments cannot run or show this kind of variation, or None if they can."""
+    """Why MDP2 cannot apply this variation, or None if it can."""
 
     def __init__(self, cfg: VariationBaseCfg, name: str):
         self.name = name
@@ -88,6 +90,9 @@ class VariationBase(ABC):
         assert (
             self.mdp2_unsupported_reason is None
         ), f"{type(self).__name__} '{self.name}' cannot run in MDP2 environments: {self.mdp2_unsupported_reason}"
+
+    def assert_supported_by_renderer(self, renderer: CameraRenderer) -> None:
+        """Override for variations whose effects depend on the camera renderer."""
 
     @property
     def sampler(self) -> SamplerBase:

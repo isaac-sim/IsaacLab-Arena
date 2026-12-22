@@ -51,13 +51,8 @@ class MDP2EpisodeState:
         self.env = env
         self.instruction = instruction
         self.reset_env_ids = torch.empty(0, device=env.device, dtype=torch.long)
-        self.step_results = getattr(env.cfg, "record_step_results", False)
         self.budgeted = env.cfg.episode_budget is not None
-        if self.step_results:
-            self.active_episode_mask = env.active_episode_mask
-            self._restart_mask = env.episode_reset_mask
-            self._episode_indices = env.episode_index
-        elif self.budgeted:
+        if self.budgeted:
             # TODO(peterd, 2026-12-18): Remove the private accessors once Arena pins IsaacLab#9821.
             self.active_episode_mask = env._active
             self._restart_mask = env._resets.torch
@@ -72,7 +67,7 @@ class MDP2EpisodeState:
         ended = self.env.transition.done.torch.nonzero().flatten()
         self.reset_env_ids = ended
         if len(ended):
-            if self.step_results or self.budgeted:
+            if self.budgeted:
                 self.reset_env_ids = self._restart_mask.nonzero().flatten()
             else:
                 self._episode_indices[ended] += 1
@@ -80,7 +75,7 @@ class MDP2EpisodeState:
 
     @property
     def completed_episode_count(self) -> int:
-        return self.env.episodes_completed if self.step_results or self.budgeted else int(self._episode_indices.sum())
+        return self.env.episodes_completed if self.budgeted else int(self._episode_indices.sum())
 
     def configure_episode_limit(self, num_episodes: int) -> None:
         assert self.env.cfg.episode_budget == num_episodes, "The rollout must use the configured Lab episode budget"

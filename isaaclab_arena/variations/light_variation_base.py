@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from isaaclab_arena.utils.camera_renderer import CameraRenderer
 from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, VariationBaseCfg
 
 if TYPE_CHECKING:
@@ -22,11 +23,13 @@ class LightVariationBase(BuildTimeVariationBase):
         super().__init__(cfg=cfg, name=name)
         self._light = light
 
-    def assert_supported_in_mdp2(self) -> None:
-        """Check that Newton Warp cameras render the target light."""
+    def assert_supported_by_renderer(self, renderer: CameraRenderer) -> None:
+        """Check that the selected cameras render the target light."""
+        if renderer is not CameraRenderer.NEWTON_WARP:
+            return
+
         import isaaclab.sim as sim_utils
 
-        super().assert_supported_in_mdp2()
         spawner = self._light.spawner_cfg
         path = self._light.prim_path or ""
         reason = None
@@ -39,4 +42,4 @@ class LightVariationBase(BuildTimeVariationBase):
             reason = f"Newton Warp cameras cannot render {type(spawner).__name__}"
         assert (
             reason is None
-        ), f"{type(self).__name__} '{self.name}' cannot vary the light '{self._light.name}' in MDP2 because {reason}."
+        ), f"{type(self).__name__} '{self.name}' cannot vary the light '{self._light.name}' because {reason}."
