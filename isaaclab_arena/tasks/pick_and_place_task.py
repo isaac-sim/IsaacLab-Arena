@@ -17,7 +17,6 @@ from isaaclab.managers import SceneEntityCfg, TerminationTermCfg
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.assets.asset import Asset
-from isaaclab_arena.assets.object_reference import ObjectReference
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.assets.register import register_task
 from isaaclab_arena.assets.registries import ObjectRelationLibraryRegistry
@@ -209,82 +208,39 @@ class PickAndPlaceTask(TaskBase):
         The environment builder adds success and timeout.
         """
         from isaaclab_experimental import mdp2
-        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
-        from isaaclab_arena.mdp2.object_reference_terms import object_reference_pose_w_quantity
-        from isaaclab_arena.tasks.predicates.object_settling import (
-            DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
-            DEFAULT_LINEAR_VELOCITY_THRESHOLD,
-        )
+        from isaaclab_arena.mdp2.object_reference_terms import pose_input
         from isaaclab_arena.tasks.terms import metrics, spatial
+        from isaaclab_arena.tasks.terms.spatial import object_dropped
 
         assert self.contact_sensor_name is not None, (
-            "The MDP2 pick-and-place task takes the destination's support from a contact sensor, which a deformable"
-            " object does not have"
+            "The MDP2 pick-and-place task requires rigid-object support forces. "
+            "Deformables need a separate geometric support condition."
         )
-        pick_up_object = mdp2.Entity(self.pick_up_object.name)
-        destination = self.destination_location
-        # A shelf built into the scene may have no root pose of its own.
-        pose_quantities = {}
-        if isinstance(destination, ObjectReference):
-            pose_quantities["destination_pose_w"] = object_reference_pose_w_quantity(destination)
-            destination_pose_w = mdp2.quantities.destination_pose_w
-        else:
-            destination_pose_w = mdp2.Entity(destination.name).root_link_pose_w
-        quantities = {
-            **pose_quantities,
-            "object_is_above_height": mdp2.Quantity(
-                spatial.above_rest_height,
-                inputs={
-                    "root_link_pose_w": pick_up_object.root_link_pose_w,
-                    "root_com_vel_w": pick_up_object.root_com_vel_w,
-                },
-                # Measure lift from the first settled height. The object may spawn above its support.
-                params={
-                    "max_linear_speed": DEFAULT_LINEAR_VELOCITY_THRESHOLD,
-                    "max_angular_speed": DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
-                    "distance": DEFAULT_LIFT_DISTANCE,
-                },
-            ),
-            "object_on_destination": mdp2.Quantity(
-                spatial.on_destination,
-                inputs={
-                    "object_pose_w": pick_up_object.root_link_pose_w,
-                    "object_vel_w": pick_up_object.root_com_vel_w,
-                    "destination_pose_w": destination_pose_w,
-                    # Friction contributes to the upward support force on a slope.
-                    "force_matrix_w": mdp2.Entity(self.contact_sensor_name).force_matrix_w,
-                },
-                params={
-                    "destination_name": destination.name,
-                    "force_threshold": self.force_threshold,
-                    "max_linear_speed": self.velocity_threshold,
-                    "support_cone_half_angle_rad": self.support_cone_half_angle_rad,
-                },
-            ),
-            # Record the same metric as the manager-based task without adding a success condition.
-            "object_maximum_displacement": mdp2.Quantity(
-                metrics.maximum_displacement,
-                inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
-                record=True,
-            ),
-        }
-        terminations = {
-            "object_dropped": mdp2.Termination(
-                mdp2_mdp.root_height_below_minimum,
-                inputs={"root_link_pose_w": pick_up_object.root_link_pose_w},
-                params={"minimum_height": self.background_scene.object_min_z},
-            ),
-        }
-        return mdp2.compose(
-            mdp2.TaskCfg(quantities=quantities, terminations=terminations),
-            pick_and_place=mdp2.sequence(
-                object_is_above_height=mdp2.Milestone(mdp2.quantities.object_is_above_height),
-                object_on_destination=mdp2.Milestone(
-                    mdp2.quantities.object_on_destination, hold=self.placement_consecutive_steps
-                ),
+        placement = mdp2.sequence(
+            object_is_above_height=mdp2.Milestone(mdp2.quantities.object_is_above_height),
+            object_on_destination=mdp2.Milestone(
+                mdp2.quantities.object_on_destination, hold=self.placement_consecutive_steps
             ),
         )
+        task = mdp2.compose(pick_and_place=placement)
+        obj = mdp2.Entity(self.pick_up_object.name)
+        target = pose_input(task.quantities, self.destination_location, "destination_pose_w")
+        task.quantities["object_is_above_height"] = spatial.lift_quantity(obj, distance=DEFAULT_LIFT_DISTANCE)
+        task.quantities["object_on_destination"] = spatial.placement_quantity(
+            obj,
+            target,
+            self.destination_location.name,
+            self.contact_sensor_name,
+            force_threshold=self.force_threshold,
+            max_linear_speed=self.velocity_threshold,
+            support_cone_half_angle_rad=self.support_cone_half_angle_rad,
+        )
+        task.quantities["object_maximum_displacement"] = mdp2.Quantity(
+            metrics.maximum_displacement, inputs={"root_link_pose_w": obj.root_link_pose_w}, record=True
+        )
+        task.terminations["object_dropped"] = object_dropped(obj, self.background_scene.object_min_z)
+        return task
 
     def get_viewer_cfg(self) -> ViewerCfg:
         return get_viewer_cfg_look_at_object(

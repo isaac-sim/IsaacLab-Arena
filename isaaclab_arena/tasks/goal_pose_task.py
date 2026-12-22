@@ -57,6 +57,25 @@ class GoalPoseTask(TaskBase):
     def get_scene_cfg(self):
         return self.scene_config
 
+    def get_mdp2_task_cfg(self):
+        """Check only the world-frame position ranges and orientation requested by the task."""
+        from isaaclab_arena.tasks.terms.spatial import at_goal_pose, object_pose_task
+
+        ranges = (self.target_x_range, self.target_y_range, self.target_z_range)
+        return object_pose_task(
+            self.object.name,
+            "reach_goal_pose",
+            "at_goal_pose",
+            at_goal_pose,
+            {
+                "ranges": tuple((axis, *bounds) for axis, bounds in enumerate(ranges) if bounds is not None),
+                "orientation": tuple(self.target_orientation_xyzw) if self.target_orientation_xyzw is not None else (),
+                "tolerance": (
+                    self.target_orientation_tolerance_rad if self.target_orientation_tolerance_rad is not None else 0.1
+                ),
+            },
+        )
+
     def get_termination_cfg(self) -> TaskTerminationCfg:
         params: dict = {"object_cfg": SceneEntityCfg(self.object.name)}
         if self.target_x_range is not None:

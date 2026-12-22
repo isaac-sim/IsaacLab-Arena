@@ -36,6 +36,9 @@ class CloseDoorTask(RotateRevoluteJointTask):
             f"Reach out to the {openable_object.name} and close it." if task_description is None else task_description
         )
 
+    def get_mdp2_task_cfg(self):
+        return self._door_task_cfg(opening=False)
+
     def get_termination_cfg(self) -> TaskTerminationCfg:
         params = {}
         if self.target_joint_percentage_threshold is not None:

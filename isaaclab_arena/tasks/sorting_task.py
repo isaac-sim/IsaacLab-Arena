@@ -59,6 +59,30 @@ class SortMultiObjectTask(TaskBase):
         scene_cfg = SceneCfg()
         return scene_cfg
 
+    def get_mdp2_task_cfg(self):
+        """Require all objects to be supported by their destinations at the same time."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.mdp2.object_reference_terms import pose_input
+        from isaaclab_arena.tasks.terms.spatial import object_dropped, placement_quantity
+
+        task = mdp2.TaskCfg()
+        placements = {}
+        pairs = zip(
+            self.pick_up_object_list, self.destination_location_list, self.contact_sensor_name_list, strict=True
+        )
+        for index, (asset, destination, sensor) in enumerate(pairs):
+            obj = mdp2.Entity(asset.name)
+            name = f"placed_{index}"
+            target = pose_input(task.quantities, destination, f"destination_pose_{index}")
+            task.quantities[name] = placement_quantity(
+                obj, target, destination.name, sensor, force_threshold=self.force_threshold, max_linear_speed=0.1
+            )
+            placements[name] = mdp2.Milestone(getattr(mdp2.quantities, name), final=True)
+            task.terminations[f"object_dropped_{index}"] = object_dropped(obj, self.background_scene.object_min_z)
+        task.subtasks["sort_objects"] = mdp2.compose(**placements)
+        return task
+
     def get_termination_cfg(self) -> TaskTerminationCfg:
         object_cfg_list = [SceneEntityCfg(pick_up_object.name) for pick_up_object in self.pick_up_object_list]
         destination_cfg_list = [

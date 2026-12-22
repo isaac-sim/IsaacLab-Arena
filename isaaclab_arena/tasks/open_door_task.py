@@ -51,6 +51,9 @@ class OpenDoorTask(RotateRevoluteJointTask):
             f"Reach out to the {openable_object.name} and open it." if task_description is None else task_description
         )
 
+    def get_mdp2_task_cfg(self):
+        return self._door_task_cfg(opening=True)
+
     def get_termination_cfg(self) -> TaskTerminationCfg:
         """Require the door to move from rest, then open past the success threshold."""
         is_open_params = {}

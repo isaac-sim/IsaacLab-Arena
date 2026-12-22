@@ -15,6 +15,7 @@ from isaaclab_tasks.contrib.stack.mdp.franka_stack_events import sample_object_p
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv
+    from isaaclab.scene import InteractiveScene
 
 
 def randomize_poses_and_align_auxiliary_assets(
@@ -40,6 +41,31 @@ def randomize_poses_and_align_auxiliary_assets(
     if env_ids is None:
         return
 
+    reset_assembly_parts(
+        env.scene,
+        env_ids,
+        asset_cfgs,
+        min_separation,
+        pose_range,
+        max_sample_tries,
+        fixed_asset_cfg,
+        auxiliary_asset_cfgs,
+        randomization_mode,
+    )
+
+
+def reset_assembly_parts(
+    scene: InteractiveScene,
+    env_ids: torch.Tensor,
+    asset_cfgs: list[SceneEntityCfg],
+    min_separation: float,
+    pose_range: dict[str, tuple[float, float]],
+    max_sample_tries: int = 5000,
+    fixed_asset_cfg: SceneEntityCfg | None = None,
+    auxiliary_asset_cfgs: list[SceneEntityCfg] | None = None,
+    randomization_mode: Literal["held_and_fixed_only", "held_fixed_and_auxiliary"] = "held_and_fixed_only",
+) -> None:
+    """Sample separated poses and keep auxiliary gears aligned with their base in the reset environments."""
     # Randomize poses in each environment independently
     for cur_env in env_ids.tolist():
         pose_list = sample_object_poses(
@@ -52,20 +78,14 @@ def randomize_poses_and_align_auxiliary_assets(
         # Randomize pose for each object
         for i in range(len(asset_cfgs)):
             asset_cfg = asset_cfgs[i]
-            asset = env.scene[asset_cfg.name]
+            asset = scene[asset_cfg.name]
 
             # Write pose to simulation
-            pose_tensor = torch.tensor([pose_list[i]], device=env.device)
-            positions = pose_tensor[:, 0:3] + env.scene.env_origins[cur_env, 0:3]
+            pose_tensor = torch.tensor([pose_list[i]], device=scene.device)
+            positions = pose_tensor[:, 0:3] + scene.env_origins[cur_env, 0:3]
             orientations = math_utils.quat_from_euler_xyz(pose_tensor[:, 3], pose_tensor[:, 4], pose_tensor[:, 5])
 
-            asset.write_root_pose_to_sim(
-                torch.cat([positions, orientations], dim=-1), env_ids=torch.tensor([cur_env], device=env.device)
-            )
-            asset.write_root_velocity_to_sim(
-                torch.zeros(1, 6, device=env.device), env_ids=torch.tensor([cur_env], device=env.device)
-            )
-
+            parts = [asset]
             if (
                 randomization_mode == "held_fixed_and_auxiliary"
                 and auxiliary_asset_cfgs is not None
@@ -76,12 +96,10 @@ def randomize_poses_and_align_auxiliary_assets(
                 # NOTE: This assumes the asset USD files have base frames defined such that zero offset creates a valid scene.
                 # Currently designed for gear mesh task where all gears share the same center point.
                 # For other assets, this may cause geometry intersections. Customers need to adjust it accordingly.
-                for j in range(len(auxiliary_asset_cfgs)):
-                    rel_asset_cfg = auxiliary_asset_cfgs[j]
-                    rel_asset = env.scene[rel_asset_cfg.name]
-                    rel_asset.write_root_pose_to_sim(
-                        torch.cat([positions, orientations], dim=-1), env_ids=torch.tensor([cur_env], device=env.device)
-                    )
-                    rel_asset.write_root_velocity_to_sim(
-                        torch.zeros(1, 6, device=env.device), env_ids=torch.tensor([cur_env], device=env.device)
-                    )
+                parts.extend(scene[cfg.name] for cfg in auxiliary_asset_cfgs)
+            ids = torch.tensor([cur_env], device=scene.device)
+            T_W_O = torch.cat([positions, orientations], dim=-1)
+            velocity = torch.zeros(1, 6, device=scene.device)
+            for part in parts:
+                part.write_root_pose_to_sim(T_W_O, env_ids=ids)
+                part.write_root_velocity_to_sim(velocity, env_ids=ids)

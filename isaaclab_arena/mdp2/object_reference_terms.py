@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import torch
+
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import Term
 
@@ -19,15 +21,32 @@ _pose_in_frame_to_world = Term(torch=pose_in_frame_to_world, shape=("worlds", 7)
 _pose_in_env_to_world = Term(torch=pose_in_env_to_world, shape=("worlds", 7))
 
 
+def _body_pose(body_link_pose_w: torch.Tensor, body_ids: torch.Tensor, *, T_B_F: tuple) -> torch.Tensor:
+    return pose_in_frame_to_world(body_link_pose_w[:, body_ids][:, 0], T_B_F)
+
+
+def pose_input(quantities: dict, asset, name: str) -> mdp2.FieldSelector:
+    """Bind a simulated root directly, or compute the pose of a referenced shelf or cavity."""
+    if isinstance(asset, ObjectReference):
+        quantities[name] = object_reference_pose_w_quantity(asset)
+        return getattr(mdp2.quantities, name)
+    return mdp2.Entity(asset.name).root_link_pose_w
+
+
 def object_reference_pose_w_quantity(reference: ObjectReference) -> mdp2.Quantity:
     """Return a quantity of the world pose of an object reference, as ``ArenaWorld.get_pose_w`` reads it."""
     if reference.object_type in (ObjectType.RIGID, ObjectType.ARTICULATION):
         # The reference is a scene entity itself.
         return _pose_in_frame_quantity(mdp2.Entity(reference.name).root_link_pose_w, Pose.identity())
-    # TODO(xinjieyao): Support references that follow an articulation body, from the body's link pose.
-    assert not isinstance(
-        reference.object_cfg, ArticulationBodyReferenceCfg
-    ), f"MDP2 does not read the pose of '{reference.name}', which follows an articulation body"
+    cfg = reference.object_cfg
+    if isinstance(cfg, ArticulationBodyReferenceCfg):
+        body = mdp2.Entity(cfg.articulation_name)
+        T_B_F = cfg.T_B_F or Pose.identity()
+        return mdp2.Quantity(
+            Term(torch=_body_pose, shape=("worlds", 7)),
+            inputs={"body_link_pose_w": body.body_link_pose_w, "body_ids": body.bodies(cfg.body_name)},
+            params={"T_B_F": (*T_B_F.position_xyz, *T_B_F.rotation_xyzw)},
+        )
     parent = reference.parent_asset
     if parent.object_type in (ObjectType.RIGID, ObjectType.ARTICULATION):
         T_W_P = mdp2.Entity(parent.name).root_link_pose_w
