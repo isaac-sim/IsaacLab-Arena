@@ -46,6 +46,7 @@ def _test_backend_specific_deformable_config(simulation_app) -> bool:
 
     from isaaclab_arena.assets.deformable_object import DeformableObject
     from isaaclab_arena.utils.pose import Pose, PoseRange
+    from isaaclab_arena.utils.velocity import Velocity
 
     pose = Pose(position_xyz=(0.1, -0.2, 0.3), rotation_xyzw=(0.0, 0.0, 0.0, 1.0))
     soft_cube = _make_soft_cube(PhysicsBackend.PHYSX, initial_pose=pose)
@@ -65,8 +66,20 @@ def _test_backend_specific_deformable_config(simulation_app) -> bool:
     updated_pose = Pose(position_xyz=(0.4, 0.0, 0.5))
     soft_cube.set_initial_pose(updated_pose)
     assert physx_cfg.init_state.pos == updated_pose.position_xyz
+    assert soft_cube.get_pose_reset_event_cfg().params["pose"] == updated_pose
     with pytest.raises(AssertionError, match="fixed Pose or PosePerEnv"):
         soft_cube.set_initial_pose(PoseRange())
+
+    # Placement may change the spawn pose without changing where the object resets.
+    newton_cube = _make_soft_cube(PhysicsBackend.NEWTON, initial_pose=pose)
+    newton_cube.set_initial_pose(updated_pose, create_reset_event=False)
+    velocity = Velocity(linear_xyz=(0.0, 0.0, 0.1))
+    newton_cube.set_initial_velocity(velocity)
+    reset_params = newton_cube.get_pose_reset_event_cfg().params
+    assert reset_params["pose"] == pose and reset_params["velocity"] == velocity
+    assert "soft_cube" in newton_cube.get_mdp2_events()
+    newton_cube.clear_pose_reset_event()
+    assert not newton_cube.get_event_cfgs() and not newton_cube.get_mdp2_events()
     return True
 
 
