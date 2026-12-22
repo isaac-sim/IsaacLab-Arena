@@ -497,6 +497,7 @@ def object_on_destination(
     force_threshold: float,
     velocity_threshold: float,
     support_cone_half_angle_rad: float = math.pi / 4,
+    gripper_contact_sensor_cfg: SceneEntityCfg | None = None,
 ) -> torch.Tensor:
     """Check whether an object is stably placed on its destination.
 
@@ -510,9 +511,11 @@ def object_on_destination(
         object_cfg: The object being placed.
         destination_cfg: The rooted object or scene entry receiving the object.
         contact_sensor_cfg: The object's contact sensor filtered to the destination. None for a deformable object.
-        force_threshold: Minimum upward support force in newtons.
+        force_threshold: Minimum upward support force in newtons, and the finger contact force that counts as touching.
         velocity_threshold: Maximum object linear speed in meters per second.
         support_cone_half_angle_rad: Maximum angle in radians from world ``+Z`` for the support force.
+        gripper_contact_sensor_cfg: The object's contact sensor filtered to the gripper fingers. When given,
+            no finger may touch the object, so an object still held in the gripper is not placed.
 
     Returns:
         One Boolean result per environment.
@@ -562,7 +565,10 @@ def object_on_destination(
 
     object_mean_linear_velocity_w = arena_world.get_mean_linear_velocity_w(object_cfg.name)
     object_moves_slowly = object_is_moving_slowly(object_mean_linear_velocity_w, velocity_threshold)
-    return object_center_over_destination & destination_provides_upward_support & object_moves_slowly
+    object_placed = object_center_over_destination & destination_provides_upward_support & object_moves_slowly
+    if gripper_contact_sensor_cfg is not None:
+        object_placed &= ~object_in_contact_with_target(env, gripper_contact_sensor_cfg, force_threshold)
+    return object_placed
 
 
 def object_in_target_aabb(

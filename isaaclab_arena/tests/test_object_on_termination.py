@@ -72,6 +72,10 @@ def _test_object_on_destination_termination(simulation_app) -> bool:
         success_vec = []
         terminated_vec = []
         sensor = env.unwrapped.scene.sensors[task.contact_sensor_name]
+        # The Franka gripper model adds a second sensor on the object, filtered to both finger bodies.
+        gripper_sensor = env.unwrapped.scene.sensors[task.gripper_contact_sensor_cfg.name]
+        gripper_force_matrix = wp.to_torch(gripper_sensor.data.force_matrix_w)
+        assert gripper_force_matrix.shape[2] == 2, f"Expected 2 finger bodies, got {gripper_force_matrix.shape}"
         lifted_envs = torch.zeros(env.unwrapped.num_envs, dtype=torch.bool, device=env.unwrapped.device)
         for _ in tqdm.tqdm(range(NUM_STEPS)):
             with torch.inference_mode():
