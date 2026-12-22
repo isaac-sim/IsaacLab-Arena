@@ -390,6 +390,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../example_workflows/agentic_authoring/kitchen.html">Author a <code class="docutils literal notranslate"><span class="pre">kitchen_bench</span></code> Environment with a Coding Agent</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1"><a class="reference internal" href="../example_workflows/mdp2/index.html">Policy evaluation with MDP2 (experimental)</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../example_workflows/newton/index.html">Newton Environments</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="../example_workflows/newton/gear_insertion.html">Gear Insertion</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../example_workflows/newton/deformable_pick_and_place.html">Deformable Pick and Place</a></li>
@@ -586,14 +587,15 @@ for evaluation: run the same definition locally with the Experiment Runner, or s
 for managed execution.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>A Run can reuse either form of <a class="reference internal" href="environment/environment_definition.html"><span class="doc">Environment Definition</span></a>:</p>
+<p>Each Run uses <code class="docutils literal notranslate"><span class="pre">environment.type</span></code> to select its environment.</p>
 <ul class="simple">
-<li><p>a registered Python environment, selected by name in <code class="docutils literal notranslate"><span class="pre">environment.type</span></code>; or</p></li>
-<li><p>an existing <code class="docutils literal notranslate"><span class="pre">ArenaEnvGraphSpec</span></code> YAML file, selected by its path in <code class="docutils literal notranslate"><span class="pre">environment.type</span></code>.</p></li>
+<li><p>For a registered Arena environment, use its name.</p></li>
+<li><p>For an <code class="docutils literal notranslate"><span class="pre">ArenaEnvGraphSpec</span></code> YAML file, use its path.</p></li>
+<li><p>For a <a class="reference internal" href="../example_workflows/mdp2/index.html#experiment-mdp2"><span class="std std-ref">registered Isaac Lab MDP2 environment</span></a>, use
+<code class="docutils literal notranslate"><span class="pre">lab_mdp2</span></code> and set <code class="docutils literal notranslate"><span class="pre">environment.gym_id</span></code> to its Gymnasium ID.</p></li>
 </ul>
-<p>Different Runs in the same Experiment can use different forms.</p>
-<p>The Experiment Definition describes the evaluation. The Environment Definition describes the
-scene, embodiment, and task. Each Run builds a fresh runtime environment from that definition.</p>
+<p>The Experiment Definition describes the evaluation. The <a class="reference internal" href="environment/environment_definition.html"><span class="doc">Environment Definition</span></a> describes the scene, embodiment, and task.
+Each Run builds a fresh environment.</p>
 </div>
 <div class="sd-container-fluid sd-sphinx-override sd-mb-4 docutils">
 <div class="sd-row sd-row-cols-1 sd-row-cols-xs-1 sd-row-cols-sm-1 sd-row-cols-md-3 sd-row-cols-lg-3 sd-g-2 sd-g-xs-2 sd-g-sm-2 sd-g-md-2 sd-g-lg-2 docutils">
