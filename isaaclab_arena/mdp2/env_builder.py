@@ -65,7 +65,6 @@ def build_mdp2_env_cfg(
     """
     from isaaclab.visualizers import VisualizerCfg
 
-    _assert_scene_resets_supported(scene)
     assert not task.get_recorder_term_cfg() and not embodiment.get_recorder_term_cfg(), (
         "Custom manager-based trajectory recorder terms cannot run in MDP2. "
         "Use environment_builder.record_trajectories for the standard trajectory dataset."
@@ -75,7 +74,7 @@ def build_mdp2_env_cfg(
     env_cfg = MDP2RLEnvCfg(
         sim=build_mdp2_sim_cfg(physics_backend),
         scene=scene_cfg,
-        task=build_mdp2_task_cfg(embodiment, task, placement_sampler, runtime_variations_cfg),
+        task=build_mdp2_task_cfg(scene, embodiment, task, placement_sampler, runtime_variations_cfg),
         # All random terms share this policy. Toggling a variation must preserve other terms' streams.
         episode_streams=True,
         decimation=ARENA_DECIMATION,
@@ -110,6 +109,7 @@ def build_mdp2_sim_cfg(physics_backend: PhysicsBackend) -> SimulationCfg:
 
 
 def build_mdp2_task_cfg(
+    scene: Scene,
     embodiment: EmbodimentBase,
     task: TaskBase,
     placement_sampler: PlacementSampler | None,
@@ -118,6 +118,7 @@ def build_mdp2_task_cfg(
     """Combine the MDP2 task parts in the order their reset events should run.
 
     Args:
+        scene: The scene supplying asset reset events.
         embodiment: The embodiment, configured for the build.
         task: The task, configured for the embodiment.
         placement_sampler: The live placement sampler, or None when no relations place objects.
@@ -141,7 +142,7 @@ def build_mdp2_task_cfg(
     }
     if _has_completion(task_part):
         terminations["success"] = mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done})
-    parts = [embodiment_part, task_part, mdp2.TaskCfg(terminations=terminations)]
+    parts = [scene.get_mdp2_task_cfg(), embodiment_part, task_part, mdp2.TaskCfg(terminations=terminations)]
     if placement_sampler is not None:
         # After the reset events that set the defaults of the assets.
         parts.append(build_placement_task_cfg(placement_sampler))
@@ -178,31 +179,10 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
     ), "An MDP2 environment needs an embodiment and a task"
 
 
-def _assert_scene_resets_supported(scene: Scene) -> None:
-    """Assert that the scene has no reset events that MDP2 builds drop, other than the pose resets of anchors.
-
-    MDP2 builds drop every scene reset event. They allow dropping an anchor's pose reset, since relation placement
-    never moves anchors, but an anchor that the robot moves is not moved back on reset.
-    """
-    from isaaclab_arena.relations.placement_asset import PlaceableAsset
-
-    dropped = []
-    for asset in scene.assets.values():
-        allowed_event_cfg = None
-        if isinstance(asset, PlaceableAsset) and asset.is_anchor:
-            allowed_event_cfg = asset.get_pose_reset_event_cfg()
-        for event_name, event_cfg in asset.get_event_cfgs():
-            if event_cfg is not allowed_event_cfg:
-                dropped.append(event_name)
-    # TODO(xyao, 2026-12-14): Remove once MDP2 builds run the scene's reset events.
-    assert not dropped, f"MDP2 builds do not run the scene's reset events {dropped} yet"
-    # TODO(xyao, 2026-12-14): Remove once MDP2 builds reset the physics of backgrounds.
-    assert not scene.get_background_physics_paths(), "MDP2 builds do not reset the physics of backgrounds yet"
-
-
 def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
-    """Assert that MDP2 can capture every term of the task config in CUDA graphs, except relation placement's event."""
+    """Only live scene resets and relation placement may require a host callback."""
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
+    from isaaclab_arena.mdp2.scene_events import reset_selected_assets
 
     uses_by_name = {}
     for kind in ("actions", "commands", "quantities", "rewards", "terminations", "events"):
@@ -218,8 +198,12 @@ def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
     for name, use in uses_by_name.items():
         # Direct actions and time limits have no term; MDP2 generates their kernels.
         term = getattr(use, "term", None)
-        if term is not None and not term.capturable and name not in known_exceptions:
-            not_capturable.append(name)
+        if term is None or term.capturable or name in known_exceptions:
+            continue
+        # Scene resets need an explicit list of the environments being reset.
+        if isinstance(use, mdp2.Event) and term.torch is not None and term.torch.compute is reset_selected_assets:
+            continue
+        not_capturable.append(name)
     for subtask in task_cfg.subtasks.values():
         _assert_terms_capturable(subtask)
     assert not not_capturable, f"MDP2 runs the terms {not_capturable} on the host between the CUDA graphs"

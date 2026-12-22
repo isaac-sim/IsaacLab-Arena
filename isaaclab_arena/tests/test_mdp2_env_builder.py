@@ -84,6 +84,7 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
 
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.mdp2.env_builder import build_mdp2_task_cfg
+    from isaaclab_arena.scene.scene import Scene
 
     class TestEmbodiment(EmbodimentBase):
         registry_name = "test_embodiment"
@@ -97,7 +98,9 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
         task = SimpleNamespace(
             get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5, get_tracked_events=list
         )
-        return build_mdp2_task_cfg(embodiment, task, placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg())
+        return build_mdp2_task_cfg(
+            Scene(), embodiment, task, placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg()
+        )
 
     timeout_only = build(mdp2.TaskCfg())
     assert timeout_only.terminations == {"time_out": mdp2.TimeLimit(episode_length_s=12.5)}

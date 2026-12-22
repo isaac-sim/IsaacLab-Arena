@@ -170,6 +170,8 @@ def _test_background_physics_discovery_and_reset(
         reset_paths = scene.get_background_physics_paths()["background"]
         assert len(reset_paths) == (4 if include_joint_network else 2)
         assert list(vars(env_cfg.events))[0] == "reset_background_physics"
+        # MDP2 keeps the same reset order so each referenced object owns its final pose.
+        assert next(iter(scene.get_mdp2_task_cfg().events)) == "reset_background_physics"
 
         env = builder.make_registered(env_cfg)
         try:
