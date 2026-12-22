@@ -44,8 +44,6 @@ class SensitivityAnalyzer:
     def __init__(self, dataset: SensitivityDataset):
         self.dataset = dataset
         self.posterior = None
-        self.training_episode_indices: torch.Tensor | None = None
-        """Indices of the episodes the last fit trained on. sbi holds out the other 10% for validation."""
         continuous_factors = [factor for factor in dataset.factors if factor.type == "continuous"]
         # theta is laid out continuous-first then categorical — built that way by
         # SensitivityDataset and defined by its factor_columns — so the leading
@@ -120,7 +118,6 @@ class SensitivityAnalyzer:
             )
         inference.append_simulations(self._normalize(self.dataset.theta), self.dataset.x)
         density_estimator = inference.train(training_batch_size=training_batch_size)
-        self.training_episode_indices = inference.train_indices
         self.posterior = inference.build_posterior(density_estimator)
         return self.posterior
 

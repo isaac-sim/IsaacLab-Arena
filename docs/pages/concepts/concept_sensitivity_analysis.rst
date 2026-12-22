@@ -41,8 +41,9 @@ How it works
 The toolbox is a thin analysis layer over `sbi <https://sbi.readthedocs.io>`_'s
 neural posterior estimators. The flow is:
 
-1. **Per-episode input.** The analysis reads one ``episode_results.jsonl`` per Run — one row per
-   episode, holding that episode's recorded variation draws and outcomes.
+1. **Per-episode input.** The analysis reads a single ``episode_results.jsonl``, or the Runs of an
+   Experiment's output — one row per episode, holding that episode's recorded variation draws and
+   outcomes.
 2. **Schema discovery.** The factors are discovered from the data: each entry in a row's
    ``variations`` block becomes a factor — a number is continuous, a numeric vector splits into
    one continuous factor per component, and a string is categorical (its choices are the labels
@@ -57,10 +58,9 @@ neural posterior estimators. The flow is:
 Input
 -----
 
-The analysis reads the ``episode_results.jsonl`` that the per-episode recorder writes for each Run —
-one JSON object per episode. Each row's ``variations`` block holds the sampled factor draws,
-and the top-level fields named by ``--outcome`` hold the outcomes (any other top-level fields
-are ignored):
+The analysis reads the episodes written by the per-episode recorder — one JSON object per episode.
+Each row's ``variations`` block holds the sampled factor draws, and the top-level fields named by
+``--outcome`` hold the outcomes (any other top-level fields are ignored):
 
 .. code-block:: json
 
@@ -75,18 +75,14 @@ choices are the labels observed across the sweep. Arena records numeric variatio
 so ``light.intensity`` above becomes the factor ``light.intensity[0]``. A factor that took a
 single value across all episodes carries no information and is dropped.
 
-The Experiment Runner writes one ``episode_results_rebuild<N>.jsonl`` per rebuild of a Run, so a Run
-with the default single rebuild has one file. For a Run with several rebuilds, join its files first,
-so that the analysis reads all of the Run's episodes. Don't name the joined file
-``episode_results.jsonl``: Arena's result tools read that name as one of the Run's result files and
-would count its episodes twice.
-
-.. code-block:: bash
-
-   cat eval/pi0_run/episode_results_rebuild*.jsonl > eval/pi0_run/sensitivity_input.jsonl
+The Experiment Runner writes one ``episode_results_rebuild<N>.jsonl`` per rebuild of a Run, and
+collects every Run's episodes in the Experiment's ``arena_experiment_result.json``. Given the
+Experiment output directory, the report reads each Run's episodes from all of its rebuilds. For a
+single Run with several rebuilds, pass the directory and name the Run with ``--runs``: one
+``episode_results_rebuild<N>.jsonl`` holds only that rebuild's episodes.
 
 A build-time variation (see :ref:`build-time-run-time-variations`), such as light intensity or the HDR
-background, draws one value per rebuild. With K rebuilds it takes only K values across the joined
+background, draws one value per rebuild. With K rebuilds it takes only K values across the Run's
 episodes, and with a single rebuild it is constant and dropped. Build-time variations change together
 from one rebuild to the next, so their effects can be told apart only with many rebuilds. With few
 rebuilds, analyze only one of the variations that change together, selected with ``--factors``. With
@@ -120,9 +116,9 @@ conditions on success (1).
 Running a report
 ----------------
 
-Point the report generator at an ``episode_results.jsonl``, or at one per Run to compare Runs
-(see :ref:`sensitivity-comparing-runs`). The output format follows the file extension (``.png``,
-``.pdf``, …); reports are written under ``eval/`` by default.
+Point the report generator at an ``episode_results.jsonl``, or at an Experiment's output directory
+to read its Runs and compare them (see :ref:`sensitivity-comparing-runs`). The output format follows
+the file extension (``.png``, ``.pdf``, …); reports are written under ``eval/`` by default.
 
 .. code-block:: bash
 
@@ -141,10 +137,8 @@ every recorded variation is analyzed.
 The report stops before fitting unless at least five episodes match the observation, and each choice of
 a categorical factor was drawn in at least five episodes. The fit trains on a random 90% of the
 episodes, and an outcome or choice missing from them leaves nothing to fit it on. With five episodes,
-this happens at most about once in 100,000 fits. If it happens to the episodes that match the
-observation, the report stops after the fit. If it happens to a choice, the report also stops after
-the fit, or the fit stops with an sbi error. In both cases, run the report again with another ``--seed``. If fewer
-than five episodes failed, look at those episodes directly.
+this happens at most about once in 100,000 fits. If fewer than five episodes failed, look at those
+episodes directly.
 :doc:`../example_workflows/analysis/recorded_variations` shows how to record each episode's
 variations and replay them.
 
@@ -203,17 +197,17 @@ factor caused the outcome.
 Comparing Runs
 --------------
 
-Pass one results file per Run, with a Run's rebuild files joined as described under Input, to draw
-several Runs in one report, for example two policies evaluated on the same sweep, or one policy whose
-camera images come from two renderers.
-Label each Run as ``label=path``. A bare path is labelled with its parent directory, which Arena
-names after the Run:
+Pass an Experiment's output directory and the names of its Runs to draw several Runs in one report,
+for example two policies evaluated on the same sweep, or one policy whose camera images come from
+two renderers. The Runs must come from one Experiment. The report reads each Run's episodes from all
+of its rebuilds and labels each Run with its name. Without ``--runs``, it draws every Run of the
+Experiment. A Run that did not complete stops the report; leave it out with ``--runs``:
 
 .. code-block:: bash
 
    python -m isaaclab_arena.analysis.sensitivity.generate_report \
-     --episode_results pi0=eval/pi0_run/sensitivity_input.jsonl \
-                       gr00t=eval/gr00t_run/sensitivity_input.jsonl \
+     --experiment_output_directory eval/policy_comparison \
+     --runs pi0 gr00t \
      --outcome success \
      --output eval/sensitivity_comparison.png
 
@@ -244,56 +238,21 @@ camera-distance effects, and their curves fall in the same direction. In the fir
 effect is averaged into these curves and makes them slightly flatter, a difference too small to see in
 this figure. To draw this figure yourself, run ``python -m isaaclab_arena.tests.sensitivity_synthetic --kind compare``.
 
-Because each curve is divided by its Run's overall success rate, two Runs that a factor affects
-in the same way can look differently sensitive when their success rates differ. When the Runs'
-success rates differ, draw the report for success and for failure (``--observation 0``), and check the
-success counts with the script below. If the Run that looks more sensitive changes, the difference
-can come from the success rates rather than from the factor.
+Each curve is relative to its Run's own success rate, so the curves can't show which Run a factor
+affects more. For example, if success falls from 95% to 55% along a factor in one Run and from 30%
+to 10% in another, the curves for success draw the second Run steeper, and the curves for failure
+(``--observation 0``) draw the first Run steeper. To compare Runs, read the counts the report prints
+for each Run: the episodes that match the observation in each third of every continuous range, with
+the thirds shared across Runs, and for each categorical choice, out of the episodes drawn there.
+Unlike the curves, these counts aren't pulled toward the prior.
 
-The report doesn't test whether a difference between Runs is real, and with few episodes per Run
-the curves are mostly noise. In a synthetic test where light raised success from 12% to 88%, with
-32 episodes per Run, the light curve showed about a fifth of its true shift. In one report out of
-five, the Run that light affects was drawn at or below a Run that light doesn't affect. Two Runs
-that behave the same differed by at least half the true shift in half of the reports. With 300
-episodes per Run, the curve showed about nine tenths of its shift, the order was always right, and
-two Runs that behave the same differed that much in one report out of ten. A Run with fewer
-episodes is drawn closer to its prior, so give the Runs similar numbers of episodes.
+When comparing Runs, keep in mind:
 
-These numbers come from 30 reports per size, each fitted with the default seed. Each report drew
-three Runs from the synthetic simulator, which varies light, object mass, and camera distance. Light
-raised success in two of the Runs and not in the third, and mass and distance affected all three in
-the same way. A curve's shift is how far the mean of its samples moves from the middle of the light
-range.
-How many episodes a comparison needs depends on how strongly the factors affect success and on how
-many factors vary, so these sizes are an example, not a threshold.
-
-Check the curves against the episodes themselves. For each Run, count the successes and compare
-each continuous factor's mean over the successful episodes with its mean over all episodes. For a
-categorical factor, count the successes for each choice. Unlike the curves, these numbers aren't
-drawn toward the prior. In the same test with 32 episodes per Run, the difference between light's
-two means showed the full shift on average and always put the Run that light affects above the Run
-it doesn't. Two
-Runs that behave the same differed by at least half the true shift in about one report out of four.
-Where these numbers and the curves disagree, look at the episodes before reading the curves. This
-script prints them for each Run:
-
-.. code-block:: python
-
-   from isaaclab_arena.analysis.sensitivity.episode_results_reader import dataset_from_episode_results
-
-   runs = {"pi0": "eval/pi0_run/sensitivity_input.jsonl", "gr00t": "eval/gr00t_run/sensitivity_input.jsonl"}
-   for label, path in runs.items():
-       dataset = dataset_from_episode_results(path)
-       succeeded = dataset.x[:, 0] == 1
-       print(f"{label}: {int(succeeded.sum())} of {dataset.num_episodes} episodes succeeded")
-       for factor in dataset.factors:
-           values = dataset.theta[:, dataset.factor_columns[factor.name]].squeeze(-1)
-           if factor.type == "continuous":
-               print(f"  {factor.name}: mean {values.mean():.3g} overall, {values[succeeded].mean():.3g} in successes")
-           else:
-               for code, choice in enumerate(factor.choices):
-                   drawn = values == code
-                   print(f"  {factor.name} = {choice}: {int(succeeded[drawn].sum())} of {int(drawn.sum())} succeeded")
+- The report doesn't test whether a difference between Runs is real.
+- With few episodes per Run, the curves are mostly noise and pulled toward the prior, so a real
+  effect looks weaker than it is.
+- A Run with fewer episodes is pulled further toward the prior, so give the Runs similar numbers of
+  episodes.
 
 Current scope
 -------------
@@ -311,11 +270,11 @@ Current scope
   fix is to balance the draws in the sweep.
 - The drawn curve drops at both edges of the range even where the posterior does not, because the
   smoothing that draws it spreads density past the range limits. When few episodes match the
-  observation, for example succeed, the estimate is also noisy: a real effect
-  looks weaker than it is (see :ref:`sensitivity-comparing-runs`), and a factor without effect can
-  lean slightly toward the middle of the range. An edge drop or a small peak is not by itself a
-  finding.
+  observation, for example succeed, the estimate is also noisy, and a real effect looks weaker than
+  it is (see :ref:`sensitivity-comparing-runs`). A factor without effect can also lean toward the
+  middle of the range, as much as a real effect that peaks there. An edge drop or a peak is not by
+  itself a finding.
 - The estimators run on CPU and do not require Isaac Sim, so a report can be generated
   anywhere the evaluation JSONL is available.
-- Every row in one ``episode_results.jsonl`` must come from the same policy, task, and embodiment.
-  To compare policies, pass one file per Run (see :ref:`sensitivity-comparing-runs`).
+- Every row in ``episode_results.jsonl`` must come from the same policy, task, and embodiment.
+  To compare policies, draw their Runs in one report (see :ref:`sensitivity-comparing-runs`).

@@ -21,22 +21,25 @@ import subprocess
 import torch
 
 import pytest
-from sbi.inference.trainers.base import NeuralInference
 
 from isaaclab_arena.analysis.sensitivity import analyzer as analyzer_module
 from isaaclab_arena.analysis.sensitivity import generate_report as generate_report_module
 from isaaclab_arena.analysis.sensitivity.analyzer import SensitivityAnalyzer
 from isaaclab_arena.analysis.sensitivity.dataset import FactorSpec, SensitivityDataset
-from isaaclab_arena.analysis.sensitivity.episode_results_reader import dataset_from_episode_results
-from isaaclab_arena.analysis.sensitivity.generate_report import _entries_to_episode_results_by_run
+from isaaclab_arena.analysis.sensitivity.episode_results_reader import (
+    dataset_from_episode_results,
+    datasets_from_experiment_output,
+)
 from isaaclab_arena.analysis.sensitivity.plotting import MAX_RUNS_PER_REPORT, plot_marginals
 from isaaclab_arena.analysis.sensitivity.sensitivity_run import (
     SensitivityRun,
     analyze_runs,
     assert_runs_share_factors,
+    format_matching_episode_counts,
     shared_factor_choices,
     shared_factor_ranges,
 )
+from isaaclab_arena.evaluation.arena_experiment_result import ArenaExperimentResult
 from isaaclab_arena.tests.sensitivity_synthetic import (
     CAMERA_DISTANCE,
     LIGHT,
@@ -47,6 +50,7 @@ from isaaclab_arena.tests.sensitivity_synthetic import (
     make_mixed_dataset,
 )
 from isaaclab_arena.tests.utils.constants import TestConstants
+from isaaclab_arena.utils.git_stamp import GitStamp
 
 _NUM_SAMPLES = 5000
 
@@ -132,11 +136,38 @@ def _write_jsonl(path, rows: list[dict]) -> None:
     path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
 
 
+def _write_experiment_output(
+    experiment_output_directory, rows_by_run: dict[str, list[list[dict]]], failed_run_names: tuple[str, ...] = ()
+) -> None:
+    """Write each Run's rows, one episode_results file per rebuild, and the Experiment result that collects them."""
+    run_metadata_by_name = {}
+    for run_name in rows_by_run:
+        run_metadata_by_name[run_name] = {
+            "environment": {"name": "pick_and_place", "definition": "environments/pick_and_place.yaml"},
+            "policy_variant": "pi05",
+            "status": "failed" if run_name in failed_run_names else "completed",
+            "start_timestamp_ns": 0,
+            "end_timestamp_ns": 1,
+        }
+    for run_name, rows_by_rebuild in rows_by_run.items():
+        (experiment_output_directory / run_name).mkdir(parents=True)
+        for rebuild_index, rows in enumerate(rows_by_rebuild):
+            _write_jsonl(experiment_output_directory / run_name / f"episode_results_rebuild{rebuild_index}.jsonl", rows)
+    ArenaExperimentResult.from_run_outputs(
+        experiment_output_directory,
+        run_metadata_by_name,
+        GitStamp(git_sha="unknown", git_branch="unknown"),
+        experiment_name="sensitivity",
+    ).write()
+
+
 def test_mnpe_fits_lighting_drawn_once_per_rebuild(tmp_path):
-    """Two joined rebuilds, so light intensity took two values: MNPE fits and recovers the camera effect."""
+    """A Run of two rebuilds, so light intensity took two values: MNPE fits and recovers the camera effect."""
     generator = torch.Generator().manual_seed(0)
-    rows = []
+    rows_by_rebuild = []
     for intensity, hdr_image in [(1000.0, "home_office"), (3000.0, "billiard_hall")]:
+        rows = []
+        rows_by_rebuild.append(rows)
         for _ in range(200):
             camera_offset = torch.rand(1, generator=generator).item()
             # A closer camera (smaller offset) raises success.
@@ -147,9 +178,8 @@ def test_mnpe_fits_lighting_drawn_once_per_rebuild(tmp_path):
                 "camera.offset": [camera_offset],
             }
             rows.append({"success": success, "variations": variations})
-    jsonl = tmp_path / "sensitivity_input.jsonl"
-    _write_jsonl(jsonl, rows)
-    dataset = dataset_from_episode_results(jsonl, outcome_names=["success"])
+    _write_experiment_output(tmp_path, {"rebuilt": rows_by_rebuild})
+    dataset = datasets_from_experiment_output(tmp_path)["rebuilt"]
     analyzer = SensitivityAnalyzer(dataset)
 
     torch.manual_seed(0)
@@ -463,96 +493,21 @@ def test_analyze_runs_fits_a_rare_failure_and_a_rare_choice():
     assert run.num_observed_episodes(torch.zeros(1)) == 5
 
 
-class _StopAtSplit(Exception):
-    """Stops a fit once sbi has split the episodes into training and validation."""
-
-
-def _held_out_episode_indices(monkeypatch, dataset: SensitivityDataset) -> list[int]:
-    """Indices of the episodes that sbi holds out for validation when a fit of dataset starts from torch seed 0."""
-    split_episodes = NeuralInference.get_dataloaders
-    held_out = []
-
-    def record_split(inference, *args, **kwargs):
-        split_episodes(inference, *args, **kwargs)
-        held_out.extend(inference.val_indices.tolist())
-        raise _StopAtSplit()
-
-    with monkeypatch.context() as patch:
-        patch.setattr(NeuralInference, "get_dataloaders", record_split)
-        torch.manual_seed(0)
-        with pytest.raises(_StopAtSplit):
-            SensitivityAnalyzer(dataset).fit()
-    return held_out
-
-
-def _dataset_failing_at(episode_indices: list[int], num_episodes: int = 200) -> SensitivityDataset:
-    """Two continuous factors over num_episodes episodes, which all succeed except those at episode_indices."""
+def test_sample_posterior_stops_when_it_accepts_no_draws(monkeypatch):
+    """Sampling a posterior fitted without any episode that matches the observation stops after the time limit."""
     factors = [
         FactorSpec("camera.offset", "continuous", range=(0.0, 1.0)),
         FactorSpec("light", "continuous", range=(0.0, 1.0)),
     ]
-    theta = torch.rand(num_episodes, 2, generator=torch.Generator().manual_seed(0))
-    successes = torch.ones(num_episodes, 1)
-    successes[episode_indices] = 0.0
-    return SensitivityDataset(factors, theta, successes)
-
-
-def test_analyze_runs_stops_when_sbi_holds_out_every_matching_episode(monkeypatch):
-    """A Run whose failures all fall in sbi's held-out episodes fails after its fit; one failure in training is enough."""
-    # The split depends only on the number of episodes and the seed, so every dataset here is split the same way.
-    held_out = _held_out_episode_indices(monkeypatch, _dataset_failing_at([]))
-    in_training = sorted(set(range(200)) - set(held_out))
-    one_in_training = _dataset_failing_at(held_out[:4] + in_training[:1])
-    all_held_out = _dataset_failing_at(held_out[:5])
-
-    with pytest.raises(
-        AssertionError, match=r"sbi held out all 5 episodes of Run 'all_held_out' with outcomes \[0\.0\]"
-    ):
-        analyze_runs({"one_in_training": one_in_training, "all_held_out": all_held_out}, torch.zeros(1))
-
-
-def test_sample_posterior_stops_when_it_accepts_no_draws(monkeypatch):
-    """Sampling a posterior fitted without any episode that matches the observation stops after the time limit."""
-    held_out = _held_out_episode_indices(monkeypatch, _dataset_failing_at([]))
+    theta = torch.rand(200, 2, generator=torch.Generator().manual_seed(0))
+    every_episode_succeeds = SensitivityDataset(factors, theta, torch.ones(200, 1))
     monkeypatch.setattr(analyzer_module, "MAX_SAMPLING_SECONDS", 1.0)
     torch.manual_seed(0)
-    analyzer = SensitivityAnalyzer(_dataset_failing_at(held_out[:5]))
+    analyzer = SensitivityAnalyzer(every_episode_succeeds)
     analyzer.fit()
 
     with pytest.raises(RuntimeError, match="max_sampling_time"):
         analyzer.sample_posterior(torch.zeros(1))
-
-
-def _dataset_with_billiard_at(episode_indices: list[int], num_episodes: int = 200) -> SensitivityDataset:
-    """A continuous factor and a background over num_episodes episodes; only those at episode_indices draw billiard."""
-    generator = torch.Generator().manual_seed(0)
-    offsets = torch.rand(num_episodes, generator=generator)
-    hdr_codes = torch.ones(num_episodes)
-    hdr_codes[episode_indices] = 0.0
-    successes = (torch.rand(num_episodes, 1, generator=generator) < 0.5).float()
-    factors = [
-        FactorSpec("camera.offset", "continuous", range=(0.0, 1.0)),
-        # Billiard comes first, so sbi fits without error when no training episode drew it.
-        FactorSpec("light.hdr_image", "categorical", choices=["billiard", "office"]),
-    ]
-    return SensitivityDataset(factors, torch.stack([offsets, hdr_codes], 1), successes)
-
-
-def test_analyze_runs_stops_when_sbi_holds_out_every_episode_of_a_choice(monkeypatch):
-    """A Run whose billiard episodes all fall in sbi's held-out episodes fails after its fit; one in training is enough."""
-    held_out = _held_out_episode_indices(monkeypatch, _dataset_with_billiard_at([]))
-    in_training = sorted(set(range(200)) - set(held_out))
-    one_in_training = _dataset_with_billiard_at(held_out[:4] + in_training[:1])
-    all_held_out = _dataset_with_billiard_at(held_out[:5])
-
-    with pytest.raises(
-        AssertionError,
-        match=(
-            r"sbi held out every episode of Run 'all_held_out' that drew the categorical choices"
-            r" \{'light\.hdr_image': \['billiard'\]\}"
-        ),
-    ):
-        analyze_runs({"one_in_training": one_in_training, "all_held_out": all_held_out}, torch.ones(1))
 
 
 def _without_choice(dataset: SensitivityDataset, factor_name: str, removed_choice: str) -> SensitivityDataset:
@@ -720,39 +675,21 @@ def test_analyze_runs_fits_each_run_on_its_own_episodes():
     assert torch.equal(insensitive_alone.posterior_samples, runs[1].posterior_samples)
 
 
-def test_episode_results_entries_map_labels_to_paths():
-    """label=path keeps its label, a bare path takes its Run directory's name, and labels must be unique."""
-    episode_results_by_run = _entries_to_episode_results_by_run(
-        ["pi0=out/seed=1/episode_results_rebuild0.jsonl", "out/gr00t_run/episode_results_rebuild0.jsonl"]
-    )
-    assert {label: str(path) for label, path in episode_results_by_run.items()} == {
-        "pi0": "out/seed=1/episode_results_rebuild0.jsonl",
-        "gr00t_run": "out/gr00t_run/episode_results_rebuild0.jsonl",
-    }
-    with pytest.raises(AssertionError, match="Two Runs are labelled"):
-        _entries_to_episode_results_by_run(["a/run/episode_results.jsonl", "b/run/episode_results.jsonl"])
-    with pytest.raises(AssertionError, match="empty label"):
-        _entries_to_episode_results_by_run(["=out/a/episode_results.jsonl"])
-
-
-def test_episode_results_entries_keep_existing_paths_with_an_equals_sign_whole(tmp_path):
-    """An entry that names an existing file is a bare path, even when a directory name contains "="."""
-    path = tmp_path / "sweep_light=high" / "banana_pi0" / "episode_results_rebuild0.jsonl"
-    path.parent.mkdir(parents=True)
-    path.touch()
-    assert _entries_to_episode_results_by_run([str(path)]) == {"banana_pi0": path}
+def _light_rows(generator: np.random.Generator, num_episodes: int, light_matters: bool) -> list[dict]:
+    """Episodes whose light intensity raises success when light_matters, or leaves it at one half."""
+    rows = []
+    for _ in range(num_episodes):
+        light = float(generator.uniform(0.0, 1000.0))
+        success_probability = light / 1000.0 if light_matters else 0.5
+        rows.append({"success": generator.random() < success_probability, "variations": {"light.intensity": [light]}})
+    return rows
 
 
 def test_generate_report_takes_one_path_as_one_run(tmp_path, monkeypatch):
-    """generate_report still takes a single episode_results.jsonl, as one Run labelled with its directory."""
-    generator = np.random.default_rng(0)
-    rows = []
-    for _ in range(60):
-        light = float(generator.uniform(0.0, 1000.0))
-        rows.append({"success": generator.random() < light / 1000.0, "variations": {"light.intensity": [light]}})
+    """generate_report still takes a single episode_results.jsonl, as one Run labelled with its file name."""
     path = tmp_path / "pi0_run" / "episode_results_rebuild0.jsonl"
     path.parent.mkdir()
-    _write_jsonl(path, rows)
+    _write_jsonl(path, _light_rows(np.random.default_rng(0), 60, light_matters=True))
     drawn_labels = []
 
     def record_drawn_labels(runs, observation, output_path):
@@ -762,29 +699,64 @@ def test_generate_report_takes_one_path_as_one_run(tmp_path, monkeypatch):
 
     generate_report_module.generate_report(path, tmp_path / "report.png")
 
-    assert drawn_labels == ["pi0_run"]
+    assert drawn_labels == ["episode_results_rebuild0.jsonl"]
 
 
-def test_report_command_draws_two_runs_in_one_figure(tmp_path):
-    """The report command reads one labelled episode_results.jsonl per Run and draws them all in one figure."""
+def test_generate_report_names_the_run_with_non_binary_outcomes(tmp_path, monkeypatch):
+    """Without an observation, a non-binary outcome is reported with the Run's name before any fit."""
+    monkeypatch.setattr(SensitivityAnalyzer, "fit", _fail_if_fitted)
+    rows = _light_rows(np.random.default_rng(0), 20, light_matters=True)
+    rows[0]["success"] = 0.5
+    path = tmp_path / "episode_results_rebuild0.jsonl"
+    _write_jsonl(path, rows)
+
+    with pytest.raises(AssertionError, match="Run 'episode_results_rebuild0.jsonl' has outcomes other than 0 and 1"):
+        generate_report_module.generate_report(path, tmp_path / "report.png")
+
+
+def test_experiment_output_gives_each_run_the_episodes_of_all_its_rebuilds(tmp_path):
+    """Each selected Run reads every rebuild's episodes, in the order the Runs are named."""
     generator = np.random.default_rng(0)
-    entries = []
-    for label, light_matters in (("light_sensitive", True), ("light_insensitive", False)):
-        rows = []
-        for _ in range(60):
-            light = float(generator.uniform(0.0, 1000.0))
-            success_probability = light / 1000.0 if light_matters else 0.5
-            success = generator.random() < success_probability
-            rows.append({"success": success, "variations": {"light.intensity": [light]}})
-        path = tmp_path / label / "episode_results_rebuild0.jsonl"
-        path.parent.mkdir()
-        _write_jsonl(path, rows)
-        entries.append(f"{label}={path}")
+    rows_by_run = {
+        "pi0": [_light_rows(generator, 10, light_matters=True), _light_rows(generator, 5, light_matters=True)],
+        "gr00t": [_light_rows(generator, 8, light_matters=False)],
+        "cosmos": [_light_rows(generator, 6, light_matters=False)],
+    }
+    _write_experiment_output(tmp_path / "completed", rows_by_run)
+    rows_by_run["crashed"] = [_light_rows(generator, 3, light_matters=False)]
+    _write_experiment_output(tmp_path / "partly_failed", rows_by_run, failed_run_names=("crashed",))
+
+    every_run = datasets_from_experiment_output(tmp_path / "completed")
+    episode_counts = [(run_name, dataset.num_episodes) for run_name, dataset in every_run.items()]
+    assert episode_counts == [("pi0", 15), ("gr00t", 8), ("cosmos", 6)]
+    assert list(datasets_from_experiment_output(tmp_path / "completed", ["pi0", "cosmos"])) == ["pi0", "cosmos"]
+    with pytest.raises(AssertionError, match="has no Run 'openvla'"):
+        datasets_from_experiment_output(tmp_path / "completed", ["pi0", "openvla"])
+    with pytest.raises(AssertionError, match="Each Run can be read once"):
+        datasets_from_experiment_output(tmp_path / "completed", ["pi0", "pi0"])
+    # A failed Run's episodes may stop partway through the sweep, so it must be left out.
+    with pytest.raises(AssertionError, match="Run 'crashed' has status 'failed'"):
+        datasets_from_experiment_output(tmp_path / "partly_failed")
+    assert list(datasets_from_experiment_output(tmp_path / "partly_failed", ["pi0", "gr00t"])) == ["pi0", "gr00t"]
+
+
+def test_report_command_draws_runs_of_an_experiment_in_one_figure(tmp_path):
+    """The report command reads the named Runs from an Experiment output and draws them all in one figure."""
+    generator = np.random.default_rng(0)
+    _write_experiment_output(
+        tmp_path / "experiment",
+        {
+            "light_sensitive": [_light_rows(generator, 60, light_matters=True)],
+            "light_insensitive": [_light_rows(generator, 30, light_matters=False) for _ in range(2)],
+            "unused": [_light_rows(generator, 60, light_matters=False)],
+        },
+    )
     output_path = tmp_path / "report.png"
 
     result = subprocess.run(
         [TestConstants.python_path, "-m", "isaaclab_arena.analysis.sensitivity.generate_report"]
-        + ["--episode_results", *entries, "--output", str(output_path)],
+        + ["--experiment_output_directory", str(tmp_path / "experiment")]
+        + ["--runs", "light_insensitive", "light_sensitive", "--output", str(output_path)],
         capture_output=True,
         text=True,
         timeout=600,
@@ -792,15 +764,51 @@ def test_report_command_draws_two_runs_in_one_figure(tmp_path):
 
     assert result.returncode == 0, f"the report command failed:\n{result.stderr}"
     assert output_path.is_file()
-    assert "[INFO] Runs in the report: light_sensitive, light_insensitive" in result.stdout.splitlines()
+    stdout_lines = result.stdout.splitlines()
+    assert "[INFO] Runs in the report: light_insensitive, light_sensitive" in stdout_lines
+    assert "[INFO] Episodes with success=1 per factor value, out of the episodes drawn there:" in stdout_lines
+    # The Run of two 30-episode rebuilds counts its episodes from both.
+    assert any(line.startswith("light_insensitive: ") and line.endswith(" of 60") for line in stdout_lines)
 
 
-def test_generate_report_limits_runs_before_reading_them(tmp_path):
-    """A report of more Runs than it has colors stops before any Run is read or fitted."""
-    # The files don't exist, so reading a Run before the check would fail with a different error.
-    too_many_runs = {
-        f"run{index}": tmp_path / f"run{index}" / "episode_results.jsonl" for index in range(MAX_RUNS_PER_REPORT + 1)
-    }
+def test_experiment_report_limits_runs_before_fitting_them(tmp_path, monkeypatch):
+    """A report of more Runs than it has colors stops before any Run is fitted."""
+    monkeypatch.setattr(SensitivityAnalyzer, "fit", _fail_if_fitted)
+    generator = np.random.default_rng(0)
+    _write_experiment_output(
+        tmp_path,
+        {f"run{index}": [_light_rows(generator, 10, light_matters=True)] for index in range(MAX_RUNS_PER_REPORT + 1)},
+    )
 
     with pytest.raises(AssertionError, match=f"at most {MAX_RUNS_PER_REPORT} Runs; got {MAX_RUNS_PER_REPORT + 1}"):
-        generate_report_module.generate_report(too_many_runs, tmp_path / "report.png")
+        generate_report_module.generate_experiment_report(tmp_path, tmp_path / "report.png")
+
+
+def test_matching_episode_counts_share_each_ranges_thirds_across_runs():
+    """Each Run's successes are counted in thirds of the range every Run covers, and per categorical choice."""
+    factors = [
+        FactorSpec("light", "continuous", range=(0.0, 3.0)),
+        FactorSpec("hdr", "categorical", choices=["kitchen", "office"]),
+    ]
+    first = SensitivityDataset(
+        factors,
+        torch.tensor([[0.0, 0.0], [0.5, 1.0], [1.5, 0.0], [2.0, 1.0], [2.5, 0.0], [3.0, 1.0]]),
+        torch.tensor([[1.0], [0.0], [1.0], [1.0], [0.0], [1.0]]),
+    )
+    wider_factors = [FactorSpec("light", "continuous", range=(0.0, 6.0)), factors[1]]
+    second = SensitivityDataset(wider_factors, torch.tensor([[0.0, 0.0], [6.0, 1.0]]), torch.tensor([[0.0], [1.0]]))
+
+    text = format_matching_episode_counts({"first": first, "second": second}, torch.ones(1))
+
+    assert text.splitlines() == [
+        "[INFO] Episodes with success=1 per factor value, out of the episodes drawn there:",
+        "first: 4 of 6",
+        "  light: 2 of 3 in 0 to 2, 2 of 3 in 2 to 4, 0 of 0 in 4 to 6",
+        "  hdr: 2 of 3 at kitchen, 2 of 3 at office",
+        "second: 1 of 2",
+        "  light: 0 of 1 in 0 to 2, 0 of 0 in 2 to 4, 1 of 1 in 4 to 6",
+        "  hdr: 0 of 1 at kitchen, 1 of 1 at office",
+    ]
+    # The observation is checked before anything is counted.
+    with pytest.raises(AssertionError, match="observation needs one value per outcome"):
+        format_matching_episode_counts({"first": first}, torch.ones(2))

@@ -333,9 +333,11 @@ within ±5 mm, not the ±50 mm set in this experiment file:
 
 .. note::
 
-  To compare several Runs, for example the Runs of different policies, pass each Run's
-  ``episode_results_rebuild0.jsonl`` to ``--episode_results``. The report draws them on the same
-  axes, as described in :ref:`sensitivity-comparing-runs`.
+  To compare several Runs, pass the download folder to ``--experiment_output_directory`` and the
+  Runs' names to ``--runs``. The report reads each Run's episodes from all of its rebuilds and draws
+  the Runs on the same axes, as described in :ref:`sensitivity-comparing-runs`. To compare policies,
+  submit ``robolab_20_tasks_pi0_and_cosmos.yaml`` with the same override, then pass, for example,
+  ``--runs banana_in_bowl_pi0 banana_in_bowl_cosmos``.
 
 
 Adjust the Experiment at submission time

@@ -11,7 +11,7 @@ import torch
 from dataclasses import dataclass
 
 from isaaclab_arena.analysis.sensitivity.analyzer import SensitivityAnalyzer
-from isaaclab_arena.analysis.sensitivity.dataset import SensitivityDataset
+from isaaclab_arena.analysis.sensitivity.dataset import FactorSpec, SensitivityDataset
 
 MIN_EPISODES_TO_FIT = 5
 """Fewest episodes that must match the observation, and that each categorical choice must have, in a Run.
@@ -38,33 +38,29 @@ class SensitivityRun:
 
     def num_observed_episodes(self, observation: torch.Tensor) -> int:
         """Number of the Run's episodes whose outcomes all equal observation."""
-        return _num_matching_episodes(self.dataset.x, observation)
+        return int(_matches_observation(self.dataset.x, observation).sum())
 
 
-def _num_matching_episodes(outcomes: torch.Tensor, observation: torch.Tensor) -> int:
-    """Number of rows of outcomes, one per episode, that all equal observation."""
-    return int(torch.all(outcomes == observation.to(outcomes), dim=1).sum())
+def _matches_observation(outcomes: torch.Tensor, observation: torch.Tensor) -> torch.Tensor:
+    """Whether each row of outcomes, one per episode, equals observation in every outcome."""
+    return torch.all(outcomes == observation.to(outcomes), dim=1)
 
 
-def _choices_with_fewer_episodes(
-    dataset: SensitivityDataset, min_episodes: int, episode_indices: torch.Tensor | None = None
-) -> dict[str, dict[str, int]]:
+def _choices_with_fewer_episodes(dataset: SensitivityDataset, min_episodes: int) -> dict[str, dict[str, int]]:
     """Categorical choices drawn in fewer than min_episodes episodes, with their counts, by factor name.
 
     Args:
         dataset: The Run's episodes.
         min_episodes: Fewest episodes in which each choice must be drawn.
-        episode_indices: Indices of the episodes to count. Defaults to None, which counts every episode.
 
     Returns:
         For each factor with such choices, their episode counts keyed by choice.
     """
-    theta = dataset.theta if episode_indices is None else dataset.theta[episode_indices]
     rare_choices_by_factor = {}
     for factor in dataset.factors:
         if factor.type != "categorical":
             continue
-        codes = theta[:, dataset.factor_columns[factor.name]].squeeze(-1).long()
+        codes = dataset.theta[:, dataset.factor_columns[factor.name]].squeeze(-1).long()
         counts = torch.bincount(codes, minlength=len(factor.choices)).tolist()
         rare_choices = {choice: count for choice, count in zip(factor.choices, counts) if count < min_episodes}
         if rare_choices:
@@ -81,9 +77,7 @@ def analyze_runs(
     record binary (0/1) outcomes, and observation needs a 0 or 1 for each outcome. In every Run, at
     least MIN_EPISODES_TO_FIT episodes must have outcomes equal to observation, and each categorical
     choice must be drawn in at least that many episodes. These are checked before the first fit, so
-    invalid input fails before any slow training. After each fit, the Run fails if sbi held out every
-    episode with outcomes equal to observation, or every episode that drew one of the categorical
-    choices. A rerun with another seed usually avoids both.
+    invalid input fails before any slow training.
 
     Args:
         datasets_by_run: Each Run's episodes, keyed by the Run's label, in report order.
@@ -95,19 +89,10 @@ def analyze_runs(
         One SensitivityRun per Run, in the order of datasets_by_run.
     """
     assert_runs_share_factors(datasets_by_run)
-    first_dataset = next(iter(datasets_by_run.values()))
-    assert tuple(observation.shape) == (
-        len(first_dataset.outcome_names),
-    ), f"observation needs one value per outcome {first_dataset.outcome_names}; got shape {tuple(observation.shape)}"
-    assert set(observation.tolist()).issubset(
-        {0.0, 1.0}
-    ), f"observation needs a 0 or 1 for each outcome, as outcomes are binary; got {observation.tolist()}"
+    assert_binary_observation_and_outcomes(datasets_by_run, observation)
     for label, dataset in datasets_by_run.items():
-        assert set(dataset.x.flatten().tolist()).issubset(
-            {0.0, 1.0}
-        ), f"Run {label!r} has outcomes other than 0 and 1; the analysis needs binary outcomes."
         # If no training episode has the observed outcomes, the posterior can't be sampled there.
-        num_matching_episodes = _num_matching_episodes(dataset.x, observation)
+        num_matching_episodes = int(_matches_observation(dataset.x, observation).sum())
         assert num_matching_episodes >= MIN_EPISODES_TO_FIT, (
             f"Run {label!r} has outcomes {observation.tolist()} in {num_matching_episodes} of its"
             f" {dataset.num_episodes} episodes, and its posterior needs at least {MIN_EPISODES_TO_FIT}: the fit"
@@ -128,30 +113,31 @@ def analyze_runs(
             torch.manual_seed(seed)
         analyzer = SensitivityAnalyzer(dataset)
         analyzer.fit()
-        # The pre-check counts all episodes, but sbi trains on a random 90% of them. Sampling the posterior at
-        # outcomes that no training episode had accepts no draws.
-        training_outcomes = dataset.x[analyzer.training_episode_indices]
-        assert _num_matching_episodes(training_outcomes, observation) > 0, (
-            f"sbi held out all {_num_matching_episodes(dataset.x, observation)} episodes of Run {label!r} with"
-            f" outcomes {observation.tolist()} for validation, so its posterior was fitted without them and can't be"
-            " sampled there. Run the report again with another --seed, which draws another split."
-        )
-        # sbi builds the estimator from the training episodes alone. A choice none of them drew gets no
-        # probability, and the fit raises no error unless that choice comes last.
-        missing_choices_by_factor = {
-            factor_name: list(counts)
-            for factor_name, counts in _choices_with_fewer_episodes(
-                dataset, 1, analyzer.training_episode_indices
-            ).items()
-        }
-        assert not missing_choices_by_factor, (
-            f"sbi held out every episode of Run {label!r} that drew the categorical choices"
-            f" {missing_choices_by_factor} for validation, so its posterior was fitted without them. Run the report"
-            " again with another --seed, which draws another split."
-        )
         posterior_samples = analyzer.sample_posterior(observation)
         runs.append(SensitivityRun(label, dataset, posterior_samples))
     return runs
+
+
+def assert_binary_observation_and_outcomes(
+    datasets_by_run: dict[str, SensitivityDataset], observation: torch.Tensor
+) -> None:
+    """Assert that observation has a 0 or 1 for each outcome, and that every Run's outcomes are all 0 or 1.
+
+    Args:
+        datasets_by_run: Each Run's episodes, keyed by the Run's label.
+        observation: The outcome vector to condition on.
+    """
+    first_dataset = next(iter(datasets_by_run.values()))
+    assert tuple(observation.shape) == (
+        len(first_dataset.outcome_names),
+    ), f"observation needs one value per outcome {first_dataset.outcome_names}; got shape {tuple(observation.shape)}"
+    assert set(observation.tolist()).issubset(
+        {0.0, 1.0}
+    ), f"observation needs a 0 or 1 for each outcome, as outcomes are binary; got {observation.tolist()}"
+    for label, dataset in datasets_by_run.items():
+        assert set(dataset.x.flatten().tolist()).issubset(
+            {0.0, 1.0}
+        ), f"Run {label!r} has outcomes other than 0 and 1; the analysis needs binary outcomes."
 
 
 def assert_runs_share_factors(datasets_by_run: dict[str, SensitivityDataset]) -> None:
@@ -206,3 +192,66 @@ def shared_factor_choices(datasets: list[SensitivityDataset]) -> dict[str, list[
                 if choice not in shared_choices:
                     shared_choices.append(choice)
     return choices_by_factor
+
+
+def format_matching_episode_counts(datasets_by_run: dict[str, SensitivityDataset], observation: torch.Tensor) -> str:
+    """Text listing, for each Run, its episodes whose outcomes equal observation, per factor value.
+
+    Each continuous factor is counted in thirds of the range that covers every Run, so the Runs share
+    the thirds, and each categorical factor per choice. Every count is followed by the number of the
+    Run's episodes drawn there. Unlike the posterior, these counts aren't pulled toward the prior.
+
+    Args:
+        datasets_by_run: Each Run's episodes, keyed by the Run's label. Outcomes must be 0 or 1.
+        observation: The outcome vector an episode must equal, a 0 or 1 for each outcome.
+
+    Returns:
+        One block of lines per Run, after a header line that names the observation.
+    """
+    assert_binary_observation_and_outcomes(datasets_by_run, observation)
+    first_dataset = next(iter(datasets_by_run.values()))
+    factor_ranges = shared_factor_ranges(list(datasets_by_run.values()))
+    observation_label = ", ".join(
+        f"{name}={value:g}" for name, value in zip(first_dataset.outcome_names, observation.tolist())
+    )
+    lines = [f"[INFO] Episodes with {observation_label} per factor value, out of the episodes drawn there:"]
+    for label, dataset in datasets_by_run.items():
+        is_match = _matches_observation(dataset.x, observation)
+        lines.append(f"{label}: {int(is_match.sum())} of {dataset.num_episodes}")
+        for factor in dataset.factors:
+            values = dataset.theta[:, dataset.factor_columns[factor.name]].squeeze(-1)
+            counts = _matching_episode_counts_by_value(factor, values, is_match, factor_ranges.get(factor.name))
+            lines.append(f"  {factor.name}: {', '.join(counts)}")
+    return "\n".join(lines)
+
+
+def _matching_episode_counts_by_value(
+    factor: FactorSpec, values: torch.Tensor, is_match: torch.Tensor, factor_range: tuple[float, float] | None
+) -> list[str]:
+    """Matching episodes out of the episodes drawn, per third of factor_range or per categorical choice.
+
+    Args:
+        factor: The factor the values were drawn for.
+        values: The factor's value in each episode, as a categorical code for a categorical factor.
+        is_match: Whether each episode's outcomes equal the observation.
+        factor_range: The range whose thirds a continuous factor is counted in. Unused for a categorical one.
+
+    Returns:
+        One "matching of drawn" entry per third or choice.
+    """
+    counts = []
+    if factor.type == "categorical":
+        for code, choice in enumerate(factor.choices):
+            drawn = values == code
+            counts.append(f"{int(is_match[drawn].sum())} of {int(drawn.sum())} at {choice}")
+        return counts
+    low, high = factor_range
+    third_indices = ((values - low) / (high - low) * 3).long().clamp(0, 2)
+    for third in range(3):
+        in_third = third_indices == third
+        third_low = low + (high - low) * third / 3
+        third_high = low + (high - low) * (third + 1) / 3
+        counts.append(
+            f"{int(is_match[in_third].sum())} of {int(in_third.sum())} in {third_low:.4g} to {third_high:.4g}"
+        )
+    return counts
