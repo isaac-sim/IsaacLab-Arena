@@ -136,10 +136,11 @@ def build_mdp2_task_cfg(
             native_event and native_event.tracked and native_event.repeat
         ), f"Define an MDP2 tracked event for '{event.name}' to record this Arena event during an MDP2 rollout"
 
-    terminations: dict[str, mdp2.TimeLimit | mdp2.Termination] = {
-        "time_out": mdp2.TimeLimit(episode_length_s=task.get_episode_length_s()),
-        **embodiment.get_mdp2_articulation_terminations(),
-    }
+    terminations: dict[str, mdp2.TimeLimit | mdp2.Termination] = {}
+    timeout_s = task.get_episode_timeout_s()
+    if timeout_s is not None:
+        terminations["time_out"] = mdp2.TimeLimit(episode_length_s=timeout_s)
+    terminations.update(embodiment.get_mdp2_articulation_terminations())
     if _has_completion(task_part):
         terminations["success"] = mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done})
     parts = [scene.get_mdp2_task_cfg(), embodiment_part, task_part, mdp2.TaskCfg(terminations=terminations)]

@@ -90,6 +90,10 @@ class TaskBase(ABC):
     def get_viewer_cfg(self) -> ViewerCfg:
         return ViewerCfg()
 
+    def get_episode_timeout_s(self) -> float | None:
+        """Return the reset interval, or None for a scene that runs until reset explicitly."""
+        return self.get_episode_length_s()
+
     def get_episode_length_s(self) -> float:
         return self.episode_length_s
 

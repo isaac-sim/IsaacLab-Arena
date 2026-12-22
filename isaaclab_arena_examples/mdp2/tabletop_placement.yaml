@@ -1,0 +1,27 @@
+# Copyright (c) 2026, The Isaac Lab Arena Project Developers (https://github.com/isaac-sim/IsaacLab-Arena/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Preview table layouts with periodic resets. Omit episode_length_s and use a step
+# budget to keep each layout until the end of the run.
+shared:
+  environment_builder:
+    env_type: mdp2
+    presets: physx
+    num_envs: 2
+    seed: 42
+  policy:
+    type: zero_action
+  rollout_limit:
+    num_episodes: 3
+
+runs:
+  droid_table:
+    environment:
+      type: droid_table_multi_object_placement
+      episode_length_s: 2.0
+  gr1_table:
+    environment:
+      type: gr1_table_multi_object_no_collision
+      episode_length_s: 2.0

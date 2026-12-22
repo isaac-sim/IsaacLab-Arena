@@ -17,6 +17,21 @@ class NoTask(TaskBase):
 
     name = "no_task"
 
+    def __init__(
+        self,
+        episode_length_s: float | None = None,
+        task_description: str | None = None,
+        *,
+        viewer: ViewerCfg | None = None,
+    ):
+        super().__init__(episode_length_s, task_description)
+        # Lab's manager-based config requires a numeric duration even when timeout termination is off.
+        self._timeout_s = episode_length_s
+        self._viewer = viewer
+
+    def get_episode_timeout_s(self) -> float | None:
+        return self._timeout_s
+
     def get_mdp2_task_cfg(self):
         """Provide no goal or failure condition for a robot-only scene."""
         from isaaclab_experimental import mdp2
@@ -27,7 +42,7 @@ class NoTask(TaskBase):
         pass
 
     def get_termination_cfg(self) -> TaskTerminationCfg:
-        return TaskTerminationCfg(timeout_s=None)
+        return TaskTerminationCfg(timeout_s=self.get_episode_timeout_s())
 
     def get_events_cfg(self):
         pass
@@ -36,4 +51,4 @@ class NoTask(TaskBase):
         pass
 
     def get_viewer_cfg(self) -> ViewerCfg:
-        return ViewerCfg(eye=(-1.5, -1.5, 1.5), lookat=(0.0, 0.0, 0.5))
+        return self._viewer or ViewerCfg(eye=(-1.5, -1.5, 1.5), lookat=(0.0, 0.0, 0.5))

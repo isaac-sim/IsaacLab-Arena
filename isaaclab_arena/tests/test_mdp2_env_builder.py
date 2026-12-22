@@ -96,11 +96,22 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
 
     def build(part):
         task = SimpleNamespace(
-            get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5, get_tracked_events=list
+            get_mdp2_task_cfg=lambda: part, get_episode_timeout_s=lambda: 12.5, get_tracked_events=list
         )
         return build_mdp2_task_cfg(
             Scene(), embodiment, task, placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg()
         )
+
+    from isaaclab_arena.tasks.no_task import NoTask
+
+    for interval in (None, 2.5):
+        scene_only = NoTask(episode_length_s=interval)
+        cfg = build_mdp2_task_cfg(
+            Scene(), embodiment, scene_only, placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg()
+        )
+        expected = {} if interval is None else {"time_out": mdp2.TimeLimit(episode_length_s=interval)}
+        assert cfg.terminations == expected
+        assert scene_only.get_termination_cfg().timeout_s == interval
 
     timeout_only = build(mdp2.TaskCfg())
     assert timeout_only.terminations == {"time_out": mdp2.TimeLimit(episode_length_s=12.5)}
