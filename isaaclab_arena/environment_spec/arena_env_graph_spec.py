@@ -240,8 +240,28 @@ class ArenaEnvGraphSpec(BaseModel):
         """Apply CLI override flags in place by swapping target assets' ``registry_name``."""
         # TODO(cvolk, 2026-07-06): [typed-config-migration] Replace Namespace-based graph overrides with a
         # typed graph-construction boundary in a dedicated environment-graph refactor.
+        registry_names_by_arg = {}
         for override in self.cli_override_specs or []:
             new_name = getattr(args_cli, override.dest, None)
+            if new_name is not None:
+                registry_names_by_arg[override.arg] = new_name
+        self.apply_registry_name_overrides(registry_names_by_arg)
+
+    def apply_registry_name_overrides(self, registry_names_by_arg: dict[str, str]) -> None:
+        """Swap the ``registry_name`` of the assets that ``cli_override_specs`` target, in place.
+
+        Args:
+            registry_names_by_arg: New registry names keyed by the ``arg`` of a ``cli_override_specs`` entry, for
+                example ``{"object": "dex_cube"}``. An override without a new name keeps the authored asset.
+        """
+        declared_args = [override.arg for override in self.cli_override_specs or []]
+        undeclared_args = sorted(set(registry_names_by_arg) - set(declared_args))
+        assert not undeclared_args, (
+            f"Graph spec '{self.env_name}' declares no override for {', '.join(undeclared_args)}. Its overrides are:"
+            f" {', '.join(declared_args) or '(none)'}"
+        )
+        for override in self.cli_override_specs or []:
+            new_name = registry_names_by_arg.get(override.arg)
             if new_name is not None:
                 self._asset_by_id(override.target_node_id).registry_name = new_name
 
