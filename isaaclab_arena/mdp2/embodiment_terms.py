@@ -32,6 +32,18 @@ camera_rgb = Term(torch=lambda image: image, shape=("worlds", "height", "width",
 manager-based camera observations give it. It goes in a group that is not concatenated."""
 
 
+def policy_observations(embodiment, terms: dict) -> dict[str, mdp2.ObservationGroup]:
+    """Keep the robot's observation order and expose RGB cameras separately from state."""
+    groups = {"policy": mdp2.ObservationGroup(terms=terms, concatenate=embodiment.concatenate_observation_terms)}
+    if embodiment.enable_cameras and embodiment.camera_config is not None:
+        cameras = {
+            f"{name}_rgb": mdp2.Observation(camera_rgb, inputs={"image": mdp2.Entity(name).rgb})
+            for name in embodiment.camera_config.camera_names()
+        }
+        groups["camera_obs"] = mdp2.ObservationGroup(terms=cameras, concatenate=False)
+    return groups
+
+
 def _reset_joint_targets(mask: torch.Tensor, default_joint_pos: torch.Tensor, joint_pos_target: torch.Tensor) -> None:
     joint_pos_target.copy_(torch.where(mask[:, None], default_joint_pos, joint_pos_target))
 

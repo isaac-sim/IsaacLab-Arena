@@ -17,6 +17,12 @@ class NoTask(TaskBase):
 
     name = "no_task"
 
+    def get_mdp2_task_cfg(self):
+        """Provide no goal or failure condition for a robot-only scene."""
+        from isaaclab_experimental import mdp2
+
+        return mdp2.TaskCfg()
+
     def get_scene_cfg(self):
         pass
 
