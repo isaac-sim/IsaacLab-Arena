@@ -5,17 +5,24 @@
 
 """Check the boundaries used by MDP2 progress and reset terms."""
 
+from types import SimpleNamespace
+
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 
 
 def _test_task_terms(simulation_app) -> bool:
     import torch
 
-    from isaaclab_arena.affordances.turnable import level_from_angle
+    import warp as wp
+
     from isaaclab_arena.tasks.terms import containment, joints, spatial
+    from isaaclab_arena.utils.joint_utils import level_from_angle
 
     # A negative-travel hinge opens clockwise. Only the requested joint in the resetting world moves.
-    cache = {"index": 1, "rest": 0.0, "travel": -2.0}
+    limits = wp.from_torch(torch.tensor([[[0.0, 1.0], [-2.0, 0.0]]]))
+    asset = SimpleNamespace(data=SimpleNamespace(joint_names=["other", "door"], joint_pos_limits=limits))
+    cache = {}
+    joints._init_joint(SimpleNamespace(cache=cache, entity=lambda field: asset), joint_name="door")
     pos = torch.tensor([[1.0, 0.0], [2.0, -1.5]])
     vel = torch.ones_like(pos)
     joints._reset_joint(torch.tensor([True, False]), pos, vel, cache, joint_name="door", value=0.5, normalized=True)
@@ -45,6 +52,42 @@ def _test_task_terms(simulation_app) -> bool:
     )
     assert settled.tolist() == [1.0, 0.0, 0.0, 0.0]
     return True
+
+
+def _test_sorting_progress(simulation_app):
+    import warp as wp
+    from isaaclab.utils.warp import ProxyArray
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.tasks.sorting_task import SortMultiObjectTask
+
+    items = [SimpleNamespace(name="a"), SimpleNamespace(name="b")]
+    bins = [SimpleNamespace(name="left"), SimpleNamespace(name="right")]
+    task = SortMultiObjectTask(items, bins, SimpleNamespace(object_min_z=0)).get_mdp2_task_cfg()
+
+    # Drive the real sorting goal with controlled placements, without relying on contact physics.
+    def placed(first, second):
+        term = mdp2.Term(torch=lambda step: ((step == first) | (step == second)).float())
+        return mdp2.Quantity(term, inputs={"step": mdp2.episode_length})
+
+    task.quantities.update(placed_0=placed(1, 4), placed_1=placed(3, 4))
+    task.terminations.clear()
+    schema = mdp2.SceneSchema(num_worlds=1, step_dt=1.0, entities={})
+    builder = mdp2.MDPBuilder(schema)
+    builder.add_task(task)
+    mdp = builder.finalize(diagnostics=True)
+    state = mdp.state(SimpleNamespace(schema=schema))
+    mdp2.reset(mdp, state, ProxyArray(wp.ones(1, dtype=wp.bool, device="cpu")))
+    transition = mdp.transition()
+    for expected in (False, False, False, True):
+        mdp2.evaluate(mdp, state, transition)
+        assert state.arrays[mdp2.progress.done].torch.item() == expected
+        assert state.arrays[mdp2.progress.score].torch.item() == float(expected)
+    return True
+
+
+def test_sorting_requires_simultaneous_placement():
+    assert run_function_with_persistent_simulation_app(_test_sorting_progress)
 
 
 def test_task_terms():

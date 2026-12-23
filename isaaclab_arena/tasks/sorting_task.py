@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import numpy as np
+import torch
 from functools import partial
 
 from isaaclab.envs.common import ViewerCfg
@@ -19,6 +20,12 @@ from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 from isaaclab_arena.tasks.terminations import SuccessMode, check_success, root_height_below_minimum_multi_objects
 from isaaclab_arena.utils.cameras import get_viewer_cfg_look_at_object
 from isaaclab_arena.utils.configclass import make_configclass
+
+
+def _all_placed(*, cache: dict, **placements: torch.Tensor) -> torch.Tensor:
+    """Score only the current arrangement. An earlier placement can be undone."""
+    # Lab supplies a cache alongside the named placement inputs.
+    return torch.stack(tuple(placements.values())).amin(dim=0)
 
 
 @register_task
@@ -40,6 +47,7 @@ class SortMultiObjectTask(TaskBase):
         self.background_scene = background_scene
         assert force_threshold >= 0.0, f"force_threshold must be non-negative, got {force_threshold}"
         self.force_threshold = force_threshold
+        self.velocity_threshold = 0.1
 
         self.contact_sensor_name_list = [
             f"contact_sensor_{pick_up_object.name}" for pick_up_object in pick_up_object_list
@@ -76,11 +84,17 @@ class SortMultiObjectTask(TaskBase):
             name = f"placed_{index}"
             target = pose_input(task.quantities, destination, f"destination_pose_{index}")
             task.quantities[name] = placement_quantity(
-                obj, target, destination.name, sensor, force_threshold=self.force_threshold, max_linear_speed=0.1
+                obj,
+                target,
+                destination.name,
+                sensor,
+                force_threshold=self.force_threshold,
+                max_linear_speed=self.velocity_threshold,
             )
-            placements[name] = mdp2.Milestone(getattr(mdp2.quantities, name), final=True)
+            placements[name] = getattr(mdp2.quantities, name)
             task.terminations[f"object_dropped_{index}"] = object_dropped(obj, self.background_scene.object_min_z)
-        task.subtasks["sort_objects"] = mdp2.compose(**placements)
+        task.quantities["all_placed"] = mdp2.Quantity(mdp2.Term(torch=_all_placed), inputs=placements)
+        task.subtasks["sort_objects"] = mdp2.sequence(all_placed=mdp2.Milestone(mdp2.quantities.all_placed))
         return task
 
     def get_termination_cfg(self) -> TaskTerminationCfg:
@@ -98,7 +112,7 @@ class SortMultiObjectTask(TaskBase):
                     "destination_cfg": destination_cfg,
                     "contact_sensor_cfg": contact_sensor_cfg,
                     "force_threshold": self.force_threshold,
-                    "velocity_threshold": 0.1,
+                    "velocity_threshold": self.velocity_threshold,
                 },
             )
             for object_cfg, destination_cfg, contact_sensor_cfg in zip(

@@ -50,15 +50,21 @@ class PlaceUprightTask(TaskBase):
 
     def get_mdp2_task_cfg(self):
         """Use the asset's own upright axis, which need not be local +Z."""
-        from isaaclab_arena.tasks.terms.spatial import is_placed_upright, object_pose_task
+        from isaaclab_experimental import mdp2
 
-        return object_pose_task(
-            self.placeable_object.name,
-            "place_upright",
-            "is_placed_upright",
-            is_placed_upright,
-            {"axis": self.placeable_object.upright_axis_name, "threshold": self.orientation_threshold},
+        from isaaclab_arena.tasks.terms import metrics, spatial
+
+        obj = mdp2.Entity(self.placeable_object.name)
+        task = mdp2.compose(
+            place_upright=mdp2.sequence(is_placed_upright=mdp2.Milestone(mdp2.quantities.is_placed_upright))
         )
+        task.quantities["is_placed_upright"] = mdp2.Quantity(
+            spatial.is_placed_upright,
+            inputs={"root_link_pose_w": obj.root_link_pose_w},
+            params={"axis": self.placeable_object.upright_axis_name, "threshold": self.orientation_threshold},
+        )
+        task.quantities["object_peak_speed"] = metrics.object_peak_speed(obj)
+        return task
 
     def get_termination_cfg(self) -> TaskTerminationCfg:
         params = {}

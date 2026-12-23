@@ -12,6 +12,7 @@ import torch
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import Term
 
+from isaaclab_arena.assets.background import Background
 from isaaclab_arena.assets.object_reference import ArticulationBodyReferenceCfg, ObjectReference
 from isaaclab_arena.assets.object_type import ObjectType
 from isaaclab_arena.utils.math import pose_in_env_to_world, pose_in_frame_to_world
@@ -29,8 +30,12 @@ def pose_input(quantities: dict, asset, name: str) -> mdp2.FieldSelector:
     """Bind a simulated root directly, or compute the pose of a referenced shelf or cavity."""
     if isinstance(asset, ObjectReference):
         quantities[name] = object_reference_pose_w_quantity(asset)
-        return getattr(mdp2.quantities, name)
-    return mdp2.Entity(asset.name).root_link_pose_w
+    elif isinstance(asset, Background):
+        # A static background is part of the USD scene, with no MDP2 root field.
+        quantities[name] = _fixed_pose_quantity(asset.get_initial_pose() or Pose.identity())
+    else:
+        return mdp2.Entity(asset.name).root_link_pose_w
+    return getattr(mdp2.quantities, name)
 
 
 def object_reference_pose_w_quantity(reference: ObjectReference) -> mdp2.Quantity:
@@ -52,7 +57,10 @@ def object_reference_pose_w_quantity(reference: ObjectReference) -> mdp2.Quantit
         T_W_P = mdp2.Entity(parent.name).root_link_pose_w
         return _pose_in_frame_quantity(T_W_P, reference.initial_pose_relative_to_parent)
     # A parent that is not simulated stays at its initial pose in the environment frame.
-    T_E_O = reference.get_initial_pose()
+    return _fixed_pose_quantity(reference.get_initial_pose())
+
+
+def _fixed_pose_quantity(T_E_O: Pose) -> mdp2.Quantity:
     return mdp2.Quantity(
         _pose_in_env_to_world,
         inputs={"env_origins": mdp2.Entity("scene").env_origins},
