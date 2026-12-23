@@ -8,7 +8,7 @@
 Samples per-environment sensor response parameters at reset — multiplicative gain,
 element dropout probability, additive Gaussian noise standard deviation, and
 baseline offset — and applies them directly inside an ``ObservationTermCfg.noise``
-:class:`ObservationResponseNoiseModel` managed by Isaac Lab's :class:`ObservationManager`.
+``ObservationResponseNoiseModel`` managed by Isaac Lab's ``ObservationManager``.
 Works for any floating-point observation term already declared on ``observations_cfg``
 (for example tactile taxel arrays, contact force-torque vectors, or proprioception);
 configure output clamping via ``ObservationTermCfg.clip`` when needed.
@@ -49,9 +49,9 @@ OBSERVATION_RESPONSE_DIM = len(ObservationResponseParam)
 
 def _validate_response_param_tensor(samples: torch.Tensor, *, context: str) -> None:
     """Validate a ``(N, 4)`` observation response parameter tensor."""
-    assert samples.ndim == 2 and samples.shape[1] == OBSERVATION_RESPONSE_DIM, (
-        f"{context} expected shape (N, {OBSERVATION_RESPONSE_DIM}); got {tuple(samples.shape)}."
-    )
+    assert (
+        samples.ndim == 2 and samples.shape[1] == OBSERVATION_RESPONSE_DIM
+    ), f"{context} expected shape (N, {OBSERVATION_RESPONSE_DIM}); got {tuple(samples.shape)}."
     if samples.numel() == 0:
         return
     assert torch.all(torch.isfinite(samples)), f"{context} contains non-finite values."
@@ -59,10 +59,9 @@ def _validate_response_param_tensor(samples: torch.Tensor, *, context: str) -> N
     dropout_col = samples[:, ObservationResponseParam.DROPOUT_PROB]
     noise_col = samples[:, ObservationResponseParam.NOISE_STD]
     assert torch.all(gain_col >= 0.0), f"{context} gain_scale must be non-negative; min={float(gain_col.min())}."
-    assert torch.all((dropout_col >= 0.0) & (dropout_col <= 1.0)), (
-        f"{context} dropout_prob must lie in [0, 1]; "
-        f"range=[{float(dropout_col.min())}, {float(dropout_col.max())}]."
-    )
+    assert torch.all(
+        (dropout_col >= 0.0) & (dropout_col <= 1.0)
+    ), f"{context} dropout_prob must lie in [0, 1]; range=[{float(dropout_col.min())}, {float(dropout_col.max())}]."
     assert torch.all(noise_col >= 0.0), f"{context} noise_std must be non-negative; min={float(noise_col.min())}."
 
 
@@ -76,22 +75,21 @@ def _get_obs_group_and_term(
         assert group_name in observations_cfg, f"Observation group '{group_name}' not found in observations_cfg."
         group_cfg = observations_cfg[group_name]
     else:
-        assert hasattr(observations_cfg, group_name), (
-            f"Observation group '{group_name}' not found on {type(observations_cfg).__name__}."
-        )
+        assert hasattr(
+            observations_cfg, group_name
+        ), f"Observation group '{group_name}' not found on {type(observations_cfg).__name__}."
         group_cfg = getattr(observations_cfg, group_name)
-    assert isinstance(group_cfg, ObservationGroupCfg), (
-        f"Observation group '{group_name}' must be an ObservationGroupCfg; got {type(group_cfg).__name__}."
-    )
+    assert isinstance(
+        group_cfg, ObservationGroupCfg
+    ), f"Observation group '{group_name}' must be an ObservationGroupCfg; got {type(group_cfg).__name__}."
 
-    assert hasattr(group_cfg, term_name), (
-        f"Observation term '{term_name}' not found in group '{group_name}' ({type(group_cfg).__name__})."
-    )
+    assert hasattr(
+        group_cfg, term_name
+    ), f"Observation term '{term_name}' not found in group '{group_name}' ({type(group_cfg).__name__})."
     term_cfg = getattr(group_cfg, term_name)
-    assert isinstance(term_cfg, ObservationTermCfg), (
-        f"Observation term '{group_name}.{term_name}' must be an ObservationTermCfg; "
-        f"got {type(term_cfg).__name__}."
-    )
+    assert isinstance(
+        term_cfg, ObservationTermCfg
+    ), f"Observation term '{group_name}.{term_name}' must be an ObservationTermCfg; got {type(term_cfg).__name__}."
     return group_cfg, term_cfg
 
 
@@ -99,7 +97,7 @@ def apply_observation_response(
     raw_obs: torch.Tensor,
     params: torch.Tensor,
     *,
-    generator: torch.Generator | None = None,
+    generator: torch.Generator,
 ) -> torch.Tensor:
     """Apply per-environment response parameters to a batch of observation tensors.
 
@@ -111,17 +109,18 @@ def apply_observation_response(
     Args:
         raw_obs: Raw observation tensor of shape ``(num_envs, ...)``.
         params: Per-environment response parameters of shape ``(num_envs, 4)`` ordered by
-            :class:`ObservationResponseParam`.
-        generator: Optional PyTorch random generator for deterministic dropout and noise draws.
+            ``ObservationResponseParam``.
+        generator: PyTorch random generator for deterministic dropout and noise draws.
 
     Returns:
         Perturbed observation tensor with the same shape as ``raw_obs`` (preserving floating
         dtypes and promoting non-floating inputs to ``torch.float32``).
     """
     assert raw_obs.ndim >= 2, f"raw_obs must have batch dimension plus feature dims; got {raw_obs.shape}."
-    assert params.shape == (raw_obs.shape[0], OBSERVATION_RESPONSE_DIM), (
-        f"params must have shape ({raw_obs.shape[0]}, {OBSERVATION_RESPONSE_DIM}); got {tuple(params.shape)}."
-    )
+    assert params.shape == (
+        raw_obs.shape[0],
+        OBSERVATION_RESPONSE_DIM,
+    ), f"params must have shape ({raw_obs.shape[0]}, {OBSERVATION_RESPONSE_DIM}); got {tuple(params.shape)}."
 
     out_dtype = raw_obs.dtype if raw_obs.is_floating_point() else torch.float32
     x = raw_obs.to(dtype=out_dtype)
@@ -134,7 +133,7 @@ def apply_observation_response(
     offset = p[:, ObservationResponseParam.BASELINE_OFFSET].view(view_shape)
 
     perturbed = x * gain + offset
-    # Apply noise and dropout unconditionally (no torch.any host-device sync) so this helper stays CUDA-graph safe.
+    # Draw noise and dropout for every env, even where they are zero, to avoid a torch.any host-device sync per step.
     # For noise_std == 0 or dropout_prob == 0, noise * 0 and keep_draw >= 0 (rand in [0, 1)) are exact no-ops.
     noise = torch.randn(x.shape, device=x.device, dtype=x.dtype, generator=generator)
     perturbed = perturbed + noise * noise_std
@@ -174,13 +173,13 @@ class ObservationResponseNoiseModel(NoiseModel):
 
 @configclass
 class ObservationResponseNoiseModelCfg(NoiseModelCfg):
-    """Configuration for :class:`ObservationResponseNoiseModel`."""
+    """Configuration for ObservationResponseNoiseModel."""
 
     class_type: type[NoiseModel] = ObservationResponseNoiseModel
     """NoiseModel subclass instantiated by Isaac Lab's ``ObservationManager``."""
 
     noise_cfg: NoiseCfg | None = None
-    """Unused base field; :class:`ObservationResponseNoiseModel` overrides ``__call__`` directly."""
+    """Unused base field; ObservationResponseNoiseModel overrides ``__call__`` directly."""
 
     seed: int = MISSING
     """Seed for an isolated per-term generator driving noise and element dropout draws."""
@@ -188,29 +187,28 @@ class ObservationResponseNoiseModelCfg(NoiseModelCfg):
 
 @configclass
 class ObservationResponseVariationCfg(VariationBaseCfg):
-    """Configuration for :class:`ObservationResponseVariation`."""
+    """Configuration for ObservationResponseVariation."""
 
     sampler_cfg: UniformSamplerCfg = MISSING
-    """Uniform distribution over :class:`ObservationResponseParam` columns in the target term's units."""
+    """Uniform distribution over ObservationResponseParam columns in the target term's units."""
 
 
 class ObservationResponseVariation(RunTimeVariationBase):
     """Vary per-environment sensor response parameters on an observation term at reset.
 
-    At build time, attaches a dedicated :class:`ObservationResponseNoiseModelCfg` (seeded from
+    At build time, attaches a dedicated ``ObservationResponseNoiseModelCfg`` (seeded from
     this variation's key) to the target ``ObservationTermCfg.noise`` and enables corruption on
     its ``ObservationGroupCfg`` (failing fast if enabling corruption would unintentionally
     activate pre-existing noise on sibling terms). Because build-time variation setup runs before
     ``EmbodimentBase.configure_physics_backend()``, the target ``ObservationTermCfg`` must already
     exist on ``observations_cfg`` and must not be replaced later during physics-backend setup
     (for example ``DROID`` replacing ``policy.gripper_pos`` on Newton). At each reset, samples the
-    four :class:`ObservationResponseParam` values per resetting environment and updates that noise
+    four ``ObservationResponseParam`` values per resetting environment and updates that noise
     model directly.
 
-    Under :mod:`~isaaclab_arena.variations.recorded_variation_replay`, each replayed episode
-    reproduces its four recorded response parameters; per-step noise and dropout draws follow
-    the build's per-term seed stream and will differ if an episode runs on a different env
-    slot or step offset.
+    Under recorded variation replay, each replayed episode reproduces its four recorded response
+    parameters; per-step noise and dropout draws follow the build's per-term seed stream and will
+    differ if an episode runs on a different env slot or step offset.
 
     Args:
         observations_cfg: Observations configclass (or mapping) owning the target group.
@@ -241,9 +239,9 @@ class ObservationResponseVariation(RunTimeVariationBase):
 
     def apply_cfg(self, cfg: VariationBaseCfg) -> None:
         """Apply ``cfg`` and check that every value between the sampler bounds is a valid response parameter."""
-        assert isinstance(cfg, ObservationResponseVariationCfg), (
-            f"ObservationResponseVariation expects ObservationResponseVariationCfg; got {type(cfg).__name__}."
-        )
+        assert isinstance(
+            cfg, ObservationResponseVariationCfg
+        ), f"ObservationResponseVariation expects ObservationResponseVariationCfg; got {type(cfg).__name__}."
         assert isinstance(cfg.sampler_cfg, UniformSamplerCfg), (
             "ObservationResponseVariationCfg.sampler_cfg must be a UniformSamplerCfg; "
             f"got {type(cfg.sampler_cfg).__name__}."

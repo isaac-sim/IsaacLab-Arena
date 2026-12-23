@@ -341,7 +341,7 @@ def test_apply_observation_response_scaling_dropout_and_determinism() -> None:
         ],
         dtype=torch.float32,
     )
-    out = apply_observation_response(raw, params)
+    out = apply_observation_response(raw, params, generator=torch.Generator().manual_seed(0))
     assert out.shape == raw.shape
     assert torch.allclose(out[0], torch.full((5, 4, 3), 160.0))
     assert torch.all(out[1] == 0.0)
