@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import gymnasium as gym
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
 from isaaclab.devices.device_base import DevicesCfg
@@ -17,7 +18,7 @@ from isaaclab.managers import EventTermCfg, TerminationTermCfg
 from isaaclab.managers.recorder_manager import RecorderManagerBaseCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab_newton.physics import NewtonCfg
-from isaaclab_physx.physics import PhysxCfg
+from isaaclab_ov.physics import OvPhysxCfg
 from isaaclab_tasks.utils import parse_env_cfg
 from isaaclab_teleop import IsaacTeleopCfg
 
@@ -25,13 +26,12 @@ import isaaclab_arena_curobo  # noqa: F401
 from isaaclab_arena.assets.registries import DeviceRegistry, PolicyRegistry
 from isaaclab_arena.embodiments.no_embodiment import NoEmbodiment
 from isaaclab_arena.environment_spec.env_cfg_override import apply_env_cfg_override
-from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode
+from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg, CameraResolutionMode, EnvType
 from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
 from isaaclab_arena.environments.isaaclab_arena_manager_based_env_cfg import (
     ArenaPhysicsCfg,
     IsaacArenaManagerBasedMimicEnvCfg,
     IsaacLabArenaManagerBasedRLEnvCfg,
-    apply_arena_global_settings,
 )
 from isaaclab_arena.environments.relation_solver_interface import (
     make_placement_event,
@@ -59,20 +59,33 @@ from isaaclab_arena.terms.events import ResetBackgroundPhysics
 from isaaclab_arena.terms.recorders import ArenaEnvRecorderManagerCfg
 from isaaclab_arena.utils.configclass import combine_configclass_instances, make_configclass
 from isaaclab_arena.utils.isaaclab_utils.newton_warp_renderer import configure_arena_newton_warp_renderer
+from isaaclab_arena.utils.isaaclab_utils.simulation_app import configure_simulation_launch, prepare_standalone_runtime
 from isaaclab_arena.utils.multiprocess import get_local_rank
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations import variations_hydra, variations_printing
 from isaaclab_arena.variations.recorded_variation_replay import configure_recorded_variation_replay
-from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBase, get_enabled_variations_by_key
+from isaaclab_arena.variations.variation_base import (
+    BuildTimeVariationBase,
+    RunTimeVariationBase,
+    VariationBase,
+    get_enabled_variations_by_key,
+)
 from isaaclab_arena.variations.variation_recorder import VariationRecorder
 from isaaclab_arena.variations.variation_replay_scheduler import VariationReplayScheduler
 
 if TYPE_CHECKING:
+    from isaaclab_experimental.envs import MDP2RLEnv, MDP2RLEnvCfg
+
+    from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.policy.policy_base import PolicyCfg
+    from isaaclab_arena.tasks.task_base import TaskBase
 
 
 class ArenaEnvBuilder:
-    """Build Isaac Lab configurations and registered environments from an Arena environment."""
+    """Build Isaac Lab configurations and registered environments from an Arena environment.
+
+    ``cfg.env_type`` selects a manager-based environment or an experimental Isaac Lab MDP2 environment.
+    """
 
     def __init__(
         self,
@@ -103,6 +116,12 @@ class ArenaEnvBuilder:
         # How live relation placement filled its pool in the last build_env_cfg(), or None when that build solved no
         # relations or failed.
         self.placement_diagnostics: PlacementDiagnostics | None = None
+        self._build_time_variation_samples: dict[str, Any] = {}
+
+    @property
+    def build_time_variation_samples(self) -> dict[str, Any]:
+        """Return an independent JSON-ready copy of the last build's samples keyed by ``<asset>.<variation>``."""
+        return deepcopy(self._build_time_variation_samples)
 
     def _apply_camera_resolution_mode(self) -> None:
         """Resize the embodiment camera rig as selected by ``cfg.cameras.resolution_mode``."""
@@ -230,7 +249,7 @@ class ArenaEnvBuilder:
             variations_hydra.apply_overrides(variations, self.hydra_overrides)
         return variations
 
-    def _build_variation_events_cfg(self) -> Any | None:
+    def _build_variation_events_cfg(self, runtime_variations: list[RunTimeVariationBase]) -> Any | None:
         """Build a configclass with one EventTermCfg per enabled run-time variation.
 
         Returns ``None`` when no run-time variation is enabled.
@@ -238,34 +257,18 @@ class ArenaEnvBuilder:
         # Assemble all the variations together into a single configclass.
         fields: list[tuple[str, type, EventTermCfg]] = []
         added_event_names: set[str] = set()
-        for variations_per_asset in self.get_all_variations().values():
-            for variation in variations_per_asset:
-                if not variation.enabled:
-                    continue
-                if not isinstance(variation, RunTimeVariationBase):
-                    continue
-                event_name, event_cfg = variation.build_event_cfg()
-                assert event_name not in added_event_names, (
-                    f"Duplicate variation event term name '{event_name}'. "
-                    "Each variation must produce a unique name; consider prefixing with the asset name."
-                )
-                added_event_names.add(event_name)
-                fields.append((event_name, EventTermCfg, event_cfg))
+        for variation in runtime_variations:
+            event_name, event_cfg = variation.build_event_cfg()
+            assert event_name not in added_event_names, (
+                f"Duplicate variation event term name '{event_name}'. "
+                "Each variation must produce a unique name; consider prefixing with the asset name."
+            )
+            added_event_names.add(event_name)
+            fields.append((event_name, EventTermCfg, event_cfg))
         if not fields:
             return None
         VariationsEventCfg = make_configclass("VariationsEventCfg", fields)
         return VariationsEventCfg()
-
-    def _apply_build_time_variations(self) -> None:
-        """Configure every enabled variation at build time before ``scene_cfg`` is materialised.
-
-        These mutate asset configs in place (e.g. a dome light's spawner
-        texture), so this must run before ``scene_cfg`` is materialised.
-        """
-        for variation_key, variation in get_enabled_variations_by_key(self.get_all_variations()).items():
-            variation.configure_at_build_time(
-                seed=self.cfg.seed, variation_key=variation_key, rebuild_index=self.rebuild_index
-            )
 
     def _modify_recorder_cfg_dataset_filename(self, recorder_cfg: RecorderManagerBaseCfg) -> RecorderManagerBaseCfg:
         """Modify the recorder dataset filename to include the timestamp and rank."""
@@ -328,63 +331,110 @@ class ArenaEnvBuilder:
         fields = [(name, EpisodeRecorderTermCfg, term_cfg) for name, term_cfg in terms.items()]
         return make_configclass("EpisodeRecorderManagerCfg", fields)()
 
-    def build_env_cfg(self) -> tuple[IsaacLabArenaManagerBasedRLEnvCfg, dict[str, Any]]:
+    def build_env_cfg(self) -> tuple[IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg, dict[str, Any]]:
         """Build the environment configuration and constructor arguments without registering it.
 
         Applies variation overrides and build-time variations, prepares relation placement,
         and combines scene, embodiment, and task settings. Updates the components of ``arena_env`` in place.
+        ``cfg.env_type`` selects a manager-based or an MDP2 config; an MDP2 environment takes no constructor arguments.
 
         Returns:
             An (env_cfg, env_kwargs) tuple, with constructor arguments to forward to gym.make.
         """
+        prepare_standalone_runtime()
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
-        # Apply Hydra variation overrides. Needs to happen before build-time variations are applied.
+        self._build_time_variation_samples = {}
+        is_mdp2 = self.cfg.env_type is EnvType.MDP2
+        if is_mdp2:
+            from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg
+
+            assert_mdp2_buildable(self)
+
         variations = self.get_variations_with_overrides()
+        enabled_variations = get_enabled_variations_by_key(variations)
+        # Check the renderer independently of the environment type before sampling changes the scene.
+        for variation in enabled_variations.values():
+            if is_mdp2:
+                variation.assert_supported_in_mdp2()
+            variation.assert_supported_by_renderer(self.cfg.cameras.renderer)
 
         variation_replay_scheduler = None
         if self.cfg.recorded_variation_samples_path is not None:
             variation_replay_scheduler = configure_recorded_variation_replay(
-                self.cfg.recorded_variation_samples_path,
-                variations,
+                self.cfg.recorded_variation_samples_path, variations, for_mdp2=is_mdp2
             )
 
-        # Attach the variation recorder before any sampling, so it observes both build-time samples
-        # (drawn just below) and run-time samples (drawn during simulation).
+        listener_variations = variations
+        if is_mdp2:
+            # Only build-time draws use Arena's sampler listeners in MDP2.
+            # Isaac Lab draws runtime samples on the device and records them as task quantities.
+            listener_variations = {}
+            for asset_name, asset_variations in variations.items():
+                listener_variations[asset_name] = [v for v in asset_variations if isinstance(v, BuildTimeVariationBase)]
         variation_recorder = VariationRecorder()
-        variation_recorder.attach(variations)
+        variation_recorder.attach(listener_variations)
 
-        # Apply build-time variations before self.arena_env.scene.get_scene_cfg() copies each object's object_cfg
-        # into scene_cfg below. They can change object geometry, so relation placement runs after them.
-        self._apply_build_time_variations()
+        # Build-time variations can change geometry. Apply them before placement and scene construction.
+        for key, variation in enabled_variations.items():
+            variation.configure_at_build_time(seed=self.cfg.seed, variation_key=key, rebuild_index=self.rebuild_index)
 
-        # Placement needs its source selected before scene config captures construction poses.
+        runtime_variations = {k: v for k, v in enabled_variations.items() if isinstance(v, RunTimeVariationBase)}
         placement_sampler = self._prepare_relation_placement(variation_replay_scheduler)
-        # A RigidObjectSet's selected member identity is absent from pose-only samples, so skip unreplayable records.
-        if placement_sampler is not None and supports_recorded_placement(self.arena_env.get_placement_assets()):
-            variation_recorder.attach_placement_sampler(
+        embodiment, task, scene_cfg = self._configure_components_and_build_scene_cfg()
+
+        env_kwargs: dict[str, Any] = {}
+        if is_mdp2:
+            env_cfg = build_mdp2_env_cfg(
+                self.arena_env.scene,
+                embodiment,
+                task,
+                scene_cfg,
                 placement_sampler,
-                serialize_placement_samples,
+                runtime_variations,
+                self.cfg.seed,
+                physics_backend=self.resolved_physics_backend,
+                env_cfg_callback=self.arena_env.env_cfg_callback,
+                env_cfg_override=self.cfg.env_cfg_override,
+                episode_records=(
+                    variation_replay_scheduler.variation_record.episode_records if variation_replay_scheduler else ()
+                ),
             )
+            # Detect metrics that would be missing from the report before starting the simulation.
+            recorded = {name for name, term in env_cfg.task.quantities.items() if term and term.record}
+            missing = (
+                task.get_episode_recorder_terms().keys() | self.arena_env.episode_recorder_terms.keys()
+            ) - recorded
+            assert not missing, f"Define MDP2 quantities with record=True for episode metrics {sorted(missing)}."
+        else:
+            # A RigidObjectSet's selected member is absent from pose-only samples, so skip unreplayable records.
+            if placement_sampler is not None and supports_recorded_placement(self.arena_env.get_placement_assets()):
+                variation_recorder.attach_placement_sampler(placement_sampler, serialize_placement_samples)
+            env_cfg = self._build_manager_based_env_cfg(
+                embodiment, task, scene_cfg, placement_sampler, list(runtime_variations.values())
+            )
+            env_kwargs = {
+                "variation_recorder": variation_recorder,
+                "variation_replay_scheduler": variation_replay_scheduler,
+            }
 
+        # Include cameras added by the environment callback when converting Arena's lights to radiance.
+        configure_arena_newton_warp_renderer(env_cfg.scene)
+        configure_simulation_launch(env_cfg, visualizer=self.cfg.visualizer, device=self.cfg.device)
+        self._set_placement_diagnostics(placement_sampler)
+        self._build_time_variation_samples = variation_recorder.build_time_samples()
+        return env_cfg, env_kwargs
+
+    def _build_manager_based_env_cfg(
+        self,
+        embodiment: EmbodimentBase,
+        task: TaskBase,
+        scene_cfg: Any,
+        placement_sampler: PlacementSampler | RecordedPlacementSampler | None,
+        runtime_variations: list[RunTimeVariationBase],
+    ) -> IsaacLabArenaManagerBasedRLEnvCfg:
+        """Build the manager-based config from the configured components, placement and run-time variations."""
         resolved_physics_backend = self.resolved_physics_backend
-
-        # Constructing the environment by combining inputs from the scene, embodiment, and task.
-        embodiment = self.arena_env.embodiment or NoEmbodiment()
-        embodiment.configure_physics_backend(resolved_physics_backend)
-        # Fit the cameras and select their renderer before embodiment.get_scene_cfg() and the observation cfgs read
-        # their dimensions.
-        self._apply_camera_resolution_mode()
-        self._apply_camera_renderer()
-        task = self.arena_env.task or NoTask()
-        task.configure_for_embodiment(embodiment)
-        scene_cfg = combine_configclass_instances(
-            "SceneCfg",
-            self.interactive_scene_cfg,
-            self.arena_env.scene.get_scene_cfg(),
-            embodiment.get_scene_cfg(),
-            task.get_scene_cfg(),
-        )
         observation_cfg = combine_configclass_instances(
             "ObservationCfg",
             self.arena_env.scene.get_observation_cfg(),
@@ -398,7 +448,7 @@ class ArenaEnvBuilder:
                 [(PLACEMENT_RESET_EVENT_NAME, EventTermCfg, make_placement_event(placement_sampler))],
             )
             placement_event_cfg = PlacementEventCfg()
-        variations_event_cfg = self._build_variation_events_cfg()
+        variations_event_cfg = self._build_variation_events_cfg(runtime_variations)
         task_termination_cfg = task.get_termination_cfg()
         assert isinstance(
             task_termination_cfg, TaskTerminationCfg
@@ -581,34 +631,48 @@ class ArenaEnvBuilder:
             env_cfg = apply_env_cfg_override(env_cfg, self.cfg.env_cfg_override)
         if resolved_physics_backend is PhysicsBackend.PHYSX:
             assert isinstance(
-                env_cfg.sim.physics, PhysxCfg
+                env_cfg.sim.physics, OvPhysxCfg
             ), "Environment configuration changed the physics backend away from PhysX."
         elif resolved_physics_backend is PhysicsBackend.NEWTON:
             assert isinstance(
                 env_cfg.sim.physics, NewtonCfg
             ), "Environment configuration changed the physics backend away from Newton."
-        # Arena's lights are set for Isaac RTX; light every Newton Warp camera with them converted to radiance, including
-        # the cameras that the environment callback adds.
-        configure_arena_newton_warp_renderer(env_cfg.scene)
-        if self.cfg.visualizer is not None:
-            # Arena starts Kit before building the scene. Apply the launcher's viewer
-            # selection to the actual environment configuration as well.
-            from isaaclab.app import validate_launch
+        return env_cfg
 
-            validate_launch(env_cfg, {"visualizer": self.cfg.visualizer, "require_kit": True})
+    def _configure_components_and_build_scene_cfg(self) -> tuple[EmbodimentBase, TaskBase, Any]:
+        """Configure the embodiment and task for this build and return them with the merged scene config.
 
-        env_kwargs: dict[str, Any] = {
-            "variation_recorder": variation_recorder,
-            "variation_replay_scheduler": variation_replay_scheduler,
-        }
+        Returns:
+            An (embodiment, task, scene_cfg) tuple; a missing embodiment or task is replaced by its no-op version.
+        """
+        embodiment = self.arena_env.embodiment or NoEmbodiment()
+        embodiment.configure_physics_backend(self.resolved_physics_backend)
+        # Fit the cameras and select their renderer before embodiment.get_scene_cfg() and the observation cfgs read
+        # their dimensions.
+        self._apply_camera_resolution_mode()
+        self._apply_camera_renderer()
+        task = self.arena_env.task or NoTask()
+        task.configure_for_embodiment(embodiment)
+        scene_cfg = combine_configclass_instances(
+            "SceneCfg",
+            self.interactive_scene_cfg,
+            self.arena_env.scene.get_scene_cfg(),
+            embodiment.get_scene_cfg(),
+            task.get_scene_cfg(),
+        )
+        return embodiment, task, scene_cfg
+
+    def _set_placement_diagnostics(self, placement_sampler: PlacementSampler | RecordedPlacementSampler | None) -> None:
+        """Record how live relation placement filled its pool, once the build has succeeded."""
         # Only live placement solves a pool. The sampler is a RecordedPlacementSampler when the build replays recorded
         # layouts, and None when it solves no relations; neither has diagnostics.
         if isinstance(placement_sampler, PlacementSampler):
             self.placement_diagnostics = placement_sampler.placement_pool.last_fill_diagnostics
-        return env_cfg, env_kwargs
 
     def get_entry_point(self) -> str | type[ManagerBasedRLMimicEnv]:
         """Return the entry point of the environment."""
+        if self.cfg.env_type is EnvType.MDP2:
+            return "isaaclab_experimental.envs:MDP2RLEnv"
         if self.cfg.mimic:
             embodiment = self.arena_env.embodiment
             assert embodiment is not None and not isinstance(
@@ -620,9 +684,9 @@ class ArenaEnvBuilder:
 
     def build_registered(
         self,
-        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg = None,
+        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg = None,
         env_kwargs: dict[str, Any] | None = None,
-    ) -> tuple[str, IsaacLabArenaManagerBasedRLEnvCfg, dict[str, Any]]:
+    ) -> tuple[str, IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg, dict[str, Any]]:
         """Build env cfg and register the env with gym. Stop short of env.make().
 
         The default operation is to call with no arguments, in which case the env_cfg is built from the
@@ -638,7 +702,6 @@ class ArenaEnvBuilder:
         Returns:
             A ``(name, cfg, env_kwargs)`` tuple.
         """
-        apply_arena_global_settings()
         name = self.arena_env.name
         if env_cfg is None:
             env_cfg, env_kwargs = self.build_env_cfg()
@@ -659,8 +722,10 @@ class ArenaEnvBuilder:
         kwargs = {
             "env_cfg_entry_point": env_cfg,
         }
-        if env_cfg.demo_recorder_config is not None:
-            kwargs["demo_recorder_cfg_entry_point"] = env_cfg.demo_recorder_config
+        # MDP2 configs have no demo recorder.
+        demo_recorder_config = getattr(env_cfg, "demo_recorder_config", None)
+        if demo_recorder_config is not None:
+            kwargs["demo_recorder_cfg_entry_point"] = demo_recorder_config
         if self.arena_env.rl_framework_entry_point is not None:
             kwargs[self.arena_env.rl_framework_entry_point] = self.arena_env.rl_policy_cfg
         gym.register(
@@ -679,10 +744,10 @@ class ArenaEnvBuilder:
 
     def make_registered(
         self,
-        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg = None,
+        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg = None,
         env_kwargs: dict[str, Any] | None = None,
         render_mode: str | None = None,
-    ) -> ManagerBasedEnv:
+    ) -> ManagerBasedEnv | MDP2RLEnv:
         """Build env cfg, register the env with gym, and make the env.
 
         The default operation is to call with no arguments, in which case the env_cfg is built from the
@@ -701,10 +766,10 @@ class ArenaEnvBuilder:
 
     def make_registered_and_return_cfg(
         self,
-        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg = None,
+        env_cfg: None | IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg = None,
         env_kwargs: dict[str, Any] | None = None,
         render_mode: str | None = None,
-    ) -> tuple[ManagerBasedEnv, IsaacLabArenaManagerBasedRLEnvCfg]:
+    ) -> tuple[ManagerBasedEnv | MDP2RLEnv, IsaacLabArenaManagerBasedRLEnvCfg | MDP2RLEnvCfg]:
         """Build env cfg, register the env with gym, and make the env.
 
         The default operation is to call with no arguments, in which case the env_cfg is built from the
@@ -718,6 +783,14 @@ class ArenaEnvBuilder:
         Returns:
             A tuple containing the environment and the environment configuration.
         """
+        # Only the experiment runner attaches recorders and passes instructions to a policy.
+        if self.cfg.env_type is EnvType.MDP2:
+            assert not (
+                self.cfg.record_trajectories
+                or self.cfg.recorder_dataset_filename is not None
+                or self.cfg.recorder_dataset_export_dir_path is not None
+                or self.cfg.language_instruction is not None
+            ), "Use the Experiment Runner for MDP2 trajectory recording or language instructions."
         name, cfg, _ = self.build_registered(env_cfg, env_kwargs)
         env = gym.make(name, cfg=cfg, render_mode=render_mode)
         return env, cfg

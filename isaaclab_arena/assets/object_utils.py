@@ -4,13 +4,16 @@
 # SPDX-License-Identifier: Apache-2.0
 
 
+import math
+import re
+
 import isaaclab.sim as sim_utils
 from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets import ArticulationCfg
 from pxr import Usd
 
 from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.utils.usd.helpers import get_prim_depth, is_articulation_root, is_rigid_body
+from isaaclab_arena.utils.usd.helpers import get_prim_depth, is_articulation_root, is_rigid_body, open_usd_stage
 from isaaclab_arena.utils.usd.variants import apply_usd_variant_selections
 
 
@@ -40,7 +43,7 @@ def detect_object_type(
     assert usd_path is None or stage is None, "Either usd_path or stage must be provided"
     if usd_path is not None:
         # Open a stage to inspect the USD.
-        stage = Usd.Stage.Open(usd_path)
+        stage = open_usd_stage(usd_path)
     # Select variants in the session layer, so the asset's layer, which other open stages share, stays unedited.
     with Usd.EditContext(stage, stage.GetSessionLayer()):
         apply_usd_variant_selections(stage, variants)
@@ -112,6 +115,28 @@ EMPTY_ARTICULATION_INIT_STATE_CFG = ArticulationCfg.InitialStateCfg(
     joint_pos={},
     joint_vel={},
 )
+
+
+def get_fixture_joint_actuators(
+    joint_viscous_friction: dict[str, float], joint_dry_friction: dict[str, float] | None = None
+) -> dict[str, ImplicitActuatorCfg]:
+    """Set the specified joint friction terms, retaining USD drive gains and unspecified friction terms."""
+    actuators = {}
+    dry_friction = joint_dry_friction or {}
+    for name in joint_viscous_friction | dry_friction:
+        viscous = joint_viscous_friction.get(name)
+        dry = dry_friction.get(name)
+        for value in (dry, viscous):
+            assert value is None or (math.isfinite(value) and value >= 0), f"Invalid friction for {name}: {value}"
+        actuators[name] = ImplicitActuatorCfg(
+            joint_names_expr=[re.escape(name)],
+            stiffness=None,
+            damping=None,
+            friction=dry,
+            dynamic_friction=dry,
+            viscous_friction=viscous,
+        )
+    return actuators
 
 
 def get_passive_joint_actuators(

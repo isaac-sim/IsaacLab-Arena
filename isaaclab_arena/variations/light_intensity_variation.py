@@ -10,8 +10,9 @@ from typing import TYPE_CHECKING
 
 from isaaclab.utils.configclass import configclass
 
+from isaaclab_arena.variations.light_variation_base import LightVariationBase
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
-from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, VariationBaseCfg
+from isaaclab_arena.variations.variation_base import VariationBaseCfg
 
 if TYPE_CHECKING:
     from isaaclab_arena.assets.object_library import LightBase
@@ -25,7 +26,7 @@ class LightIntensityVariationCfg(VariationBaseCfg):
     """Uniform distribution over light intensity."""
 
 
-class LightIntensityVariation(BuildTimeVariationBase):
+class LightIntensityVariation(LightVariationBase):
     """Sample a single intensity and apply it to a light at build time.
 
     Args:
@@ -42,8 +43,7 @@ class LightIntensityVariation(BuildTimeVariationBase):
         cfg: LightIntensityVariationCfg | None = None,
         name: str = "intensity",
     ):
-        super().__init__(cfg=cfg if cfg is not None else LightIntensityVariationCfg(), name=name)
-        self._light = light
+        super().__init__(light=light, cfg=cfg if cfg is not None else LightIntensityVariationCfg(), name=name)
 
     def _realize_at_build_time(self) -> None:
         assert self.sampler is not None, "LightIntensityVariation: sampler not set."

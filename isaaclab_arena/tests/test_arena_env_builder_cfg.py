@@ -15,6 +15,7 @@ from isaaclab_arena.environments.arena_env_builder_cfg import (
     ArenaEnvBuilderCfg,
     CameraResolutionMode,
     EmbodimentCamerasCfg,
+    EnvType,
 )
 from isaaclab_arena.evaluation.policy_runner_cli import add_policy_runner_arguments
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
@@ -94,11 +95,13 @@ def test_builder_configuration_rejects_unknown_physics_backend():
         ArenaEnvBuilderCfg(presets="unknown_backend")
 
 
-def test_builder_configuration_normalizes_physics_backend_strings():
-    """Normalize legacy configuration input to the typed backend enum."""
-    cfg = ArenaEnvBuilderCfg(presets="newton")
-
-    assert cfg.presets is PhysicsBackend.NEWTON
+@pytest.mark.parametrize(
+    ("preset", "backend"),
+    [("newton", PhysicsBackend.NEWTON), ("physx", PhysicsBackend.PHYSX), ("ovphysx", PhysicsBackend.PHYSX)],
+)
+def test_builder_configuration_normalizes_physics_backend_strings(preset, backend):
+    """Accept both selector spellings for OVPhysX."""
+    assert ArenaEnvBuilderCfg(presets=preset).presets is backend
 
 
 @pytest.mark.parametrize("camera_resolution_mode", ["embodiment_default", "policy_default"])
@@ -141,22 +144,46 @@ def test_builder_configuration_rejects_unknown_camera_resolution_modes(camera_re
         EmbodimentCamerasCfg(resolution_mode=camera_resolution_mode)
 
 
-@pytest.mark.parametrize("camera_renderer", ["isaac_rtx", "newton_warp"])
+@pytest.mark.parametrize("camera_renderer", ["ovrtx", "rtx", "newton_warp"])
 def test_builder_configuration_accepts_camera_renderer_strings(camera_renderer):
     """Convert plain value strings into the CameraRenderer enum, as done for the physics backend."""
     assert EmbodimentCamerasCfg(renderer=camera_renderer).renderer is CameraRenderer(camera_renderer)
 
 
-def test_builder_configuration_defaults_to_isaac_rtx_cameras():
-    """Keep rendering the cameras with Isaac RTX unless a Run opts into Newton Warp."""
-    assert ArenaEnvBuilderCfg().cameras.renderer is CameraRenderer.ISAAC_RTX
+def test_builder_configuration_defaults_to_ovrtx_cameras():
+    """Keep rendering the cameras with OVRTX unless a Run opts into Newton Warp."""
+    assert ArenaEnvBuilderCfg().cameras.renderer is CameraRenderer.OVRTX
 
 
-@pytest.mark.parametrize("camera_renderer", ["", "rtx", "warp", "NEWTON_WARP"])
+@pytest.mark.parametrize("camera_renderer", ["", "warp", "NEWTON_WARP", "isaac_rtx", "isaacsim_rtx"])
 def test_builder_configuration_rejects_unknown_camera_renderers(camera_renderer):
     """Reject anything other than the two CameraRenderer values."""
     with pytest.raises(ValueError):
         EmbodimentCamerasCfg(renderer=camera_renderer)
+
+
+@pytest.mark.parametrize("env_type", ["manager_based", "mdp2"])
+def test_builder_configuration_accepts_env_type_strings(env_type):
+    """Convert plain value strings into the EnvType enum, as done for the camera renderer."""
+    assert ArenaEnvBuilderCfg(env_type=env_type).env_type is EnvType(env_type)
+
+
+def test_builder_configuration_defaults_to_manager_based_environments():
+    """Keep building manager-based environments unless a caller opts into MDP2."""
+    assert ArenaEnvBuilderCfg().env_type is EnvType.MANAGER_BASED
+
+
+@pytest.mark.parametrize("env_type", ["", "mdp", "MDP2", "manager"])
+def test_builder_configuration_rejects_unknown_env_types(env_type):
+    """Reject anything other than the two EnvType values."""
+    with pytest.raises(ValueError):
+        ArenaEnvBuilderCfg(env_type=env_type)
+
+
+def test_builder_configuration_rejects_mdp2_mimic_environments():
+    """Keep mimic environments manager-based."""
+    with pytest.raises(AssertionError, match="Mimic environments are manager-based"):
+        ArenaEnvBuilderCfg(env_type="mdp2", mimic=True)
 
 
 def _test_builder_applies_camera_resolution_mode(simulation_app):
@@ -256,13 +283,13 @@ def _test_builder_applies_camera_renderer(simulation_app):
             embodiment=SimpleNamespace(camera_config=FakeCameraRig()), default_physics_backend=default_physics_backend
         )
 
-    # Isaac RTX, the default, and Newton Warp render with either physics backend.
+    # OVRTX, the default, and Newton Warp render with either physics backend.
     for camera_renderer in CameraRenderer:
         for physics_backend in PhysicsBackend:
             environment = arena_environment(physics_backend)
             builder_cfg = (
                 ArenaEnvBuilderCfg()
-                if camera_renderer is CameraRenderer.ISAAC_RTX
+                if camera_renderer is CameraRenderer.OVRTX
                 else ArenaEnvBuilderCfg(cameras=EmbodimentCamerasCfg(renderer=camera_renderer.value))
             )
             ArenaEnvBuilder(environment, builder_cfg)._apply_camera_renderer()

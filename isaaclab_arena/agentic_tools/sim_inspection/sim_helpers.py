@@ -72,14 +72,14 @@ def set_camera(eye, target, env_index=None):
         target: Point the camera looks at, in the same frame as eye.
         env_index: Env whose origin eye and target are relative to.
     """
-    from isaaclab_physx.renderers.kit_viewport_utils import set_kit_renderer_camera_view
+    env = find_arena_env()
 
     eye_W, target_W = list(eye), list(target)
     if env_index is not None:
-        t_W_E = find_arena_env().scene.env_origins[env_index].tolist()
+        t_W_E = env.scene.env_origins[env_index].tolist()
         eye_W = [eye_coordinate + origin for eye_coordinate, origin in zip(eye, t_W_E)]
         target_W = [target_coordinate + origin for target_coordinate, origin in zip(target, t_W_E)]
-    set_kit_renderer_camera_view(eye=eye_W, target=target_W, camera_prim_path="/OmniverseKit_Persp")
+    env.sim.set_camera_view(eye_W, target_W)
 
 
 def print_scene_state(env_index=0):
@@ -146,13 +146,13 @@ def pause_physics():
     """Pause the simulation; the server keeps answering, so the frozen state can be captured from several views.
 
     Pausing also stops the episode clock. The pause takes effect a step or two later. Needs a playing Kit timeline:
-    PhysX runs, or Newton runs with the Kit viewer (--viz kit).
+    Use Newton physics with the Kit viewer (--viz kit).
     """
     import omni.timeline
 
     timeline = omni.timeline.get_timeline_interface()
     # Newton runs without the Kit viewer keep the timeline stopped and step regardless, so pausing would do nothing.
-    assert not timeline.is_stopped(), "The Kit timeline is stopped; pausing needs PhysX or --viz kit."
+    assert not timeline.is_stopped(), "The Kit timeline is stopped; pausing needs Newton physics with --viz kit."
     timeline.pause()
 
 
@@ -165,7 +165,7 @@ def pause_when(condition):
     For events faster than a request round trip, such as an object falling. The pause takes effect a step or two later.
     The condition gets the current environment, so it keeps working when the runner builds a new one, and it can be
     armed before the environment exists or while paused. It fires once; a new call replaces the previous condition, so
-    watch several things with one condition joined by ``or``. Pausing needs PhysX or --viz kit, like pause_physics().
+    watch several things with one condition joined by ``or``. Pausing needs Newton physics with --viz kit, like pause_physics().
 
     Args:
         condition: Function of the Arena env that returns true when to pause, for example

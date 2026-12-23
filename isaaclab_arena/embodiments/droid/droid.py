@@ -32,12 +32,15 @@ from isaaclab.sim.spawners.from_files import spawn_from_usd
 from isaaclab.sim.utils import clone
 from isaaclab.utils.assets import ISAACLAB_NUCLEUS_DIR
 from isaaclab.utils.configclass import configclass
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
 from isaaclab_arena.assets.register import register_asset
 from isaaclab_arena.embodiments.common.arm_mode import ArmMode
 from isaaclab_arena.embodiments.droid.actions import BinaryJointPositionZeroToOneAction
 from isaaclab_arena.embodiments.droid.observations import (
     _DROID_NEWTON_GRIPPER_CLOSE_RAD,
+    _DROID_PHYSX_GRIPPER_CLOSE_RAD,
     arm_joint_pos,
     ee_pos,
     ee_quat,
@@ -45,12 +48,14 @@ from isaaclab_arena.embodiments.droid.observations import (
     newton_gripper_pos,
 )
 from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
-from isaaclab_arena.embodiments.franka.franka import franka_stack_events
 from isaaclab_arena.embodiments.gripper import RobotiqGripper
 from isaaclab_arena.embodiments.robot_on_stand_utils import RobotPrimSpec, StandPrimSpec, compose_on_stand_usd
+from isaaclab_arena.mdp2 import embodiment_terms
 from isaaclab_arena.relations.collision_mode import CollisionMode
+from isaaclab_arena.terms.articulations import reset_joints_with_gaussian_offset
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.cameras import ArenaCameraCfg
+from isaaclab_arena.utils.configclass import combine_configclass_instances
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.utils.pose import Pose
 
@@ -93,6 +98,10 @@ _DROID_JOINT_NAMES = (
     "left_inner_finger_knuckle_joint",
     "left_inner_finger_joint",
 )
+_ARM_JOINTS = "panda_joint.*"
+_DROID_GRIPPER_EFFORT_LIMIT = 1.0
+"""Effort limit in N·m for the driven Robotiq finger joint on both physics backends."""
+
 _DROID_NEWTON_GRIPPER_MIMIC_SIGNS = {
     "finger_joint": 1.0,
     "left_inner_finger_joint": -1.0,
@@ -121,6 +130,13 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
 
     registry_name = "droid"
     default_arm_mode = ArmMode.SINGLE_ARM
+
+    arm_joint_reset_noise_std: float = 0.02
+    """Standard deviation in radians of the Gaussian offset applied to each arm joint at episode reset.
+
+    Each resetting world gets a new starting pose. Rollout steps add no further noise.
+    Set to zero to start each episode at the configured pose.
+    """
 
     def __init__(
         self,
@@ -160,7 +176,6 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         self.action_config = None
         self.camera_config = DroidCameraCfg()
         self.observation_config = DroidObservationsCfg()
-        self.event_config = DroidEventCfg()
         if initial_joint_pose is not None:
             self.set_initial_joint_pose(initial_joint_pose)
         self.reward_config = None
@@ -168,7 +183,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         self.add_camera_variations(self.camera_config)
 
     def _configure_physics_backend(self, backend: PhysicsBackend) -> None:
-        """Apply Newton spawn and gripper overrides shared by all DROID embodiments."""
+        """Configure the DROID spawn and gripper for the selected backend."""
         if backend is PhysicsBackend.NEWTON:
             self._configure_newton_spawn()
             self._configure_newton_gripper()
@@ -191,7 +206,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
         """Drive the Robotiq motor and leave its mechanically coupled joints passive."""
         self.scene_config.robot.actuators["gripper"] = ImplicitActuatorCfg(
             joint_names_expr=["finger_joint"],
-            joint_effort_limit=1.0,
+            joint_effort_limit=_DROID_GRIPPER_EFFORT_LIMIT,
             stiffness=40.0,
             damping=4.0,
             armature=0.001,
@@ -245,6 +260,76 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
     def get_command_body_name(self) -> str:
         return self.action_config.arm_action.body_name
 
+    def get_gripper_open_close_positions(self) -> tuple[float, float]:
+        """Return the finger joint positions of the open and the closed gripper for the configured physics backend."""
+        backend = self._configured_physics_backend
+        assert backend is not None, "configure the physics backend before reading the gripper positions"
+        if backend is PhysicsBackend.NEWTON:
+            return 0.0, _DROID_NEWTON_GRIPPER_CLOSE_RAD
+        return 0.0, _DROID_PHYSX_GRIPPER_CLOSE_RAD
+
+    def get_events_cfg(self):
+        """Configure the manager-based arm reset before adding any robot pose reset."""
+        events = DroidEventCfg()
+        events.randomize_franka_joint_state = EventTerm(
+            func=reset_joints_with_gaussian_offset,
+            mode="reset",
+            params={
+                "std": self.arm_joint_reset_noise_std,
+                "asset_cfg": SceneEntityCfg("robot", joint_names=[_ARM_JOINTS]),
+            },
+        )
+        return combine_configclass_instances("EventsCfg", events, super().get_events_cfg())
+
+    def _mdp2_observations(self):
+        """Return DROID's MDP2 observation groups: its policy observations and, with cameras, their images."""
+        robot = mdp2.Entity("robot")
+        gripper_base = robot.bodies("base_link")
+        open_position, close_position = self.get_gripper_open_close_positions()
+        policy_terms = {
+            "actions": mdp2.Observation(mdp2_mdp.last_action, inputs={"actions": mdp2.last_action}),
+            "robot_joint_pos": mdp2.Observation(
+                mdp2_mdp.joint_pos, inputs={"joint_pos": robot.joint_pos, "joint_ids": robot.joints(".*")}
+            ),
+            "joint_pos": mdp2.Observation(
+                mdp2_mdp.joint_pos, inputs={"joint_pos": robot.joint_pos, "joint_ids": robot.joints(_ARM_JOINTS)}
+            ),
+            "gripper_pos": mdp2.Observation(
+                mdp2_mdp.joint_pos_normalized,
+                inputs={"joint_pos": robot.joint_pos, "joint_ids": robot.joints("finger_joint")},
+                params={"zero": open_position, "one": close_position},
+            ),
+            "eef_pos": mdp2.Observation(
+                embodiment_terms.end_effector_pos_w,
+                inputs={"body_link_pose_w": robot.body_link_pose_w, "body_ids": gripper_base},
+            ),
+            "eef_quat": mdp2.Observation(
+                embodiment_terms.end_effector_quat_w,
+                inputs={"body_link_pose_w": robot.body_link_pose_w, "body_ids": gripper_base},
+            ),
+        }
+        observations = {"policy": mdp2.ObservationGroup(terms=policy_terms, concatenate=False)}
+        if self.enable_cameras and self.camera_config is not None:
+            camera_terms = {
+                f"{name}_rgb": mdp2.Observation(embodiment_terms.camera_rgb, inputs={"image": mdp2.Entity(name).rgb})
+                for name in self.camera_config.camera_names()
+            }
+            observations["camera_obs"] = mdp2.ObservationGroup(terms=camera_terms, concatenate=False)
+        return observations
+
+    def _mdp2_events(self):
+        """Reset all joints and targets to their defaults, then perturb only the arm."""
+        robot = mdp2.Entity("robot")
+        events = {
+            "reset_robot_joints": embodiment_terms.reset_joint_pos_vel_to_default_event(robot),
+            "reset_robot_joint_targets": embodiment_terms.reset_joint_targets_to_default_event(robot),
+        }
+        if self.arm_joint_reset_noise_std:
+            events["randomize_robot_joints"] = embodiment_terms.randomize_joints_by_gaussian_offset_event(
+                robot, _ARM_JOINTS, std=self.arm_joint_reset_noise_std
+            )
+        return events
+
 
 @register_asset
 class DroidDifferentialIKEmbodiment(DroidEmbodimentBase):
@@ -254,6 +339,7 @@ class DroidDifferentialIKEmbodiment(DroidEmbodimentBase):
     spawn, gripper, and IK overrides before the env is built.
     """
 
+    # TODO(xyao, 2026-12-16): Add MDP2 actions once it exposes the articulation Jacobian.
     registry_name = "droid_differential_ik"
 
     use_relative_ik_mode: bool = True
@@ -379,6 +465,31 @@ class DroidAbsoluteJointPositionEmbodiment(DroidEmbodimentBase):
         )
         self.action_config = DroidAbsoluteJointPositionActionsCfg()
 
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+        """Use absolute arm joint targets and a binary gripper command with DROID's observations and resets."""
+        robot = mdp2.Entity("robot")
+        open_position, close_position = self.get_gripper_open_close_positions()
+        actions = {
+            "arm_action": mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints(_ARM_JOINTS)),
+            "gripper_action": mdp2.Action(
+                mdp2_mdp.binary_joint_position,
+                inputs={"joint_ids": robot.joints("finger_joint")},
+                outputs={"joint_pos_target": robot.joint_pos_target},
+                params={
+                    "open_position": open_position,
+                    "close_position": close_position,
+                    # As BinaryJointPositionZeroToOneAction: close above 0.5.
+                    "threshold": 0.5,
+                    "close_above": True,
+                },
+            ),
+        }
+        return mdp2.TaskCfg(
+            actions=actions,
+            observations=self._mdp2_observations(),
+            events=self._mdp2_events(),
+        )
+
 
 @configclass
 class DroidSceneCfg:
@@ -439,6 +550,7 @@ class DroidSceneCfg:
             ),
             "gripper": ImplicitActuatorCfg(
                 joint_names_expr=["finger_joint"],
+                joint_effort_limit=_DROID_GRIPPER_EFFORT_LIMIT,
                 stiffness=None,
                 damping=None,
                 actuator_velocity_limit=5.0,
@@ -504,7 +616,7 @@ _DROID_DEFAULT_GRIPPER_ACTION_CFG = BinaryJointPositionZeroToOneActionCfg(
     asset_name="robot",
     joint_names=["finger_joint"],
     open_command_expr={"finger_joint": 0.0},
-    close_command_expr={"finger_joint": torch.pi / 4},
+    close_command_expr={"finger_joint": _DROID_PHYSX_GRIPPER_CLOSE_RAD},
 )
 
 
@@ -575,17 +687,9 @@ class DroidObservationsCfg:
 
 @configclass
 class DroidEventCfg:
-    """Configuration for Franka."""
+    """Manager-based DROID reset events."""
 
-    randomize_franka_joint_state = EventTerm(
-        func=franka_stack_events.randomize_joint_by_gaussian_offset,
-        mode="reset",
-        params={
-            "mean": 0.0,
-            "std": 0.02,
-            "asset_cfg": SceneEntityCfg("robot"),
-        },
-    )
+    randomize_franka_joint_state: EventTerm | None = None
 
 
 @configclass

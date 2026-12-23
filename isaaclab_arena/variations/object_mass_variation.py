@@ -13,13 +13,16 @@ from __future__ import annotations
 
 import torch
 from dataclasses import field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import warp as wp
 from isaaclab.managers import EventTermCfg, ManagerTermBase, SceneEntityCfg
 from isaaclab.utils.configclass import configclass
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import State, TermContext
 
 from isaaclab_arena.variations.continuous_sampler import ContinuousSampler
+from isaaclab_arena.variations.mdp2_variation import recorded_state
 from isaaclab_arena.variations.uniform_sampler import UniformSamplerCfg
 from isaaclab_arena.variations.variation_base import RunTimeVariationBase, VariationBaseCfg
 
@@ -83,6 +86,64 @@ class ObjectMassVariation(RunTimeVariationBase):
             },
         )
         return event_name, event_cfg
+
+    def get_mdp2_task_cfg(self, replay_sample: mdp2.FieldSelector | None = None) -> mdp2.TaskCfg:
+        sampler = self.sampler
+        assert isinstance(sampler, ContinuousSampler) and tuple(sampler.shape_per_sample) == (1,), (
+            f"ObjectMassVariation on '{self.asset_name}' draws one mass per episode; got {type(sampler).__name__}"
+            " with another shape."
+        )
+        # The event cannot check the masses that it draws, as ApplyObjectMassFromSampler does, inside a CUDA graph.
+        assert sampler.guarantees_minimum(_MIN_PHYSICAL_MASS_KG), (
+            f"ObjectMassVariation on '{self.asset_name}' requires a sampler that guarantees the minimum physical mass"
+            f" ({_MIN_PHYSICAL_MASS_KG} kg)."
+        )
+        event = f"{self.asset_name}_mass_variation"
+        entity = mdp2.Entity(self.asset_name)
+        event_cfg = sampler.mdp2_reset_event(
+            _set_object_mass_in_mdp2,
+            replay_sample,
+            init=_init_object_mass_in_mdp2,
+            state={
+                "value": State(persistent=True),
+                "mass": State(("worlds", "body_ids"), persistent=True),
+                "inertia": State(("worlds", "body_ids", 9), persistent=True),
+            },
+            inputs={"body_ids": entity.bodies(".*")},
+            # The event writes the masses through the asset's methods.
+            outputs={"asset": entity},
+            params={"recompute_inertia": self.cfg.recompute_inertia},
+        )
+        return mdp2.TaskCfg(events={event: event_cfg}, quantities={event: recorded_state(event, "value")})
+
+
+def _set_object_mass_in_mdp2(
+    mask: torch.Tensor,
+    sample: torch.Tensor,
+    asset: Any,
+    value: torch.Tensor,
+    mass: torch.Tensor,
+    inertia: torch.Tensor,
+    recompute_inertia: bool,
+    **_,
+) -> None:
+    """Apply the mass in kg to every body at reset and optionally scale its inertia."""
+    value.copy_(torch.where(mask, sample[:, 0], value))
+    # The mask setters take every world and body, and write the masked worlds without reading the mask on the host, so
+    # that a graph can capture them. They also tell the solver that the masses changed, which every replay repeats.
+    env_mask = wp.from_torch(mask)
+    masses = value[:, None].expand_as(mass).contiguous()
+    asset.set_masses_mask(masses=masses, env_mask=env_mask)
+    if recompute_inertia:
+        # Uniform density: the inertia scales with the mass, from the inertia at startup.
+        asset.set_inertias_mask(inertias=inertia * (masses / mass)[..., None], env_mask=env_mask)
+
+
+def _init_object_mass_in_mdp2(ctx: TermContext, **_) -> None:
+    """Keep the startup masses and inertias of the asset's bodies."""
+    asset = ctx.entity("body_ids")
+    ctx.state["mass"].copy_(asset.data.body_mass.torch)
+    ctx.state["inertia"].copy_(asset.data.body_inertia.torch)
 
 
 class ApplyObjectMassFromSampler(ManagerTermBase):

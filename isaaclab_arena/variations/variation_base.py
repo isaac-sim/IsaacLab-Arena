@@ -22,13 +22,18 @@ import torch
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from isaaclab.managers import EventTermCfg
 from isaaclab.utils.configclass import configclass
 
 from isaaclab_arena.utils.random import derive_seed
 from isaaclab_arena.variations.sampler_base import SamplerBase, SamplerBaseCfg
+
+if TYPE_CHECKING:
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.utils.camera_renderer import CameraRenderer
 
 
 @configclass
@@ -56,6 +61,9 @@ class VariationBase(ABC):
     name: str
     """Identifier under which this variation is registered on its asset."""
 
+    mdp2_unsupported_reason: str | None = None
+    """Why MDP2 cannot apply this variation, or None if it can."""
+
     def __init__(self, cfg: VariationBaseCfg, name: str):
         self.name = name
         self._sampler: SamplerBase
@@ -76,6 +84,15 @@ class VariationBase(ABC):
     def disable(self) -> None:
         """Mark this variation as inactive."""
         self.cfg.enabled = False
+
+    def assert_supported_in_mdp2(self) -> None:
+        """Check that MDP2 supports this variation before sampling it or changing the scene."""
+        assert (
+            self.mdp2_unsupported_reason is None
+        ), f"{type(self).__name__} '{self.name}' cannot run in MDP2 environments: {self.mdp2_unsupported_reason}"
+
+    def assert_supported_by_renderer(self, renderer: CameraRenderer) -> None:
+        """Override for variations whose effects depend on the camera renderer."""
 
     @property
     def sampler(self) -> SamplerBase:
@@ -185,6 +202,24 @@ class RunTimeVariationBase(VariationBase):
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
         """Return the ``(name, cfg)`` event term that realises this variation."""
         ...
+
+    def assert_supported_in_mdp2(self) -> None:
+        super().assert_supported_in_mdp2()
+        assert (
+            type(self).get_mdp2_task_cfg is not RunTimeVariationBase.get_mdp2_task_cfg
+        ), f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet: it has no get_mdp2_task_cfg()."
+        assert type(self.sampler).sample_from_mdp2_rng is not SamplerBase.sample_from_mdp2_rng, (
+            f"{type(self).__name__} '{self.name}' cannot run in MDP2 environments with a {type(self.sampler).__name__},"
+            " which does not support MDP2 random streams."
+        )
+
+    def get_mdp2_task_cfg(self, replay_sample: mdp2.FieldSelector | None = None) -> mdp2.TaskCfg:
+        """Return the reset event and one recorded quantity per sample component, in sample order.
+
+        Args:
+            replay_sample: Field to pass to ``sampler.mdp2_reset_event`` for replay, or None for live draws.
+        """
+        raise NotImplementedError(f"{type(self).__name__} '{self.name}' does not run in MDP2 environments yet.")
 
 
 class BuildTimeVariationBase(VariationBase):

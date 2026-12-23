@@ -14,12 +14,13 @@ def _make_task_and_state(num_envs, criteria=None):
     """Create the real task with controlled world poses and velocities."""
     import torch
 
+    from isaaclab_arena.assets.object_type import ObjectType
     from isaaclab_arena.tasks.gear_insertion_task import GearInsertionTask
 
     task = GearInsertionTask(
         fixed_asset=SimpleNamespace(name="base"),
         held_asset=SimpleNamespace(name="gear"),
-        insertion_target=SimpleNamespace(name="target"),
+        insertion_target=SimpleNamespace(name="target", object_type=ObjectType.RIGID),
         background_scene=SimpleNamespace(object_min_z=-0.1),
         success_criteria=criteria,
     )
@@ -50,8 +51,10 @@ def _test_gear_insertion_rejects_unseated_or_moving_gears(simulation_app):
     import torch
 
     from isaaclab.utils.math import quat_from_euler_xyz
+    from isaaclab_experimental import mdp2
 
     from isaaclab_arena.progress_tracking.progress_tracker import ProgressTracker
+    from isaaclab_arena.tasks.gear_insertion_task import INSERT_GEAR_CRITERION
 
     cases = ["seated", "yaw", "lateral", "hovering", "too_deep", "tilted", "inverted", "sliding", "spinning"]
     task, env, poses, linear, angular = _make_task_and_state(len(cases))
@@ -74,6 +77,20 @@ def _test_gear_insertion_rejects_unseated_or_moving_gears(simulation_app):
         assert not tracker.is_complete().any(), "A transient valid pose must not complete insertion."
     _step_progress(tracker, env)
     assert tracker.is_complete().tolist() == [True, True, False, False, False, False, False, False, False], cases
+
+    # Evaluate the configured MDP2 milestone on the same nine states, held for the same number of steps.
+    part = task.get_mdp2_task_cfg()
+    milestone = part.subtasks[INSERT_GEAR_CRITERION]
+    assert milestone.hold == criteria.consecutive_success_steps
+    assert milestone.done == mdp2.quantities.gear_seated
+    seated = part.quantities["gear_seated"]
+    result = seated.term.torch.compute(
+        subject_pose_w=gear,
+        subject_vel_w=torch.cat((linear, angular), dim=1),
+        receiver_pose_w=poses["target"],
+        **seated.params,
+    )
+    assert torch.equal(result.bool(), tracker.is_complete()), cases
     return True
 
 

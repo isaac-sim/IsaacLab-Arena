@@ -17,6 +17,7 @@ from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.sensors import CameraCfg
 from isaaclab.utils.images import is_depth_like, is_normals_like, is_rgb_like
+from isaaclab.visualizers import BaseVisualizer
 
 from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.utils.camera_renderer import CameraRenderer
@@ -27,19 +28,18 @@ from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 class ArenaCameraCfg:
     """Parent class for camera configs in Arena.
 
-    CameraCfg configclasses subclass this and declare camera fields (as per usual). The get_cfg
-    then returns a copy using tiled Isaac RTX cameras by default. Setting ``use_tiled_camera=False``
-    selects the untiled renderer, and ``set_renderer`` selects the renderer.
+    CameraCfg configclasses declare the camera fields. The get_cfg method returns a copy using
+    OVRTX by default. Set ``use_tiled_camera=False`` when the rig requires independent calibration
+    in each environment. OVRTX supports this with its native rendering path.
     """
 
     # Backing flag; tiled by default. Kept as a ClassVar so it is not treated as a camera field; instances shadow it.
     _use_tiled_camera: ClassVar[bool] = True
-    # Backing renderer; Isaac RTX by default. A ClassVar for the same reason.
-    _renderer: ClassVar[CameraRenderer] = CameraRenderer.ISAAC_RTX
+    _renderer: ClassVar[CameraRenderer] = CameraRenderer.OVRTX
 
     @property
     def use_tiled_camera(self) -> bool:
-        """Whether get_cfg returns tiled cameras instead of independent render products."""
+        """Whether the rig allows tiled rendering across environments."""
         return self._use_tiled_camera
 
     @use_tiled_camera.setter
@@ -47,12 +47,11 @@ class ArenaCameraCfg:
         self._use_tiled_camera = use_tiled_camera
 
     def set_use_tiled_camera(self, use_tiled_camera: bool) -> None:
-        """Select whether get_cfg returns tiled cameras."""
+        """Enable or disable tiled rendering across environments for this rig."""
         self._use_tiled_camera = use_tiled_camera
 
     def set_renderer(self, renderer: CameraRenderer) -> None:
         """Select the renderer of every camera that get_cfg returns."""
-        # A plain string would never match the renderer checks in get_cfg and would silently select Isaac RTX.
         assert isinstance(renderer, CameraRenderer), f"Expected a CameraRenderer, got {renderer!r}"
         self._renderer = renderer
 
@@ -77,62 +76,52 @@ class ArenaCameraCfg:
             )
 
     def get_cfg(self) -> Any:
-        """Return a copy of this rig, with the selected renderer, tiled or untiled depending on use_tiled_camera.
-
-        A copy is returned so callers may freely combine or mutate it without affecting this instance.
-        Select tiling and the renderer on the source rig before calling this method.
-        """
-        from isaaclab_arena.utils.isaaclab_utils.untiled_isaac_rtx_renderer import (
-            UnTiledIsaacRtxRenderer,
-            assert_camera_cfg_compatible_with_independent_rendering,
-        )
-
-        # Select the renderer for every camera in a copy, leaving the source rig reusable.
-        # The renderer configuration determines tiling; the camera config type stays unchanged.
+        """Return a copy of this rig with the selected renderer on every camera."""
         rig = self.copy()
         for name in rig.camera_names():
             camera_cfg = getattr(rig, name)
-            assert camera_cfg.renderer_cfg.class_type is not UnTiledIsaacRtxRenderer, (
-                "get_cfg() expects a source camera rig; change use_tiled_camera on the source rig, "
-                "not on the returned configuration"
+            assert self.use_tiled_camera or self._renderer is CameraRenderer.OVRTX, (
+                f"Camera '{name}' requires independent calibration, but Newton Warp renders tiled cameras only. "
+                "Select OVRTX when using camera intrinsics variations."
             )
-            if self._renderer is CameraRenderer.NEWTON_WARP:
-                # TODO(xyao, 2026-12-09): Newton Warp renders tiled cameras only, with the same intrinsics in every
-                # environment, so the camera intrinsics variation, which needs both, still needs Isaac RTX. Allow
-                # untiled cameras here once Newton Warp renders them; Arena needs that before it moves to an Isaac Lab
-                # without Isaac RTX, which Isaac Lab main removed (isaac-sim/IsaacLab#9428).
-                assert self._use_tiled_camera, (
-                    f"Camera '{name}' is untiled, but Newton Warp renders tiled cameras only. Keep the rig tiled"
-                    " (the camera intrinsics variation makes it untiled) or select the Isaac RTX camera renderer."
-                )
-                camera_cfg.renderer_cfg = _to_newton_warp_renderer_cfg(camera_cfg.renderer_cfg)
-                # Newton Warp renders from the camera poses in the camera data, which keep their initial values
-                # unless updated, so a camera on a moving link would not follow it.
-                camera_cfg.update_latest_camera_pose = True
-            elif not self._use_tiled_camera:
-                assert_camera_cfg_compatible_with_independent_rendering(camera_cfg)
-                camera_cfg.renderer_cfg.class_type = UnTiledIsaacRtxRenderer
+            _set_camera_renderer(camera_cfg, self._renderer)
+            if not self.use_tiled_camera:
+                camera_cfg.max_envs_per_render_product = 1
         return rig
 
 
-def _to_newton_warp_renderer_cfg(renderer_cfg: Any) -> Any:
-    """Return a Newton Warp renderer config that keeps the output settings of an Isaac RTX ``renderer_cfg``.
+def _segmentation_settings(renderer_cfg: Any) -> dict[str, Any]:
+    """Read the segmentation settings shared by the OVRTX and Newton Warp renderers."""
+    return {
+        "colorize_semantic_segmentation": getattr(renderer_cfg, "colorize_semantic_segmentation", True),
+        "colorize_instance_segmentation": getattr(renderer_cfg, "colorize_instance_segmentation", True),
+        "semantic_segmentation_mapping": getattr(renderer_cfg, "semantic_segmentation_mapping", {}),
+    }
 
-    Segmentation and depth-clipping settings carry over. Isaac RTX quality settings have no Newton Warp
-    counterpart and are dropped.
-    """
+
+def _set_camera_renderer(camera_cfg: CameraCfg, renderer: CameraRenderer) -> None:
+    """Select the renderer and refresh the world pose it reads for mounted cameras."""
+    if renderer is CameraRenderer.NEWTON_WARP:
+        camera_cfg.renderer_cfg = _to_newton_warp_renderer_cfg(camera_cfg)
+    else:
+        from isaaclab_ov.renderers import OVRTXRendererCfg
+
+        if not isinstance(camera_cfg.renderer_cfg, OVRTXRendererCfg):
+            camera_cfg.renderer_cfg = OVRTXRendererCfg(**_segmentation_settings(camera_cfg.renderer_cfg))
+    camera_cfg.update_latest_camera_pose = True
+
+
+def _to_newton_warp_renderer_cfg(camera_cfg: CameraCfg) -> Any:
+    """Preserve the camera's common output settings when selecting Newton Warp."""
     from isaaclab_newton.renderers import NewtonWarpRendererCfg
-    from isaaclab_physx.renderers import IsaacRtxRendererCfg
 
-    assert isinstance(
-        renderer_cfg, IsaacRtxRendererCfg
-    ), f"Newton Warp replaces the Isaac RTX renderer, but this camera uses {type(renderer_cfg).__name__}"
+    renderer_cfg = camera_cfg.renderer_cfg
+    if isinstance(renderer_cfg, NewtonWarpRendererCfg):
+        return renderer_cfg
     return NewtonWarpRendererCfg(
-        semantic_filter=renderer_cfg.semantic_filter,
-        colorize_semantic_segmentation=renderer_cfg.colorize_semantic_segmentation,
-        colorize_instance_segmentation=renderer_cfg.colorize_instance_segmentation,
-        semantic_segmentation_mapping=renderer_cfg.semantic_segmentation_mapping,
-        depth_clipping_behavior=renderer_cfg.depth_clipping_behavior,
+        semantic_filter=getattr(renderer_cfg, "semantic_filter", camera_cfg.semantic_filter),
+        depth_clipping_behavior=getattr(renderer_cfg, "depth_clipping_behavior", camera_cfg.depth_clipping_behavior),
+        **_segmentation_settings(renderer_cfg),
     )
 
 
@@ -257,6 +246,21 @@ def _resolve_lookat_pose(lookat_object: Asset) -> Pose | None:
     if isinstance(initial_pose, PoseRange):
         return initial_pose.get_midpoint()
     return initial_pose
+
+
+def set_newton_viewer_origin(viewer: ViewerCfg, visualizers: list[BaseVisualizer], env_origins: torch.Tensor) -> None:
+    """Place the task's environment-relative view in world coordinates for Newton viewports."""
+    if viewer.origin_type != "env":
+        return
+    for visualizer in visualizers:
+        cfg = visualizer.cfg
+        if cfg.backend.visualizer_type != "newton":
+            continue
+        # Lab forwards the task view only when the visualizer has no explicit camera pose.
+        if cfg.eye != tuple(viewer.eye) or cfg.lookat != tuple(viewer.lookat):
+            continue
+        t_W_E = env_origins[viewer.env_index].cpu().numpy()
+        visualizer.set_camera_view(tuple(t_W_E + viewer.eye), tuple(t_W_E + viewer.lookat))
 
 
 def get_viewer_cfg_look_at_object(lookat_object: Asset, offset: np.ndarray) -> ViewerCfg:

@@ -40,7 +40,7 @@ class PickAndPlaceMapleTableEnvironment(ArenaEnvironmentFactory[PickAndPlaceMapl
 
     def build(self, cfg: PickAndPlaceMapleTableEnvironmentCfg) -> IsaacLabArenaEnvironment:
         """Build the environment from its typed configuration."""
-        from isaaclab.envs.common import ViewerCfg
+        from isaaclab.visualizers import VisualizerCfg
 
         from isaaclab_arena.assets.object_reference import ObjectReference
         from isaaclab_arena.assets.object_type import ObjectType
@@ -107,9 +107,11 @@ class PickAndPlaceMapleTableEnvironment(ArenaEnvironmentFactory[PickAndPlaceMapl
             episode_length_s=cfg.episode_length_s,
         )
 
-        # Set viewport camera to match the robolab droid view
         def _set_viewer_cfg(env_cfg):
-            env_cfg.viewer = ViewerCfg(eye=(1.5, 0.0, 1.0), lookat=(0.2, 0.0, 0.0))
+            """Frame the table and gripper from the same viewpoint in every episode."""
+            view = VisualizerCfg(eye=(1.5, 0.0, 1.0), lookat=(0.2, 0.0, 0.0))
+            view.window.size = task.get_viewer_cfg().resolution
+            env_cfg.sim.visualizer_cfgs = [view]
             return env_cfg
 
         # Step 7: Assemble the environment

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from isaaclab.utils.configclass import configclass
 
+from isaaclab_arena.utils.camera_renderer import CameraRenderer
 from isaaclab_arena.variations.choice_sampler import ChoiceSamplerCfg
 from isaaclab_arena.variations.variation_base import BuildTimeVariationBase, VariationBaseCfg
 
@@ -53,6 +54,9 @@ class HDRImageVariation(BuildTimeVariationBase):
     ):
         super().__init__(cfg=cfg if cfg is not None else HDRImageVariationCfg(), name=name)
         self._light = light
+
+    def assert_supported_by_renderer(self, renderer: CameraRenderer) -> None:
+        assert renderer is not CameraRenderer.NEWTON_WARP, "Newton Warp cameras ignore dome lights with an HDR texture."
 
     def validate_replay_samples(self, samples: list[Any]) -> None:
         """Expand empty sampler choices to all registered HDRs, then validate recorded names."""

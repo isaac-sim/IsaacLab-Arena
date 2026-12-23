@@ -18,7 +18,7 @@ CAMERA_NAMES = ("external_camera", "external_camera_2", "wrist_camera")
 
 
 @contextmanager
-def _gear_environment(*, position_randomization_m=None, enable_cameras=False, camera_renderer="isaac_rtx"):
+def _gear_environment(*, position_randomization_m=None, enable_cameras=False, camera_renderer="ovrtx"):
     """Build the registered environment with its real assets and deterministic placement seed."""
     import argparse
     import gymnasium as gym
@@ -125,6 +125,8 @@ def _test_gear_insertion_episode_completion(simulation_app):
 
     with _gear_environment() as (env, arena, _):
         base = env.unwrapped
+        # Gear insertion turns off DROID's joint noise, so episodes start from the approach pose.
+        assert base.cfg.events.randomize_franka_joint_state.params["std"] == 0.0
         with torch.inference_mode():
             env.reset()
             # Seat one gear while leaving the other at its randomized source position.
@@ -283,7 +285,7 @@ def _test_gear_insertion_newton_warp_cameras_follow_the_arm(simulation_app):
                 assert isinstance(camera.cfg.renderer_cfg, NewtonWarpRendererCfg)
                 for frame in camera.data.output["rgb"].torch:
                     assert frame[..., :3].max() > frame[..., :3].min(), f"Camera {name} returned a blank frame."
-                    # Newton Warp takes light intensities as radiance, so Arena's lights, set for Isaac RTX, turn a third
+                    # Newton Warp takes light intensities as radiance, so Arena's lights, set for OVRTX, turn a third
                     # to all of the image white unless they are converted; converted, bright surfaces still reach white.
                     white = (frame[..., :3] == 255).all(dim=-1).float().mean().item()
                     assert white < 0.25, f"Camera {name} saturated {white:.0%} of its pixels to white."

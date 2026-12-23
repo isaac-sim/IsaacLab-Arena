@@ -6,21 +6,24 @@
 from __future__ import annotations
 
 import numpy as np
+import re
 import trimesh
 from dataclasses import MISSING
 
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg, RigidObjectCfg
 from isaaclab.sensors.contact_sensor.contact_sensor_cfg import ContactSensorCfg
 from isaaclab.utils.configclass import configclass
+from isaaclab.utils.string import resolve_matching_names
 from pxr import Gf, Sdf, Usd, UsdPhysics
 
 from isaaclab_arena.affordances.openable import Openable
 from isaaclab_arena.affordances.pressable import Pressable
 from isaaclab_arena.affordances.turnable import Turnable
+from isaaclab_arena.assets.background import Background
 from isaaclab_arena.assets.object import Object
 from isaaclab_arena.assets.object_base import ObjectBase, RootedObjectBase
 from isaaclab_arena.assets.object_type import ObjectType
-from isaaclab_arena.assets.object_utils import get_passive_joint_actuators
+from isaaclab_arena.assets.object_utils import get_fixture_joint_actuators, get_passive_joint_actuators
 from isaaclab_arena.relations.relations import IsAnchor, RelationBase
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 from isaaclab_arena.utils.pose import Pose
@@ -405,17 +408,34 @@ class ObjectReference(RootedObjectBase):
 class ArticulationObjectReference(ObjectReference):
     """Refer to an existing articulation with optional initial joint positions."""
 
-    def __init__(self, initial_joint_positions: dict[str, float] | None = None, **kwargs):
+    def __init__(
+        self,
+        initial_joint_positions: dict[str, float] | None = None,
+        joint_viscous_friction: dict[str, float] | None = None,
+        **kwargs,
+    ):
         """Set joint defaults in radians for revolute joints and metres for prismatic joints.
 
         Args:
             initial_joint_positions: Joint names or Isaac Lab regex patterns mapped to positions.
                 None preserves Isaac Lab's defaults; an empty dict leaves all joints unspecified.
+            joint_viscous_friction: Override background defaults by joint name, in N·m·s/rad or N·s/m.
             **kwargs: ObjectReference arguments other than object_type, which is always ARTICULATION.
         """
         super().__init__(object_type=ObjectType.ARTICULATION, **kwargs)
+        assert isinstance(self.object_cfg, ArticulationCfg)
+        friction = {}
+        dry_friction = {}
+        root = self.root_asset
+        if isinstance(root, Background):
+            relative_path = self.prim_path.removeprefix(root.get_prim_path().rstrip("/") + "/")
+            friction.update(root.fixture_joint_viscous_friction.get(relative_path, {}))
+            dry_friction = root.fixture_joint_dry_friction.get(relative_path, {})
+        if joint_viscous_friction:
+            friction.update(joint_viscous_friction)
+        if friction or dry_friction:
+            self.object_cfg.actuators = get_fixture_joint_actuators(friction, dry_friction)
         if initial_joint_positions is not None:
-            assert isinstance(self.object_cfg, ArticulationCfg)
             self.object_cfg.init_state.joint_pos = dict(initial_joint_positions)
 
 
@@ -472,9 +492,28 @@ class TurnableObjectReference(ArticulationObjectReference, Turnable):
             num_levels=num_levels,
             **kwargs,
         )
-        if add_passive_actuators_joint_names is not None:
-            assert isinstance(self.object_cfg, ArticulationCfg)
-            self.object_cfg.actuators = get_passive_joint_actuators(add_passive_actuators_joint_names)
+        if add_passive_actuators_joint_names is None:
+            return
+        assert isinstance(self.object_cfg, ArticulationCfg)
+        actuators = self.object_cfg.actuators
+        if not any(re.fullmatch(add_passive_actuators_joint_names, name) for name in actuators):
+            actuators.update(get_passive_joint_actuators(add_passive_actuators_joint_names))
+            return
+
+        # Lab rejects overlapping groups and zero-fills missing entries in a group's friction map.
+        # Give each passive joint its own actuator when only some joints have calibrated friction.
+        stage = self.open_spawned_usd_stage()
+        path = self.isaaclab_prim_path_to_original_prim_path(self.prim_path, self.parent_asset, stage)
+        joint_names = list(articulation_joint_prims(stage.GetPrimAtPath(path)))
+        _, passive_names = resolve_matching_names(add_passive_actuators_joint_names, joint_names)
+        for name in passive_names:
+            [passive] = get_passive_joint_actuators(name).values()
+            if name in actuators:
+                passive.viscous_friction = actuators[name].viscous_friction
+                if actuators[name].friction is not None:
+                    passive.friction = actuators[name].friction
+                    passive.dynamic_friction = actuators[name].dynamic_friction
+            actuators[name] = passive
 
 
 def _get_prim_path_in_referenced_usd(stage: Usd.Stage, prim_path: str) -> str:

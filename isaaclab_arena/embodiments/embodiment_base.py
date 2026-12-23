@@ -27,6 +27,8 @@ from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 if TYPE_CHECKING:
     import trimesh
 
+    from isaaclab_experimental import mdp2
+
 
 @dataclass(frozen=True)
 class ArticulationGeometrySpec:
@@ -226,6 +228,10 @@ class EmbodimentBase(PlaceableAsset):
         return self.scene_config
 
     def get_action_cfg(self) -> Any:
+        # TODO(qianl, 2026-12-15): After MDP2 migration, verify Lab's OVPhysX articulations buffer joint targets until
+        # write_data_to_sim(), across embodiments and action modes. In DROID measurements for #1905, action application
+        # rose from 3.33 to 7.84 ms/control step on bowl-in-bin and from 3.29 to 7.01 on open microwave. Skipping 16
+        # immediate writes while keeping the final submission saved about 4 ms/control step on both tasks.
         return self.action_config
 
     def get_observation_cfg(self) -> Any:
@@ -259,6 +265,31 @@ class EmbodimentBase(PlaceableAsset):
         )()
         # Merge the pose reset last so it runs after joint/root resets in ``event_config``.
         return combine_configclass_instances("EventsCfg", self.event_config, pose_reset_cfg)
+
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg | None:
+        """Return the embodiment's MDP2 task config, or None for an unsupported control mode."""
+
+    def get_mdp2_articulation_terminations(self) -> dict[str, mdp2.Termination]:
+        """End episodes when an articulation's state is non-finite, as in the manager-based environment."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.mdp2.termination_terms import articulation_state_non_finite
+
+        if self.scene_config is None:
+            return {}
+        terminations = {}
+        for name, cfg in vars(self.scene_config).items():
+            if isinstance(cfg, ArticulationCfg):
+                articulation = mdp2.Entity(name)
+                terminations[f"{name}_state_non_finite"] = mdp2.Termination(
+                    articulation_state_non_finite,
+                    inputs={
+                        "joint_pos": articulation.joint_pos,
+                        "joint_vel": articulation.joint_vel,
+                        "root_link_pose_w": articulation.root_link_pose_w,
+                    },
+                )
+        return terminations
 
     def get_mimic_env(self) -> ManagerBasedRLMimicEnv:
         return self.mimic_env

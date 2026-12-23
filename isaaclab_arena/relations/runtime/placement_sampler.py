@@ -20,6 +20,8 @@ from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.sampler_base import SamplerBase
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from isaaclab_arena.relations.placement_asset import PlaceableAsset
     from isaaclab_arena.relations.placement_result import PlacementResult
     from isaaclab_arena.relations.pooled_object_placer import PooledObjectPlacer
@@ -150,6 +152,22 @@ class RecordedPlacementSampler(SamplerBase):
         return samples
 
 
+def sample_placements_for_envs(
+    sampler: PlacementSampler | RecordedPlacementSampler, env_ids: torch.Tensor, num_envs: int
+) -> list[PlacementSample]:
+    """Return the placement sample of each environment in ``env_ids``, in a scene of ``num_envs`` environments.
+
+    A live sampler must have solved its layouts for as many environments as the scene has, so that each environment
+    takes the layouts solved for it.
+    """
+    if isinstance(sampler, PlacementSampler):
+        pool_num_envs = sampler.placement_pool.num_envs
+        assert (
+            pool_num_envs == num_envs
+        ), f"Placement pool has {pool_num_envs} envs, but scene has {num_envs} env origins."
+    return sampler.sample(len(env_ids), env_ids)
+
+
 # -----------------------------------------------------------------------------
 # Serialization, deserialization, and conversion
 # -----------------------------------------------------------------------------
@@ -202,6 +220,26 @@ def placement_samples_from_pose_columns(poses: dict[str, list[Pose]]) -> list[Pl
         )
         for index in range(next(iter(counts)))
     ]
+
+
+def placement_samples_to_pose_tensor(
+    samples: list[PlacementSample], scene_keys: Sequence[str], device: torch.device | str
+) -> torch.Tensor:
+    """Return the ``(x, y, z, qx, qy, qz, qw)`` poses of scene roots ``scene_keys`` in each sample.
+
+    The poses are relative to the origin of each sample's environment.
+
+    Returns:
+        A tensor of shape ``(len(samples), len(scene_keys), 7)``.
+    """
+    rows = []
+    for sample in samples:
+        row = []
+        for scene_key in scene_keys:
+            T_E_R = sample.poses[scene_key]
+            row.append([*T_E_R.position_xyz, *T_E_R.rotation_xyzw])
+        rows.append(row)
+    return torch.tensor(rows, dtype=torch.float32, device=device).reshape(len(samples), len(scene_keys), 7)
 
 
 def placement_samples_to_pose_columns(samples: list[PlacementSample]) -> dict[str, list[Pose]]:

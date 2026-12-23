@@ -15,6 +15,7 @@ from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.utils import math as math_utils
 
 from isaaclab_arena.assets.object_type import ObjectType
+from isaaclab_arena.environments.arena_world_scene_access import get_representative_rigid_body_prim_groups
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.utils.usd.helpers import is_enabled_dynamic_rigid_body, is_rigid_body
 from isaaclab_arena.utils.usd.prim_tree import exclude_referenced_physics_roots, find_nested_physics_roots
@@ -295,20 +296,31 @@ def write_root_velocity_to_sim(
         env_ids: Environment indices corresponding to the velocity rows.
     """
     if isinstance(asset, BaseRigidObject):
-        # Resolve the same instances and ordering as the velocity write, independent of config regex spelling.
         view = asset.root_view
-        if asset.__backend_name__ == "physx":
+        selected_env_ids = env_ids.tolist()
+        if asset.__backend_name__ == "ovphysx":
             view_paths = view.prim_paths
-            prim_paths = [view_paths[env_id] for env_id in env_ids.tolist()]
+            prim_paths = [view_paths[env_id] for env_id in selected_env_ids]
         else:
             assert asset.__backend_name__ == "newton", f"Unsupported rigid backend: {asset.__backend_name__}"
             articulation_ids = wp.to_torch(view.articulation_ids).flatten()[env_ids].tolist()
             prim_paths = [view.model.articulation_label[index] for index in articulation_ids]
         dynamic_rows = []
-        for row, prim_path in enumerate(prim_paths):
-            rigid_prim = env.scene.stage.GetPrimAtPath(prim_path)
-            assert rigid_prim.IsValid() and is_rigid_body(rigid_prim), f"Missing rigid body at '{prim_path}'"
-            if is_enabled_dynamic_rigid_body(rigid_prim):
+        dynamic_clone_env_ids = None
+        for row, (env_id, path) in enumerate(zip(selected_env_ids, prim_paths, strict=True)):
+            prim = env.scene.stage.GetPrimAtPath(path)
+            if prim.IsValid() and is_rigid_body(prim):
+                is_dynamic = is_enabled_dynamic_rigid_body(prim)
+            else:
+                # Native-only instances have no authored body. Look up their clone sources once per write.
+                if dynamic_clone_env_ids is None:
+                    dynamic_clone_env_ids = set()
+                    scene_key = next(name for name, obj in env.scene.rigid_objects.items() if obj is asset)
+                    for source, group_env_ids in get_representative_rigid_body_prim_groups(env.scene, scene_key):
+                        if is_enabled_dynamic_rigid_body(source):
+                            dynamic_clone_env_ids.update(group_env_ids)
+                is_dynamic = env_id in dynamic_clone_env_ids
+            if is_dynamic:
                 dynamic_rows.append(row)
         if not dynamic_rows:
             return
@@ -445,26 +457,6 @@ def reset_placement_asset_pose_per_env(
         single_env = torch.tensor([cur_env], device=env.device)
         for scene_name, pose in write_pose_list[cur_env]:
             _write_scene_pose(env, scene_name, pose, single_env)
-
-
-def deactivate_lights_outside_first_env(
-    env: ManagerBasedEnv, env_ids: torch.Tensor | None, light_prim_paths: list[str]
-) -> None:
-    """Deactivate the given lights in every environment except the first, as a prestartup event.
-
-    A light such as a dome light lights the whole stage, so a copy per environment would make the scene brighter
-    with every environment. Keeping only the first environment's copy lights every environment once.
-
-    Args:
-        env: The environment whose stage is edited.
-        env_ids: Unused; prestartup events apply to the whole stage.
-        light_prim_paths: Light prim paths containing ``{ENV_REGEX_NS}``.
-    """
-    for env_prim_path in env.scene.env_prim_paths[1:]:
-        for light_prim_path in light_prim_paths:
-            light = env.scene.stage.GetPrimAtPath(light_prim_path.format(ENV_REGEX_NS=env_prim_path))
-            assert light.IsValid(), f"Missing shared light at '{light_prim_path}' in '{env_prim_path}'"
-            light.SetActive(False)
 
 
 def reset_all_articulation_joints(env: ManagerBasedEnv, env_ids: torch.Tensor):

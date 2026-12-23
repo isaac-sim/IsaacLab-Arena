@@ -3,10 +3,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Read an episode_results.jsonl (the per-episode recorder's output) into a SensitivityDataset.
+"""Read the per-episode recorder's output into SensitivityDatasets.
 
-This module is the only place that knows the recorder's on-disk format, so dataset.py stays a
-pure in-memory container.
+The output is read from an episode_results.jsonl, or from the Runs of an Experiment result. This
+module is the only place that knows the recorder's on-disk format, so dataset.py stays a pure
+in-memory container.
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ from pathlib import Path
 from typing import Any
 
 from isaaclab_arena.analysis.sensitivity.dataset import FactorSpec, FactorType, SensitivityDataset
+from isaaclab_arena.evaluation.arena_experiment_result import ArenaExperimentResult
+from isaaclab_arena.evaluation.run_status import RunStatus
 from isaaclab_arena.recording.episode_results import read_episode_records
 
 _IMBALANCE_WARN_RATIO = 1.5
@@ -48,10 +51,73 @@ def dataset_from_episode_results(
     Returns:
         A SensitivityDataset whose theta / x use the continuous-first layout the analyzers read.
     """
-    rows = _read_rows(jsonl_path)
-    factor_kinds, factor_values, factor_order = _discover_factor_values(rows, outcome_names, jsonl_path, factor_names)
-    factors, theta = _build_factor_columns(factor_kinds, factor_values, factor_order, jsonl_path)
-    x = _build_outcome_columns(rows, outcome_names, jsonl_path)
+    return dataset_from_episode_records(_read_rows(jsonl_path), str(jsonl_path), outcome_names, factor_names)
+
+
+def datasets_from_experiment_output(
+    experiment_output_directory: str | Path,
+    run_names: list[str] | tuple[str, ...] | None = None,
+    outcome_names: list[str] | tuple[str, ...] = ("success",),
+    factor_names: list[str] | tuple[str, ...] | None = None,
+) -> dict[str, SensitivityDataset]:
+    """Build one SensitivityDataset per Run of an Experiment, from the episodes of all the Run's rebuilds.
+
+    Every Run read must have completed, since a failed Run's episodes may stop partway through the sweep.
+
+    Args:
+        experiment_output_directory: Experiment output directory holding arena_experiment_result.json.
+        run_names: Which Runs to read, by unique name, in report order. None reads every Run of the
+            Experiment.
+        outcome_names: Top-level field(s) per episode to use as outcomes.
+        factor_names: Which recorded variations to analyze, as in dataset_from_episode_results.
+
+    Returns:
+        Each Run's dataset, keyed by the Run's name.
+    """
+    experiment_result = ArenaExperimentResult.from_experiment_output(experiment_output_directory)
+    run_names = list(run_names or experiment_result.runs)
+    assert len(set(run_names)) == len(run_names), f"Each Run can be read once; got {run_names}."
+    datasets_by_run = {}
+    for run_name in run_names:
+        assert run_name in experiment_result.runs, (
+            f"The Experiment in {experiment_output_directory} has no Run {run_name!r}; its Runs are"
+            f" {list(experiment_result.runs)}."
+        )
+        run_data = experiment_result.runs[run_name]
+        assert run_data["status"] == RunStatus.COMPLETED.value, (
+            f"Run {run_name!r} has status {run_data['status']!r}, so its episodes may stop partway through the"
+            " sweep. Leave it out with --runs."
+        )
+        episodes = []
+        for rebuild in run_data["rebuilds"]:
+            episodes.extend(rebuild["episodes"])
+        # Rows in error messages are counted across the Run's rebuilds.
+        source = f"Run {run_name!r} (its rebuilds' episodes in order)"
+        datasets_by_run[run_name] = dataset_from_episode_records(episodes, source, outcome_names, factor_names)
+    return datasets_by_run
+
+
+def dataset_from_episode_records(
+    records: list[dict],
+    source: str,
+    outcome_names: list[str] | tuple[str, ...] = ("success",),
+    factor_names: list[str] | tuple[str, ...] | None = None,
+) -> SensitivityDataset:
+    """Build a SensitivityDataset from episode records, discovering the factors as dataset_from_episode_results does.
+
+    Args:
+        records: One record per episode, each like a line of an episode_results.jsonl.
+        source: Where the records come from, named in error messages.
+        outcome_names: Top-level field(s) per record to use as outcomes.
+        factor_names: Which recorded variations to analyze, as in dataset_from_episode_results.
+
+    Returns:
+        A SensitivityDataset whose theta / x use the continuous-first layout the analyzers read.
+    """
+    assert records, f"{source} has no episodes."
+    factor_kinds, factor_values, factor_order = _discover_factor_values(records, outcome_names, source, factor_names)
+    factors, theta = _build_factor_columns(factor_kinds, factor_values, factor_order, source)
+    x = _build_outcome_columns(records, outcome_names, source)
     return SensitivityDataset(factors, theta, x, outcome_names)
 
 
@@ -62,9 +128,7 @@ def _read_rows(jsonl_path: str | Path) -> list[dict]:
     return rows
 
 
-def _flatten_variation_value(
-    key: str, value: Any, row_index: int, jsonl_path: str | Path
-) -> list[tuple[str, float | str]]:
+def _flatten_variation_value(key: str, value: Any, row_index: int, source: str) -> list[tuple[str, float | str]]:
     """Turn one recorded variation draw into (factor_name, scalar) pairs.
 
     A numeric vector becomes one pair per component, each named key[i]. A bare number or string
@@ -75,13 +139,13 @@ def _flatten_variation_value(
         key: The variation name, asset.variation.
         value: The recorded draw for one episode.
         row_index: Source row index, used in error messages.
-        jsonl_path: Source path, used in error messages.
+        source: Where the rows come from, named in error messages.
 
     Returns:
         The (factor_name, scalar) pairs this draw contributes.
     """
     assert isinstance(value, (bool, int, float, str, list, tuple)), (
-        f"Variation {key!r} in row {row_index} of {jsonl_path} has unsupported value type "
+        f"Variation {key!r} in row {row_index} of {source} has unsupported value type "
         f"{type(value).__name__}: {value!r}. Expected a number, string, or numeric vector."
     )
     # bool is an int subclass, so check it before int/float and keep it categorical.
@@ -96,11 +160,11 @@ def _flatten_variation_value(
     # so plots can't tell e.g. a camera's lateral axis from its depth axis. Follow-up PR: have
     # the recorder emit semantic component names (e.g. camera ROS frame x_right/y_down/z_forward)
     # rather than a bare vector, so the labels flow through this generic reader unchanged.
-    assert len(value) > 0, f"Variation {key!r} in row {row_index} of {jsonl_path} is an empty list."
+    assert len(value) > 0, f"Variation {key!r} in row {row_index} of {source} is an empty list."
     pairs: list[tuple[str, float | str]] = []
     for component_index, component in enumerate(value):
         assert isinstance(component, (int, float)) and not isinstance(component, bool), (
-            f"Variation {key!r} in row {row_index} of {jsonl_path} is a vector with a non-numeric "
+            f"Variation {key!r} in row {row_index} of {source} is a vector with a non-numeric "
             f"component at index {component_index}: {component!r}. Vector variations must be all-numeric."
         )
         pairs.append((f"{key}[{component_index}]", float(component)))
@@ -110,7 +174,7 @@ def _flatten_variation_value(
 def _discover_factor_values(
     rows: list[dict],
     outcome_names: list[str] | tuple[str, ...],
-    jsonl_path: str | Path,
+    source: str,
     factor_names: list[str] | tuple[str, ...] | None,
 ) -> tuple[dict[str, str], dict[str, list[float | str]], list[str]]:
     """Scan the rows into per-factor value lists, checking the recorder contract.
@@ -124,13 +188,12 @@ def _discover_factor_values(
         first_variations = rows[0].get("variations")
         assert isinstance(
             first_variations, dict
-        ), f"Row 0 of {jsonl_path} has no 'variations' block (or it is not a JSON object)."
+        ), f"Row 0 of {source} has no 'variations' block (or it is not a JSON object)."
         available = set(first_variations)
         missing = selected - available
-        assert not missing, (
-            f"Requested factor(s) {sorted(missing)} not found in {jsonl_path}; "
-            f"available variations: {sorted(available)}."
-        )
+        assert (
+            not missing
+        ), f"Requested factor(s) {sorted(missing)} not found in {source}; available variations: {sorted(available)}."
 
     factor_kinds: dict[str, str] = {}  # factor name → "continuous" | "categorical"
     factor_values: dict[str, list[float | str]] = {}  # factor name → per-row value, in row order
@@ -138,18 +201,18 @@ def _discover_factor_values(
 
     for row_index, row in enumerate(rows):
         assert "variations" in row and isinstance(row["variations"], dict), (
-            f"Row {row_index} of {jsonl_path} has no 'variations' block (or it is not a JSON object); "
+            f"Row {row_index} of {source} has no 'variations' block (or it is not a JSON object); "
             "episode_results rows must carry recorded variation draws."
         )
         seen_in_row: set[str] = set()
         for key, value in row["variations"].items():
             if selected is not None and key not in selected:
                 continue
-            for factor_name, scalar in _flatten_variation_value(key, value, row_index, jsonl_path):
+            for factor_name, scalar in _flatten_variation_value(key, value, row_index, source):
                 kind = "categorical" if isinstance(scalar, str) else "continuous"
                 if factor_name not in factor_kinds:
                     assert row_index == 0, (
-                        f"Factor {factor_name!r} first appears in row {row_index} of {jsonl_path}; "
+                        f"Factor {factor_name!r} first appears in row {row_index} of {source}; "
                         "every episode must record the same variations."
                     )
                     factor_kinds[factor_name] = kind
@@ -157,23 +220,23 @@ def _discover_factor_values(
                     factor_order.append(factor_name)
                 assert factor_kinds[factor_name] == kind, (
                     f"Factor {factor_name!r} is {factor_kinds[factor_name]} in earlier rows but {kind} "
-                    f"in row {row_index} of {jsonl_path}; a variation must keep a single type."
+                    f"in row {row_index} of {source}; a variation must keep a single type."
                 )
                 factor_values[factor_name].append(scalar)
                 seen_in_row.add(factor_name)
 
         missing_in_row = [name for name in factor_order if name not in seen_in_row]
         assert not missing_in_row, (
-            f"Row {row_index} of {jsonl_path} is missing factor(s) {sorted(missing_in_row)}; "
+            f"Row {row_index} of {source} is missing factor(s) {sorted(missing_in_row)}; "
             "every episode must record the same variations."
         )
         for name in outcome_names:
             assert name in row, (
-                f"Row {row_index} of {jsonl_path} is missing outcome field {name!r} "
+                f"Row {row_index} of {source} is missing outcome field {name!r} "
                 f"(requested outcomes: {list(outcome_names)})."
             )
 
-    assert factor_order, f"No factors discovered in {jsonl_path}: every row's 'variations' block was empty."
+    assert factor_order, f"No factors discovered in {source}: every row's 'variations' block was empty."
     return factor_kinds, factor_values, factor_order
 
 
@@ -181,7 +244,7 @@ def _build_factor_columns(
     factor_kinds: dict[str, str],
     factor_values: dict[str, list[float | str]],
     factor_order: list[str],
-    jsonl_path: str | Path,
+    source: str,
 ) -> tuple[list[FactorSpec], torch.Tensor]:
     """Turn the discovered per-factor values into the factor specs and the theta matrix.
 
@@ -220,7 +283,7 @@ def _build_factor_columns(
             f"[INFO] Dropped {len(dropped)} constant factor(s) (single value across all episodes): {sorted(dropped)}."
         )
     assert factors, (
-        f"All discovered factors in {jsonl_path} are constant (each took a single value across all "
+        f"All discovered factors in {source} are constant (each took a single value across all "
         "episodes). Nothing to analyze. Vary at least one factor."
     )
     return factors, torch.cat(columns, dim=1)
@@ -245,9 +308,7 @@ def _warn_if_unevenly_sampled(name: str, values: list[float | str], choices: lis
         )
 
 
-def _build_outcome_columns(
-    rows: list[dict], outcome_names: list[str] | tuple[str, ...], jsonl_path: str | Path
-) -> torch.Tensor:
+def _build_outcome_columns(rows: list[dict], outcome_names: list[str] | tuple[str, ...], source: str) -> torch.Tensor:
     """Stack the requested top-level outcome fields into the x matrix, one column per outcome.
 
     Asserts each outcome value is numeric or boolean, so a stray non-numeric outcome fails with
@@ -259,7 +320,7 @@ def _build_outcome_columns(
         for row_index, row in enumerate(rows):
             value = row[name]
             assert isinstance(value, (bool, int, float)), (
-                f"Outcome {name!r} in row {row_index} of {jsonl_path} is {type(value).__name__} {value!r}; "
+                f"Outcome {name!r} in row {row_index} of {source} is {type(value).__name__} {value!r}; "
                 "outcomes must be numeric or boolean."
             )
             values.append(float(value))
