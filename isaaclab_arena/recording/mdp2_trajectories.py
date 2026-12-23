@@ -34,18 +34,18 @@ class MDP2ActionRecorder(RecorderTerm):
 
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
-        # Bind once. These buffers hold the targets actually written after scaling and clipping.
-        self.target_fields = []
+        # Bind the action readers once, only when trajectory recording is enabled.
+        self.action_readers = []
         self.kinematics = {}
         self.all_targets_known = True
         for slot in env.mdp.action_slots:
             action = env.cfg.task.actions.get(slot.name)
-            fields = action_joint_targets(env, action)
+            fields = action_joint_targets(env, action, slot.columns)
             if fields is None:
                 self.all_targets_known = False
                 continue
-            targets, ids, read_state = fields
-            self.target_fields.append((targets, ids))
+            read_action, read_state = fields
+            self.action_readers.append(read_action)
             if read_state is not None:
                 self.kinematics[slot.name] = read_state
 
@@ -57,8 +57,8 @@ class MDP2ActionRecorder(RecorderTerm):
 
     def processed_actions(self) -> torch.Tensor | None:
         """Omit processed_actions if any target is unknown so the remaining columns cannot shift."""
-        if self.all_targets_known and self.target_fields:
-            return torch.cat([buffer[:, ids] for buffer, ids in self.target_fields], dim=1)
+        if self.all_targets_known and self.action_readers:
+            return torch.cat([read() for read in self.action_readers], dim=1)
         return None
 
 
