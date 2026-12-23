@@ -581,9 +581,11 @@
 <h1>Sensitivity Analysis<a class="headerlink" href="#sensitivity-analysis" title="Link to this heading">#</a></h1>
 <p>The sensitivity-analysis toolbox answers a single question about a policy:
 <em>which environment conditions drive success?</em> Given the per-episode results of an
-evaluation sweep — where factors such as lighting, object mass, or table material were
+evaluation sweep — where factors such as lighting, object mass, or camera pose were
 varied — it fits a posterior over those factors conditioned on the outcome (e.g. success
-rate) and renders one figure summarising which factor values are associated with success.</p>
+rate) and renders one figure summarising which factor values are associated with success. Given
+several Runs, such as two policies evaluated on the same sweep, it draws them on the same axes so
+their sensitivities can be compared.</p>
 <p>Two distinct ideas are at work. <em>Joint</em> means all factors are modelled together rather than
 one at a time, which is what captures interactions and confounds (see the next section).
 <em>Posterior</em> means the result is conditioned on the outcome: starting from the prior — the
@@ -613,8 +615,9 @@ inference (MNPE or NPE) — and reads the per-factor marginals from it.</p>
 <p>The toolbox is a thin analysis layer over <a class="reference external" href="https://sbi.readthedocs.io">sbi</a>’s
 neural posterior estimators. The flow is:</p>
 <ol class="arabic simple">
-<li><p><strong>Per-episode input.</strong> The analysis reads a single <code class="docutils literal notranslate"><span class="pre">episode_results.jsonl</span></code> — one row per
-episode, holding that episode’s recorded variation draws and outcomes.</p></li>
+<li><p><strong>Per-episode input.</strong> The analysis reads a single <code class="docutils literal notranslate"><span class="pre">episode_results.jsonl</span></code>, or the Runs of an
+Experiment’s output — one row per episode, holding that episode’s recorded variation draws and
+outcomes.</p></li>
 <li><p><strong>Schema discovery.</strong> The factors are discovered from the data: each entry in a row’s
 <code class="docutils literal notranslate"><span class="pre">variations</span></code> block becomes a factor — a number is continuous, a numeric vector splits into
 one continuous factor per component, and a string is categorical (its choices are the labels
@@ -624,25 +627,36 @@ schema file to author; <em>which</em> outcome to condition on is chosen at analy
 — sbi’s terms for the factor values (<code class="docutils literal notranslate"><span class="pre">theta</span></code>) and the per-episode outcomes (<code class="docutils literal notranslate"><span class="pre">x</span></code>) — and
 samples the joint posterior conditioned on a chosen observation (by default, success).</p></li>
 <li><p><strong>Report.</strong> A probability density curve for each continuous factor and a probability bar
-chart for each categorical factor.</p></li>
+chart for each categorical factor. Several Runs are drawn on the same axes, one color per Run.</p></li>
 </ol>
 </section>
 <section id="input">
 <h2>Input<a class="headerlink" href="#input" title="Link to this heading">#</a></h2>
-<p>The analysis reads a single <code class="docutils literal notranslate"><span class="pre">episode_results.jsonl</span></code> written by the per-episode recorder —
-one JSON object per episode. Each row’s <code class="docutils literal notranslate"><span class="pre">variations</span></code> block holds the sampled factor draws,
-and the top-level fields named by <code class="docutils literal notranslate"><span class="pre">--outcome</span></code> hold the outcomes (any other top-level fields
-are ignored):</p>
+<p>The analysis reads the episodes written by the per-episode recorder — one JSON object per episode.
+Each row’s <code class="docutils literal notranslate"><span class="pre">variations</span></code> block holds the sampled factor draws, and the top-level fields named by
+<code class="docutils literal notranslate"><span class="pre">--outcome</span></code> hold the outcomes (any other top-level fields are ignored):</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">&quot;job_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pi0_sweep&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;episode_in_env&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;success&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<span class="w"> </span><span class="nt">&quot;variations&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;light_intensity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">3200.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;table_material&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;oak&quot;</span><span class="p">,</span>
-<span class="w">                </span><span class="nt">&quot;wrist_camera&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.01</span><span class="p">,</span><span class="w"> </span><span class="mf">-0.02</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">]}}</span>
+<span class="w"> </span><span class="nt">&quot;variations&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;light.intensity&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">1500.0</span><span class="p">],</span><span class="w"> </span><span class="nt">&quot;light.hdr_image&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;home_office_robolab&quot;</span><span class="p">,</span>
+<span class="w">                </span><span class="nt">&quot;droid_abs_joint_pos.camera_extrinsics_wrist_camera&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.01</span><span class="p">,</span><span class="w"> </span><span class="mf">-0.02</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">]}}</span>
 </pre></div>
 </div>
 <p>The factor schema is discovered from these values, so there is no separate schema file: a
 number becomes a continuous factor, a numeric vector splits into one continuous factor per
 component (named <code class="docutils literal notranslate"><span class="pre">key[0]</span></code>, <code class="docutils literal notranslate"><span class="pre">key[1]</span></code>, …), and a string becomes a categorical factor whose
-choices are the labels observed across the sweep. A factor that took a single value across
-all episodes carries no information and is dropped.</p>
+choices are the labels observed across the sweep. Arena records numeric variations as vectors,
+so <code class="docutils literal notranslate"><span class="pre">light.intensity</span></code> above becomes the factor <code class="docutils literal notranslate"><span class="pre">light.intensity[0]</span></code>. A factor that took a
+single value across all episodes carries no information and is dropped.</p>
+<p>The Experiment Runner writes one <code class="docutils literal notranslate"><span class="pre">episode_results_rebuild&lt;N&gt;.jsonl</span></code> per rebuild of a Run, and
+collects every Run’s episodes in the Experiment’s <code class="docutils literal notranslate"><span class="pre">arena_experiment_result.json</span></code>. Given the
+Experiment output directory, the report reads each Run’s episodes from all of its rebuilds. For a
+single Run with several rebuilds, pass the directory and name the Run with <code class="docutils literal notranslate"><span class="pre">--runs</span></code>: one
+<code class="docutils literal notranslate"><span class="pre">episode_results_rebuild&lt;N&gt;.jsonl</span></code> holds only that rebuild’s episodes.</p>
+<p>A build-time variation (see <a class="reference internal" href="variations/variations.html#build-time-run-time-variations"><span class="std std-ref">Build-time and run-time variations</span></a>), such as light intensity or the HDR
+background, draws one value per rebuild. With K rebuilds it takes only K values across the Run’s
+episodes, and with a single rebuild it is constant and dropped. Build-time variations change together
+from one rebuild to the next, so their effects can be told apart only with many rebuilds. With few
+rebuilds, analyze only one of the variations that change together, selected with <code class="docutils literal notranslate"><span class="pre">--factors</span></code>. With
+both, their curves and bars can be far from the truth and change from one fit to the next.</p>
 </section>
 <section id="choice-of-estimator">
 <h2>Choice of estimator<a class="headerlink" href="#choice-of-estimator" title="Link to this heading">#</a></h2>
@@ -662,7 +676,8 @@ all episodes carries no information and is dropped.</p>
 <tbody>
 <tr class="row-even"><td><p>Any categorical factor</p></td>
 <td><p>MNPE</p></td>
-<td><p>Mixed density estimator; handles continuous + categorical factors together.</p></td>
+<td><p>Mixed density estimator; handles continuous + categorical factors together. Needs at least one
+continuous factor.</p></td>
 </tr>
 <tr class="row-odd"><td><p>All continuous factors</p></td>
 <td><p>NPE</p></td>
@@ -678,8 +693,9 @@ conditions on success (1).</p>
 </section>
 <section id="running-a-report">
 <h2>Running a report<a class="headerlink" href="#running-a-report" title="Link to this heading">#</a></h2>
-<p>Point the report generator at an <code class="docutils literal notranslate"><span class="pre">episode_results.jsonl</span></code>. The output format follows the
-file extension (<code class="docutils literal notranslate"><span class="pre">.png</span></code>, <code class="docutils literal notranslate"><span class="pre">.pdf</span></code>, …); reports are written under <code class="docutils literal notranslate"><span class="pre">eval/</span></code> by default.</p>
+<p>Point the report generator at an <code class="docutils literal notranslate"><span class="pre">episode_results.jsonl</span></code>, or at an Experiment’s output directory
+to read its Runs and compare them (see <a class="reference internal" href="#sensitivity-comparing-runs"><span class="std std-ref">Comparing Runs</span></a>). The output format follows
+the file extension (<code class="docutils literal notranslate"><span class="pre">.png</span></code>, <code class="docutils literal notranslate"><span class="pre">.pdf</span></code>, …); reports are written under <code class="docutils literal notranslate"><span class="pre">eval/</span></code> by default.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>isaaclab_arena.analysis.sensitivity.generate_report<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--episode_results<span class="w"> </span>episode_results.jsonl<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--outcome<span class="w"> </span>success<span class="w"> </span><span class="se">\</span>
@@ -692,6 +708,13 @@ since outcomes are binary, use <code class="docutils literal notranslate"><span 
 (success). <code class="docutils literal notranslate"><span class="pre">--factors</span></code> restricts the analysis to a subset of the recorded variations (by
 their <code class="docutils literal notranslate"><span class="pre">variations</span></code>-block names; a vector variation keeps all its components); by default
 every recorded variation is analyzed.</p>
+<p>The report stops before fitting unless at least five episodes match the observation, and each choice of
+a categorical factor was drawn in at least five episodes. The fit trains on a random 90% of the
+episodes, and an outcome or choice missing from them leaves nothing to fit it on. With five episodes,
+this happens at most about once in 100,000 fits. If fewer than five episodes failed, look at those
+episodes directly.
+<a class="reference internal" href="../example_workflows/analysis/recorded_variations.html"><span class="doc">Run an Evaluation with Recorded Variations</span></a> shows how to record each episode’s
+variations and replay them.</p>
 </section>
 <section id="trying-it-on-synthetic-data">
 <h2>Trying it on synthetic data<a class="headerlink" href="#trying-it-on-synthetic-data" title="Link to this heading">#</a></h2>
@@ -706,7 +729,8 @@ Isaac Sim — useful for seeing the output shape and for validating the toolbox
 </pre></div>
 </div>
 <p>The continuous dataset contains three factors and exercises the NPE path. <code class="docutils literal notranslate"><span class="pre">--kind</span></code> also accepts
-<code class="docutils literal notranslate"><span class="pre">mixed</span></code> to exercise the MNPE path with three continuous and two categorical factors.</p>
+<code class="docutils literal notranslate"><span class="pre">mixed</span></code> to exercise the MNPE path with three continuous and two categorical factors, and
+<code class="docutils literal notranslate"><span class="pre">compare</span></code> to draw the two Runs of <a class="reference internal" href="#sensitivity-comparing-runs"><span class="std std-ref">Comparing Runs</span></a>.</p>
 </section>
 <section id="reading-the-output">
 <h2>Reading the output<a class="headerlink" href="#reading-the-output" title="Link to this heading">#</a></h2>
@@ -736,6 +760,59 @@ episodes favor a closer camera.</p></li>
 read the same shapes as associations with success within the sampled sweep, not as proof that a
 factor caused the outcome.</p>
 </section>
+<section id="comparing-runs">
+<span id="sensitivity-comparing-runs"></span><h2>Comparing Runs<a class="headerlink" href="#comparing-runs" title="Link to this heading">#</a></h2>
+<p>Pass an Experiment’s output directory and the names of its Runs to draw several Runs in one report,
+for example two policies evaluated on the same sweep, or one policy whose camera images come from
+two renderers. The Runs must come from one Experiment. The report reads each Run’s episodes from all
+of its rebuilds and labels each Run with its name. Without <code class="docutils literal notranslate"><span class="pre">--runs</span></code>, it draws every Run of the
+Experiment. A Run that did not complete stops the report; leave it out with <code class="docutils literal notranslate"><span class="pre">--runs</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>isaaclab_arena.analysis.sensitivity.generate_report<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--experiment_output_directory<span class="w"> </span>eval/policy_comparison<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--runs<span class="w"> </span>pi0<span class="w"> </span>gr00t<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--outcome<span class="w"> </span>success<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--output<span class="w"> </span>eval/sensitivity_comparison.png
+</pre></div>
+</div>
+<p>Each Run’s posterior is fitted on its own episodes, as in a single-Run report, and each Run is drawn
+in its own color on the same axes, up to six Runs. The title gives each Run’s number of episodes
+that match the observation, for example how many succeeded.</p>
+<p>Compare Runs that swept the same factors over the same ranges and choices. The report stops if the
+Runs vary different factors. <code class="docutils literal notranslate"><span class="pre">--factors</span></code> selects the ones they share, but a factor left out still
+varied in a Run’s episodes and still affected its outcomes. A Run with a narrower range or fewer
+choices has a higher prior, so its curve or bars sit higher even when the factor has no effect.</p>
+<figure class="align-center" id="id2">
+<a class="reference internal image-reference" href="../../_images/sensitivity_synthetic_compare.png"><img alt="Posterior marginals of two synthetic Runs on shared axes" src="../../_images/sensitivity_synthetic_compare.png" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Two synthetic Runs that differ only in how light affects success.</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>Each Run’s posterior is normalised on its own, so its curve shows which factor values that Run’s
+successes favored, not which Run succeeded more often; the counts in the title give that. Each
+curve also averages over the other factors, so a Run’s curve for one factor reflects how the other
+factors affected that Run.</p>
+<p>In the figure, the first Run’s light curve rises toward bright light, while the second Run’s stays
+near its prior except at the edges of the range. Both Runs were given the same mass and
+camera-distance effects, and their curves fall in the same direction. In the first Run, light’s
+effect is averaged into these curves and makes them slightly flatter, a difference too small to see in
+this figure. To draw this figure yourself, run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">isaaclab_arena.tests.sensitivity_synthetic</span> <span class="pre">--kind</span> <span class="pre">compare</span></code>.</p>
+<p>Each curve is relative to its Run’s own success rate, so the curves can’t show which Run a factor
+affects more. For example, if success falls from 95% to 55% along a factor in one Run and from 30%
+to 10% in another, the curves for success draw the second Run steeper, and the curves for failure
+(<code class="docutils literal notranslate"><span class="pre">--observation</span> <span class="pre">0</span></code>) draw the first Run steeper. To compare Runs, read the counts the report prints
+for each Run: the episodes that match the observation in each third of every continuous range, with
+the thirds shared across Runs, and for each categorical choice, out of the episodes drawn there.
+Unlike the curves, these counts aren’t pulled toward the prior.</p>
+<p>When comparing Runs, keep in mind:</p>
+<ul class="simple">
+<li><p>The report doesn’t test whether a difference between Runs is real.</p></li>
+<li><p>With few episodes per Run, the curves are mostly noise and pulled toward the prior, so a real
+effect looks weaker than it is.</p></li>
+<li><p>A Run with fewer episodes is pulled further toward the prior, so give the Runs similar numbers of
+episodes.</p></li>
+</ul>
+</section>
 <section id="current-scope">
 <h2>Current scope<a class="headerlink" href="#current-scope" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -750,9 +827,16 @@ taken relative to how the sweep drew the factors, so uneven sampling leaks in: a
 no real effect comes out flat only if it was sampled flat, otherwise its posterior tracks the
 sampling frequency. The analyzer warns when a categorical is sampled unevenly, but the clean
 fix is to balance the draws in the sweep.</p></li>
+<li><p>The drawn curve drops at both edges of the range even where the posterior does not, because the
+smoothing that draws it spreads density past the range limits. When few episodes match the
+observation, for example succeed, the estimate is also noisy, and a real effect looks weaker than
+it is (see <a class="reference internal" href="#sensitivity-comparing-runs"><span class="std std-ref">Comparing Runs</span></a>). A factor without effect can also lean toward the
+middle of the range, as much as a real effect that peaks there. An edge drop or a peak is not by
+itself a finding.</p></li>
 <li><p>The estimators run on CPU and do not require Isaac Sim, so a report can be generated
 anywhere the evaluation JSONL is available.</p></li>
-<li><p>Every row in <code class="docutils literal notranslate"><span class="pre">episode_results.jsonl</span></code> must come from the same policy, task, and embodiment.</p></li>
+<li><p>Every row in <code class="docutils literal notranslate"><span class="pre">episode_results.jsonl</span></code> must come from the same policy, task, and embodiment.
+To compare policies, draw their Runs in one report (see <a class="reference internal" href="#sensitivity-comparing-runs"><span class="std std-ref">Comparing Runs</span></a>).</p></li>
 </ul>
 </section>
 </section>
@@ -813,6 +897,7 @@ anywhere the evaluation JSONL is available.</p></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#running-a-report">Running a report</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#trying-it-on-synthetic-data">Trying it on synthetic data</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reading-the-output">Reading the output</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#comparing-runs">Comparing Runs</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#current-scope">Current scope</a></li>
 </ul>
   </nav></div>

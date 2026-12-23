@@ -859,19 +859,23 @@ own images, add <code class="docutils literal notranslate"><span class="pre">exp
 <p>Each Run writes its own <code class="docutils literal notranslate"><span class="pre">episode_results_rebuild0.jsonl</span></code> under
 <code class="docutils literal notranslate"><span class="pre">&lt;PATH_TO_DOWNLOAD_FOLDER&gt;/&lt;run_name&gt;/</span></code>. Replace <code class="docutils literal notranslate"><span class="pre">banana_in_bowl_pi0</span></code> with the Run
 you want to analyze.</p>
-<p>For our experiment, the sensitivity analysis report looks like this:</p>
+<p>The figure below is a historical example. It comes from a run whose wrist-camera offsets stayed
+within ±5 mm, not the ±50 mm set in this experiment file:</p>
 <figure class="align-center" id="id5">
 <a class="reference internal image-reference" href="../../../_images/multinode_sensitivty_results_pi0_100_episodes.png"><img alt="Sensitivity analysis report for camera extrinsics variations" src="../../../_images/multinode_sensitivty_results_pi0_100_episodes.png" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Sensitivity analysis report for camera extrinsics variations for the <code class="docutils literal notranslate"><span class="pre">pi0.5</span></code> policy on the <code class="docutils literal notranslate"><span class="pre">banana_in_bowl</span></code> task.</span><a class="headerlink" href="#id5" title="Link to this image">#</a></p>
+<p><span class="caption-text">Historical example: posterior marginals for camera extrinsics variations for the <code class="docutils literal notranslate"><span class="pre">pi0.5</span></code> policy on
+the <code class="docutils literal notranslate"><span class="pre">banana_in_bowl</span></code> task, from a run with offsets within ±5 mm.</span><a class="headerlink" href="#id5" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Running sensitivity analysis on multi-policy runs is not yet supported.
-We’re working on supporting this in the future on <code class="docutils literal notranslate"><span class="pre">main</span></code>.
-Reach out at <a class="reference external" href="https://github.com/isaac-sim/IsaacLab-Arena/issues">Isaac Lab Arena Issues</a> if you need this now.</p>
+<p>To compare several Runs, pass the download folder to <code class="docutils literal notranslate"><span class="pre">--experiment_output_directory</span></code> and the
+Runs’ names to <code class="docutils literal notranslate"><span class="pre">--runs</span></code>. The report reads each Run’s episodes from all of its rebuilds and draws
+the Runs on the same axes, as described in <a class="reference internal" href="../../concepts/concept_sensitivity_analysis.html#sensitivity-comparing-runs"><span class="std std-ref">Comparing Runs</span></a>. To compare policies,
+submit <code class="docutils literal notranslate"><span class="pre">robolab_20_tasks_pi0_and_cosmos.yaml</span></code> with the same override, then pass, for example,
+<code class="docutils literal notranslate"><span class="pre">--runs</span> <span class="pre">banana_in_bowl_pi0</span> <span class="pre">banana_in_bowl_cosmos</span></code>.</p>
 </div>
 </section>
 <section id="adjust-the-experiment-at-submission-time">

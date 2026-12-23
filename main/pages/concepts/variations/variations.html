@@ -763,33 +763,29 @@ Run of the <a class="reference internal" href="../../quickstart/arena_experiment
 <td><p>run-time</p></td>
 <td><p>Adds a small sampled offset to a camera’s nominal local position on every reset.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CameraIntrinsicsBuildTimeVariation</span></code></p></td>
-<td><p>build-time</p></td>
-<td><p>Perturbs a pinhole camera’s focal lengths and principal point when the environment is built.</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CameraIntrinsicsRunTimeVariation</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CameraIntrinsicsVariation</span></code></p></td>
 <td><p>run-time</p></td>
-<td><p>Perturbs a pinhole camera’s focal lengths and principal point on every reset.</p></td>
+<td><p>Perturbs a pinhole camera’s focal lengths on every reset.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HDRImageVariation</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">HDRImageVariation</span></code></p></td>
 <td><p>build-time</p></td>
 <td><p>Samples an HDR from <code class="docutils literal notranslate"><span class="pre">sampler_cfg.choices</span></code> and attaches it to a dome light. Empty choices
 use all registered HDRs. The variation checks HDR registration; the sampler checks recorded
 values against the choices.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LightColorTemperatureVariation</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LightColorTemperatureVariation</span></code></p></td>
 <td><p>build-time</p></td>
 <td><p>Samples a white-point color temperature (Kelvin) and applies it to a light.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LightColorVariation</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LightColorVariation</span></code></p></td>
 <td><p>build-time</p></td>
 <td><p>Samples an RGB color and applies it to a light.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LightDirectionVariation</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LightDirectionVariation</span></code></p></td>
 <td><p>build-time</p></td>
 <td><p>Samples a continuous orientation and applies it to a directional light.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LightIntensityVariation</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LightIntensityVariation</span></code></p></td>
 <td><p>build-time</p></td>
 <td><p>Samples a single intensity and applies it to a light.</p></td>
 </tr>
