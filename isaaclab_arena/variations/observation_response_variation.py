@@ -200,8 +200,11 @@ class ObservationResponseVariation(RunTimeVariationBase):
     At build time, attaches a dedicated :class:`ObservationResponseNoiseModelCfg` (seeded from
     this variation's key) to the target ``ObservationTermCfg.noise`` and enables corruption on
     its ``ObservationGroupCfg`` (failing fast if enabling corruption would unintentionally
-    activate pre-existing noise on sibling terms). At each reset, samples the four
-    :class:`ObservationResponseParam` values per resetting environment and updates that noise
+    activate pre-existing noise on sibling terms). Because build-time variation setup runs before
+    ``EmbodimentBase.configure_physics_backend()``, the target ``ObservationTermCfg`` must already
+    exist on ``observations_cfg`` and must not be replaced later during physics-backend setup
+    (for example ``DROID`` replacing ``policy.gripper_pos`` on Newton). At each reset, samples the
+    four :class:`ObservationResponseParam` values per resetting environment and updates that noise
     model directly.
 
     Under :mod:`~isaaclab_arena.variations.recorded_variation_replay`, each replayed episode
@@ -232,6 +235,7 @@ class ObservationResponseVariation(RunTimeVariationBase):
         self.group_name = group_name
         self.term_name = term_name
         self._noise_seed: int | None = None
+        self._attached_noise_cfg: ObservationResponseNoiseModelCfg | None = None
         resolved_name = name if name is not None else f"observation_response_{group_name}_{term_name}"
         super().__init__(cfg=cfg, name=resolved_name)
 
@@ -263,7 +267,7 @@ class ObservationResponseVariation(RunTimeVariationBase):
         """Attach a seeded ``ObservationResponseNoiseModelCfg`` to the target observation term."""
         assert self._noise_seed is not None, "ObservationResponseVariation: _noise_seed must be derived first."
         group_cfg, term_cfg = _get_obs_group_and_term(self._observations_cfg, self.group_name, self.term_name)
-        assert term_cfg.noise is None, (
+        assert term_cfg.noise is None or term_cfg.noise is self._attached_noise_cfg, (
             f"Observation term '{self.group_name}.{self.term_name}' already has a noise configuration "
             f"({type(term_cfg.noise).__name__}); cannot attach duplicate ObservationResponseVariation '{self.name}'."
         )
@@ -271,14 +275,17 @@ class ObservationResponseVariation(RunTimeVariationBase):
             noisy_term_names = [
                 name
                 for name, other_term_cfg in vars(group_cfg).items()
-                if isinstance(other_term_cfg, ObservationTermCfg) and other_term_cfg.noise is not None
+                if isinstance(other_term_cfg, ObservationTermCfg)
+                and other_term_cfg is not term_cfg
+                and other_term_cfg.noise is not None
             ]
             assert not noisy_term_names, (
                 f"Enabling corruption on observation group '{self.group_name}' would also turn on noise for "
                 f"{noisy_term_names}. Move '{self.term_name}' to its own observation group."
             )
         group_cfg.enable_corruption = True
-        term_cfg.noise = ObservationResponseNoiseModelCfg(seed=self._noise_seed)
+        self._attached_noise_cfg = ObservationResponseNoiseModelCfg(seed=self._noise_seed)
+        term_cfg.noise = self._attached_noise_cfg
 
     def build_event_cfg(self) -> tuple[str, EventTermCfg]:
         """Build the reset event term that updates the target observation term's noise model."""
@@ -321,7 +328,8 @@ class ApplyObservationResponseFromSampler(ManagerTermBase):
             assert isinstance(noise_model, ObservationResponseNoiseModel), (
                 f"Observation term '{self._group_name}.{self._term_name}' does not have an instantiated "
                 f"ObservationResponseNoiseModel (got {type(noise_model).__name__}). Ensure "
-                "configure_at_build_time() ran and group enable_corruption is True."
+                "configure_at_build_time() ran, group enable_corruption is True, and the term was not "
+                "replaced after build-time variation setup (for example in configure_physics_backend())."
             )
             self._noise_model = noise_model
         return self._noise_model

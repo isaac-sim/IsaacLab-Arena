@@ -9,7 +9,7 @@ import torch
 from types import SimpleNamespace
 
 import pytest
-from isaaclab.managers import ObservationGroupCfg, ObservationManager, ObservationTermCfg
+from isaaclab.managers import ObservationGroupCfg, ObservationTermCfg
 from isaaclab.utils.configclass import configclass, validate
 from isaaclab.utils.noise import GaussianNoiseCfg
 
@@ -81,6 +81,9 @@ def _make_obs_cfg(*, include_left: bool = False, include_dormant_noisy_sibling: 
 
 
 def _make_env_with_obs_manager(obs_cfg, num_envs: int = 4) -> SimpleNamespace:
+    # ObservationManager imports isaaclab.sensors, which loads pxr. Keep it out of pytest collection.
+    from isaaclab.managers import ObservationManager
+
     env = SimpleNamespace(
         num_envs=num_envs,
         device="cpu",
@@ -264,6 +267,15 @@ def test_multiple_variations_isolated_and_conflicts_rejected() -> None:
     )
     right_var.configure_at_build_time(seed=1, variation_key="robot.right_tactile")
     left_var.configure_at_build_time(seed=2, variation_key="robot.left_tactile")
+    first_right_noise_cfg = obs_cfg.tactile.right.noise
+    assert isinstance(first_right_noise_cfg, ObservationResponseNoiseModelCfg)
+
+    # Reconfiguring the same variation on a second build replaces its own attached noise config with a fresh seed.
+    right_var.configure_at_build_time(seed=10, variation_key="robot.right_tactile")
+    second_right_noise_cfg = obs_cfg.tactile.right.noise
+    assert isinstance(second_right_noise_cfg, ObservationResponseNoiseModelCfg)
+    assert second_right_noise_cfg is not first_right_noise_cfg
+    assert second_right_noise_cfg.seed != first_right_noise_cfg.seed
     validate(obs_cfg)
 
     dup_var = ObservationResponseVariation(
