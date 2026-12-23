@@ -27,11 +27,11 @@ from __future__ import annotations
 
 import argparse
 import torch
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from isaaclab_arena.analysis.sensitivity.analyzer import SensitivityAnalyzer
 from isaaclab_arena.analysis.sensitivity.dataset import FactorSpec, SensitivityDataset
 from isaaclab_arena.analysis.sensitivity.plotting import plot_marginals
+from isaaclab_arena.analysis.sensitivity.sensitivity_run import analyze_runs
 
 
 @dataclass(frozen=True)
@@ -112,22 +112,26 @@ def _build_dataset(
     return SensitivityDataset(factors, theta, success.unsqueeze(1))
 
 
-def make_continuous_dataset(seed: int, num_episodes: int = 2000) -> SensitivityDataset:
+def make_continuous_dataset(
+    seed: int, num_episodes: int = 2000, light_weight: float = LIGHT.weight
+) -> SensitivityDataset:
     """Three continuous factors (light, mass, camera distance) driving success.
 
     Uses the NPE path. Every effect is planted — brighter light, a lighter object, and a
     closer camera raise success — so conditioning the posterior on success should recover
-    all three relationships.
+    all three relationships. light_weight sets the light's effect, so a weight of 0 gives
+    a policy that light does not affect.
     """
     torch.manual_seed(seed)
-    light = LIGHT.sample(num_episodes)
+    light_factor = replace(LIGHT, weight=light_weight)
+    light = light_factor.sample(num_episodes)
     object_mass = OBJECT_MASS.sample(num_episodes)
     camera_distance = CAMERA_DISTANCE.sample(num_episodes)
     success = _sample_success(
-        LIGHT.logit(light) + OBJECT_MASS.logit(object_mass) + CAMERA_DISTANCE.logit(camera_distance)
+        light_factor.logit(light) + OBJECT_MASS.logit(object_mass) + CAMERA_DISTANCE.logit(camera_distance)
     )
     return _build_dataset(
-        [(LIGHT, light), (OBJECT_MASS, object_mass), (CAMERA_DISTANCE, camera_distance)],
+        [(light_factor, light), (OBJECT_MASS, object_mass), (CAMERA_DISTANCE, camera_distance)],
         success,
     )
 
@@ -166,10 +170,10 @@ def make_mixed_dataset(seed: int, num_episodes: int = 3000) -> SensitivityDatase
 
 
 def _demo():
-    """Run the full pipeline on a synthetic dataset and save the marginals plot.
+    """Run the full pipeline on synthetic data and save the report.
 
     Runs the pipeline end to end on generated data: simulate → fit → plot, with no eval
-    data needed. Run as::
+    data needed. --kind compare draws two Runs, one of them unaffected by light. Run as::
 
         python -m isaaclab_arena.tests.sensitivity_synthetic \\
           --kind continuous \\
@@ -178,9 +182,12 @@ def _demo():
     parser = argparse.ArgumentParser(description="Run the sensitivity pipeline on a synthetic dataset and plot it.")
     parser.add_argument(
         "--kind",
-        choices=["mixed", "continuous"],
+        choices=["mixed", "continuous", "compare"],
         default="mixed",
-        help="'mixed' (continuous + categorical, MNPE) or 'continuous' (continuous-only, NPE).",
+        help=(
+            "'mixed' (continuous + categorical, MNPE), 'continuous' (continuous-only, NPE), or 'compare'"
+            " (two continuous Runs, one of them unaffected by light)."
+        ),
     )
     parser.add_argument(
         "--output",
@@ -191,13 +198,19 @@ def _demo():
     parser.add_argument("--num-episodes", type=int, default=2000)
     args = parser.parse_args()
 
-    builder = {"mixed": make_mixed_dataset, "continuous": make_continuous_dataset}[args.kind]
-    dataset = builder(seed=args.seed, num_episodes=args.num_episodes)
-    analyzer = SensitivityAnalyzer(dataset)
-    analyzer.fit()
-    observation = dataset.default_observation()
-    samples = analyzer.sample_posterior(observation)
-    plot_marginals(samples, dataset, observation, output_path=args.output)
+    if args.kind == "compare":
+        datasets_by_run = {
+            "light_sensitive": make_continuous_dataset(seed=args.seed, num_episodes=args.num_episodes),
+            "light_insensitive": make_continuous_dataset(
+                seed=args.seed + 1, num_episodes=args.num_episodes, light_weight=0.0
+            ),
+        }
+    else:
+        builder = {"mixed": make_mixed_dataset, "continuous": make_continuous_dataset}[args.kind]
+        datasets_by_run = {"synthetic": builder(seed=args.seed, num_episodes=args.num_episodes)}
+    observation = next(iter(datasets_by_run.values())).default_observation()
+    runs = analyze_runs(datasets_by_run, observation, seed=args.seed)
+    plot_marginals(runs, observation, output_path=args.output)
     print(f"[INFO] Wrote synthetic sensitivity report → {args.output}")
 
 
