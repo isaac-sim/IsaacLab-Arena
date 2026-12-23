@@ -36,6 +36,17 @@ class CloseDoorTask(RotateRevoluteJointTask):
             f"Reach out to the {openable_object.name} and close it." if task_description is None else task_description
         )
 
+    def get_mdp2_task_cfg(self):
+        """Finish when the door is at or below the closed threshold."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.tasks.terms import joints
+
+        task = self._door_task_cfg()
+        task.quantities["is_closed"] = joints.threshold(mdp2.quantities.openness, self._door_threshold, above=False)
+        task.subtasks["close_door"] = mdp2.sequence(is_closed=mdp2.Milestone(mdp2.quantities.is_closed))
+        return task
+
     def get_termination_cfg(self) -> TaskTerminationCfg:
         params = {}
         if self.target_joint_percentage_threshold is not None:

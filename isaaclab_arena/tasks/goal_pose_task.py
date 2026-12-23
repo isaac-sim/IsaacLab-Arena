@@ -14,6 +14,7 @@ from isaaclab_arena.assets.asset import Asset
 from isaaclab_arena.assets.register import register_task
 from isaaclab_arena.progress_tracking.completion_criteria import CompletionCriteria
 from isaaclab_arena.recording.episode_recorder_manager import EpisodeRecorderTermCfg
+from isaaclab_arena.tasks.predicates.spatial import DEFAULT_ORIENTATION_TOLERANCE_RAD
 from isaaclab_arena.tasks.task_base import TaskBase
 from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 from isaaclab_arena.tasks.terminations import goal_pose_task_termination
@@ -49,13 +50,38 @@ class GoalPoseTask(TaskBase):
         self.target_y_range = target_y_range
         self.target_z_range = target_z_range
         self.target_orientation_xyzw = target_orientation_xyzw
-        self.target_orientation_tolerance_rad = target_orientation_tolerance_rad
+        self.target_orientation_tolerance_rad = (
+            DEFAULT_ORIENTATION_TOLERANCE_RAD
+            if target_orientation_tolerance_rad is None
+            else target_orientation_tolerance_rad
+        )
         # this is needed to revise the default env_spacing in arena_env_builder: priority task > embodiment > scene > default
         self.scene_config = InteractiveSceneCfg(num_envs=1, env_spacing=3.0, replicate_physics=False)
         self.events_cfg = None
 
     def get_scene_cfg(self):
         return self.scene_config
+
+    def get_mdp2_task_cfg(self):
+        """Check only the world-frame position ranges and orientation requested by the task."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.tasks.terms import metrics, spatial
+
+        obj = mdp2.Entity(self.object.name)
+        ranges = (self.target_x_range, self.target_y_range, self.target_z_range)
+        task = mdp2.compose(reach_goal_pose=mdp2.sequence(at_goal_pose=mdp2.Milestone(mdp2.quantities.at_goal_pose)))
+        task.quantities["at_goal_pose"] = mdp2.Quantity(
+            spatial.at_goal_pose,
+            inputs={"root_link_pose_w": obj.root_link_pose_w},
+            params={
+                "ranges": tuple((axis, *bounds) for axis, bounds in enumerate(ranges) if bounds is not None),
+                "orientation": tuple(self.target_orientation_xyzw) if self.target_orientation_xyzw is not None else (),
+                "tolerance": self.target_orientation_tolerance_rad,
+            },
+        )
+        task.quantities["object_peak_speed"] = metrics.object_peak_speed(obj)
+        return task
 
     def get_termination_cfg(self) -> TaskTerminationCfg:
         params: dict = {"object_cfg": SceneEntityCfg(self.object.name)}
@@ -67,8 +93,7 @@ class GoalPoseTask(TaskBase):
             params["target_z_range"] = self.target_z_range
         if self.target_orientation_xyzw is not None:
             params["target_orientation_xyzw"] = self.target_orientation_xyzw
-        if self.target_orientation_tolerance_rad is not None:
-            params["target_orientation_tolerance_rad"] = self.target_orientation_tolerance_rad
+        params["target_orientation_tolerance_rad"] = self.target_orientation_tolerance_rad
         return TaskTerminationCfg(
             timeout_s=self.episode_length_s,
             success=[

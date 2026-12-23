@@ -44,6 +44,25 @@ class PressButtonTask(TaskBase):
     def get_scene_cfg(self):
         pass
 
+    def get_mdp2_task_cfg(self):
+        """Reset and measure the button along its configured prismatic joint."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.tasks.terms import joints
+
+        asset = mdp2.Entity(self.pressable_object.name)
+        joint = self.pressable_object.pressable_joint_name
+        threshold = self.pressedness_threshold
+        if threshold is None:
+            threshold = self.pressable_object.pressedness_threshold
+        # PressEventCfg passes this value to unpress() as the released fraction.
+        pressed = 0.0 if self.reset_pressedness is None else 1.0 - self.reset_pressedness
+        task = mdp2.compose(press_button=mdp2.sequence(is_pressed=mdp2.Milestone(mdp2.quantities.is_pressed)))
+        task.events["reset_button"] = joints.reset_joint(asset, joint, pressed)
+        task.quantities["pressedness"] = joints.joint_fraction(asset, joint)
+        task.quantities["is_pressed"] = joints.threshold(mdp2.quantities.pressedness, threshold)
+        return task
+
     def get_termination_cfg(self) -> TaskTerminationCfg:
         params = {}
         if self.pressedness_threshold is not None:

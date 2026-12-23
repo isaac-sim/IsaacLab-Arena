@@ -424,6 +424,28 @@ def object_moving(
     return speed > velocity_threshold
 
 
+DEFAULT_ORIENTATION_TOLERANCE_RAD = 0.1
+
+
+def pose_in_goal_region(T_W_O: torch.Tensor, ranges: tuple, orientation: tuple, tolerance: float) -> torch.Tensor:
+    """Check inclusive world-frame bounds and the optional orientation tolerance."""
+    reached = torch.full_like(T_W_O[:, 0], bool(ranges or orientation), dtype=torch.bool)
+    for axis, lower, upper in ranges:
+        value = T_W_O[:, axis]
+        reached &= (value >= lower) & (value <= upper)
+    if orientation:
+        # Opposite signs represent the same rotation. Scalar constants also work in captured steps.
+        dot = sum(T_W_O[:, 3 + i] * value for i, value in enumerate(orientation))
+        reached &= dot.abs() >= math.cos(tolerance / 2)
+    return reached
+
+
+def positions_in_proximity(t_W_A: torch.Tensor, t_W_B: torch.Tensor, tolerance: tuple) -> torch.Tensor:
+    """Check absolute separation along each world axis."""
+    dx, dy, dz = (t_W_A - t_W_B).abs().unbind(dim=1)
+    return (dx < tolerance[0]) & (dy < tolerance[1]) & (dz < tolerance[2])
+
+
 def objects_in_proximity(
     env: IsaacLabArenaManagerBasedRLEnv,
     object_cfg: SceneEntityCfg,
@@ -441,16 +463,9 @@ def objects_in_proximity(
     object_position_w = arena_world.get_position_w(object_cfg.name)
     target_object_position_w = arena_world.get_position_w(target_object_cfg.name)
 
-    # object to target object
-    x_separation = torch.abs(object_position_w[:, 0] - target_object_position_w[:, 0])
-    y_separation = torch.abs(object_position_w[:, 1] - target_object_position_w[:, 1])
-    z_separation = torch.abs(object_position_w[:, 2] - target_object_position_w[:, 2])
-
-    done = x_separation < max_x_separation
-    done = torch.logical_and(done, y_separation < max_y_separation)
-    done = torch.logical_and(done, z_separation < max_z_separation)
-
-    return done
+    return positions_in_proximity(
+        object_position_w, target_object_position_w, (max_x_separation, max_y_separation, max_z_separation)
+    )
 
 
 def object_supported_by(

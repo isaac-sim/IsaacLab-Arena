@@ -3,19 +3,24 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""MDP2 terms for checking object lift and placement."""
+"""MDP2 terms for object poses, lift, placement and assembly."""
 
 from __future__ import annotations
 
+import math
 import torch
 
 import isaaclab.utils.math as math_utils
-from isaaclab_experimental.mdp2 import State, Term, TermContext
+from isaaclab_experimental import mdp2
+from isaaclab_experimental.mdp2 import State, Term, TermContext, mdp
 
+from isaaclab_arena.affordances.placeable import is_upright
 from isaaclab_arena.tasks.predicates.spatial import (
     contact_force_is_upward_support,
     object_bounds_center_over_destination,
     object_is_moving_slowly,
+    pose_in_goal_region,
+    positions_in_proximity,
 )
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
@@ -72,8 +77,13 @@ def _on_destination(
         T_W_D=destination_pose_w[:, :7],
         destination_bounds_D=AxisAlignedBoundingBox(min_point=destination_min, max_point=destination_max),
     )
+    # A cavity can have several filtered colliders. Any one may support the object.
     # TODO(peterd, 2026-12-21): Use mdp.resting_on with total force once Arena pins IsaacLab#9821.
-    support = contact_force_is_upward_support(force_matrix_w[:, 0, 0, :], force_threshold, support_cone_half_angle_rad)
+    support = (
+        contact_force_is_upward_support(force_matrix_w.reshape(-1, 3), force_threshold, support_cone_half_angle_rad)
+        .reshape(object_pose_w.shape[0], -1)
+        .any(dim=1)
+    )
     return (over & support & object_is_moving_slowly(object_vel_w[:, :3], max_linear_speed)).float()
 
 
@@ -107,3 +117,82 @@ on_destination = Term(
 Support requires a contact force of at least ``force_threshold`` newtons directed within
 ``support_cone_half_angle_rad`` of world +Z.
 """
+
+
+def object_dropped(asset: mdp2.Entity, minimum_height: float) -> mdp2.Termination:
+    """End the episode if the object falls below the scene's lower bound."""
+    return mdp2.Termination(
+        mdp.root_height_below_minimum,
+        inputs={"root_link_pose_w": asset.root_link_pose_w},
+        params={"minimum_height": minimum_height},
+    )
+
+
+def lift_quantity(obj: mdp2.Entity, *, distance: float) -> mdp2.Quantity:
+    """Measure lift from the first settled height, so a falling spawn cannot count as a lift."""
+    from isaaclab_arena.tasks.predicates.object_settling import (
+        DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
+        DEFAULT_LINEAR_VELOCITY_THRESHOLD,
+    )
+
+    return mdp2.Quantity(
+        above_rest_height,
+        inputs={"root_link_pose_w": obj.root_link_pose_w, "root_com_vel_w": obj.root_com_vel_w},
+        params={
+            "distance": distance,
+            "max_linear_speed": DEFAULT_LINEAR_VELOCITY_THRESHOLD,
+            "max_angular_speed": DEFAULT_ANGULAR_VELOCITY_THRESHOLD,
+        },
+    )
+
+
+def placement_quantity(
+    obj: mdp2.Entity,
+    target: mdp2.FieldSelector,
+    destination_name: str,
+    sensor: str,
+    *,
+    force_threshold: float,
+    max_linear_speed: float,
+    support_cone_half_angle_rad: float = math.pi / 4,
+) -> mdp2.Quantity:
+    """Bind a support check to the object's contact sensor and the destination's live pose."""
+    return mdp2.Quantity(
+        on_destination,
+        inputs={
+            "object_pose_w": obj.root_link_pose_w,
+            "object_vel_w": obj.root_com_vel_w,
+            "destination_pose_w": target,
+            # Include friction when checking support on sloped surfaces.
+            "force_matrix_w": mdp2.Entity(sensor).force_matrix_w,
+        },
+        params={
+            "destination_name": destination_name,
+            "force_threshold": force_threshold,
+            "max_linear_speed": max_linear_speed,
+            "support_cone_half_angle_rad": support_cone_half_angle_rad,
+        },
+    )
+
+
+def _at_goal_pose(
+    root_link_pose_w: torch.Tensor, *, ranges: tuple, orientation: tuple, tolerance: float
+) -> torch.Tensor:
+    return pose_in_goal_region(root_link_pose_w, ranges, orientation, tolerance).float()
+
+
+at_goal_pose = Term(torch=_at_goal_pose)
+
+
+def _is_placed_upright(root_link_pose_w: torch.Tensor, *, axis: str, threshold: float) -> torch.Tensor:
+    return is_upright(root_link_pose_w[:, 3:7], axis, threshold).float()
+
+
+is_placed_upright = Term(torch=_is_placed_upright)
+
+
+def _objects_in_proximity(held_pose_w: torch.Tensor, fixed_pose_w: torch.Tensor, *, tolerance: tuple) -> torch.Tensor:
+    return positions_in_proximity(held_pose_w[:, :3], fixed_pose_w[:, :3], tolerance).float()
+
+
+objects_in_proximity = Term(torch=_objects_in_proximity)

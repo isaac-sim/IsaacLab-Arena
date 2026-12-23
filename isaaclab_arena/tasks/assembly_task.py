@@ -60,7 +60,7 @@ class AssemblyTask(TaskBase):
         self.scene_config = None
         # We use specialize randomization at reset for this task. So disable default pose resets.
         self.disable_default_pose_resets()
-        self.events_cfg = EventsCfg(
+        self._reset_params = dict(
             pose_range=pose_range if pose_range is not None else {},
             min_separation=min_separation,
             asset_cfgs=[SceneEntityCfg(asset.name) for asset in [self.fixed_asset, self.held_asset]],
@@ -68,6 +68,7 @@ class AssemblyTask(TaskBase):
             auxiliary_asset_cfgs=[SceneEntityCfg(asset.name) for asset in self.auxiliary_asset_list],
             randomization_mode=randomization_mode,
         )
+        self.events_cfg = EventsCfg(**self._reset_params)
 
     def get_task_description(self) -> str:
         """Return the task description passed to the task, or one that names the spawned assets.
@@ -119,6 +120,48 @@ class AssemblyTask(TaskBase):
     def get_events_cfg(self):
         """Get events configuration for assembly task."""
         return self.events_cfg
+
+    def get_mdp2_task_cfg(self):
+        """Check per-axis assembly tolerances after resetting the parts with Arena's assembly sampler."""
+        from isaaclab_experimental import mdp2
+        from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
+
+        from isaaclab_arena.mdp2.scene_events import scene_reset_event
+        from isaaclab_arena.tasks.events import reset_assembly_parts
+        from isaaclab_arena.tasks.terms import metrics, spatial
+        from isaaclab_arena.tasks.terms.spatial import object_dropped
+
+        held = mdp2.Entity(self.held_asset.name)
+        fixed = mdp2.Entity(self.fixed_asset.name)
+        task = mdp2.compose(
+            assemble=mdp2.sequence(objects_in_proximity=mdp2.Milestone(mdp2.quantities.objects_in_proximity))
+        )
+        task.quantities["objects_in_proximity"] = mdp2.Quantity(
+            spatial.objects_in_proximity,
+            inputs={"held_pose_w": held.root_link_pose_w, "fixed_pose_w": fixed.root_link_pose_w},
+            params={"tolerance": (self.max_x_separation, self.max_y_separation, self.max_z_separation)},
+        )
+        task.quantities["object_peak_speed"] = metrics.object_peak_speed(held)
+        task.terminations["object_dropped"] = object_dropped(held, self.background_scene.object_min_z)
+        params = self._reset_params
+        if params["randomization_mode"] == "held_and_fixed_only":
+            # The sampler leaves these parts alone. Restore their spawn states on each new episode.
+            for part in self.auxiliary_asset_list:
+                entity = mdp2.Entity(part.name)
+                task.events[f"reset_{part.name}"] = mdp2.Event(
+                    mdp2_mdp.reset_root_state_uniform,
+                    inputs={
+                        "default_root_pose": entity.default_root_pose,
+                        "default_root_vel": entity.default_root_vel,
+                        "env_origins": mdp2.Entity("scene").env_origins,
+                    },
+                    outputs={"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w},
+                    params={"pose_range": ((0.0, 0.0),) * 6, "velocity_range": ((0.0, 0.0),) * 6},
+                )
+        task.events["randomize_asset_positions"] = scene_reset_event(
+            lambda scene: partial(reset_assembly_parts, scene, **params)
+        )
+        return task
 
     def get_prompt(self):
         raise NotImplementedError("Function not implemented yet.")

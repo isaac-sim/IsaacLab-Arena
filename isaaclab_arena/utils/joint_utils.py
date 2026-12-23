@@ -27,6 +27,18 @@ def unnormalize_value(value: float, min_value: float, max_value: float) -> float
     return min_value + (max_value - min_value) * value
 
 
+def level_from_angle(theta: torch.Tensor, minimum: float, maximum: float, levels: int) -> torch.Tensor:
+    """Map joint angles to discrete levels. The dead zone below the active range is level -1."""
+    fraction = normalize_value(theta.clamp(minimum, maximum), minimum, maximum)
+    return torch.where(theta < minimum, -1.0, torch.floor(fraction * (levels - 1))).to(int)
+
+
+def normalize_joint_position(position: torch.Tensor, joint_min: float, joint_max: float) -> torch.Tensor:
+    """Measure travel from the rest stop, including joints that open towards negative angles."""
+    fraction = normalize_value(position, joint_min, joint_max)
+    return 1 - fraction if joint_min < 0.0 else fraction
+
+
 def unnormalize_joint_position(normalized_position: float, joint_min: float, joint_max: float) -> float:
     """Convert a normalized joint position to radians or meters."""
     if joint_min < 0.0:
@@ -85,10 +97,7 @@ def get_normalized_joint_position(env: ManagerBasedEnv, asset_cfg: SceneEntityCf
     unnormalized_joint_position = get_unnormalized_joint_position(env, asset_cfg)
 
     joint_min, joint_max = get_joint_position_limits_from_articulation(articulation, joint_index)
-    normalized_position = normalize_value(unnormalized_joint_position, joint_min, joint_max)
-    if joint_min < 0.0:
-        normalized_position = 1 - normalized_position
-    return normalized_position
+    return normalize_joint_position(unnormalized_joint_position, joint_min, joint_max)
 
 
 def set_unnormalized_joint_position(
