@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from isaaclab.managers import ObservationGroupCfg, ObservationTermCfg
-from isaaclab.utils.configclass import configclass, validate
+from isaaclab.utils.configclass import configclass
 from isaaclab.utils.noise import GaussianNoiseCfg
 
 from isaaclab_arena.variations.observation_response_variation import (
@@ -108,13 +108,13 @@ def test_observation_response_variation_end_to_end_and_config_validate() -> None
     variation.add_sample_listener(lambda sample, _env_ids: drawn_samples.append(sample.detach().cpu().clone()))
     variation.configure_at_build_time(seed=42, variation_key="robot.observation_response_tactile_right")
 
-    # Verify configclass validate() succeeds (same pre-manager check run by ManagerBasedEnv.__init__),
+    # Verify configclass .validate() succeeds (same pre-manager check run by ManagerBasedEnv.__init__),
     # and rejects missing ObservationResponseNoiseModelCfg.seed or ObservationResponseVariationCfg.sampler_cfg.
-    validate(obs_cfg)
+    obs_cfg.validate()
     with pytest.raises(TypeError):
-        validate(ObservationResponseNoiseModelCfg())
+        ObservationResponseNoiseModelCfg().validate()
     with pytest.raises(TypeError):
-        validate(ObservationResponseVariationCfg())
+        ObservationResponseVariationCfg().validate()
 
     assert obs_cfg.tactile.enable_corruption is True
     event_name, event_cfg = variation.build_event_cfg()
@@ -179,7 +179,7 @@ def test_identity_preserves_signed_and_large_values_without_clamp() -> None:
         ),
     )
     variation.configure_at_build_time(seed=7, variation_key="robot.force_response")
-    validate(obs_cfg)
+    obs_cfg.validate()
 
     env = _make_env_with_obs_manager(obs_cfg, num_envs=2)
     obs = env.observation_manager.compute()["sensors"]["force"]
@@ -233,6 +233,15 @@ def test_variation_seeded_noise_is_isolated_from_global_torch_rng() -> None:
     ApplyObservationResponseFromSampler(event_c, env_c)(env_c, None, **event_c.params)
     assert not torch.equal(env_c.observation_manager.compute()["tactile"]["right"], out_a1)
 
+    # Another variation key under the same environment seed also gives a different noise stream.
+    obs_cfg_d = _make_obs_cfg()
+    var_d = ObservationResponseVariation(obs_cfg_d, group_name="tactile", term_name="right", cfg=cfg)
+    var_d.configure_at_build_time(seed=123, variation_key="robot.tactile_left")
+    _, event_d = var_d.build_event_cfg()
+    env_d = _make_env_with_obs_manager(obs_cfg_d, num_envs=3)
+    ApplyObservationResponseFromSampler(event_d, env_d)(env_d, None, **event_d.params)
+    assert not torch.equal(env_d.observation_manager.compute()["tactile"]["right"], out_a1)
+
 
 def test_multiple_variations_isolated_and_conflicts_rejected() -> None:
     unit_cfg = ObservationResponseVariationCfg(
@@ -276,7 +285,7 @@ def test_multiple_variations_isolated_and_conflicts_rejected() -> None:
     assert isinstance(second_right_noise_cfg, ObservationResponseNoiseModelCfg)
     assert second_right_noise_cfg is not first_right_noise_cfg
     assert second_right_noise_cfg.seed != first_right_noise_cfg.seed
-    validate(obs_cfg)
+    obs_cfg.validate()
 
     dup_var = ObservationResponseVariation(
         obs_cfg,
