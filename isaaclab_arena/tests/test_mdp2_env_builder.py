@@ -107,10 +107,15 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
             Scene(), embodiment, task, placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg()
         )
 
-    scene_only = build_mdp2_task_cfg(
-        Scene(), embodiment, NoTask(), placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg()
-    )
-    assert not scene_only.terminations
+    for interval in (None, 2.5):
+        scene_only = NoTask(episode_length_s=interval)
+        cfg = build_mdp2_task_cfg(
+            Scene(), embodiment, scene_only, placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg()
+        )
+        expected = {} if interval is None else {"time_out": mdp2.TimeLimit(episode_length_s=interval)}
+        assert cfg.terminations == expected
+        assert scene_only.get_termination_cfg().timeout_s == interval
+
     timeout_only = build(mdp2.TaskCfg())
     assert timeout_only.terminations == {"time_out": mdp2.TimeLimit(episode_length_s=12.5)}
     tracked = mdp2.Milestone(mdp2.quantities.drop, tracked=True)

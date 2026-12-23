@@ -179,29 +179,13 @@ class GR1TableMultiObjectNoCollisionEnvironment(ArenaEnvironmentFactory[GR1Table
             ]
         )
 
-        episode_length_s = cfg.episode_length_s
-        env_cfg_callback = None
-        if episode_length_s is not None:
-
-            def _enable_periodic_reset(cfg):
-                import isaaclab.envs.mdp as mdp_isaac_lab
-                from isaaclab.managers import TerminationTermCfg
-
-                cfg.episode_length_s = episode_length_s
-                cfg.terminations.time_out = TerminationTermCfg(func=mdp_isaac_lab.time_out, time_out=True)
-                return cfg
-
-            env_cfg_callback = _enable_periodic_reset
-
-        isaaclab_arena_environment = IsaacLabArenaEnvironment(
+        return IsaacLabArenaEnvironment(
             name=self.name,
             embodiment=embodiment,
             scene=scene,
-            task=NoTask(),
+            task=NoTask(episode_length_s=cfg.episode_length_s),
             teleop_device=teleop_device,
-            env_cfg_callback=env_cfg_callback,
         )
-        return isaaclab_arena_environment
 
     def _build_homogeneous_objects(self, tabletop_reference, object_names=None):
         """Build placeable objects for homogeneous mode (same objects in all envs).
