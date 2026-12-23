@@ -14,10 +14,13 @@ import isaaclab.utils.math as math_utils
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import State, Term, TermContext, mdp
 
+from isaaclab_arena.affordances.placeable import is_upright
 from isaaclab_arena.tasks.predicates.spatial import (
     contact_force_is_upward_support,
     object_bounds_center_over_destination,
     object_is_moving_slowly,
+    pose_in_goal_region,
+    positions_in_proximity,
 )
 from isaaclab_arena.utils.bounding_box import AxisAlignedBoundingBox
 
@@ -125,20 +128,6 @@ def object_dropped(asset: mdp2.Entity, minimum_height: float) -> mdp2.Terminatio
     )
 
 
-def object_pose_task(object_name: str, criterion: str, predicate: str, term: mdp2.Term, params: dict) -> mdp2.TaskCfg:
-    """Check one pose condition and keep the object's peak linear speed for the report."""
-    from isaaclab_arena.tasks.terms.metrics import peak_speed
-
-    asset = mdp2.Entity(object_name)
-    milestone = mdp2.Milestone(getattr(mdp2.quantities, predicate))
-    task = mdp2.compose(**{criterion: mdp2.sequence(**{predicate: milestone})})
-    task.quantities[predicate] = mdp2.Quantity(term, inputs={"root_link_pose_w": asset.root_link_pose_w}, params=params)
-    task.quantities["object_peak_speed"] = mdp2.Quantity(
-        peak_speed, inputs={"root_com_vel_w": asset.root_com_vel_w}, record=True
-    )
-    return task
-
-
 def lift_quantity(obj: mdp2.Entity, *, distance: float) -> mdp2.Quantity:
     """Measure lift from the first settled height, so a falling spawn cannot count as a lift."""
     from isaaclab_arena.tasks.predicates.object_settling import (
@@ -189,34 +178,21 @@ def placement_quantity(
 def _at_goal_pose(
     root_link_pose_w: torch.Tensor, *, ranges: tuple, orientation: tuple, tolerance: float
 ) -> torch.Tensor:
-    reached = torch.full_like(root_link_pose_w[:, 0], bool(ranges or orientation), dtype=torch.bool)
-    for axis, lower, upper in ranges:
-        value = root_link_pose_w[:, axis]
-        reached &= (value >= lower) & (value <= upper)
-    if orientation:
-        # Both signs of a quaternion represent the same orientation. Keep the constants
-        # as scalars so CUDA graph capture doesn't need a CPU-to-GPU tensor transfer.
-        dot = sum(root_link_pose_w[:, 3 + i] * value for i, value in enumerate(orientation))
-        reached &= dot.abs() >= math.cos(tolerance / 2)
-    return reached.float()
+    return pose_in_goal_region(root_link_pose_w, ranges, orientation, tolerance).float()
 
 
 at_goal_pose = Term(torch=_at_goal_pose)
 
 
 def _is_placed_upright(root_link_pose_w: torch.Tensor, *, axis: str, threshold: float) -> torch.Tensor:
-    from isaaclab_arena.affordances.placeable import get_object_axis_in_world_frame
-
-    axis_W = get_object_axis_in_world_frame(root_link_pose_w[:, 3:7], axis)
-    return (torch.acos(axis_W[:, 2].clamp(-1, 1)) < threshold).float()
+    return is_upright(root_link_pose_w[:, 3:7], axis, threshold).float()
 
 
 is_placed_upright = Term(torch=_is_placed_upright)
 
 
 def _objects_in_proximity(held_pose_w: torch.Tensor, fixed_pose_w: torch.Tensor, *, tolerance: tuple) -> torch.Tensor:
-    dx, dy, dz = (held_pose_w[:, :3] - fixed_pose_w[:, :3]).abs().unbind(dim=1)
-    return ((dx < tolerance[0]) & (dy < tolerance[1]) & (dz < tolerance[2])).float()
+    return positions_in_proximity(held_pose_w[:, :3], fixed_pose_w[:, :3], tolerance).float()
 
 
 objects_in_proximity = Term(torch=_objects_in_proximity)

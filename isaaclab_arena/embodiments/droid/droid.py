@@ -329,7 +329,8 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
                 inputs={"body_link_pose_w": robot.body_link_pose_w, "body_ids": gripper_base},
             ),
         }
-        return embodiment_terms.policy_observations(self, policy_terms)
+        # DROID policies consume named terms, as in DroidObservationsCfg.
+        return self.get_mdp2_observation_cfg(policy_terms, concatenate=False)
 
     def _mdp2_events(self):
         """Reset all joints and targets to their defaults, then perturb only the arm."""
@@ -342,6 +343,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             events["randomize_robot_joints"] = embodiment_terms.randomize_joints_by_gaussian_offset_event(
                 robot, _ARM_JOINTS, std=self.arm_joint_reset_noise_std
             )
+        events.update(self.get_mdp2_root_pose_events())
         return events
 
 

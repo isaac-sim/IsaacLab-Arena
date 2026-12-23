@@ -52,7 +52,23 @@ class OpenDoorTask(RotateRevoluteJointTask):
         )
 
     def get_mdp2_task_cfg(self):
-        return self._door_task_cfg(opening=True)
+        """Require movement away from rest before the door reaches its open threshold."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.tasks.terms import joints
+
+        task = self._door_task_cfg()
+        task.quantities["is_away_from_rest_openness"] = mdp2.Quantity(
+            joints.moved_from_rest,
+            inputs={"openness": mdp2.quantities.openness},
+            params={"rest": self.reset_openness, "minimum": self.min_openness_change},
+        )
+        task.quantities["is_open"] = joints.threshold(mdp2.quantities.openness, self._door_threshold)
+        task.subtasks["open_door"] = mdp2.sequence(
+            is_away_from_rest_openness=mdp2.Milestone(mdp2.quantities.is_away_from_rest_openness),
+            is_open=mdp2.Milestone(mdp2.quantities.is_open),
+        )
+        return task
 
     def get_termination_cfg(self) -> TaskTerminationCfg:
         """Require the door to move from rest, then open past the success threshold."""

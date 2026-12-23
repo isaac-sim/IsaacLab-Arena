@@ -160,6 +160,7 @@ class GR1T2JointEmbodiment(GR1T2EmbodimentBase):
             events={
                 "reset_robot_joints": embodiment_terms.reset_joint_pos_vel_to_default_event(robot),
                 "reset_robot_joint_targets": embodiment_terms.reset_joint_targets_to_default_event(robot),
+                **self.get_mdp2_root_pose_events(),
             },
         )
 

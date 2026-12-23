@@ -11,7 +11,12 @@ import torch
 
 from isaaclab_experimental import mdp2
 
-from isaaclab_arena.utils.joint_utils import get_joint_position_limits_from_articulation
+from isaaclab_arena.utils.joint_utils import (
+    get_joint_position_limits_from_articulation,
+    level_from_angle,
+    normalize_joint_position,
+    unnormalize_joint_position,
+)
 
 
 def _init_joint(ctx: mdp2.TermContext, *, joint_name: str, **_) -> None:
@@ -20,13 +25,8 @@ def _init_joint(ctx: mdp2.TermContext, *, joint_name: str, **_) -> None:
     index = asset.data.joint_names.index(joint_name)
     ctx.cache["index"] = index
     lower, upper = get_joint_position_limits_from_articulation(asset, index)
-    # Arena measures travel away from the rest stop, including hinges that open
-    # towards a negative angle. Use hard limits rather than the robot's soft limits.
-    lower, upper = float(lower), float(upper)
-    if lower < 0:
-        lower, upper = upper, lower
-    ctx.cache["rest"] = lower
-    ctx.cache["travel"] = upper - lower
+    # Read the hard limits once so the captured step never needs to fetch a scalar from the GPU.
+    ctx.cache["limits"] = (float(lower), float(upper))
 
 
 def _reset_joint(
@@ -39,7 +39,7 @@ def _reset_joint(
     value: float,
     normalized: bool,
 ) -> None:
-    position = cache["rest"] + value * cache["travel"] if normalized else value
+    position = unnormalize_joint_position(value, *cache["limits"]) if normalized else value
     joint_pos[:, cache["index"]].masked_fill_(mask, position)
     joint_vel[:, cache["index"]].masked_fill_(mask, 0.0)
 
@@ -56,7 +56,7 @@ def reset_joint(asset: mdp2.Entity, joint_name: str, value: float, *, normalized
 
 
 def _joint_fraction(joint_pos: torch.Tensor, cache: dict, *, joint_name: str) -> torch.Tensor:
-    return (joint_pos[:, cache["index"]] - cache["rest"]) / cache["travel"]
+    return normalize_joint_position(joint_pos[:, cache["index"]], *cache["limits"])
 
 
 def joint_fraction(asset: mdp2.Entity, joint_name: str) -> mdp2.Quantity:
@@ -95,8 +95,6 @@ peak_movement = mdp2.Term(torch=_peak_movement, state={"largest": mdp2.State()})
 def _at_level(
     joint_pos: torch.Tensor, cache: dict, *, joint_name: str, minimum: float, maximum: float, levels: int, target: int
 ) -> torch.Tensor:
-    from isaaclab_arena.affordances.turnable import level_from_angle
-
     angle = joint_pos[:, cache["index"]]
     return (level_from_angle(angle, minimum, maximum, levels) == target).float()
 

@@ -32,10 +32,15 @@ if TYPE_CHECKING:
     from isaaclab_arena.scene.scene import Scene
 
 
-def root_pose_event(name: str, pose: Pose | PosePerEnv | PoseRange, velocity: Velocity | None) -> mdp2.Event:
+def root_pose_event(
+    name: str, pose: Pose | PosePerEnv | PoseRange, velocity: Velocity | None, *, reset_velocity: bool = True
+) -> mdp2.Event:
     """Restore an object's configured pose in each resetting environment's frame."""
     entity = mdp2.Entity(name)
-    outputs = {"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w}
+    outputs = {"root_link_pose_w": entity.root_link_pose_w}
+    # Lab writes every declared output to physics, even when the tensor was left unchanged.
+    if reset_velocity:
+        outputs["root_com_vel_w"] = entity.root_com_vel_w
     inputs = {"env_origins": mdp2.Entity("scene").env_origins}
     if isinstance(pose, PoseRange):
         # Arena ranges are absolute in the environment frame. Lab's reset_root_state_uniform
@@ -64,7 +69,8 @@ def _restore_root_pose(
     mask: torch.Tensor,
     env_origins: torch.Tensor,
     root_link_pose_w: torch.Tensor,
-    root_com_vel_w: torch.Tensor,
+    root_com_vel_w: torch.Tensor | None = None,
+    *,
     cache: dict,
 ) -> None:
     # Keep the cached pose relative to its environment. Adding the origin in place would
@@ -72,23 +78,25 @@ def _restore_root_pose(
     T_W_O = cache["T_E_O"].clone()
     T_W_O[:, :3] += env_origins
     root_link_pose_w.copy_(torch.where(mask[:, None], T_W_O, root_link_pose_w))
-    root_com_vel_w.copy_(torch.where(mask[:, None], cache["velocity"], root_com_vel_w))
+    if root_com_vel_w is not None:
+        root_com_vel_w.copy_(torch.where(mask[:, None], cache["velocity"], root_com_vel_w))
 
 
 def _sample_root_pose(
     mask: torch.Tensor,
     env_origins: torch.Tensor,
     root_link_pose_w: torch.Tensor,
-    root_com_vel_w: torch.Tensor,
-    rng: torch.Tensor,
+    root_com_vel_w: torch.Tensor | None = None,
     *,
+    rng: torch.Tensor,
     ranges: tuple[tuple[float, float], ...],
 ) -> None:
     x, y, z, roll, pitch, yaw = (uniform(rng, low, high, offset=i) for i, (low, high) in enumerate(ranges))
     t_W_O = env_origins + torch.stack([x, y, z], dim=-1)
     T_W_O = torch.cat([t_W_O, quat_from_euler_xyz(roll, pitch, yaw)], dim=-1)
     root_link_pose_w.copy_(torch.where(mask[:, None], T_W_O, root_link_pose_w))
-    root_com_vel_w.masked_fill_(mask[:, None], 0.0)
+    if root_com_vel_w is not None:
+        root_com_vel_w.masked_fill_(mask[:, None], 0.0)
 
 
 def scene_reset_event(bind: Callable[[InteractiveScene], Callable[[torch.Tensor], None]]) -> mdp2.Event:

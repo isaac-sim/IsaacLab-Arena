@@ -29,9 +29,6 @@ class NoTask(TaskBase):
         self._timeout_s = episode_length_s
         self._viewer = viewer
 
-    def get_episode_timeout_s(self) -> float | None:
-        return self._timeout_s
-
     def get_mdp2_task_cfg(self):
         """Provide no goal or failure condition for a robot-only scene."""
         from isaaclab_experimental import mdp2
@@ -42,7 +39,7 @@ class NoTask(TaskBase):
         pass
 
     def get_termination_cfg(self) -> TaskTerminationCfg:
-        return TaskTerminationCfg(timeout_s=self.get_episode_timeout_s())
+        return TaskTerminationCfg(timeout_s=self._timeout_s)
 
     def get_events_cfg(self):
         pass

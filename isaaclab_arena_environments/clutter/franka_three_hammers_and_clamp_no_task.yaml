@@ -51,8 +51,7 @@ task:
   description: "No task."
   subtasks:
   - kind: NoTask
-    params:
-      episode_length_s: 1.5
+    params: {}
 env_cfg_override:
   viewer:
     eye: [1.2, 1.2, 1.35]

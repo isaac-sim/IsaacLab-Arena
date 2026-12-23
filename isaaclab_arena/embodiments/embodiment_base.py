@@ -142,13 +142,9 @@ class EmbodimentBase(PlaceableAsset):
 
     def _build_reset_event(self) -> EventTermCfg | None:
         """Build the reset event that restores this embodiment's root pose (and auxiliary prims)."""
-        # NOTE(zihaox): This is nearly a duplicate of ObjectBase._build_reset_event. The two diverge only
-        # because an embodiment routes its writes through layout_pose_to_scene_writes so a compound asset
-        # can also move its auxiliary prims (e.g. Droid's stand). Unify with ObjectBase once auxiliary
-        # prims travel with their parent on reset and the two paths converge.
         from isaaclab_arena.terms.events import reset_placement_asset_pose, reset_placement_asset_pose_per_env
 
-        initial_pose = self.initial_pose
+        initial_pose = self._pose_on_reset
         if initial_pose is None:
             return None
         if isinstance(initial_pose, PosePerEnv):
@@ -245,6 +241,21 @@ class EmbodimentBase(PlaceableAsset):
                 )
         return self.observation_config
 
+    def get_mdp2_observation_cfg(self, terms: dict, *, concatenate: bool) -> dict[str, mdp2.ObservationGroup]:
+        """Keep the policy's observation order and expose RGB cameras separately from state."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.mdp2.embodiment_terms import camera_rgb
+
+        groups = {"policy": mdp2.ObservationGroup(terms=terms, concatenate=concatenate)}
+        if self.enable_cameras and self.camera_config is not None:
+            cameras = {
+                f"{name}_rgb": mdp2.Observation(camera_rgb, inputs={"image": mdp2.Entity(name).rgb})
+                for name in self.camera_config.camera_names()
+            }
+            groups["camera_obs"] = mdp2.ObservationGroup(terms=cameras, concatenate=False)
+        return groups
+
     def get_rewards_cfg(self) -> Any:
         return self.reward_config
 
@@ -255,19 +266,28 @@ class EmbodimentBase(PlaceableAsset):
         return self.command_config
 
     def get_events_cfg(self) -> Any:
-        if self._pose_event_cfg is None:
+        event = self.get_pose_reset_event_cfg()
+        if event is None:
             return self.event_config
         from isaaclab_arena.utils.configclass import make_configclass
 
         pose_reset_cfg = make_configclass(
             "EmbodimentPoseResetCfg",
-            [("robot_reset_pose", EventTermCfg, self._pose_event_cfg)],
+            [("robot_reset_pose", EventTermCfg, event)],
         )()
         # Merge the pose reset last so it runs after joint/root resets in ``event_config``.
         return combine_configclass_instances("EventsCfg", self.event_config, pose_reset_cfg)
 
     def get_mdp2_task_cfg(self) -> mdp2.TaskCfg | None:
         """Return the embodiment's MDP2 task config, or None for an unsupported control mode."""
+
+    def get_mdp2_root_pose_events(self) -> dict[str, mdp2.Event]:
+        """Restore a single-root robot's configured pose unless placement owns its reset."""
+        from isaaclab_arena.mdp2.scene_events import root_pose_event
+
+        if self._pose_on_reset is None:
+            return {}
+        return {"robot_reset_pose": root_pose_event(self.get_scene_key(), self._pose_on_reset, velocity=None)}
 
     def get_mdp2_articulation_terminations(self) -> dict[str, mdp2.Termination]:
         """End episodes when an articulation's state is non-finite, as in the manager-based environment."""

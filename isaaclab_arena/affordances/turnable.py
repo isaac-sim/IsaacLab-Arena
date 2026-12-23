@@ -12,15 +12,9 @@ from isaaclab.managers import SceneEntityCfg
 from isaaclab_arena.affordances.affordance_base import AffordanceBase
 from isaaclab_arena.utils.joint_utils import (
     get_unnormalized_joint_position,
-    normalize_value,
+    level_from_angle,
     set_unnormalized_joint_position,
 )
-
-
-def level_from_angle(theta: torch.Tensor, minimum: float, maximum: float, levels: int) -> torch.Tensor:
-    """Map joint angles to discrete levels. The dead zone below the active range is level -1."""
-    fraction = normalize_value(theta.clamp(minimum, maximum), minimum, maximum)
-    return torch.where(theta < minimum, -1.0, torch.floor(fraction * (levels - 1))).to(int)
 
 
 class Turnable(AffordanceBase):
