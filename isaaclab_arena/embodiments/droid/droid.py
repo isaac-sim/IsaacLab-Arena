@@ -268,6 +268,27 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             return 0.0, _DROID_NEWTON_GRIPPER_CLOSE_RAD
         return 0.0, _DROID_PHYSX_GRIPPER_CLOSE_RAD
 
+    def _mdp2_joint_task_cfg(self, arm: mdp2.DirectAction) -> mdp2.TaskCfg:
+        """All arm controllers share the binary DROID gripper command."""
+        robot = mdp2.Entity("robot")
+        open_position, close_position = self.get_gripper_open_close_positions()
+        actions = {
+            "arm_action": arm,
+            "gripper_action": mdp2.Action(
+                mdp2_mdp.binary_joint_position,
+                inputs={"joint_ids": robot.joints("finger_joint")},
+                outputs={"joint_pos_target": robot.joint_pos_target},
+                params={
+                    "open_position": open_position,
+                    "close_position": close_position,
+                    # As BinaryJointPositionZeroToOneAction: close above 0.5.
+                    "threshold": 0.5,
+                    "close_above": True,
+                },
+            ),
+        }
+        return mdp2.TaskCfg(actions=actions, observations=self._mdp2_observations(), events=self._mdp2_events())
+
     def get_events_cfg(self):
         """Configure the manager-based arm reset before adding any robot pose reset."""
         events = DroidEventCfg()
@@ -308,14 +329,8 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
                 inputs={"body_link_pose_w": robot.body_link_pose_w, "body_ids": gripper_base},
             ),
         }
-        observations = {"policy": mdp2.ObservationGroup(terms=policy_terms, concatenate=False)}
-        if self.enable_cameras and self.camera_config is not None:
-            camera_terms = {
-                f"{name}_rgb": mdp2.Observation(embodiment_terms.camera_rgb, inputs={"image": mdp2.Entity(name).rgb})
-                for name in self.camera_config.camera_names()
-            }
-            observations["camera_obs"] = mdp2.ObservationGroup(terms=camera_terms, concatenate=False)
-        return observations
+        # DROID policies consume named terms, as in DroidObservationsCfg.
+        return self.get_mdp2_observation_cfg(policy_terms, concatenate=False)
 
     def _mdp2_events(self):
         """Reset all joints and targets to their defaults, then perturb only the arm."""
@@ -328,6 +343,7 @@ class DroidEmbodimentBase(EmbodimentBase, ABC):
             events["randomize_robot_joints"] = embodiment_terms.randomize_joints_by_gaussian_offset_event(
                 robot, _ARM_JOINTS, std=self.arm_joint_reset_noise_std
             )
+        events.update(self.get_mdp2_root_pose_events())
         return events
 
 
@@ -432,6 +448,18 @@ class DroidRelativeJointPositionEmbodiment(DroidEmbodimentBase):
         )
         self.action_config = DroidRelativeJointPositionActionsCfg()
 
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+        """Apply the scaled displacement to the current arm position at each physics step."""
+        robot = mdp2.Entity("robot")
+        return self._mdp2_joint_task_cfg(
+            mdp2.DirectAction(
+                robot.joint_pos_target,
+                subset=robot.joints(_ARM_JOINTS),
+                scale=self.action_config.arm_action.scale,
+                offset=robot.joint_pos,
+            )
+        )
+
 
 @register_asset
 class DroidAbsoluteJointPositionEmbodiment(DroidEmbodimentBase):
@@ -466,29 +494,9 @@ class DroidAbsoluteJointPositionEmbodiment(DroidEmbodimentBase):
         self.action_config = DroidAbsoluteJointPositionActionsCfg()
 
     def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
-        """Use absolute arm joint targets and a binary gripper command with DROID's observations and resets."""
+        """Read the seven arm targets first, then close the gripper if the last command exceeds 0.5."""
         robot = mdp2.Entity("robot")
-        open_position, close_position = self.get_gripper_open_close_positions()
-        actions = {
-            "arm_action": mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints(_ARM_JOINTS)),
-            "gripper_action": mdp2.Action(
-                mdp2_mdp.binary_joint_position,
-                inputs={"joint_ids": robot.joints("finger_joint")},
-                outputs={"joint_pos_target": robot.joint_pos_target},
-                params={
-                    "open_position": open_position,
-                    "close_position": close_position,
-                    # As BinaryJointPositionZeroToOneAction: close above 0.5.
-                    "threshold": 0.5,
-                    "close_above": True,
-                },
-            ),
-        }
-        return mdp2.TaskCfg(
-            actions=actions,
-            observations=self._mdp2_observations(),
-            events=self._mdp2_events(),
-        )
+        return self._mdp2_joint_task_cfg(mdp2.DirectAction(robot.joint_pos_target, subset=robot.joints(_ARM_JOINTS)))
 
 
 @configclass

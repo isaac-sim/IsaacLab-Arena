@@ -5,6 +5,8 @@
 
 """Tests for the MDP2 terms of Arena embodiments."""
 
+import pytest
+
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
 
 
@@ -44,3 +46,64 @@ def _test_randomize_joints_by_gaussian_offset(simulation_app) -> bool:
 
 def test_randomize_joints_by_gaussian_offset():
     assert run_function_with_persistent_simulation_app(_test_randomize_joints_by_gaussian_offset)
+
+
+def _test_joint_control(simulation_app, name):
+    import torch
+
+    from isaaclab_arena.assets.registries import AssetRegistry
+    from isaaclab_arena.embodiments.gr1t2.gr1t2 import ARM_JOINT_NAMES_LIST
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
+    from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
+    from isaaclab_arena.recording.mdp2_trajectories import MDP2ActionRecorder, MDP2ActionRecorderCfg
+    from isaaclab_arena.scene.scene import Scene
+    from isaaclab_arena.tasks.no_task import NoTask
+    from isaaclab_arena.utils.pose import Pose, PosePerEnv
+
+    kwargs = {"concatenate_observation_terms": True} if name == "droid_rel_joint_pos" else {}
+    embodiment = AssetRegistry().get_asset_by_name(name)(**kwargs)
+    embodiment.set_initial_pose(PosePerEnv([Pose.identity(), Pose(position_xyz=(0.25, 0.0, 0.0))]))
+    arena = IsaacLabArenaEnvironment(name, Scene(), embodiment, NoTask())
+    # One physics step lets us check relative targets against the exact pre-step positions.
+    cfg = ArenaEnvBuilderCfg(
+        env_type="mdp2", num_envs=2, presets="physx", solve_relations=False, env_cfg_override={"decimation": 1}
+    )
+    env = ArenaEnvBuilder(arena, cfg).make_registered()
+    try:
+        lab = env.unwrapped
+        robot = lab.scene["robot"]
+        env.reset()
+        roots = robot.data.root_link_pose_w.torch[:, :3] - lab.scene.env_origins
+        torch.testing.assert_close(roots[:, 0], roots.new_tensor([0.0, 0.25]))
+        start = robot.data.joint_pos.torch.clone()
+        actions = torch.zeros(env.action_space.shape, device=lab.device)
+        actions[0, 0], actions[1, 0] = 0.02, -0.02
+        actions[1, -1] = 1.0
+        obs = env.step(actions)[0]["policy"]
+        torch.testing.assert_close(obs["actions"], actions)
+        torch.testing.assert_close(obs["robot_joint_pos"], robot.data.joint_pos.torch)
+        targets = robot.data.joint_pos_target.torch
+        if name == "gr1_joint":
+            torch.testing.assert_close(obs["robot_root_pos"], robot.data.root_pos_w.torch - lab.scene.env_origins)
+            ids, _ = robot.find_joints(ARM_JOINT_NAMES_LIST)
+            torch.testing.assert_close(targets[:, ids], actions)
+            links = obs["robot_links_state"]
+            torch.testing.assert_close(links[..., :7], robot.data.body_link_pose_w.torch)
+            torch.testing.assert_close(links[..., 7:], robot.data.body_link_vel_w.torch, atol=1e-5, rtol=1e-5)
+        else:
+            recorder = MDP2ActionRecorder(MDP2ActionRecorderCfg(), lab)
+            torch.testing.assert_close(recorder.processed_actions()[:, :7], actions[:, :7] * 0.5)
+            ids, _ = robot.find_joints("panda_joint.*")
+            finger, _ = robot.find_joints("finger_joint")
+            expected = targets.new_tensor(embodiment.get_gripper_open_close_positions())
+            torch.testing.assert_close(targets[:, finger[0]], expected)
+            torch.testing.assert_close(targets[:, ids], start[:, ids] + 0.5 * actions[:, :7])
+    finally:
+        env.close()
+    return True
+
+
+@pytest.mark.parametrize("name", ["droid_rel_joint_pos", "gr1_joint"])
+def test_joint_control(name):
+    assert run_function_with_persistent_simulation_app(_test_joint_control, name=name)

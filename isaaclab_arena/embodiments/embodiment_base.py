@@ -241,6 +241,21 @@ class EmbodimentBase(PlaceableAsset):
                 )
         return self.observation_config
 
+    def get_mdp2_observation_cfg(self, terms: dict, *, concatenate: bool) -> dict[str, mdp2.ObservationGroup]:
+        """Keep the policy's observation order and expose RGB cameras separately from state."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.mdp2.embodiment_terms import camera_rgb
+
+        groups = {"policy": mdp2.ObservationGroup(terms=terms, concatenate=concatenate)}
+        if self.enable_cameras and self.camera_config is not None:
+            cameras = {
+                f"{name}_rgb": mdp2.Observation(camera_rgb, inputs={"image": mdp2.Entity(name).rgb})
+                for name in self.camera_config.camera_names()
+            }
+            groups["camera_obs"] = mdp2.ObservationGroup(terms=cameras, concatenate=False)
+        return groups
+
     def get_rewards_cfg(self) -> Any:
         return self.reward_config
 
@@ -265,6 +280,14 @@ class EmbodimentBase(PlaceableAsset):
 
     def get_mdp2_task_cfg(self) -> mdp2.TaskCfg | None:
         """Return the embodiment's MDP2 task config, or None for an unsupported control mode."""
+
+    def get_mdp2_root_pose_events(self) -> dict[str, mdp2.Event]:
+        """Restore a single-root robot's configured pose unless placement owns its reset."""
+        from isaaclab_arena.mdp2.scene_events import root_pose_event
+
+        if self._pose_on_reset is None:
+            return {}
+        return {"robot_reset_pose": root_pose_event(self.get_scene_key(), self._pose_on_reset, velocity=None)}
 
     def get_mdp2_articulation_terminations(self) -> dict[str, mdp2.Termination]:
         """End episodes when an articulation's state is non-finite, as in the manager-based environment."""
