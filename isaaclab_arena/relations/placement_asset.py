@@ -40,8 +40,8 @@ class PlaceableAsset(Asset, ABC):
     ) -> None:
         super().__init__(name=name, tags=tags, **kwargs)
         self.initial_pose: Pose | PoseRange | PosePerEnv | None = None
-        self._pose_event_cfg: EventTermCfg | None = None
-        """Reset event restoring this asset's root pose; ``None`` until a pose with a reset event is set."""
+        self._pose_on_reset: Pose | PoseRange | PosePerEnv | None = None
+        """Pose to restore on reset, independent of the spawn pose selected by placement."""
         self.relations: list[RelationBase] = []
         # None delegates collision-mode selection to the solver.
         if collision_mode is not None:
@@ -94,7 +94,11 @@ class PlaceableAsset(Asset, ABC):
         """
         self._set_initial_pose(pose)
         if create_reset_event:
-            self._pose_event_cfg = self._build_reset_event()
+            self._configure_pose_reset()
+
+    def _configure_pose_reset(self) -> None:
+        """Keep the configured reset independent of later changes to the construction pose."""
+        self._pose_on_reset = self.initial_pose
 
     def _set_initial_pose(self, pose: Pose | PoseRange | PosePerEnv) -> None:
         """Store the configured pose; subclasses also update any derived construction config."""
@@ -158,15 +162,15 @@ class PlaceableAsset(Asset, ABC):
 
     def has_pose_reset_event(self) -> bool:
         """Return whether the asset owns a root-pose reset event."""
-        return self._pose_event_cfg is not None
+        return self._pose_on_reset is not None
 
     def get_pose_reset_event_cfg(self) -> EventTermCfg | None:
         """Return the asset-owned root-pose reset event, or None if the asset has none."""
-        return self._pose_event_cfg
+        return self._build_reset_event() if self.has_pose_reset_event() else None
 
     def clear_pose_reset_event(self) -> None:
         """Remove the asset-owned root-pose reset event."""
-        self._pose_event_cfg = None
+        self._pose_on_reset = None
 
     @abstractmethod
     def get_bounding_box(self) -> AxisAlignedBoundingBox:

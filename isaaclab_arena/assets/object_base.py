@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import torch
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg, RigidObjectCfg
 from isaaclab.envs import ManagerBasedEnv
@@ -21,6 +22,9 @@ from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 from isaaclab_arena.utils.velocity import Velocity
 from isaaclab_arena.variations.object_disappear_variation import ObjectDisappearVariation
 from isaaclab_arena.variations.object_mass_variation import ObjectMassVariation
+
+if TYPE_CHECKING:
+    from isaaclab_experimental import mdp2
 
 
 class ObjectBase(PlaceableAsset, ABC):
@@ -55,9 +59,12 @@ class ObjectBase(PlaceableAsset, ABC):
 
     def get_event_cfgs(self) -> list[tuple[str, EventTermCfg]]:
         """Return this object's reset events, each paired with its event name."""
-        if self._pose_event_cfg is None:
-            return []
-        return [(self.name, self._pose_event_cfg)]
+        event = self.get_pose_reset_event_cfg()
+        return [(self.name, event)] if event is not None else []
+
+    def get_mdp2_events(self) -> dict[str, mdp2.Event]:
+        """Override this method to supply MDP2 reset events or return {} if the asset needs none."""
+        raise NotImplementedError(f"Define MDP2 events for {type(self).__name__}")
 
 
 class RootedObjectBase(ObjectBase):
@@ -80,6 +87,7 @@ class RootedObjectBase(ObjectBase):
             self.add_variation(ObjectMassVariation(self.name))
             self.add_variation(ObjectDisappearVariation(self.name))
         self.initial_velocity: Velocity | None = None
+        self._kinematic = False
 
     def _set_initial_pose(self, pose: Pose | PoseRange | PosePerEnv) -> None:
         """Store the pose and write its construction values into the object config."""
@@ -105,7 +113,10 @@ class RootedObjectBase(ObjectBase):
             self.object_cfg.init_state.lin_vel = velocity.linear_xyz
         if self.object_cfg is not None and hasattr(self.object_cfg.init_state, "ang_vel"):
             self.object_cfg.init_state.ang_vel = velocity.angular_xyz
-        self._pose_event_cfg = self._build_reset_event()
+
+    def _configure_pose_reset(self) -> None:
+        """Keep the pose as data so either backend can build its reset event from it."""
+        self._pose_on_reset = self.get_initial_pose() if self._requires_reset_pose_event() else None
 
     def _requires_reset_pose_event(self) -> bool:
         """Whether a reset-event for the initial pose should be generated.
@@ -133,12 +144,30 @@ class RootedObjectBase(ObjectBase):
             event_cfgs.append((f"{self.name}_joints", joint_reset_cfg))
         return event_cfgs
 
-    def _build_reset_event(self) -> EventTermCfg | None:
-        """Build the ``EventTermCfg`` for resetting this object's pose and velocity."""
-        if not self._requires_reset_pose_event():
-            return None
+    def get_mdp2_events(self) -> dict[str, mdp2.Event]:
+        """Reset articulation joints even when the placement sampler controls the root pose."""
+        from isaaclab_experimental import mdp2
 
-        initial_pose = self.get_initial_pose()
+        from isaaclab_arena.mdp2.embodiment_terms import reset_joint_pos_vel_to_default_event
+        from isaaclab_arena.mdp2.scene_events import root_pose_event
+
+        events = {}
+        if self._pose_on_reset is not None:
+            events[self.name] = root_pose_event(
+                self.name, self._pose_on_reset, self.initial_velocity, reset_velocity=not self._kinematic
+            )
+        if self.object_type == ObjectType.ARTICULATION:
+            # Factory parts are articulation roots with no joint state. Lab rejects a selector matching no joints.
+            initial = self.object_cfg.init_state
+            if initial.joint_pos or initial.joint_vel:
+                events[f"{self.name}_joints"] = reset_joint_pos_vel_to_default_event(mdp2.Entity(self.name))
+        return events
+
+    def get_pose_reset_event_cfg(self) -> EventTermCfg | None:
+        """Build the manager term for the same reset pose and velocity."""
+        initial_pose = self._pose_on_reset
+        if initial_pose is None:
+            return None
         if isinstance(initial_pose, PosePerEnv):
             return EventTermCfg(
                 func=set_object_pose_per_env,
