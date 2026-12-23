@@ -89,6 +89,8 @@ class Object(RootedObjectBase):
         object_cfg.spawn, or replacing it, gives a new key and new geometry. Physics or appearance edits
         keep the cached entry."""
         self.object_cfg = self._init_object_cfg()
+        rigid_props = getattr(self.object_cfg.spawn, "rigid_props", None)
+        self._kinematic = self.object_type == ObjectType.RIGID and bool(rigid_props and rigid_props.kinematic_enabled)
         self._configure_pose_reset()
         if self.object_type == ObjectType.RIGID:
             self.add_variation(RigidAssetSelectionVariation(self))
@@ -106,6 +108,7 @@ class Object(RootedObjectBase):
         """
         self.registry_name = registry_name
         self.object_cfg.spawn = deepcopy(selected_asset.object_cfg.spawn)
+        self._kinematic = selected_asset._kinematic
         self._selected_asset = selected_asset
 
     def get_spawned_asset(self) -> Object:

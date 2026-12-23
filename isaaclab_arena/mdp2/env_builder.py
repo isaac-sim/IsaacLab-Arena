@@ -136,10 +136,13 @@ def build_mdp2_task_cfg(
             native_event and native_event.tracked and native_event.repeat
         ), f"Define an MDP2 tracked event for '{event.name}' to record this Arena event during an MDP2 rollout"
 
-    terminations: dict[str, mdp2.TimeLimit | mdp2.Termination] = {
-        "time_out": mdp2.TimeLimit(episode_length_s=task.get_episode_length_s()),
-        **embodiment.get_mdp2_articulation_terminations(),
-    }
+    # Use the same time budget as composite tasks and the manager-based builder.
+    # Progress and failure conditions come from the native MDP2 task above.
+    terminations: dict[str, mdp2.TimeLimit | mdp2.Termination] = {}
+    timeout_s = task.get_termination_cfg().timeout_s
+    if timeout_s is not None:
+        terminations["time_out"] = mdp2.TimeLimit(episode_length_s=timeout_s)
+    terminations.update(embodiment.get_mdp2_articulation_terminations())
     if _has_completion(task_part):
         terminations["success"] = mdp2.Termination(mdp2_mdp.is_true, inputs={"value": mdp2.progress.done})
     parts = [scene.get_mdp2_task_cfg(), embodiment_part, task_part, mdp2.TaskCfg(terminations=terminations)]
@@ -200,7 +203,8 @@ def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
         term = getattr(use, "term", None)
         if term is None or term.capturable or name in known_exceptions:
             continue
-        # Scene resets need an explicit list of the environments being reset.
+        # TODO(peterd, 2026-12-22): Use masked writes for cable and deformable resets to avoid
+        # synchronizing the GPU on each step to build a list of environment IDs.
         if isinstance(use, mdp2.Event) and term.torch is not None and term.torch.compute is reset_selected_assets:
             continue
         not_capturable.append(name)

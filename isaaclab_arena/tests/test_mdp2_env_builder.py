@@ -41,6 +41,7 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
 
     from isaaclab_arena.mdp2.env_builder import _assert_terms_capturable
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
+    from isaaclab_arena.mdp2.scene_events import cable_reset_event
 
     def zeros(value: torch.Tensor) -> torch.Tensor:
         return torch.zeros_like(value)
@@ -51,12 +52,12 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
     def quantity(term: mdp2.Term) -> mdp2.Quantity:
         return mdp2.Quantity(term, inputs={"value": mdp2.Entity("robot").joint_pos})
 
-    # Capturable terms pass, and so does relation placement's event, the one term allowed to run on the host.
+    # Placement and scene reset callbacks are the only host events allowed.
     _assert_terms_capturable(
         mdp2.TaskCfg(
             quantities={"zeros": quantity(capturable), "removed": None},
             terminations={"time_out": mdp2.TimeLimit(episode_length_s=1.0)},
-            events={LAYOUT_EVENT_NAME: mdp2.Event(not_capturable)},
+            events={LAYOUT_EVENT_NAME: mdp2.Event(not_capturable), "cable": cable_reset_event("cable")},
         )
     )
     rejected_task_cfgs = [
@@ -85,6 +86,8 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
     from isaaclab_arena.embodiments.embodiment_base import EmbodimentBase
     from isaaclab_arena.mdp2.env_builder import build_mdp2_task_cfg
     from isaaclab_arena.scene.scene import Scene
+    from isaaclab_arena.tasks.no_task import NoTask
+    from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 
     class TestEmbodiment(EmbodimentBase):
         registry_name = "test_embodiment"
@@ -96,12 +99,18 @@ def _test_mdp2_episode_terminations(simulation_app) -> bool:
 
     def build(part):
         task = SimpleNamespace(
-            get_mdp2_task_cfg=lambda: part, get_episode_length_s=lambda: 12.5, get_tracked_events=list
+            get_mdp2_task_cfg=lambda: part,
+            get_termination_cfg=lambda: TaskTerminationCfg(timeout_s=12.5),
+            get_tracked_events=list,
         )
         return build_mdp2_task_cfg(
             Scene(), embodiment, task, placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg()
         )
 
+    scene_only = build_mdp2_task_cfg(
+        Scene(), embodiment, NoTask(), placement_sampler=None, runtime_variations_cfg=mdp2.TaskCfg()
+    )
+    assert not scene_only.terminations
     timeout_only = build(mdp2.TaskCfg())
     assert timeout_only.terminations == {"time_out": mdp2.TimeLimit(episode_length_s=12.5)}
     tracked = mdp2.Milestone(mdp2.quantities.drop, tracked=True)

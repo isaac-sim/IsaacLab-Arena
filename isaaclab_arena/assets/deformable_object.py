@@ -30,6 +30,7 @@ from isaaclab_arena.utils.velocity import Velocity
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg
+    from isaaclab_experimental import mdp2
 
 
 class DeformableObject(ObjectBase):
@@ -142,17 +143,7 @@ class DeformableObject(ObjectBase):
         """Set the linear velocity restored by the deformable reset event."""
         self.initial_velocity = velocity
 
-    def _configure_pose_reset(self) -> None:
-        """Keep the reset pose independent of later placement changes to the spawn pose."""
-        self._pose_on_reset = self.initial_pose
-
-    def has_pose_reset_event(self) -> bool:
-        return self._pose_on_reset is not None
-
-    def clear_pose_reset_event(self) -> None:
-        self._pose_on_reset = None
-
-    def get_mdp2_events(self):
+    def get_mdp2_events(self) -> dict[str, mdp2.Event]:
         """Restore the deformable's nodal state for each resetting environment."""
         from isaaclab_arena.mdp2.scene_events import deformable_reset_event
 
