@@ -275,7 +275,7 @@ The ecosystem extends beyond pick-and-place to contact-rich, dexterous, and defo
 - **[VABAR](https://berkeleyautomation.github.io/vabar-website/)** — A benchmark for robots that repeat one job across a known distribution of variation.
 - **[DexBench](https://dexbench.ai)** — Measuring dexterity where it matters.
 - **[X2Real](https://github.com/X-Square-Robot/x2real)** — An eXtensive simulation benchmark for real-world generalist policies.
-- **[DexGauge](https://bench.luban.tech)** — Vision-tactile-language-action benchmark for dexterous manipulation; its [Arena plugin](https://github.com/linkerbot-org/DexGauge-Arena) adds AR5-08 + LinkerHand O6/L20 tabletop environments with simulated tactile sensing. [Dataset](https://huggingface.co/datasets/luban-arena/DexGaugeDataset).
+- **[DexGauge](https://bench.luban.tech)** — Vision-tactile-language-action benchmark for dexterous manipulation; its [Arena plugin](https://github.com/linkerbot-org/DexGauge-Arena) adds AR5-08 + LinkerHand O6/L20/O30 tabletop environments with simulated tactile sensing. [Dataset](https://huggingface.co/datasets/luban-arena/DexGaugeDataset).
 
 ### Coming Soon
 
