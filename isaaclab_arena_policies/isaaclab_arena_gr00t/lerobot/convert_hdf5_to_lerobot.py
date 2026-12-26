@@ -252,8 +252,8 @@ def generate_info(
     info_template["total_chunks"] = total_chunks
     info_template["chunks_size"] = config.chunks_size
     info_template["fps"] = config.fps
-    # The bundled templates use a placeholder range for the training set.
-    if set(info_template.get("splits") or {}) == {"train"}:
+    # Only expand the placeholder in the bundled templates. Preserve explicit split ranges.
+    if info_template.get("splits") == {"train": None}:
         info_template["splits"]["train"] = f"0:{total_episodes}"
 
     info_template["data_path"] = config.data_path
