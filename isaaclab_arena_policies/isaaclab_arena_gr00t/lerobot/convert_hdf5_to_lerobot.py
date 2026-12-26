@@ -11,8 +11,11 @@ import shutil
 import subprocess
 import time
 import traceback
+from collections.abc import Callable
 from dataclasses import fields
+from multiprocessing.synchronize import Event
 from pathlib import Path
+from queue import Full
 from tqdm import tqdm
 from typing import Any
 
@@ -252,6 +255,7 @@ def generate_info(
     info_template["total_chunks"] = total_chunks
     info_template["chunks_size"] = config.chunks_size
     info_template["fps"] = config.fps
+    info_template["splits"] = {"train": f"0:{total_episodes}"}
 
     info_template["data_path"] = config.data_path
     info_template["video_path"] = config.video_path
@@ -262,13 +266,13 @@ def generate_info(
     return info_template
 
 
-def write_video_job(queue: mp.Queue, error_queue: mp.Queue, config: Gr00tDatasetConfig) -> None:
+def write_video_job(queue: mp.Queue, video_failed: Event, config: Gr00tDatasetConfig) -> None:
     """
     Write frames to videos in mp4 format.
 
     Args:
         queue: Multiprocessing queue containing video frame data to be written.
-        error_queue: Multiprocessing queue for reporting errors from worker processes.
+        video_failed: Shared event set when a worker fails to write a video.
         config: Configuration object containing dataset and path information.
 
     Returns:
@@ -294,10 +298,8 @@ def write_video_job(queue: mp.Queue, error_queue: mp.Queue, config: Gr00tDataset
                 imageio.mimwrite(video_path, frames, fps=fps, codec="libx264")
 
         except Exception as e:
-            # Get the traceback and put in error queue
-            error_msg = f"Error creating video {video_path}: {e}\n{traceback.format_exc()}"
-            print(error_msg)
-            error_queue.put(error_msg)
+            video_failed.set()
+            print(f"Error creating video {video_path}: {e}\n{traceback.format_exc()}")
 
 
 def convert_trajectory_to_df(
@@ -455,49 +457,22 @@ def convert_trajectory_to_df(
     return return_dict
 
 
-def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
-    """
-    Convert the MimcGen HDF5 dataset to Gr00t-LeRobot format.
-
-    Args:
-        config: Configuration object containing dataset and path information.
-
-    Returns:
-        None
-    """
-    # Create a queue to communicate with the worker processes
-    max_queue_size = 10
-    num_workers = 4
-    queue = mp.Queue(maxsize=max_queue_size)
-    error_queue = mp.Queue()  # for error handling
-    # Start the worker processes
-    workers = []
-    for _ in range(num_workers):
-        worker = mp.Process(target=write_video_job, args=(queue, error_queue, config))
-        worker.start()
-        workers.append(worker)
-
-    assert Path(config.hdf5_file_path).exists()
-    hdf5_handler = h5py.File(config.hdf5_file_path, "r")
-    hdf5_data = hdf5_handler["data"]
-
-    # 1. Generate meta/ folder
-    config.lerobot_data_dir.mkdir(parents=True, exist_ok=True)
-    lerobot_meta_dir = config.lerobot_data_dir / "meta"
-    lerobot_meta_dir.mkdir(parents=True, exist_ok=True)
-
-    tasks = {}
-    tasks.update({config.task_index: f"{config.language_instruction}"})
-
+def _write_episodes(
+    config: Gr00tDatasetConfig,
+    hdf5_data: h5py.Group,
+    trajectory_ids: list[str],
+    enqueue: Callable[[tuple], None],
+    tasks: dict[int, str],
+):
+    """Write episode tables and queue camera frames for encoding."""
     # 2. Generate data/
     total_length = 0
     example_data = None
     video_paths = {}
 
-    trajectory_ids = list(hdf5_data.keys())
-
     episodes_info = []
-    for episode_index, trajectory_id in enumerate(tqdm(trajectory_ids)):
+    for trajectory_id in tqdm(trajectory_ids):
+        episode_index = len(episodes_info)
 
         try:
             trajectory = hdf5_data[trajectory_id]
@@ -525,6 +500,7 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
             "tasks": [tasks[task_index] for task_index in df_ret_dict["annotation"]],
             "length": length,
         })
+
         # 2.3. Generate videos/
         new_video_relpath = config.video_path.format(
             episode_chunk=episode_chunk, video_key=config.lerobot_keys["video"], episode_index=episode_index
@@ -533,50 +509,91 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
         if config.video_name_lerobot not in video_paths.keys():
             video_paths[config.video_name_lerobot] = new_video_path
 
-        assert config.pov_cam_name_sim in trajectory["camera_obs"]
-
-        frames = np.array(trajectory["camera_obs"][config.pov_cam_name_sim])
-        # remove last frame due to how Lab reports observations
-        frames = frames[:-1]
-        assert len(frames) == length
-        queue.put((new_video_path, frames, config.fps, "image"))
+        # Remove the last frame due to how Lab reports observations.
+        frames = trajectory["camera_obs"][config.pov_cam_name_sim][:-1]
+        if len(frames) != length:
+            raise ValueError(f"Expected {length} video frames, got {len(frames)}")
+        enqueue((new_video_path, frames, config.fps, "image"))
 
         if example_data is None:
             example_data = df_ret_dict
 
-    # 3. Generate the rest of meta/
-    # 3.1. Generate tasks.json
-    tasks_path = lerobot_meta_dir / config.tasks_fname
-    task_jsonlines = [{"task_index": task_index, "task": task} for task_index, task in tasks.items()]
-    dump_jsonl(task_jsonlines, tasks_path)
+    return episodes_info, total_length, example_data, video_paths
 
-    # 3.2. Generate episodes.jsonl
-    episodes_path = lerobot_meta_dir / config.episodes_fname
-    dump_jsonl(episodes_info, episodes_path)
 
-    # 3.3. Generate modality.json
-    modality_path = lerobot_meta_dir / config.modality_fname
-    shutil.copy(config.modality_template_path, modality_path)
+def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
+    """
+    Convert the MimicGen HDF5 dataset to Gr00t-LeRobot format.
+
+    Args:
+        config: Configuration object containing dataset and path information.
+
+    Returns:
+        None
+    """
+    num_workers = 4
+    queue = mp.Queue(maxsize=10)
+    video_failed = mp.Event()
+    workers = []
+
+    def enqueue(job: tuple | None) -> None:
+        # A full queue cannot drain if the encoders have crashed.
+        while True:
+            try:
+                queue.put(job, timeout=1)
+                return
+            except Full:
+                if any(worker.exitcode not in (None, 0) for worker in workers):
+                    raise RuntimeError("A video worker exited while queuing frames") from None
 
     try:
-        # Check for errors in the error queue
-        while not error_queue.empty():
-            error_message = error_queue.get()
-            print(f"Error in worker process for video creation: {error_message}")
-
-        # Stop the worker processes and wait for all videos to complete
         for _ in range(num_workers):
-            queue.put(None)
+            worker = mp.Process(target=write_video_job, args=(queue, video_failed, config))
+            worker.start()
+            workers.append(worker)
+
+        # 1. Generate meta/ folder
+        lerobot_meta_dir = config.lerobot_data_dir / "meta"
+        lerobot_meta_dir.mkdir(parents=True, exist_ok=True)
+        tasks = {config.task_index: str(config.language_instruction)}
+        with h5py.File(config.hdf5_file_path, "r") as hdf5_handler:
+            hdf5_data = hdf5_handler["data"]
+            trajectory_ids = list(hdf5_data.keys())
+            episodes_info, total_length, example_data, video_paths = _write_episodes(
+                config, hdf5_data, trajectory_ids, enqueue, tasks
+            )
+
+        for _ in workers:
+            enqueue(None)
         for worker in workers:
             worker.join()
 
+        if video_failed.is_set() or any(worker.exitcode != 0 for worker in workers):
+            raise RuntimeError("Failed to export one or more videos. See the conversion log for details.")
+
+        # 3. Generate the rest of meta/
+        # 3.1. Generate tasks.jsonl
+        tasks_path = lerobot_meta_dir / config.tasks_fname
+        task_jsonlines = [{"task_index": task_index, "task": task} for task_index, task in tasks.items()]
+        dump_jsonl(task_jsonlines, tasks_path)
+
+        # 3.2. Generate episodes.jsonl
+        episodes_path = lerobot_meta_dir / config.episodes_fname
+        dump_jsonl(episodes_info, episodes_path)
+
+        # 3.3. Generate modality.json
+        modality_path = lerobot_meta_dir / config.modality_fname
+        shutil.copy(config.modality_template_path, modality_path)
+
         # 3.4. Generate info.json (AFTER all videos are created)
+        assert example_data is not None, "No episodes were converted from the HDF5 dataset"
+        total_episodes = len(episodes_info)
         info_json = generate_info(
-            total_episodes=len(trajectory_ids),
+            total_episodes=total_episodes,
             total_frames=total_length,
             total_tasks=len(tasks),
-            total_videos=len(trajectory_ids),
-            total_chunks=len(trajectory_ids) // config.chunks_size,
+            total_videos=total_episodes,
+            total_chunks=(total_episodes + config.chunks_size - 1) // config.chunks_size,
             step_data=example_data["data"],
             video_paths=video_paths,
             config=config,
@@ -584,19 +601,16 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
         dump_json(info_json, lerobot_meta_dir / "info.json", indent=4)
         print("Successfully generated info.json with video metadata!")
 
-        # Close the HDF5 file handler
-        hdf5_handler.close()
-
-    except Exception as e:
-        print(f"Error in main process: {e}")
-        # Make sure to clean up even if there's an error
+    except BaseException:
+        # Pending frames may have no reader after an error or Ctrl+C.
+        queue.cancel_join_thread()
         for worker in workers:
             if worker.is_alive():
                 worker.terminate()
-                worker.join()
-        if not hdf5_handler.closed:
-            hdf5_handler.close()
-        raise  # Re-raise the exception after cleanup
+            worker.join()
+        raise
+    finally:
+        queue.close()
 
 
 if __name__ == "__main__":

@@ -80,6 +80,10 @@ Convert the HDF5 dataset to LeRobot format for policy post-training:
 
 This creates a folder ``$DATASET_DIR/arena_g1_loco_manipulation_dataset_generated/lerobot`` containing parquet files with states/actions,
 MP4 camera recordings, and dataset metadata.
+If the converter skips a trajectory it cannot load, the exported episodes still have consecutive indices
+starting at zero. The converter writes a single training split covering all exported episodes in
+``meta/info.json``, replacing any split ranges in the template. The chunk count includes the last partial chunk.
+Conversion fails if no trajectory can be converted.
 
 The converter is controlled by a config file at ``isaaclab_arena_policies/isaaclab_arena_gr00t/lerobot/config/g1_locomanip_config.yaml``.
 
