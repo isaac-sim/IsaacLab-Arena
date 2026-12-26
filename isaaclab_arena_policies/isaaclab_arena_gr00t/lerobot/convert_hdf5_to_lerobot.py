@@ -252,6 +252,9 @@ def generate_info(
     info_template["total_chunks"] = total_chunks
     info_template["chunks_size"] = config.chunks_size
     info_template["fps"] = config.fps
+    # Only expand the placeholder in the bundled templates. Preserve explicit split ranges.
+    if info_template.get("splits") == {"train": None}:
+        info_template["splits"]["train"] = f"0:{total_episodes}"
 
     info_template["data_path"] = config.data_path
     info_template["video_path"] = config.video_path
@@ -497,7 +500,8 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
     trajectory_ids = list(hdf5_data.keys())
 
     episodes_info = []
-    for episode_index, trajectory_id in enumerate(tqdm(trajectory_ids)):
+    for trajectory_id in tqdm(trajectory_ids):
+        episode_index = len(episodes_info)
 
         try:
             trajectory = hdf5_data[trajectory_id]
@@ -571,21 +575,22 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
             worker.join()
 
         # 3.4. Generate info.json (AFTER all videos are created)
+        if example_data is None:
+            raise ValueError("No episodes were converted from the HDF5 dataset")
+
+        total_episodes = len(episodes_info)
         info_json = generate_info(
-            total_episodes=len(trajectory_ids),
+            total_episodes=total_episodes,
             total_frames=total_length,
             total_tasks=len(tasks),
-            total_videos=len(trajectory_ids),
-            total_chunks=len(trajectory_ids) // config.chunks_size,
+            total_videos=total_episodes,
+            total_chunks=(total_episodes + config.chunks_size - 1) // config.chunks_size,
             step_data=example_data["data"],
             video_paths=video_paths,
             config=config,
         )
         dump_json(info_json, lerobot_meta_dir / "info.json", indent=4)
         print("Successfully generated info.json with video metadata!")
-
-        # Close the HDF5 file handler
-        hdf5_handler.close()
 
     except Exception as e:
         print(f"Error in main process: {e}")
@@ -594,9 +599,9 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
             if worker.is_alive():
                 worker.terminate()
                 worker.join()
-        if not hdf5_handler.closed:
-            hdf5_handler.close()
-        raise  # Re-raise the exception after cleanup
+        raise
+    finally:
+        hdf5_handler.close()
 
 
 if __name__ == "__main__":
