@@ -184,6 +184,8 @@ def get_feature_info(
     features = {}
     for video_key, video_path in video_paths.items():
         video_metadata = get_video_metadata(video_path)
+        if video_metadata is None:
+            raise RuntimeError(f"Could not read video metadata from {video_path}")
         features[video_key] = video_metadata
     assert isinstance(step_data, pd.DataFrame)
     for column in step_data.columns:
@@ -534,12 +536,17 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
         if config.video_name_lerobot not in video_paths.keys():
             video_paths[config.video_name_lerobot] = new_video_path
 
-        assert config.pov_cam_name_sim in trajectory["camera_obs"]
+        try:
+            # Remove the last frame due to how Lab reports observations.
+            frames = trajectory["camera_obs"][config.pov_cam_name_sim][:-1]
+            if len(frames) != length:
+                raise ValueError(f"Expected {length} video frames, got {len(frames)}")
+        except (KeyError, OSError, TypeError, ValueError) as exc:
+            # Finish queued jobs and join the workers before reporting a failed export.
+            print(f"Error loading video for {trajectory_id}: {exc}")
+            video_failed.set()
+            break
 
-        frames = np.array(trajectory["camera_obs"][config.pov_cam_name_sim])
-        # remove last frame due to how Lab reports observations
-        frames = frames[:-1]
-        assert len(frames) == length
         queue.put((new_video_path, frames, config.fps, "image"))
 
         if example_data is None:
@@ -567,7 +574,7 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
             worker.join()
 
         if video_failed.is_set() or any(worker.exitcode != 0 for worker in workers):
-            raise RuntimeError("Failed to encode one or more videos. See the video worker logs for details.")
+            raise RuntimeError("Failed to export one or more videos. See the conversion log for details.")
 
         # 3.4. Generate info.json (AFTER all videos are created)
         info_json = generate_info(

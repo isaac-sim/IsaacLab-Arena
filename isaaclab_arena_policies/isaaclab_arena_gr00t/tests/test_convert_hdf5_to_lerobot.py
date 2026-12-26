@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import h5py
 import shutil
 
 import pandas as pd
@@ -30,6 +31,25 @@ def test_export_reports_second_video_failure(tmp_path):
     first_video = config.video_path.format(episode_chunk=0, episode_index=0, video_key=config.video_name_lerobot)
     assert (root / first_video).is_file()
     assert not (root / "meta/info.json").exists()
+
+
+def test_export_rejects_missing_camera_data(tmp_path):
+    config = create_g1_export_config(tmp_path, 2)
+    with h5py.File(config.hdf5_file_path, "r+") as data:
+        del data["data/demo_1/camera_obs"]
+
+    with pytest.raises(RuntimeError, match="video"):
+        convert_hdf5_to_lerobot(config)
+    assert not (config.lerobot_data_dir / "meta/info.json").exists()
+
+
+def test_export_rejects_missing_video_metadata(tmp_path, monkeypatch):
+    config = create_g1_export_config(tmp_path, 1)
+    monkeypatch.setattr("isaaclab_arena_gr00t.lerobot.convert_hdf5_to_lerobot.get_video_metadata", lambda path: None)
+
+    with pytest.raises(RuntimeError, match="video"):
+        convert_hdf5_to_lerobot(config)
+    assert not (config.lerobot_data_dir / "meta/info.json").exists()
 
 
 def test_g1_convert_hdf5_to_lerobot():
