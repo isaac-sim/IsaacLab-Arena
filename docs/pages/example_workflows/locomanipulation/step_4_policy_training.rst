@@ -63,6 +63,10 @@ Note that this conversion step can be skipped by downloading the pre-converted L
 
    If you download this dataset, you can skip the conversion step below and continue to the next step.
 
+The converter decodes each MP4 to verify its frame count. If a clip is unreadable or incomplete,
+conversion stops before writing ``meta/info.json``. Check the log for the affected video and rerun
+the conversion after fixing the error. The output directory may contain partial data.
+
 The converter calls ``ffprobe``, which the Docker container already provides. On a native host,
 install it first if it is missing:
 
