@@ -11,13 +11,16 @@ import shutil
 import subprocess
 import time
 import traceback
+from collections.abc import Callable
 from dataclasses import fields
 from multiprocessing.synchronize import Event
 from pathlib import Path
+from queue import Full
 from tqdm import tqdm
 from typing import Any
 
 import imageio.v2 as imageio
+import imageio_ffmpeg
 import pandas as pd
 
 from isaaclab_arena_gr00t.lerobot.config.dataset_config import Gr00tDatasetConfig
@@ -81,7 +84,7 @@ def wait_for_video_completion(video_path: str, max_wait_time: int = 60, check_in
     return False
 
 
-def get_video_metadata(video_path: str) -> dict[str, Any] | None:
+def get_video_metadata(video_path: str | Path) -> dict[str, Any]:
     """
     Get video metadata in the specified format with robust file completion checking.
 
@@ -89,12 +92,11 @@ def get_video_metadata(video_path: str) -> dict[str, Any] | None:
         video_path: Path to the video file.
 
     Returns:
-        Video metadata including shape, names, and video_info, or None if an error occurs.
+        Video metadata including shape, names, and video_info.
     """
     # Wait for video file to be completely written
     if not wait_for_video_completion(video_path, max_wait_time=60):
-        print(f"Timeout waiting for video completion: {video_path}")
-        return None
+        raise TimeoutError(f"Timeout waiting for video completion: {video_path}")
 
     cmd = [
         "ffprobe",
@@ -109,57 +111,49 @@ def get_video_metadata(video_path: str) -> dict[str, Any] | None:
         video_path,
     ]
 
-    try:
-        output = subprocess.check_output(cmd).decode("utf-8")
-        probe_data = json.loads(output)
-        stream = probe_data["streams"][0]
+    output = subprocess.check_output(cmd).decode("utf-8")
+    probe_data = json.loads(output)
+    stream = probe_data["streams"][0]
 
-        # Parse frame rate (comes as fraction like "15/1")
-        num, den = map(int, stream["r_frame_rate"].split("/"))
-        fps = num / den
+    # Parse frame rate (comes as fraction like "15/1")
+    num, den = map(int, stream["r_frame_rate"].split("/"))
+    fps = num / den
 
-        # Check for audio streams
-        audio_cmd = [
-            "ffprobe",
-            "-v",
-            "error",
-            "-select_streams",
-            "a",
-            "-show_entries",
-            "stream=codec_type",
-            "-of",
-            "json",
-            video_path,
-        ]
-        audio_output = subprocess.check_output(audio_cmd).decode("utf-8")
-        audio_data = json.loads(audio_output)
-        has_audio = len(audio_data.get("streams", [])) > 0
+    # Check for audio streams
+    audio_cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-select_streams",
+        "a",
+        "-show_entries",
+        "stream=codec_type",
+        "-of",
+        "json",
+        video_path,
+    ]
+    audio_output = subprocess.check_output(audio_cmd).decode("utf-8")
+    audio_data = json.loads(audio_output)
+    has_audio = len(audio_data.get("streams", [])) > 0
 
-        metadata = {
-            "dtype": "video",
-            "shape": [stream["height"], stream["width"], 3],  # Assuming 3 channels
-            "names": ["height", "width", "channel"],
-            "video_info": {
-                "video.width": stream["width"],
-                "video.height": stream["height"],
-                "video.fps": fps,
-                "video.codec": stream["codec_name"],
-                "video.pix_fmt": stream["pix_fmt"],
-                "video.channels": 3,
-                "video.is_depth_map": False,
-                "has_audio": has_audio,
-            },
-        }
+    metadata = {
+        "dtype": "video",
+        "shape": [stream["height"], stream["width"], 3],  # Assuming 3 channels
+        "names": ["height", "width", "channel"],
+        "video_info": {
+            "video.width": stream["width"],
+            "video.height": stream["height"],
+            "video.fps": fps,
+            "video.codec": stream["codec_name"],
+            "video.pix_fmt": stream["pix_fmt"],
+            "video.channels": 3,
+            "video.is_depth_map": False,
+            "has_audio": has_audio,
+        },
+    }
 
-        print(f"Successfully extracted metadata for {video_path}")
-        return metadata
-
-    except subprocess.CalledProcessError as e:
-        print(f"Error running ffprobe: {e}")
-        return None
-    except json.JSONDecodeError as e:
-        print(f"Error parsing ffprobe output: {e}")
-        return None
+    print(f"Successfully extracted metadata for {video_path}")
+    return metadata
 
 
 def get_feature_info(
@@ -183,10 +177,7 @@ def get_feature_info(
             policy_joints_names.append(joint_name)
     features = {}
     for video_key, video_path in video_paths.items():
-        video_metadata = get_video_metadata(video_path)
-        if video_metadata is None:
-            raise RuntimeError(f"Could not read video metadata from {video_path}")
-        features[video_key] = video_metadata
+        features[video_key] = get_video_metadata(video_path)
     assert isinstance(step_data, pd.DataFrame)
     for column in step_data.columns:
         column_data = np.stack(step_data[column], axis=0)
@@ -295,8 +286,10 @@ def write_video_job(queue: mp.Queue, video_failed: Event, config: Gr00tDatasetCo
                     )
                 # h264 codec encoding
                 imageio.mimwrite(video_path, frames, fps=fps, codec="libx264")
-                if not video_path.is_file() or video_path.stat().st_size == 0:
-                    raise OSError("Encoder did not produce a non-empty video file")
+                # FFmpeg can leave a truncated MP4 without mimwrite raising an exception.
+                frame_count, _ = imageio_ffmpeg.count_frames_and_secs(video_path)
+                if frame_count != len(frames):
+                    raise OSError(f"Wrote {frame_count} of {len(frames)} video frames")
 
         except Exception as e:
             video_failed.set()
@@ -458,46 +451,18 @@ def convert_trajectory_to_df(
     return return_dict
 
 
-def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
-    """
-    Convert the MimcGen HDF5 dataset to Gr00t-LeRobot format.
-
-    Args:
-        config: Configuration object containing dataset and path information.
-
-    Returns:
-        None
-    """
-    # Create a queue to communicate with the worker processes
-    max_queue_size = 10
-    num_workers = 4
-    queue = mp.Queue(maxsize=max_queue_size)
-    video_failed = mp.Event()
-    # Start the worker processes
-    workers = []
-    for _ in range(num_workers):
-        worker = mp.Process(target=write_video_job, args=(queue, video_failed, config))
-        worker.start()
-        workers.append(worker)
-
-    assert Path(config.hdf5_file_path).exists()
-    hdf5_handler = h5py.File(config.hdf5_file_path, "r")
-    hdf5_data = hdf5_handler["data"]
-
-    # 1. Generate meta/ folder
-    config.lerobot_data_dir.mkdir(parents=True, exist_ok=True)
-    lerobot_meta_dir = config.lerobot_data_dir / "meta"
-    lerobot_meta_dir.mkdir(parents=True, exist_ok=True)
-
-    tasks = {}
-    tasks.update({config.task_index: f"{config.language_instruction}"})
-
+def _write_episodes(
+    config: Gr00tDatasetConfig,
+    hdf5_data: h5py.Group,
+    trajectory_ids: list[str],
+    enqueue: Callable[[tuple], None],
+    tasks: dict[int, str],
+):
+    """Write episode tables and queue camera frames for encoding."""
     # 2. Generate data/
     total_length = 0
     example_data = None
     video_paths = {}
-
-    trajectory_ids = list(hdf5_data.keys())
 
     episodes_info = []
     for episode_index, trajectory_id in enumerate(tqdm(trajectory_ids)):
@@ -528,6 +493,7 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
             "tasks": [tasks[task_index] for task_index in df_ret_dict["annotation"]],
             "length": length,
         })
+
         # 2.3. Generate videos/
         new_video_relpath = config.video_path.format(
             episode_chunk=episode_chunk, video_key=config.lerobot_keys["video"], episode_index=episode_index
@@ -536,45 +502,81 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
         if config.video_name_lerobot not in video_paths.keys():
             video_paths[config.video_name_lerobot] = new_video_path
 
-        try:
-            # Remove the last frame due to how Lab reports observations.
-            frames = trajectory["camera_obs"][config.pov_cam_name_sim][:-1]
-            if len(frames) != length:
-                raise ValueError(f"Expected {length} video frames, got {len(frames)}")
-        except (KeyError, OSError, TypeError, ValueError) as exc:
-            # Finish queued jobs and join the workers before reporting a failed export.
-            print(f"Error loading video for {trajectory_id}: {exc}")
-            video_failed.set()
-            break
-
-        queue.put((new_video_path, frames, config.fps, "image"))
+        # Remove the last frame due to how Lab reports observations.
+        frames = trajectory["camera_obs"][config.pov_cam_name_sim][:-1]
+        if len(frames) != length:
+            raise ValueError(f"Expected {length} video frames, got {len(frames)}")
+        enqueue((new_video_path, frames, config.fps, "image"))
 
         if example_data is None:
             example_data = df_ret_dict
 
-    # 3. Generate the rest of meta/
-    # 3.1. Generate tasks.json
-    tasks_path = lerobot_meta_dir / config.tasks_fname
-    task_jsonlines = [{"task_index": task_index, "task": task} for task_index, task in tasks.items()]
-    dump_jsonl(task_jsonlines, tasks_path)
+    return episodes_info, total_length, example_data, video_paths
 
-    # 3.2. Generate episodes.jsonl
-    episodes_path = lerobot_meta_dir / config.episodes_fname
-    dump_jsonl(episodes_info, episodes_path)
 
-    # 3.3. Generate modality.json
-    modality_path = lerobot_meta_dir / config.modality_fname
-    shutil.copy(config.modality_template_path, modality_path)
+def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
+    """
+    Convert the MimicGen HDF5 dataset to Gr00t-LeRobot format.
+
+    Args:
+        config: Configuration object containing dataset and path information.
+
+    Returns:
+        None
+    """
+    num_workers = 4
+    queue = mp.Queue(maxsize=10)
+    video_failed = mp.Event()
+    workers = []
+
+    def enqueue(job: tuple | None) -> None:
+        # A full queue cannot drain if the encoders have crashed.
+        while True:
+            try:
+                queue.put(job, timeout=1)
+                return
+            except Full:
+                if any(worker.exitcode not in (None, 0) for worker in workers):
+                    raise RuntimeError("A video worker exited while queuing frames") from None
 
     try:
-        # Stop the worker processes and wait for all videos to complete
         for _ in range(num_workers):
-            queue.put(None)
+            worker = mp.Process(target=write_video_job, args=(queue, video_failed, config))
+            worker.start()
+            workers.append(worker)
+
+        # 1. Generate meta/ folder
+        lerobot_meta_dir = config.lerobot_data_dir / "meta"
+        lerobot_meta_dir.mkdir(parents=True, exist_ok=True)
+        tasks = {config.task_index: str(config.language_instruction)}
+        with h5py.File(config.hdf5_file_path, "r") as hdf5_handler:
+            hdf5_data = hdf5_handler["data"]
+            trajectory_ids = list(hdf5_data.keys())
+            episodes_info, total_length, example_data, video_paths = _write_episodes(
+                config, hdf5_data, trajectory_ids, enqueue, tasks
+            )
+
+        for _ in workers:
+            enqueue(None)
         for worker in workers:
             worker.join()
 
         if video_failed.is_set() or any(worker.exitcode != 0 for worker in workers):
             raise RuntimeError("Failed to export one or more videos. See the conversion log for details.")
+
+        # 3. Generate the rest of meta/
+        # 3.1. Generate tasks.jsonl
+        tasks_path = lerobot_meta_dir / config.tasks_fname
+        task_jsonlines = [{"task_index": task_index, "task": task} for task_index, task in tasks.items()]
+        dump_jsonl(task_jsonlines, tasks_path)
+
+        # 3.2. Generate episodes.jsonl
+        episodes_path = lerobot_meta_dir / config.episodes_fname
+        dump_jsonl(episodes_info, episodes_path)
+
+        # 3.3. Generate modality.json
+        modality_path = lerobot_meta_dir / config.modality_fname
+        shutil.copy(config.modality_template_path, modality_path)
 
         # 3.4. Generate info.json (AFTER all videos are created)
         info_json = generate_info(
@@ -590,16 +592,16 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
         dump_json(info_json, lerobot_meta_dir / "info.json", indent=4)
         print("Successfully generated info.json with video metadata!")
 
-    except Exception as e:
-        print(f"Error in main process: {e}")
-        # Make sure to clean up even if there's an error
+    except BaseException:
+        # Pending frames may have no reader after an error or Ctrl+C.
+        queue.cancel_join_thread()
         for worker in workers:
             if worker.is_alive():
                 worker.terminate()
-                worker.join()
+            worker.join()
         raise
     finally:
-        hdf5_handler.close()
+        queue.close()
 
 
 if __name__ == "__main__":
