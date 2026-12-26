@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import h5py
+import multiprocessing as mp
 import shutil
-from json import dumps, loads
 
 import pandas as pd
 import pytest
@@ -42,7 +42,7 @@ def test_g1_convert_hdf5_to_lerobot():
     # assert it has tasks.jsonl file
     assert (g1_ds_config.lerobot_data_dir / "meta" / "tasks.jsonl").exists()
 
-    info = loads((g1_ds_config.lerobot_data_dir / "meta" / "info.json").read_text())
+    info = pd.read_json(g1_ds_config.lerobot_data_dir / "meta" / "info.json", typ="series")
     assert info["total_chunks"] == 1
     assert info["splits"] == {"train": "0:1"}
 
@@ -78,13 +78,13 @@ def test_export_skips_invalid_trajectory(tmp_path, num_episodes, expected_chunks
     convert_hdf5_to_lerobot(config)
 
     root = config.lerobot_data_dir
-    info = loads((root / "meta/info.json").read_text())
+    info = pd.read_json(root / "meta/info.json", typ="series")
     assert info["total_episodes"] == info["total_videos"] == num_episodes
     assert info["total_chunks"] == expected_chunks
     assert info["splits"] == {"train": f"0:{num_episodes}"}
-    episodes = [loads(line) for line in (root / "meta/episodes.jsonl").read_text().splitlines()]
-    assert [episode["episode_index"] for episode in episodes] == list(range(num_episodes))
-    assert info["total_frames"] == sum(episode["length"] for episode in episodes)
+    episodes = pd.read_json(root / "meta/episodes.jsonl", lines=True)
+    assert episodes["episode_index"].tolist() == list(range(num_episodes))
+    assert info["total_frames"] == episodes["length"].sum()
     for index in range(num_episodes):
         chunk = index // config.chunks_size
         parquet = root / config.data_path.format(episode_chunk=chunk, episode_index=index)
@@ -93,18 +93,22 @@ def test_export_skips_invalid_trajectory(tmp_path, num_episodes, expected_chunks
         assert (root / video).is_file()
 
 
-@pytest.mark.parametrize("splits", [{"train": "1:2"}, {"train": "0:1", "val": "1:2"}])
-def test_export_preserves_explicit_splits(tmp_path, splits):
+@pytest.mark.parametrize("missing", ["data", "camera"])
+def test_export_stops_workers_on_invalid_input(tmp_path, missing):
     config = create_g1_export_config(tmp_path, 2)
-    template = loads(config.info_template_path.read_text())
-    template["splits"] = splits
-    config.info_template_path = tmp_path / "template.json"
-    config.info_template_path.write_text(dumps(template))
+    if missing == "data":
+        with h5py.File(config.hdf5_file_path, "r+") as data:
+            del data["data"]
+        key = "data"
+    else:
+        config.pov_cam_name_sim = "missing_camera"
+        key = config.pov_cam_name_sim
 
-    convert_hdf5_to_lerobot(config)
-
-    info = loads((config.lerobot_data_dir / "meta/info.json").read_text())
-    assert info["splits"] == template["splits"]
+    children = set(mp.active_children())
+    with pytest.raises(KeyError, match=key):
+        convert_hdf5_to_lerobot(config)
+    assert set(mp.active_children()) <= children
+    assert not (config.lerobot_data_dir / "meta/info.json").exists()
 
 
 def test_export_rejects_no_valid_episodes(tmp_path):
@@ -112,7 +116,7 @@ def test_export_rejects_no_valid_episodes(tmp_path):
     with h5py.File(config.hdf5_file_path, "r+") as data:
         del data["data/demo_0/obs"]
 
-    with pytest.raises(ValueError, match="No episodes"):
+    with pytest.raises(AssertionError, match="No episodes"):
         convert_hdf5_to_lerobot(config)
     assert not (config.lerobot_data_dir / "meta/info.json").exists()
 
