@@ -12,6 +12,7 @@ import subprocess
 import time
 import traceback
 from dataclasses import fields
+from multiprocessing.synchronize import Event
 from pathlib import Path
 from tqdm import tqdm
 from typing import Any
@@ -262,13 +263,13 @@ def generate_info(
     return info_template
 
 
-def write_video_job(queue: mp.Queue, error_queue: mp.Queue, config: Gr00tDatasetConfig) -> None:
+def write_video_job(queue: mp.Queue, video_failed: Event, config: Gr00tDatasetConfig) -> None:
     """
     Write frames to videos in mp4 format.
 
     Args:
         queue: Multiprocessing queue containing video frame data to be written.
-        error_queue: Multiprocessing queue for reporting errors from worker processes.
+        video_failed: Shared event set when a worker fails to write a video.
         config: Configuration object containing dataset and path information.
 
     Returns:
@@ -292,12 +293,12 @@ def write_video_job(queue: mp.Queue, error_queue: mp.Queue, config: Gr00tDataset
                     )
                 # h264 codec encoding
                 imageio.mimwrite(video_path, frames, fps=fps, codec="libx264")
+                if not video_path.is_file() or video_path.stat().st_size == 0:
+                    raise OSError("Encoder did not produce a non-empty video file")
 
         except Exception as e:
-            # Get the traceback and put in error queue
-            error_msg = f"Error creating video {video_path}: {e}\n{traceback.format_exc()}"
-            print(error_msg)
-            error_queue.put(error_msg)
+            video_failed.set()
+            print(f"Error creating video {video_path}: {e}\n{traceback.format_exc()}")
 
 
 def convert_trajectory_to_df(
@@ -469,11 +470,11 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
     max_queue_size = 10
     num_workers = 4
     queue = mp.Queue(maxsize=max_queue_size)
-    error_queue = mp.Queue()  # for error handling
+    video_failed = mp.Event()
     # Start the worker processes
     workers = []
     for _ in range(num_workers):
-        worker = mp.Process(target=write_video_job, args=(queue, error_queue, config))
+        worker = mp.Process(target=write_video_job, args=(queue, video_failed, config))
         worker.start()
         workers.append(worker)
 
@@ -559,16 +560,14 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
     shutil.copy(config.modality_template_path, modality_path)
 
     try:
-        # Check for errors in the error queue
-        while not error_queue.empty():
-            error_message = error_queue.get()
-            print(f"Error in worker process for video creation: {error_message}")
-
         # Stop the worker processes and wait for all videos to complete
         for _ in range(num_workers):
             queue.put(None)
         for worker in workers:
             worker.join()
+
+        if video_failed.is_set() or any(worker.exitcode != 0 for worker in workers):
+            raise RuntimeError("Failed to encode one or more videos. See the video worker logs for details.")
 
         # 3.4. Generate info.json (AFTER all videos are created)
         info_json = generate_info(
@@ -584,9 +583,6 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
         dump_json(info_json, lerobot_meta_dir / "info.json", indent=4)
         print("Successfully generated info.json with video metadata!")
 
-        # Close the HDF5 file handler
-        hdf5_handler.close()
-
     except Exception as e:
         print(f"Error in main process: {e}")
         # Make sure to clean up even if there's an error
@@ -594,9 +590,9 @@ def convert_hdf5_to_lerobot(config: Gr00tDatasetConfig):
             if worker.is_alive():
                 worker.terminate()
                 worker.join()
-        if not hdf5_handler.closed:
-            hdf5_handler.close()
-        raise  # Re-raise the exception after cleanup
+        raise
+    finally:
+        hdf5_handler.close()
 
 
 if __name__ == "__main__":

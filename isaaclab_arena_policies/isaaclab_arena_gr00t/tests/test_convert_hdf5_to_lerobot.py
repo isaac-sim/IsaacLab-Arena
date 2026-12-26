@@ -11,9 +11,25 @@ import pytest
 from isaaclab_arena_gr00t.lerobot.config.dataset_config import Gr00tDatasetConfig
 from isaaclab_arena_gr00t.lerobot.convert_hdf5_to_lerobot import convert_hdf5_to_lerobot
 from isaaclab_arena_gr00t.tests.utils.constants import TestConstants
+from isaaclab_arena_gr00t.tests.utils.lerobot import create_g1_export_config
 from isaaclab_arena_gr00t.utils.io_utils import create_config_from_yaml
 
 pytestmark = pytest.mark.gr00t_policy
+
+
+def test_export_reports_second_video_failure(tmp_path):
+    config = create_g1_export_config(tmp_path, 2)
+    root = config.lerobot_data_dir
+    # Make only the second video path unwritable. The first video can still supply feature metadata.
+    second_video = config.video_path.format(episode_chunk=0, episode_index=1, video_key=config.video_name_lerobot)
+    (root / second_video).mkdir(parents=True)
+
+    with pytest.raises(RuntimeError, match="video"):
+        convert_hdf5_to_lerobot(config)
+
+    first_video = config.video_path.format(episode_chunk=0, episode_index=0, video_key=config.video_name_lerobot)
+    assert (root / first_video).is_file()
+    assert not (root / "meta/info.json").exists()
 
 
 def test_g1_convert_hdf5_to_lerobot():
