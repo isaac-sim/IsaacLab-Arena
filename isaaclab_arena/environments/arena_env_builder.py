@@ -174,7 +174,8 @@ class ArenaEnvBuilder:
             if error.name not in ("isaaclab_cosmos_transfer", "isaaclab_neural_bridge"):
                 raise
             raise ImportError(
-                "Cosmos cameras require the cosmos_transfer and neural_bridge packages from isaac-sim/isaaclab_demos."
+                "Cosmos cameras require the isaaclab_demos client packages. Install them from the Arena repository"
+                " root with 'uv sync --frozen --inexact --only-group cosmos-transfer'."
             ) from error
 
         client = CosmosTransferClientCfg(prompt_files=cfg.prompt_file)
@@ -390,6 +391,10 @@ class ArenaEnvBuilder:
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
         self._build_time_variation_samples = {}
+        # Start from the configured file even if a previous build sampled a different prompt.
+        if self.cfg.cameras.cosmos is not None:
+            assert self.cosmos_client_cfg is not None
+            self.cosmos_client_cfg.prompt_files = self.cfg.cameras.cosmos.prompt_file
         is_mdp2 = self.cfg.env_type is EnvType.MDP2
         if is_mdp2:
             from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg

@@ -17,17 +17,16 @@ Set up the services
 Start the :doc:`OpenPI server <../../quickstart/running_a_real_policy/openpi>` for pi0.5.
 In a separate environment, follow `Serve Cosmos
 <https://github.com/isaac-sim/isaaclab_demos/blob/4209cb75368cfa664c22771e7a95204ea1a5fb9c/packages/cosmos_transfer/README.md#serve-cosmos>`_
-to start the Sim-Transfer server. Use the same revision of Isaac Lab Demos for the client
-and server. Only Runs using Cosmos need the two client packages.
+to start the Sim-Transfer server. Use the linked revision to match Arena's client.
 
-From the Arena repository root, make the client packages available in the Arena runtime.
+From the repository root in your existing Arena environment or container, install the two
+optional client packages and write the prompt. The command keeps the rest of the environment
+intact. For a fresh native installation, add ``--group cosmos-transfer`` to the usual
+``uv sync --locked --extra dev`` command.
 
 .. code-block:: bash
 
-   git clone https://github.com/isaac-sim/isaaclab_demos.git ../isaaclab_demos
-   git -C ../isaaclab_demos checkout 4209cb75368cfa664c22771e7a95204ea1a5fb9c
-   packages="$PWD/../isaaclab_demos/packages"
-   export PYTHONPATH="$packages/cosmos_transfer/src:$packages/neural_bridge/src${PYTHONPATH:+:$PYTHONPATH}"
+   uv sync --frozen --inexact --only-group cosmos-transfer
    echo "A robot arm above a maple table with a colorful puzzle cube and a bowl, in a studio with diffuse daylight." > studio.txt
 
 The default Linux endpoint uses a Unix socket. Both processes must see the same socket and
@@ -100,12 +99,6 @@ directory and update the replay path to match. For example, if the output is
 Compare the success counts at the same camera offsets. Each curve is relative to its own
 Run's success rate. See :ref:`sensitivity-comparing-runs`. With only fixed prompts and no
 continuous variation, compare the success rates in the runner's table.
-
-For prompt labels and sweeps, see
-`Compare Cosmos Prompts under Recorded Conditions <https://github.com/isaac-sim/IsaacLab-Arena/pull/1964>`_.
-With that variation installed, the fixed file above records ``studio`` in each generated
-episode. To sweep several files, omit ``prompt_file`` and supply them through
-``droid_abs_joint_pos.cosmos_prompt`` under ``variations``.
 
 Camera requirements
 -------------------

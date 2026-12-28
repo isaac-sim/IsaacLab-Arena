@@ -104,13 +104,37 @@ def test_cosmos_camera(monkeypatch, tmp_path):
     assert result
 
 
+def _test_cosmos_camera_rebuild(simulation_app, monkeypatch):
+    def cosmos_camera(camera, client, *, near, far):
+        assert client.prompt_files is None
+        return camera
+
+    transfer = SimpleNamespace(
+        CosmosTransferClientCfg=lambda prompt_files: SimpleNamespace(prompt=None, prompt_files=prompt_files),
+        episode_frame_budget=lambda env_cfg, update_period: (1, 24, 25),
+        cosmos_camera=cosmos_camera,
+    )
+    monkeypatch.setitem(sys.modules, "isaaclab_cosmos_transfer", transfer)
+    builder = _make_builder(CosmosCameraCfg(camera="external_camera"))
+    builder.build_env_cfg()
+    # Simulate a prompt selected by a build-time variation, then rebuild with the variation disabled.
+    builder.cosmos_client_cfg.prompt_files = ["studio.txt"]
+    builder.build_env_cfg()
+    return True
+
+
+def test_cosmos_camera_rebuild_clears_sampled_prompt(monkeypatch):
+    result = run_function_with_persistent_simulation_app(_test_cosmos_camera_rebuild, monkeypatch=monkeypatch)
+    assert result
+
+
 def _test_without_cosmos_transfer(simulation_app, monkeypatch):
     monkeypatch.setitem(sys.modules, "isaaclab_cosmos_transfer", None)
     env_cfg, _ = _make_builder().build_env_cfg()
     assert env_cfg.scene.external_camera.data_types == ["rgb"]
     with pytest.raises(AssertionError, match="missing.txt"):
         _make_builder(CosmosCameraCfg(camera="external_camera", prompt_file="missing.txt"))
-    with pytest.raises(ImportError, match="isaaclab_demos"):
+    with pytest.raises(ImportError, match="--only-group cosmos-transfer"):
         _make_builder(CosmosCameraCfg(camera="external_camera"))
     return True
 
