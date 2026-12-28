@@ -77,9 +77,8 @@ def _test_backend_specific_deformable_config(simulation_app) -> bool:
     newton_cube.set_initial_velocity(velocity)
     reset_params = newton_cube.get_pose_reset_event_cfg().params
     assert reset_params["pose"] == pose and reset_params["velocity"] == velocity
-    assert "soft_cube" in newton_cube.get_mdp2_events()
     newton_cube.clear_pose_reset_event()
-    assert not newton_cube.get_event_cfgs() and not newton_cube.get_mdp2_events()
+    assert not newton_cube.get_event_cfgs()
     return True
 
 
@@ -124,9 +123,8 @@ def _test_deformable_nodal_reset_terms(simulation_app) -> bool:
     from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
     from isaaclab.utils import math as math_utils
 
-    from isaaclab_arena.mdp2.scene_events import deformable_reset_event
     from isaaclab_arena.terms.events import set_deformable_object_pose, set_deformable_object_pose_per_env
-    from isaaclab_arena.utils.pose import Pose, PosePerEnv
+    from isaaclab_arena.utils.pose import Pose
     from isaaclab_arena.utils.velocity import Velocity
 
     class FakeAsset:
@@ -185,17 +183,6 @@ def _test_deformable_nodal_reset_terms(simulation_app) -> bool:
     )
     torch.testing.assert_close(asset.written_state[..., 3:], torch.zeros((2, 2, 3)))
     torch.testing.assert_close(asset.reset_env_ids, env_ids)
-
-    # A partial MDP2 reset must select pose 1 even when world 0 is still running.
-    expected = asset.written_state[1].clone()
-    asset.written_state.zero_()
-    term = deformable_reset_event("soft_cube", PosePerEnv(poses), None).term
-    context = SimpleNamespace(scene_data=env, cache={})
-    term.init(context)
-    term.torch.compute(torch.tensor([False, True]), context.cache)
-    torch.testing.assert_close(asset.reset_env_ids, torch.tensor([1]))
-    torch.testing.assert_close(asset.written_state[1], expected)
-    assert not asset.written_state[0].any()
 
     usd_asset = FakeAsset(usd_backed=True)
     usd_env = SimpleNamespace(scene=FakeScene(usd_asset), device=torch.device("cpu"))

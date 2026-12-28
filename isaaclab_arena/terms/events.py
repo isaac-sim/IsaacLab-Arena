@@ -3,12 +3,6 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Scene operations shared by Arena's manager-based and MDP2 resets.
-
-Helpers that take a scene or asset directly can run in either environment. Manager
-terms unpack their environment and asset config before calling the same helpers.
-"""
-
 import torch
 from dataclasses import dataclass
 from typing import Any
@@ -30,28 +24,26 @@ from isaaclab_arena.utils.velocity import Velocity
 
 
 def _deformable_nodal_state_for_pose(
-    scene: InteractiveScene,
+    env: ManagerBasedEnv,
     env_ids: torch.Tensor,
-    asset_name: str,
+    asset_cfg: SceneEntityCfg,
     pose: Pose,
     velocity: Velocity | None = None,
 ) -> torch.Tensor:
     """Transform an asset's default nodal state to an environment-local pose."""
-    asset = scene[asset_name]
+    asset = env.scene[asset_cfg.name]
     nodal_state = asset.data.default_nodal_state_w.torch[env_ids].clone()
     default_pos_w = nodal_state[..., :3]
     default_centroid_w = default_pos_w.mean(dim=1)
 
-    target_root_pos_w = torch.tensor(pose.position_xyz, device=scene.env_origins.device).repeat(len(env_ids), 1)
-    target_root_pos_w += scene.env_origins[env_ids]
-    target_quat = torch.tensor(pose.rotation_xyzw, device=scene.env_origins.device).repeat(len(env_ids), 1)
-    default_quat = torch.tensor(asset.cfg.init_state.rot, device=scene.env_origins.device).repeat(len(env_ids), 1)
+    target_root_pos_w = torch.tensor(pose.position_xyz, device=env.device).repeat(len(env_ids), 1)
+    target_root_pos_w += env.scene.env_origins[env_ids]
+    target_quat = torch.tensor(pose.rotation_xyzw, device=env.device).repeat(len(env_ids), 1)
+    default_quat = torch.tensor(asset.cfg.init_state.rot, device=env.device).repeat(len(env_ids), 1)
     delta_quat = math_utils.quat_mul(target_quat, math_utils.quat_inv(default_quat))
     if isinstance(asset.cfg.spawn, UsdFileCfg):
-        default_root_pos_w = torch.tensor(asset.cfg.init_state.pos, device=scene.env_origins.device).repeat(
-            len(env_ids), 1
-        )
-        default_root_pos_w += scene.env_origins[env_ids]
+        default_root_pos_w = torch.tensor(asset.cfg.init_state.pos, device=env.device).repeat(len(env_ids), 1)
+        default_root_pos_w += env.scene.env_origins[env_ids]
         root_to_centroid_w = default_centroid_w - default_root_pos_w
         target_centroid_w = target_root_pos_w + math_utils.quat_apply(delta_quat, root_to_centroid_w)
     else:
@@ -64,34 +56,8 @@ def _deformable_nodal_state_for_pose(
     if velocity is None:
         nodal_state[..., 3:] = 0.0
     else:
-        nodal_state[..., 3:] = torch.tensor(velocity.linear_xyz, device=scene.env_origins.device)
+        nodal_state[..., 3:] = torch.tensor(velocity.linear_xyz, device=env.device)
     return nodal_state
-
-
-def reset_deformable_nodes(
-    scene: InteractiveScene,
-    env_ids: torch.Tensor,
-    asset_name: str,
-    pose: Pose | list[Pose],
-    velocity: Velocity | None = None,
-) -> None:
-    """Restore the default mesh at a shared pose or a distinct pose per environment.
-
-    A pose list uses the original environment IDs even when only a subset resets.
-    Per-environment poses start at rest. A shared pose can supply an initial velocity.
-    """
-    asset = scene[asset_name]
-    if isinstance(pose, list):
-        assert env_ids.ndim == 1, "env_ids must be one-dimensional"
-        assert len(pose) == scene.env_origins.shape[0], "pose_list must contain one pose per environment"
-        for env_id in env_ids.tolist():
-            ids = env_ids.new_tensor([env_id])
-            state = _deformable_nodal_state_for_pose(scene, ids, asset_name, pose[env_id])
-            asset.write_nodal_state_to_sim_index(state, env_ids=ids)
-    else:
-        state = _deformable_nodal_state_for_pose(scene, env_ids, asset_name, pose, velocity)
-        asset.write_nodal_state_to_sim_index(state, env_ids=env_ids)
-    asset.reset(env_ids=env_ids)
 
 
 def set_deformable_object_pose(
@@ -102,8 +68,12 @@ def set_deformable_object_pose(
     velocity: Velocity | None = None,
 ) -> None:
     """Restore a deformable by transforming its default nodal state."""
-    if env_ids is not None:
-        reset_deformable_nodes(env.scene, env_ids, asset_cfg.name, pose, velocity)
+    if env_ids is None:
+        return
+    asset = env.scene[asset_cfg.name]
+    nodal_state = _deformable_nodal_state_for_pose(env, env_ids, asset_cfg, pose, velocity)
+    asset.write_nodal_state_to_sim_index(nodal_state, env_ids=env_ids)
+    asset.reset(env_ids=env_ids)
 
 
 def set_deformable_object_pose_per_env(
@@ -113,8 +83,16 @@ def set_deformable_object_pose_per_env(
     pose_list: list[Pose],
 ) -> None:
     """Restore selected deformable instances from absolute environment-indexed poses."""
-    if env_ids is not None:
-        reset_deformable_nodes(env.scene, env_ids, asset_cfg.name, pose_list)
+    if env_ids is None:
+        return
+    assert env_ids.ndim == 1, "env_ids must be one-dimensional"
+    assert len(pose_list) == env.scene.env_origins.shape[0], "pose_list must contain one pose per environment"
+    asset = env.scene[asset_cfg.name]
+    for current_env in env_ids.tolist():
+        current_env_ids = torch.tensor([current_env], device=env.device)
+        nodal_state = _deformable_nodal_state_for_pose(env, current_env_ids, asset_cfg, pose_list[current_env])
+        asset.write_nodal_state_to_sim_index(nodal_state, env_ids=current_env_ids)
+    asset.reset(env_ids=env_ids)
 
 
 @dataclass(frozen=True)
@@ -402,11 +380,7 @@ def reset_cable_to_default(
     """Restore selected cable instances to their configured default segment state."""
     if env_ids is None:
         return
-    reset_cable_segments(env.scene[asset_cfg.name], env_ids)
-
-
-def reset_cable_segments(cable: Any, env_ids: torch.Tensor) -> None:
-    """Write the default pose and velocity of each segment for the selected cables."""
+    cable = env.scene[asset_cfg.name]
     segment_pose = cable.data.default_segment_pose_w.torch[env_ids].clone()
     segment_velocity = cable.data.default_segment_velocity_w.torch[env_ids].clone()
     cable.write_segment_pose_to_sim_index(segment_pose=segment_pose, env_ids=env_ids)

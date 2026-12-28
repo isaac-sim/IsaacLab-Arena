@@ -71,19 +71,6 @@ def _test_cable_reset_event_runtime(_, device: str):
         torch.testing.assert_close(cable.data.segment_pose_w.torch[1], default_pose[1])
         torch.testing.assert_close(cable.data.segment_velocity_w.torch[1], default_velocity[1])
 
-        # The MDP2 callback gets a world mask. Reset the other cable and leave world 1 moving.
-        cable.write_segment_pose_to_sim_index(segment_pose=moved_pose, env_ids=all_env_ids)
-        cable.write_segment_velocity_to_sim_index(segment_velocity=moved_velocity, env_ids=all_env_ids)
-        term = arena_scene.get_mdp2_task_cfg().events["test_cable"].term
-        context = SimpleNamespace(scene_data=SimpleNamespace(scene=scene), cache={})
-        term.init(context)
-        term.torch.compute(torch.tensor([True, False], device=sim.device), context.cache)
-        cable.update(0.0)
-        torch.testing.assert_close(cable.data.segment_pose_w.torch[0], default_pose[0])
-        torch.testing.assert_close(cable.data.segment_velocity_w.torch[0], default_velocity[0])
-        torch.testing.assert_close(cable.data.segment_pose_w.torch[1], moved_pose[1])
-        torch.testing.assert_close(cable.data.segment_velocity_w.torch[1], moved_velocity[1])
-
     return True
 
 
@@ -189,9 +176,9 @@ def test_cable_asset_config():
 
     cable.clear_pose_reset_event()
     cable.set_initial_pose(initial_pose, create_reset_event=False)
-    assert not cable.get_event_cfgs() and not cable.get_mdp2_events()
+    assert not cable.get_event_cfgs()
     cable.set_initial_pose(initial_pose)
-    assert cable.get_event_cfgs() and "test_cable" in cable.get_mdp2_events()
+    assert cable.get_event_cfgs()
 
     with pytest.raises(NotImplementedError, match="relation-based placement"):
         cable.add_relation(IsAnchor())

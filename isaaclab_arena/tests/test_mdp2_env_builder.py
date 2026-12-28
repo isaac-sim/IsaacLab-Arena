@@ -41,7 +41,8 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
 
     from isaaclab_arena.mdp2.env_builder import _assert_terms_capturable
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
-    from isaaclab_arena.mdp2.scene_events import cable_reset_event
+    from isaaclab_arena.mdp2.scene_events import background_physics_event
+    from isaaclab_arena.scene.scene import Scene
 
     def zeros(value: torch.Tensor) -> torch.Tensor:
         return torch.zeros_like(value)
@@ -52,12 +53,15 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
     def quantity(term: mdp2.Term) -> mdp2.Quantity:
         return mdp2.Quantity(term, inputs={"value": mdp2.Entity("robot").joint_pos})
 
-    # Placement and scene reset callbacks are the only host events allowed.
+    # Placement and background physics resets are the only host events allowed.
     _assert_terms_capturable(
         mdp2.TaskCfg(
             quantities={"zeros": quantity(capturable), "removed": None},
             terminations={"time_out": mdp2.TimeLimit(episode_length_s=1.0)},
-            events={LAYOUT_EVENT_NAME: mdp2.Event(not_capturable), "cable": cable_reset_event("cable")},
+            events={
+                LAYOUT_EVENT_NAME: mdp2.Event(not_capturable),
+                "reset_background_physics": background_physics_event(Scene()),
+            },
         )
     )
     rejected_task_cfgs = [
