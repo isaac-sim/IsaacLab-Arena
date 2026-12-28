@@ -78,7 +78,7 @@ class ObjectReference(RootedObjectBase):
             self.initial_pose_relative_to_parent,
         ) = self._get_referenced_prim_path_and_pose_relative_to_parent(parent_asset)
         self.object_cfg = self._init_object_cfg()
-        self._pose_event_cfg = self._build_reset_event()
+        self._configure_pose_reset()
         self._bounding_box: AxisAlignedBoundingBox | None = None
         self._collision_mesh: trimesh.Trimesh | None = None
         # None is a valid cached result for meshless prims; this flag distinguishes that from not-yet-loaded.
@@ -266,6 +266,15 @@ class ObjectReference(RootedObjectBase):
         prim = parent_stage.GetPrimAtPath(prim_path_in_stage)
         if not prim:
             raise ValueError(f"No prim found with path {prim_path_in_usd} in {parent_asset.usd_path}")
+        if self.object_type == ObjectType.RIGID:
+            # The spawner can override the kinematic flag authored on a referenced USD body.
+            props = getattr(self.root_asset.object_cfg.spawn, "rigid_props", None)
+            override = props.kinematic_enabled if props is not None else None
+            self._kinematic = (
+                override
+                if override is not None
+                else bool(UsdPhysics.RigidBodyAPI(prim).GetKinematicEnabledAttr().Get())
+            )
         initial_link_world_delta = self._get_initial_link_world_delta(parent_asset, parent_stage, prim)
         T_D_O = self._get_prim_pose_in_scaled_default_prim_frame(prim, parent_stage, initial_link_world_delta)
         if initial_link_world_delta is not None:

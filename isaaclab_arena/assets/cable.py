@@ -45,7 +45,8 @@ class Cable(ObjectBase):
         self.object_cfg = self._init_object_cfg()
         if initial_pose is not None:
             self.set_initial_pose(initial_pose, create_reset_event=False)
-        self._pose_event_cfg = self._build_reset_event()
+        # Even a cable spawned at the default pose needs its segments reset.
+        self._pose_on_reset = initial_pose or Pose.identity()
 
     def _init_object_cfg(self) -> CableObjectCfg:
         """Create the Isaac Lab cable configuration."""

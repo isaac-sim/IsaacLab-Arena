@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import pathlib
-from typing import Any, Union
+from typing import TYPE_CHECKING, Any, Union
 
 from isaaclab.assets import AssetBaseCfg, RigidObjectCfg
 from isaaclab.assets.articulation.articulation_cfg import ArticulationCfg
@@ -26,6 +26,9 @@ from isaaclab_arena.utils.configclass import make_configclass
 from isaaclab_arena.utils.phyx_utils import add_contact_report
 from isaaclab_arena.utils.pose import Pose
 from isaaclab_arena.variations.variation_base import VariationBase
+
+if TYPE_CHECKING:
+    from isaaclab_experimental import mdp2
 
 AssetCfg = Union[AssetBaseCfg, RigidObjectCfg, ArticulationCfg, ContactSensorCfg]
 
@@ -139,6 +142,19 @@ class Scene:
         EventCfg = make_configclass("EventCfg", fields)
         event_cfg = EventCfg()
         return event_cfg
+
+    def get_mdp2_task_cfg(self) -> "mdp2.TaskCfg":
+        """Restore scene assets to their defaults before placement and variations run."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.mdp2.scene_events import background_physics_event
+
+        parts = []
+        if self._background_physics_paths:
+            # Restore nested physics first. Explicit asset resets own the referenced roots.
+            parts.append(mdp2.TaskCfg(events={"reset_background_physics": background_physics_event(self)}))
+        parts.extend(asset.get_mdp2_task_cfg() for asset in self.assets.values())
+        return mdp2.compose(*parts)
 
     def get_rewards_cfg(self) -> Any:
         return self.rewards_cfg

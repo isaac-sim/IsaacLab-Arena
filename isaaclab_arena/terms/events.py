@@ -11,6 +11,7 @@ import warp as wp
 from isaaclab.assets import ArticulationCfg, BaseArticulation, BaseRigidObject, RigidObjectCfg
 from isaaclab.envs import ManagerBasedEnv
 from isaaclab.managers import EventTermCfg, ManagerTermBase, SceneEntityCfg
+from isaaclab.scene import InteractiveScene
 from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg
 from isaaclab.utils import math as math_utils
 
@@ -136,18 +137,25 @@ class _ArticulationReset:
         self.asset.write_joint_velocity_to_sim_index(velocity=joint_velocity, env_ids=env_ids)
 
 
-class ResetBackgroundPhysics(ManagerTermBase):
-    """Restore unreferenced background physics roots through deferred runtime views."""
+class BackgroundPhysics:
+    """Reset the movable parts of a background that have no separate Arena asset.
 
-    def __init__(self, cfg: EventTermCfg, env: ManagerBasedEnv):
-        super().__init__(cfg, env)
-        self._background_prim_paths: dict[str, str] = cfg.params["background_prim_paths"]
-        self._physics_paths: dict[str, dict[str, ObjectType]] = cfg.params["physics_paths"]
-        self._referenced_paths: dict[str, dict[str, ObjectType]] = cfg.params["referenced_paths"]
+    A background USD can contain rigid bodies or articulations of its own. Capture
+    their initial state once the physics backend can expose them, on the first reset.
+    """
+
+    def __init__(
+        self,
+        background_prim_paths: dict[str, str],
+        physics_paths: dict[str, dict[str, ObjectType]],
+        referenced_paths: dict[str, dict[str, ObjectType]],
+    ):
+        self._background_prim_paths = background_prim_paths
+        self._physics_paths = physics_paths
+        self._referenced_paths = referenced_paths
         self._is_initialized = False
         self._rigid_resets: list[_RigidReset] = []
         self._articulation_resets: list[_ArticulationReset] = []
-        self._all_env_ids = torch.arange(env.scene.num_envs, device=env.device)
 
     @staticmethod
     def _runtime_path(path_template: str, env_prim_path: str) -> str:
@@ -177,7 +185,7 @@ class ResetBackgroundPhysics(ManagerTermBase):
             # Composed USD APIs may expose authored physics roots that the active
             # backend does not materialize. Backends do not share an exception
             # type for that case, so accept only their known error signatures.
-            if not ResetBackgroundPhysics._is_unavailable_backend_error(exc):
+            if not BackgroundPhysics._is_unavailable_backend_error(exc):
                 raise
             import carb
 
@@ -185,12 +193,12 @@ class ResetBackgroundPhysics(ManagerTermBase):
             return None
         return asset
 
-    def _validate_runtime_composition(self, env: ManagerBasedEnv) -> None:
+    def _validate_runtime_composition(self, scene: InteractiveScene) -> None:
         """Verify source-stage discovery covers every live background-owned physics root."""
-        env_prim_path = env.scene.env_prim_paths[0]
+        env_prim_path = scene.env_prim_paths[0]
         for background_name, background_path_template in self._background_prim_paths.items():
             background_path = self._runtime_path(background_path_template, env_prim_path)
-            background_prim = env.scene.stage.GetPrimAtPath(background_path)
+            background_prim = scene.stage.GetPrimAtPath(background_path)
             assert background_prim.IsValid(), f"Missing reset-enabled background prim at '{background_path}'"
             referenced_paths = {
                 self._runtime_path(path, env_prim_path): object_type
@@ -211,14 +219,14 @@ class ResetBackgroundPhysics(ManagerTermBase):
                 f"Missing runtime roots for generated entities: {missing_runtime_paths}."
             )
 
-    def _capture_initial_state(self, env: ManagerBasedEnv) -> None:
+    def _capture_initial_state(self, scene: InteractiveScene) -> None:
         """Create private assets after simulation initialization and snapshot their state."""
         # Source-USD discovery happens before runtime composition. Validate it once
         # here, after deferred RTX/backend initialization has completed.
-        self._validate_runtime_composition(env)
+        self._validate_runtime_composition(scene)
         for physics_paths in self._physics_paths.values():
             for path_template, object_type in physics_paths.items():
-                prim_path = self._runtime_path(path_template, env.scene.env_regex_ns)
+                prim_path = self._runtime_path(path_template, scene.env_regex_ns)
                 if object_type == ObjectType.ARTICULATION:
                     asset_cfg = ArticulationCfg(
                         prim_path=prim_path,
@@ -231,7 +239,7 @@ class ResetBackgroundPhysics(ManagerTermBase):
                     self._articulation_resets.append(
                         _ArticulationReset(
                             asset=asset,
-                            root_pose_local=self._env_local_root_pose(asset, env),
+                            root_pose_local=self._env_local_root_pose(asset, scene),
                             joint_position=asset.data.joint_pos.torch[0].clone(),
                         )
                     )
@@ -240,13 +248,11 @@ class ResetBackgroundPhysics(ManagerTermBase):
                     asset = self._initialize_asset(asset_cfg, prim_path, "rigid body")
                     if asset is None:
                         continue
-                    runtime_prim = env.scene.stage.GetPrimAtPath(
-                        self._runtime_path(path_template, env.scene.env_prim_paths[0])
-                    )
+                    runtime_prim = scene.stage.GetPrimAtPath(self._runtime_path(path_template, scene.env_prim_paths[0]))
                     self._rigid_resets.append(
                         _RigidReset(
                             asset=asset,
-                            root_pose_local=self._env_local_root_pose(asset, env),
+                            root_pose_local=self._env_local_root_pose(asset, scene),
                             reset_velocity=is_enabled_dynamic_rigid_body(runtime_prim),
                         )
                     )
@@ -255,11 +261,29 @@ class ResetBackgroundPhysics(ManagerTermBase):
         self._is_initialized = True
 
     @staticmethod
-    def _env_local_root_pose(asset: Any, env: ManagerBasedEnv) -> torch.Tensor:
+    def _env_local_root_pose(asset: Any, scene: InteractiveScene) -> torch.Tensor:
         """Return env 0's root pose in its environment-local frame."""
         root_pose_local = asset.data.root_pose_w.torch[0].clone()
-        root_pose_local[:3] -= env.scene.env_origins[0]
+        root_pose_local[:3] -= scene.env_origins[0]
         return root_pose_local
+
+    def restore(self, scene: InteractiveScene, env_ids: torch.Tensor) -> None:
+        """Restore only the selected environments from the shared initial state."""
+        if not self._is_initialized:
+            self._capture_initial_state(scene)
+        for reset in self._rigid_resets:
+            reset.restore(env_ids, scene.env_origins)
+        for reset in self._articulation_resets:
+            reset.restore(env_ids, scene.env_origins)
+
+
+class ResetBackgroundPhysics(ManagerTermBase, BackgroundPhysics):
+    """Manager term for resetting nested background assets."""
+
+    def __init__(self, cfg: EventTermCfg, env: ManagerBasedEnv):
+        super().__init__(cfg, env)
+        BackgroundPhysics.__init__(self, **cfg.params)
+        self._all_env_ids = torch.arange(env.scene.num_envs, device=env.device)
 
     def __call__(
         self,
@@ -269,16 +293,11 @@ class ResetBackgroundPhysics(ManagerTermBase):
         physics_paths: dict[str, dict[str, ObjectType]],  # noqa: ARG002
         referenced_paths: dict[str, dict[str, ObjectType]],  # noqa: ARG002
     ) -> None:
-        if not self._is_initialized:
-            self._capture_initial_state(env)
         if env_ids is None:
             env_ids = self._all_env_ids
         else:
             env_ids = torch.as_tensor(env_ids, device=env.device, dtype=torch.long).reshape(-1)
-        for reset in self._rigid_resets:
-            reset.restore(env_ids, env.scene.env_origins)
-        for reset in self._articulation_resets:
-            reset.restore(env_ids, env.scene.env_origins)
+        self.restore(env.scene, env_ids)
 
 
 def write_root_velocity_to_sim(

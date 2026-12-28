@@ -142,13 +142,9 @@ class EmbodimentBase(PlaceableAsset):
 
     def _build_reset_event(self) -> EventTermCfg | None:
         """Build the reset event that restores this embodiment's root pose (and auxiliary prims)."""
-        # NOTE(zihaox): This is nearly a duplicate of ObjectBase._build_reset_event. The two diverge only
-        # because an embodiment routes its writes through layout_pose_to_scene_writes so a compound asset
-        # can also move its auxiliary prims (e.g. Droid's stand). Unify with ObjectBase once auxiliary
-        # prims travel with their parent on reset and the two paths converge.
         from isaaclab_arena.terms.events import reset_placement_asset_pose, reset_placement_asset_pose_per_env
 
-        initial_pose = self.initial_pose
+        initial_pose = self._pose_on_reset
         if initial_pose is None:
             return None
         if isinstance(initial_pose, PosePerEnv):
@@ -255,13 +251,14 @@ class EmbodimentBase(PlaceableAsset):
         return self.command_config
 
     def get_events_cfg(self) -> Any:
-        if self._pose_event_cfg is None:
+        event = self.get_pose_reset_event_cfg()
+        if event is None:
             return self.event_config
         from isaaclab_arena.utils.configclass import make_configclass
 
         pose_reset_cfg = make_configclass(
             "EmbodimentPoseResetCfg",
-            [("robot_reset_pose", EventTermCfg, self._pose_event_cfg)],
+            [("robot_reset_pose", EventTermCfg, event)],
         )()
         # Merge the pose reset last so it runs after joint/root resets in ``event_config``.
         return combine_configclass_instances("EventsCfg", self.event_config, pose_reset_cfg)

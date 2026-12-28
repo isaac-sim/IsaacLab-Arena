@@ -187,9 +187,15 @@ def _compare_success_before_reset(env, task):
 def _test_parallel_pick_and_place(simulation_app, output_dir, preset):
     import gymnasium as gym
 
+    import isaaclab.sim as sim_utils
+
+    from isaaclab_arena.assets.object import Object
+    from isaaclab_arena.assets.object_type import ObjectType
+    from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.evaluation.episode_state import get_episode_state
     from isaaclab_arena.evaluation.run_execution import build_arena_builder_from_run_cfg, build_evaluation_env
     from isaaclab_arena.policy.idle_envs import idle_env_ids
+    from isaaclab_arena.utils.pose import Pose
 
     # Move the cubes directly so the three episode outcomes are independent of policy performance.
     run = _openpi_run(
@@ -205,6 +211,25 @@ def _test_parallel_pick_and_place(simulation_app, output_dir, preset):
     builder = build_arena_builder_from_run_cfg(run)
     task = builder.arena_env.task
     task.placement_consecutive_steps = 3
+
+    # This free body uses the scene reset event independently of the cube's placement solver.
+    marker = Object(
+        name="marker",
+        object_type=ObjectType.RIGID,
+        spawner_cfg=sim_utils.CuboidCfg(
+            size=(0.05, 0.05, 0.05),
+            rigid_props=sim_utils.RigidBodyPropertiesCfg(disable_gravity=True),
+            collision_props=sim_utils.CollisionPropertiesCfg(),
+            mass_props=sim_utils.MassPropertiesCfg(mass=1.0),
+        ),
+    )
+    marker.set_initial_pose(Pose(position_xyz=(2.0, 0.0, 4.0)))
+    builder.arena_env.scene.add_asset(marker)
+    microwave = AssetRegistry().get_asset_by_name("microwave")(initial_pose=Pose(position_xyz=(0.0, 2.0, 1.0)))
+    # A nonzero default distinguishes restoring the hinge from simply zeroing it.
+    microwave.object_cfg.init_state.joint_pos = {microwave.openable_joint_name: -0.2}
+    builder.arena_env.scene.add_asset(microwave)
+    assert "root_com_vel_w" not in builder.arena_env.scene.get_mdp2_task_cfg().events["table"].outputs
     results = output_dir / "episode_results_rebuild0.jsonl"
     with patch("isaaclab_arena.evaluation.run_execution.build_arena_builder_from_run_cfg", return_value=builder):
         env, _ = build_evaluation_env(run, VideoRecordingCfg(), output_dir, 0, run.rollout_limit.num_episodes)
@@ -235,11 +260,26 @@ def _test_parallel_pick_and_place(simulation_app, output_dir, preset):
         cube.write_root_pose_to_sim_index(root_pose=T_W_C)
         cube.write_root_velocity_to_sim_index(root_velocity=torch.zeros(2, 6, device=lab.device))
 
+        marker = scene["marker"]
+        start = marker.data.root_link_pose_w.torch.clone()
+        moved = start.clone()
+        moved[:, 0] += 0.4
+        marker.write_root_pose_to_sim_index(root_pose=moved)
+
+        oven = scene[microwave.name]
+        hinge = oven.data.joint_names.index(microwave.openable_joint_name)
+        oven.write_joint_position_to_sim_index(position=torch.full((2, 1), -0.5, device=lab.device), joint_ids=[hinge])
+
         # Only environment 1 resets after the drop. Environment 0 keeps its lift
         # milestone while the cube settles in the bowl.
         _, _, terminated, _, _ = env.step(actions)
         assert terminated.tolist() == [False, True]
         assert state.reset_env_ids.tolist() == [1]
+        # The continuing body's height can change with physics. Check the horizontal displacement.
+        torch.testing.assert_close(marker.data.root_link_pose_w.torch[0, 0], moved[0, 0])
+        torch.testing.assert_close(marker.data.root_link_pose_w.torch[1, 0], start[1, 0])
+        assert oven.data.joint_pos.torch[0, hinge].item() == pytest.approx(-0.5, abs=1e-3)
+        torch.testing.assert_close(oven.data.joint_pos.torch[1, hinge], oven.data.default_joint_pos.torch[1, hinge])
         assert state.completed_episode_count == lab.episodes_completed == 1
         assert state.get_episode_index(1) == 1
         initial_positions[1, 1] = (cube.data.root_link_pose_w.torch[1, :3] - scene.env_origins[1]).cpu().numpy()
