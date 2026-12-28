@@ -183,9 +183,9 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
 
 
 def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
-    """Only live scene resets and relation placement may require a host callback."""
+    """Only background physics resets and relation placement may require a host callback."""
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
-    from isaaclab_arena.mdp2.scene_events import reset_selected_assets
+    from isaaclab_arena.mdp2.scene_events import reset_background_physics
 
     uses_by_name = {}
     for kind in ("actions", "commands", "quantities", "rewards", "terminations", "events"):
@@ -203,9 +203,9 @@ def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
         term = getattr(use, "term", None)
         if term is None or term.capturable or name in known_exceptions:
             continue
-        # TODO(peterd, 2026-12-22): Use masked writes for cable and deformable resets to avoid
+        # TODO(peterd, 2026-12-28): Use masked writes for background physics resets to avoid
         # synchronizing the GPU on each step to build a list of environment IDs.
-        if isinstance(use, mdp2.Event) and term.torch is not None and term.torch.compute is reset_selected_assets:
+        if isinstance(use, mdp2.Event) and term.torch is not None and term.torch.compute is reset_background_physics:
             continue
         not_capturable.append(name)
     for subtask in task_cfg.subtasks.values():
