@@ -84,6 +84,29 @@ Run both conditions in order. Start with an empty output directory. If you chang
 Compare the external-camera recordings and check the replayed offsets in each Run's
 ``episode_results_rebuild0.jsonl``. See :doc:`recorded_variations` for details.
 
+Measure sensitivity to camera position
+--------------------------------------
+
+For a policy evaluation, increase the shared episode duration to allow the task to finish
+and collect enough episodes for at least five successes in each Run. Use a fresh output
+directory and update the replay path to match. For example, if the output is
+``outputs/evaluation``, compare the two Runs with
+
+.. code-block:: bash
+
+   isaaclab -p -m isaaclab_arena.analysis.sensitivity.generate_report \
+     --experiment_output_directory outputs/evaluation --runs native studio
+
+Compare the success counts at the same camera offsets. Each curve is relative to its own
+Run's success rate. See :ref:`sensitivity-comparing-runs`. With only fixed prompts and no
+continuous variation, compare the success rates in the runner's table.
+
+For prompt labels and sweeps, see
+`Compare Cosmos Prompts under Recorded Conditions <https://github.com/isaac-sim/IsaacLab-Arena/pull/1964>`_.
+With that variation installed, the fixed file above records ``studio`` in each generated
+episode. To sweep several files, omit ``prompt_file`` and supply them through
+``droid_abs_joint_pos.cosmos_prompt`` under ``variations``.
+
 Camera requirements
 -------------------
 
@@ -91,8 +114,7 @@ Camera requirements
   Set ``near`` and ``far`` under ``cosmos`` to map scene depth to white and black
   (defaults 0.1 and 2.0 metres, respectively).
 * ``prompt_file`` names one text or JSON file relative to the working directory or by
-  absolute path. Omit it for depth alone. Use separate, named Runs for different prompts.
-  The prompt is fixed for the Run and has no per-episode variation label.
+  absolute path. The builder checks the file before scene creation. Omit it for depth alone.
 * Arena uses the final episode duration and camera update period to size the frame budget.
   Reset within that duration. Cosmos generates the initial frame, then holds the last image
   between updates every four captures. Independent resets across parallel environments

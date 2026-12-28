@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime
 import gymnasium as gym
 from copy import deepcopy
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from isaaclab.devices.device_base import DevicesCfg
@@ -111,6 +112,8 @@ class ArenaEnvBuilder:
         self.hydra_overrides = hydra_overrides
         self.rebuild_index = rebuild_index
         self.policy_cfg = policy_cfg
+        # Prompt variations and the camera must use the same settings for this build.
+        self.cosmos_client_cfg = self._make_cosmos_client_cfg()
         self.interactive_scene_cfg = InteractiveSceneCfg(
             num_envs=cfg.num_envs, env_spacing=cfg.env_spacing, replicate_physics=False
         )
@@ -156,18 +159,17 @@ class ArenaEnvBuilder:
             # Set the default too: the rig belongs to the environment, which a later build may reuse.
             embodiment.camera_config.set_renderer(self.cfg.cameras.renderer)
 
-    def _apply_cosmos_camera(self, env_cfg: IsaacLabArenaManagerBasedRLEnvCfg) -> None:
-        """Replace one scene camera's RGB with Cosmos output at the original observation size."""
+    def _make_cosmos_client_cfg(self) -> Any | None:
+        """Prepare the optional client settings before the builder collects variations."""
         cfg = self.cfg.cameras.cosmos
         if cfg is None:
-            return
-        camera = getattr(env_cfg.scene, cfg.camera, None)
-        assert isinstance(camera, CameraCfg), (
-            f"cameras.cosmos.camera {cfg.camera!r} is not a scene camera. "
-            "Enable cameras in the environment and check the camera name."
-        )
+            return None
+        if cfg.prompt_file is not None:
+            path = Path(cfg.prompt_file).expanduser()
+            assert path.suffix.lower() in (".txt", ".json"), "cameras.cosmos.prompt_file must be a .txt or .json file"
+            assert path.is_file(), f"Cosmos prompt file does not exist: {path}"
         try:
-            from isaaclab_cosmos_transfer import CosmosTransferClientCfg, cosmos_camera, episode_frame_budget
+            from isaaclab_cosmos_transfer import CosmosTransferClientCfg
         except ModuleNotFoundError as error:
             if error.name not in ("isaaclab_cosmos_transfer", "isaaclab_neural_bridge"):
                 raise
@@ -175,11 +177,27 @@ class ArenaEnvBuilder:
                 "Cosmos cameras require the cosmos_transfer and neural_bridge packages from isaac-sim/isaaclab_demos."
             ) from error
 
-        # Use the final episode duration and capture period, including any environment overrides.
-        _, _, max_episode_frames = episode_frame_budget(env_cfg, camera.update_period)
-        client = CosmosTransferClientCfg(prompt_files=cfg.prompt_file, max_episode_frames=max_episode_frames)
+        client = CosmosTransferClientCfg(prompt_files=cfg.prompt_file)
         if cfg.endpoint is not None:
             client.endpoint = cfg.endpoint
+        return client
+
+    def _apply_cosmos_camera(self, env_cfg: IsaacLabArenaManagerBasedRLEnvCfg) -> None:
+        """Replace one scene camera's RGB with Cosmos output at the original observation size."""
+        cfg = self.cfg.cameras.cosmos
+        if cfg is None:
+            return
+        from isaaclab_cosmos_transfer import cosmos_camera, episode_frame_budget
+
+        camera = getattr(env_cfg.scene, cfg.camera, None)
+        assert isinstance(camera, CameraCfg), (
+            f"cameras.cosmos.camera {cfg.camera!r} is not a scene camera. "
+            "Enable cameras in the environment and check the camera name."
+        )
+        client = self.cosmos_client_cfg
+        assert client is not None
+        # The callback and overrides can change both the episode duration and capture period.
+        _, _, client.max_episode_frames = episode_frame_budget(env_cfg, camera.update_period)
         setattr(env_cfg.scene, cfg.camera, cosmos_camera(camera, client, near=cfg.near, far=cfg.far))
 
     @property
