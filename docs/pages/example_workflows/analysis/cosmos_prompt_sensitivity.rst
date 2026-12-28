@@ -12,7 +12,8 @@ Arena variation:
 Rebuilds of one Run take the prompts in turn, but each rebuild also runs with another seed, so
 seeded draws, such as DROID's arm-joint reset offset, change with the prompt. To compare prompts
 under the same conditions, record
-the other conditions once, then evaluate each prompt in its own Run that replays the recording:
+the other conditions once, then evaluate each prompt in its own Run that replays the recording.
+A Run without Cosmos that replays the same recording gives the rendered baseline:
 
 .. list-table::
    :header-rows: 1
@@ -22,6 +23,10 @@ the other conditions once, then evaluate each prompt in its own Run that replays
      - Prompt file
      - Seed
      - Placement and other variations
+   * - ``native``
+     - None, Cosmos off
+     - 42
+     - Recording A
    * - ``prompt_default``
      - ``default.json``
      - 42
@@ -36,7 +41,8 @@ the other conditions once, then evaluate each prompt in its own Run that replays
      - Recording A
 
 The workflow needs a Python environment whose camera runs Cosmos Transfer, and a running Cosmos
-service. Arena does not import Cosmos.
+service. Arena does not import Cosmos and has no such environment built in. The next section shows
+the parts to add to your own.
 
 
 Connect the Prompt to the Cosmos Camera
@@ -46,8 +52,9 @@ The variation sets the prompt file on the camera's Cosmos client configuration, 
 ``prompt`` and ``prompt_files`` attributes. Create that configuration once in the environment
 factory and attach the variation to the embodiment. Build the Cosmos camera in the environment's
 ``env_cfg_callback``, which Arena calls after build-time variations, so the camera receives this
-build's prompt file. The snippet uses the names of Isaac Lab's proposed Cosmos Transfer camera
-integration:
+build's prompt file. Add a ``cosmos`` field to the environment's configuration, so the native Run
+can keep the rendered camera. The snippet uses the names of Isaac Lab's proposed Cosmos Transfer
+camera integration:
 
 .. code-block:: python
 
@@ -63,7 +70,8 @@ integration:
        env_cfg.scene.external_camera = cosmos_camera(camera, cosmos_client_cfg)
        return env_cfg
 
-   return IsaacLabArenaEnvironment(..., embodiment=embodiment, env_cfg_callback=add_cosmos_camera)
+   env_cfg_callback = add_cosmos_camera if cfg.cosmos else None
+   return IsaacLabArenaEnvironment(..., embodiment=embodiment, env_cfg_callback=env_cfg_callback)
 
 The Cosmos client reads ``prompt_files`` in place of ``prompt``, so the variation sets
 ``prompt_files`` to the selected file and clears ``prompt``. The variation checks that every
@@ -90,25 +98,39 @@ Evaluate Each Prompt under the Recording
 ----------------------------------------
 
 Each prompt Run replays the recording, enables the same variations, and adds the prompt variation
-with one prompt file. The recording holds no prompt, so each Run applies its own. The ``shared``
-values apply to every Run:
+with one prompt file. The recording holds no prompt, so each Run applies its own. The native Run
+replays the same recording with Cosmos and the prompt variation off. The ``shared`` values apply to
+every Run:
 
 .. code-block:: yaml
 
    shared:
      environment:
-       type: cosmos_pick_and_place  # The Python environment that attaches the prompt variation.
+       type: cosmos_pick_and_place  # Your environment, with the parts of the snippet above.
        enable_cameras: true
+       cosmos: true
      environment_builder:
        num_envs: 1
        recorded_variation_samples_path: outputs/prompt_comparison/record/record_conditions/episode_results_rebuild0.jsonl
+       language_instruction: Pick up the apple and place it on the plate.
      policy:
-       type: zero_action  # Replace with the policy under test.
+       # pi0.5 reads the external camera, so its actions depend on the prompt.
+       type: isaaclab_arena_openpi.policy.pi0_remote_policy.Pi0RemotePolicy
+       policy_variant: pi05
+       policy_device: cuda:0
+       remote_host: 127.0.0.1
+       remote_port: 8000
+       openpi_embodiment_adapter: droid
      variations:
        droid_abs_joint_pos.camera_extrinsics_external_camera.enabled: true
        droid_abs_joint_pos.cosmos_prompt.enabled: true
 
    runs:
+     native:
+       environment:
+         cosmos: false
+       variations:
+         droid_abs_joint_pos.cosmos_prompt.enabled: false
      prompt_default:
        variations:
          droid_abs_joint_pos.cosmos_prompt.prompt_files: [prompts/default.json]
@@ -118,6 +140,9 @@ values apply to every Run:
      prompt_red_plate:
        variations:
          droid_abs_joint_pos.cosmos_prompt.prompt_files: [prompts/red_plate.json]
+
+The pi0.5 policy needs a running OpenPI server; to start one, see
+:doc:`OpenPI <../../quickstart/running_a_real_policy/openpi>`.
 
 Without an episode limit, each Run replays every recorded row once. Keep the rest of the Runs the
 same:
@@ -148,8 +173,28 @@ After the Runs, the experiment runner prints one row per Run and label:
 
    | Run | Variation | Value | Episodes | Successes | Unknown | Success Rate |
 
+The native Run has no prompt, so it has no row in this table. Its success rate is in the table of
+Runs that the runner prints just before.
+
 Each replayed episode row carries ``replay_source_record_index``, so the episode results of two
 Runs can be matched row by row.
+
+To see whether a prompt changes how much the camera offset matters, pass the Runs to the
+sensitivity report. For ``--experiment_output_directory outputs/prompt_comparison/evaluate``:
+
+.. code-block:: bash
+
+   python -m isaaclab_arena.analysis.sensitivity.generate_report \
+     --experiment_output_directory outputs/prompt_comparison/evaluate \
+     --runs native prompt_default prompt_green_apple prompt_red_plate
+
+Each Run holds one prompt, so the report drops the prompt as a constant factor and compares the
+Runs on the replayed camera offset. Compare the success counts it prints for each Run in each third
+of the offset range, not the steepness of the curves: each curve is relative to its own Run's
+success rate. See :ref:`sensitivity-comparing-runs` for why.
+
+The report stops unless every Run has at least five successful episodes. It also needs at least one
+continuous factor, so read a comparison of prompts alone from the runner's tables.
 
 With depth control, the image of the Cosmos camera does not depend on the scene's lighting. Other
 cameras of the embodiment are still rendered, so lighting variations still change what they show.
