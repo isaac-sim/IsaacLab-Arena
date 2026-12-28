@@ -42,3 +42,4 @@ Arena requires the workflow directory to be empty.
    Sensitivity Analysis <../sensitivity_analysis/sensitivity_analysis>
    Multi-Node Evaluation <../multi_node_evaluation/multi_node_evaluation>
    Run an Evaluation with Recorded Variations <recorded_variations>
+   Compare Cosmos Prompts under Recorded Conditions <cosmos_prompt_sensitivity>

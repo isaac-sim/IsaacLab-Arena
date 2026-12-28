@@ -63,6 +63,7 @@ from isaaclab_arena.utils.isaaclab_utils.simulation_app import configure_simulat
 from isaaclab_arena.utils.multiprocess import get_local_rank
 from isaaclab_arena.utils.physics_backend import PhysicsBackend
 from isaaclab_arena.variations import variations_hydra, variations_printing
+from isaaclab_arena.variations.cosmos_prompt_variation import CosmosPromptVariation
 from isaaclab_arena.variations.recorded_variation_replay import configure_recorded_variation_replay
 from isaaclab_arena.variations.variation_base import (
     BuildTimeVariationBase,
@@ -86,6 +87,9 @@ class ArenaEnvBuilder:
 
     ``cfg.env_type`` selects a manager-based environment or an experimental Isaac Lab MDP2 environment.
     """
+
+    cosmos_client_cfg: Any | None = None
+    """Client settings shared by the Cosmos camera and its prompt variation for this build."""
 
     def __init__(
         self,
@@ -228,6 +232,12 @@ class ArenaEnvBuilder:
         scene_and_embodiment_variations = self.arena_env.scene.get_asset_variations()
         if self.arena_env.embodiment is not None:
             embodiment_variations = self.arena_env.embodiment.get_variations()
+            if self.cosmos_client_cfg is not None:
+                # Add the variation to this build's list so reusing the embodiment cannot leak a prompt.
+                assert all(
+                    v.name != "cosmos_prompt" for v in embodiment_variations
+                ), "The Cosmos camera supplies cosmos_prompt. Remove the manually attached variation."
+                embodiment_variations.append(CosmosPromptVariation.for_camera(self.cosmos_client_cfg))
             scene_and_embodiment_variations[self.arena_env.embodiment.name] = embodiment_variations
         return scene_and_embodiment_variations
 
