@@ -20,7 +20,6 @@ from isaaclab_arena.utils.pose import Pose, PosePerEnv, PoseRange
 
 if TYPE_CHECKING:
     from isaaclab.sim import SimulationCfg
-    from isaaclab_experimental import mdp2
 
 
 class Cable(ObjectBase):
@@ -72,12 +71,6 @@ class Cable(ObjectBase):
         super()._set_initial_pose(pose)
         self.object_cfg.init_state.pos = pose.position_xyz
         self.object_cfg.init_state.rot = pose.rotation_xyzw
-
-    def get_mdp2_events(self) -> dict[str, mdp2.Event]:
-        """Restore segment poses and velocities for each resetting environment."""
-        from isaaclab_arena.mdp2.scene_events import cable_reset_event
-
-        return {self.name: cable_reset_event(self.name)} if self.has_pose_reset_event() else {}
 
     def _build_reset_event(self) -> EventTermCfg:
         """Build the event that restores the cable's default segment state."""

@@ -62,9 +62,9 @@ class ObjectBase(PlaceableAsset, ABC):
         event = self.get_pose_reset_event_cfg()
         return [(self.name, event)] if event is not None else []
 
-    def get_mdp2_events(self) -> dict[str, mdp2.Event]:
-        """Override this method to supply MDP2 reset events or return {} if the asset needs none."""
-        raise NotImplementedError(f"Define MDP2 events for {type(self).__name__}")
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
+        """Return the asset's MDP2 configuration, or an empty TaskCfg if it needs no resets."""
+        raise NotImplementedError(f"MDP2 resets are not supported for {type(self).__name__} '{self.name}'")
 
 
 class RootedObjectBase(ObjectBase):
@@ -144,7 +144,7 @@ class RootedObjectBase(ObjectBase):
             event_cfgs.append((f"{self.name}_joints", joint_reset_cfg))
         return event_cfgs
 
-    def get_mdp2_events(self) -> dict[str, mdp2.Event]:
+    def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
         """Reset articulation joints even when the placement sampler controls the root pose."""
         from isaaclab_experimental import mdp2
 
@@ -161,7 +161,7 @@ class RootedObjectBase(ObjectBase):
             initial = self.object_cfg.init_state
             if initial.joint_pos or initial.joint_vel:
                 events[f"{self.name}_joints"] = reset_joint_pos_vel_to_default_event(mdp2.Entity(self.name))
-        return events
+        return mdp2.TaskCfg(events=events)
 
     def get_pose_reset_event_cfg(self) -> EventTermCfg | None:
         """Build the manager term for the same reset pose and velocity."""
