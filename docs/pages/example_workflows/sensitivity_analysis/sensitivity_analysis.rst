@@ -14,7 +14,8 @@ Sensitivity analysis can help you:
 * **Target additional training data.** Collect or augment data across sensitive conditions to
   improve the policy's robustness.
 * **Compare policies.** Repeat the same sweep for multiple policies and compare their sensitivity
-  alongside their overall success rates.
+  alongside their overall success rates in one report that draws every policy's Run on the same
+  axes (see :ref:`sensitivity-comparing-runs`).
 
 This workflow continues from :doc:`Run an Evaluation <../analysis/variations>`. It uses the saved
 episode results to estimate the posterior distribution over wrist-camera offsets conditioned on
