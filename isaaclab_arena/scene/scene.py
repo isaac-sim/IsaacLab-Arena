@@ -149,15 +149,12 @@ class Scene:
 
         from isaaclab_arena.mdp2.scene_events import background_physics_event
 
-        events = {}
+        parts = []
         if self._background_physics_paths:
             # Restore nested physics first. Explicit asset resets own the referenced roots.
-            events["reset_background_physics"] = background_physics_event(self)
-        for asset in self.assets.values():
-            for name, event in asset.get_mdp2_events().items():
-                assert name not in events, f"Duplicate MDP2 scene event '{name}'"
-                events[name] = event
-        return mdp2.TaskCfg(events=events)
+            parts.append(mdp2.TaskCfg(events={"reset_background_physics": background_physics_event(self)}))
+        parts.extend(asset.get_mdp2_task_cfg() for asset in self.assets.values())
+        return mdp2.compose(*parts)
 
     def get_rewards_cfg(self) -> Any:
         return self.rewards_cfg
