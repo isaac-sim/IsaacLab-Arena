@@ -32,19 +32,11 @@ class CosmosPromptVariationCfg(VariationBaseCfg):
 
 
 class CosmosPromptVariation(BuildTimeVariationBase):
-    """Select the prompt file of a Cosmos Transfer camera; every environment of a build uses the same prompt.
-
-    Rebuild ``k`` of a Run takes the ``k``-th label of the sampler's choices. The variation sets the camera's Cosmos
-    client configuration to read that label's prompt file, which the camera does when the environment is created, so
-    the configuration must reach the camera after build-time variations run, for example through the environment's
-    ``env_cfg_callback``. Arena does not import Cosmos: the client configuration needs only ``prompt`` and
-    ``prompt_files`` attributes, as Isaac Lab's Cosmos Transfer client configuration has, where ``prompt_files``
-    replaces ``prompt``.
+    """Select one Cosmos Transfer prompt file for all environments in a build.
 
     Args:
-        client_cfg: Cosmos client configuration of the camera, such as a ``CosmosTransferClientCfg``. The variation
-            sets its ``prompt_files`` in each build.
-        cfg: Prompt settings. By default the variation is off.
+        client_cfg: Camera client settings with ``prompt`` and ``prompt_files`` attributes.
+        cfg: Prompt settings. The variation is disabled by default.
         name: Name of the variation on its asset.
     """
 
@@ -63,6 +55,18 @@ class CosmosPromptVariation(BuildTimeVariationBase):
         )
         self._client_cfg = client_cfg
         self._rebuild_index = 0
+
+    @classmethod
+    def for_camera(cls, client_cfg: Any) -> CosmosPromptVariation:
+        """Expose the camera's fixed file as one recorded choice, or offer a disabled prompt sweep.
+
+        Args:
+            client_cfg: Client settings used by this build's camera.
+        """
+        if isinstance(client_cfg.prompt_files, str):
+            cfg = CosmosPromptVariationCfg(enabled=True, prompt_files=[client_cfg.prompt_files])
+            return cls(client_cfg, cfg)
+        return cls(client_cfg)
 
     def configure_at_build_time(self, seed: int, variation_key: str, rebuild_index: int = 0) -> None:
         # VariationBase does not keep the index, which selects this build's label.
@@ -84,6 +88,11 @@ class CosmosPromptVariation(BuildTimeVariationBase):
             f"CosmosPromptVariation '{self.name}' is enabled but cfg.prompt_files is empty. List one Cosmos prompt"
             " file per prompt, for example prompt_files=[prompts/default.json,prompts/green_apple.json]."
         )
+        if isinstance(self._client_cfg.prompt_files, str):
+            assert self.cfg.prompt_files == [self._client_cfg.prompt_files], (
+                "Set either cameras.cosmos.prompt_file or cosmos_prompt.prompt_files. "
+                "Remove the fixed prompt_file to sweep prompts."
+            )
         prompt_files_by_label: dict[str, str] = {}
         for prompt_file in self.cfg.prompt_files:
             # The Cosmos client also expands patterns, but a pattern would give several prompts one label.
@@ -118,6 +127,8 @@ class CosmosPromptVariation(BuildTimeVariationBase):
         prompt_files_by_label = self._set_prompt_file_choices()
         # The sampler reports the label to the variation recorder and returns the recorded label during replay.
         label = self.sampler.sample(1, start_index=self._rebuild_index)[0]
-        self._client_cfg.prompt_files = [prompt_files_by_label[label]]
+        # A fixed file already selects this label. Keep its scalar form for subsequent builds.
+        if not isinstance(self._client_cfg.prompt_files, str):
+            self._client_cfg.prompt_files = [prompt_files_by_label[label]]
         # The client reads prompt_files in place of prompt; clearing prompt leaves no other prompt in the config.
         self._client_cfg.prompt = None

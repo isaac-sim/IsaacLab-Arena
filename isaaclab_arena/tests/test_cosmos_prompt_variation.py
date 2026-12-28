@@ -70,27 +70,46 @@ def test_rebuilds_take_prompt_files_in_order_and_record_their_labels(prompt_file
     assert selected_prompt_files == [[prompt_files[0]], [prompt_files[1]], [prompt_files[2]], [prompt_files[0]]]
 
 
-def test_overrides_set_prompt_files_and_label_order(prompt_files):
-    from isaaclab_arena.variations.cosmos_prompt_variation import CosmosPromptVariation
-    from isaaclab_arena.variations.variations_hydra import apply_overrides, overrides_from_dict
+def _test_builder_selects_prompt(simulation_app, prompt_files):
+    from isaaclab_arena.embodiments.droid.droid import DroidAbsoluteJointPositionEmbodiment
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
+    from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
+    from isaaclab_arena.scene.scene import Scene
+    from isaaclab_arena.variations.variations_hydra import overrides_from_dict
 
-    client_cfg = make_client_cfg()
-    variation = CosmosPromptVariation(client_cfg)
-    # An Experiment Definition's variations block, as the experiment runner turns it into overrides.
-    variation_settings = {
-        "cosmos_prompt": {
-            "enabled": True,
-            "prompt_files": prompt_files,
-            "sampler_cfg": {"choices": ["red_plate", "default", "red_plate"]},
-        }
-    }
-    apply_overrides({"g1": [variation]}, overrides_from_dict({"g1": variation_settings}))
+    robot = DroidAbsoluteJointPositionEmbodiment(enable_cameras=True)
+    env = IsaacLabArenaEnvironment(name="test_prompt", scene=Scene(), embodiment=robot)
+    cfg = ArenaEnvBuilderCfg(solve_relations=False, device="cpu")
+    key = f"{robot.name}.cosmos_prompt"
+    overrides = overrides_from_dict({
+        f"{key}.enabled": True,
+        f"{key}.prompt_files": prompt_files,
+        f"{key}.sampler_cfg.choices": ["red_plate", "default"],
+    })
+    builder = ArenaEnvBuilder(env, cfg, hydra_overrides=overrides)
+    builder.cosmos_client_cfg = make_client_cfg()
+    builder.build_env_cfg()
+    assert builder.cosmos_client_cfg.prompt_files == [prompt_files[2]]
+    assert builder.build_time_variation_samples[key] == "red_plate"
+    assert all(v.name != "cosmos_prompt" for v in robot.get_variations())
 
-    selected_prompt_files = []
-    for rebuild_index in range(3):
-        variation.configure_at_build_time(seed=0, variation_key=PROMPT_KEY, rebuild_index=rebuild_index)
-        selected_prompt_files.append(client_cfg.prompt_files)
-    assert selected_prompt_files == [[prompt_files[2]], [prompt_files[0]], [prompt_files[2]]]
+    fixed = ArenaEnvBuilder(env, cfg)
+    fixed.cosmos_client_cfg = make_client_cfg()
+    fixed.cosmos_client_cfg.prompt_files = prompt_files[1]
+    fixed.build_env_cfg()
+    assert fixed.build_time_variation_samples[key] == "green_apple"
+    fixed.hydra_overrides = overrides
+    with pytest.raises(AssertionError, match="Remove the fixed"):
+        fixed.build_env_cfg()
+    return True
+
+
+def test_builder_selects_prompt(prompt_files):
+    from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
+
+    result = run_function_with_persistent_simulation_app(_test_builder_selects_prompt, prompt_files=prompt_files)
+    assert result
 
 
 def test_replay_restores_the_recorded_prompt(prompt_files, tmp_path):

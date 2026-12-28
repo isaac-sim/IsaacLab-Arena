@@ -178,10 +178,10 @@ variations are sampled once and applied to asset configs before the environment 
        Run of the :ref:`first Arena Experiment <first-arena-experiment>`.
    * - ``CosmosPromptVariation``
      - build-time
-     - Selects the prompt file of a Cosmos Transfer camera from ``prompt_files``. Rebuild k takes
-       the k-th label of ``sampler_cfg.choices``, which defaults to every file. Episode rows record
-       the file name without its extension. An environment attaches it with the camera's Cosmos
-       client configuration. See
+     - Selects a Cosmos Transfer prompt from ``prompt_files`` for each build. The built-in Cosmos
+       camera exposes ``cosmos_prompt`` on the embodiment. Labels cycle in file order unless
+       ``sampler_cfg.choices`` specifies another order. Episode rows record the file name without
+       its extension for replay. See
        :doc:`Compare Cosmos Prompts under Recorded Conditions <../../example_workflows/analysis/cosmos_prompt_sensitivity>`.
    * - ``CameraExtrinsicsVariation``
      - run-time
