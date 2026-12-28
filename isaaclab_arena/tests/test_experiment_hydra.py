@@ -16,7 +16,7 @@ from hydra import initialize
 from hydra.core.config_store import ConfigStore
 from hydra.core.global_hydra import GlobalHydra
 
-from isaaclab_arena.environments.arena_env_builder_cfg import EnvType
+from isaaclab_arena.environments.arena_env_builder_cfg import CosmosCameraCfg, EnvType
 from isaaclab_arena.environments.arena_environment_factory import LabMDP2EnvironmentCfg
 from isaaclab_arena.evaluation.arena_experiment import ArenaExperimentCfg
 from isaaclab_arena.evaluation.arena_run import RolloutLimitCfg
@@ -322,6 +322,32 @@ def test_effective_experiment_serializes_to_reloadable_yaml(tmp_path):
 
     serialized_path = _write_experiment(tmp_path, serialized_experiment)
     assert _load_experiment(serialized_path) == experiment_cfg
+
+
+def test_cosmos_camera_only_applies_to_selected_run(tmp_path):
+    path = _write_experiment(
+        tmp_path,
+        """
+shared:
+  environment: {type: pick_and_place_maple_table, enable_cameras: true}
+  policy: {type: zero_action}
+  rollout_limit: {num_steps: 4}
+runs:
+  native: {}
+  generated:
+    environment_builder:
+      cameras:
+        cosmos: {camera: external_camera, prompt_file: prompts/studio.txt}
+""",
+    )
+    experiment = _load_experiment(path, ["runs.generated.environment_builder.cameras.cosmos.far=3.0"])
+    assert experiment.runs["native"].environment_builder.cameras.cosmos is None
+    assert experiment.runs["generated"].environment_builder.cameras.cosmos == CosmosCameraCfg(
+        camera="external_camera", prompt_file="prompts/studio.txt", far=3.0
+    )
+    saved = _write_experiment(tmp_path, serialize_arena_experiment_to_yaml(experiment))
+    reloaded = _load_experiment(saved)
+    assert reloaded == experiment
 
 
 def test_mdp2_run_selectors_survive_yaml_round_trip(tmp_path):

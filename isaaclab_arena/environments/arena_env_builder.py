@@ -17,6 +17,7 @@ from isaaclab.envs.mdp import time_out
 from isaaclab.managers import EventTermCfg, TerminationTermCfg
 from isaaclab.managers.recorder_manager import RecorderManagerBaseCfg
 from isaaclab.scene import InteractiveSceneCfg
+from isaaclab.sensors import CameraCfg
 from isaaclab_newton.physics import NewtonCfg
 from isaaclab_ov.physics import OvPhysxCfg
 from isaaclab_tasks.utils import parse_env_cfg
@@ -154,6 +155,32 @@ class ArenaEnvBuilder:
         if embodiment is not None and embodiment.camera_config is not None:
             # Set the default too: the rig belongs to the environment, which a later build may reuse.
             embodiment.camera_config.set_renderer(self.cfg.cameras.renderer)
+
+    def _apply_cosmos_camera(self, env_cfg: IsaacLabArenaManagerBasedRLEnvCfg) -> None:
+        """Replace one scene camera's RGB with Cosmos output at the original observation size."""
+        cfg = self.cfg.cameras.cosmos
+        if cfg is None:
+            return
+        camera = getattr(env_cfg.scene, cfg.camera, None)
+        assert isinstance(camera, CameraCfg), (
+            f"cameras.cosmos.camera {cfg.camera!r} is not a scene camera. "
+            "Enable cameras in the environment and check the camera name."
+        )
+        try:
+            from isaaclab_cosmos_transfer import CosmosTransferClientCfg, cosmos_camera, episode_frame_budget
+        except ModuleNotFoundError as error:
+            if error.name not in ("isaaclab_cosmos_transfer", "isaaclab_neural_bridge"):
+                raise
+            raise ImportError(
+                "Cosmos cameras require the cosmos_transfer and neural_bridge packages from isaac-sim/isaaclab_demos."
+            ) from error
+
+        # Use the final episode duration and capture period, including any environment overrides.
+        _, _, max_episode_frames = episode_frame_budget(env_cfg, camera.update_period)
+        client = CosmosTransferClientCfg(prompt_files=cfg.prompt_file, max_episode_frames=max_episode_frames)
+        if cfg.endpoint is not None:
+            client.endpoint = cfg.endpoint
+        setattr(env_cfg.scene, cfg.camera, cosmos_camera(camera, client, near=cfg.near, far=cfg.far))
 
     @property
     def resolved_physics_backend(self) -> PhysicsBackend:
@@ -629,6 +656,7 @@ class ArenaEnvBuilder:
             env_cfg = self.arena_env.env_cfg_callback(env_cfg)
         if self.cfg.env_cfg_override:
             env_cfg = apply_env_cfg_override(env_cfg, self.cfg.env_cfg_override)
+        self._apply_cosmos_camera(env_cfg)
         if resolved_physics_backend is PhysicsBackend.PHYSX:
             assert isinstance(
                 env_cfg.sim.physics, OvPhysxCfg

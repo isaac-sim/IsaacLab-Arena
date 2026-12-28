@@ -27,8 +27,34 @@ class CameraResolutionMode(str, Enum):
 
 
 @dataclass
+class CosmosCameraCfg:
+    """Generate one camera's RGB observations from its rendered depth with Cosmos Transfer."""
+
+    camera: str
+    """Scene name of the RGB camera, for example ``external_camera`` on DROID."""
+
+    prompt_file: str | None = None
+    """One fixed .txt or .json appearance prompt. None uses depth alone."""
+
+    endpoint: str | None = None
+    """Address of a running Cosmos service. None uses the client's default endpoint."""
+
+    near: float | None = None
+    """Depth in metres mapped to white. None uses the Cosmos default."""
+
+    far: float | None = None
+    """Depth in metres mapped to black. None uses the Cosmos default."""
+
+    def __post_init__(self) -> None:
+        if self.prompt_file is not None:
+            assert self.prompt_file.strip() and not any(
+                c in self.prompt_file for c in "*?["
+            ), "cameras.cosmos.prompt_file must name one file, not a pattern"
+
+
+@dataclass
 class EmbodimentCamerasCfg:
-    """Configure the image size and the renderer of the embodiment cameras."""
+    """Configure the image size, renderer and optional Cosmos Transfer for embodiment cameras."""
 
     resolution_mode: CameraResolutionMode = CameraResolutionMode.EMBODIMENT_DEFAULT
     """Which component decides the image size the embodiment cameras render.
@@ -47,6 +73,9 @@ class EmbodimentCamerasCfg:
     ``OVRTX`` renders in the standalone runtime. ``NEWTON_WARP`` renders with Newton's Warp ray tracer and requires tiled
     cameras with the same intrinsics in every environment.
     """
+
+    cosmos: CosmosCameraCfg | None = None
+    """Run Cosmos Transfer on one camera. None keeps every camera's rendered RGB."""
 
     def __post_init__(self) -> None:
         self.resolution_mode = CameraResolutionMode(self.resolution_mode)
@@ -108,7 +137,7 @@ class ArenaEnvBuilderCfg:
     """Episode-result JSONL path relative to the working directory. MDP2 accepts variation samples without placement."""
 
     cameras: EmbodimentCamerasCfg = field(default_factory=EmbodimentCamerasCfg)
-    """Image size and renderer of the embodiment cameras."""
+    """Image size, renderer and optional Cosmos Transfer settings for the embodiment cameras."""
 
     visualizer: list[str] | None = None
     """Isaac Lab visualizers selected with --viz, or None to use the environment's declarations."""
@@ -122,4 +151,6 @@ class ArenaEnvBuilderCfg:
         if self.presets is not None:
             self.presets = PhysicsBackend(self.presets)
         self.env_type = EnvType(self.env_type)
+        if self.env_type is EnvType.MDP2:
+            assert self.cameras.cosmos is None, "Cosmos Transfer requires a manager-based environment"
         assert not (self.mimic and self.env_type is EnvType.MDP2), "Mimic environments are manager-based, not MDP2"

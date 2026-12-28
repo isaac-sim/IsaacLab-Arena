@@ -39,6 +39,7 @@ Arena requires the workflow directory to be empty.
    :maxdepth: 1
 
    variations
+   cosmos_camera
    Sensitivity Analysis <../sensitivity_analysis/sensitivity_analysis>
    Multi-Node Evaluation <../multi_node_evaluation/multi_node_evaluation>
    Run an Evaluation with Recorded Variations <recorded_variations>
