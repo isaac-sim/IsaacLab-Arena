@@ -179,12 +179,9 @@ variations are sampled once and applied to asset configs before the environment 
    * - ``CameraExtrinsicsVariation``
      - run-time
      - Adds a small sampled offset to a camera's nominal local position on every reset.
-   * - ``CameraIntrinsicsBuildTimeVariation``
-     - build-time
-     - Perturbs a pinhole camera's focal lengths and principal point when the environment is built.
-   * - ``CameraIntrinsicsRunTimeVariation``
+   * - ``CameraIntrinsicsVariation``
      - run-time
-     - Perturbs a pinhole camera's focal lengths and principal point on every reset.
+     - Perturbs a pinhole camera's focal lengths on every reset.
    * - ``HDRImageVariation``
      - build-time
      - Samples an HDR from ``sampler_cfg.choices`` and attaches it to a dome light. Empty choices
