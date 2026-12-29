@@ -423,6 +423,9 @@ class DroidRelativeJointPositionEmbodiment(DroidEmbodimentBase):
 
     registry_name = "droid_rel_joint_pos"
 
+    arm_action_scale: float = 0.5
+    """Scale applied to arm joint displacements."""
+
     def __init__(
         self,
         enable_cameras: bool = False,
@@ -447,6 +450,7 @@ class DroidRelativeJointPositionEmbodiment(DroidEmbodimentBase):
             collision_mode=collision_mode,
         )
         self.action_config = DroidRelativeJointPositionActionsCfg()
+        self.action_config.arm_action.scale = self.arm_action_scale
 
     def get_mdp2_task_cfg(self) -> mdp2.TaskCfg:
         """Apply the scaled displacement to the current arm position at each physics step."""
@@ -455,7 +459,7 @@ class DroidRelativeJointPositionEmbodiment(DroidEmbodimentBase):
             mdp2.DirectAction(
                 robot.joint_pos_target,
                 subset=robot.joints(_ARM_JOINTS),
-                scale=self.action_config.arm_action.scale,
+                scale=self.arm_action_scale,
                 offset=robot.joint_pos,
             )
         )
