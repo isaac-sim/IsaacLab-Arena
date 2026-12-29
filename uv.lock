@@ -1701,6 +1701,10 @@ docs = [
 ]
 
 [package.dev-dependencies]
+cosmos-transfer = [
+    { name = "isaaclab-cosmos-transfer" },
+    { name = "isaaclab-neural-bridge" },
+]
 gr00t-client = [
     { name = "gr00t" },
 ]
@@ -1777,6 +1781,10 @@ requires-dist = [
 provides-extras = ["dev", "docs"]
 
 [package.metadata.requires-dev]
+cosmos-transfer = [
+    { name = "isaaclab-cosmos-transfer", git = "https://github.com/isaac-sim/isaaclab_demos.git?subdirectory=packages%2Fcosmos_transfer&rev=4209cb75368cfa664c22771e7a95204ea1a5fb9c" },
+    { name = "isaaclab-neural-bridge", git = "https://github.com/isaac-sim/isaaclab_demos.git?subdirectory=packages%2Fneural_bridge&rev=4209cb75368cfa664c22771e7a95204ea1a5fb9c" },
+]
 gr00t-client = [{ name = "gr00t", editable = "submodules/Isaac-GR00T" }]
 isaaclab-from-source = [
     { name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" },
@@ -1830,6 +1838,14 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" }]
+
+[[package]]
+name = "isaaclab-cosmos-transfer"
+version = "0.1.0"
+source = { git = "https://github.com/isaac-sim/isaaclab_demos.git?subdirectory=packages%2Fcosmos_transfer&rev=4209cb75368cfa664c22771e7a95204ea1a5fb9c#4209cb75368cfa664c22771e7a95204ea1a5fb9c" }
+dependencies = [
+    { name = "isaaclab-neural-bridge" },
+]
 
 [[package]]
 name = "isaaclab-dev"
@@ -2139,6 +2155,11 @@ requires-dist = [
     { name = "isaaclab", editable = "submodules/IsaacLab/source/isaaclab" },
     { name = "isaaclab-newton", editable = "submodules/IsaacLab/source/isaaclab_newton" },
 ]
+
+[[package]]
+name = "isaaclab-neural-bridge"
+version = "0.1.0"
+source = { git = "https://github.com/isaac-sim/isaaclab_demos.git?subdirectory=packages%2Fneural_bridge&rev=4209cb75368cfa664c22771e7a95204ea1a5fb9c#4209cb75368cfa664c22771e7a95204ea1a5fb9c" }
 
 [[package]]
 name = "isaaclab-newton"

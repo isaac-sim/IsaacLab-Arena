@@ -118,6 +118,8 @@ def _test_camera_intrinsics_variation_realized_at_runtime(simulation_app):
     try:
         env.reset()
         camera = env.unwrapped.scene[CAMERA_NAME]
+        # Only the calibrated observation should be captured, including on the first reset.
+        assert camera.frame.torch.item() == 1
         camera_cfg = getattr(DroidCameraCfg(), CAMERA_NAME)
         nominal_focal_length = camera_cfg.width * camera_cfg.spawn.focal_length / camera_cfg.spawn.horizontal_aperture
         expected_focal_length = nominal_focal_length * (1.0 + TEST_DELTA)

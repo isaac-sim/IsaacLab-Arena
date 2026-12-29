@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime
 import gymnasium as gym
 from copy import deepcopy
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from isaaclab.devices.device_base import DevicesCfg
@@ -17,6 +18,7 @@ from isaaclab.envs.mdp import time_out
 from isaaclab.managers import EventTermCfg, TerminationTermCfg
 from isaaclab.managers.recorder_manager import RecorderManagerBaseCfg
 from isaaclab.scene import InteractiveSceneCfg
+from isaaclab.sensors import CameraCfg
 from isaaclab_newton.physics import NewtonCfg
 from isaaclab_ov.physics import OvPhysxCfg
 from isaaclab_tasks.utils import parse_env_cfg
@@ -110,6 +112,8 @@ class ArenaEnvBuilder:
         self.hydra_overrides = hydra_overrides
         self.rebuild_index = rebuild_index
         self.policy_cfg = policy_cfg
+        # Prompt variations and the camera must use the same settings for this build.
+        self.cosmos_client_cfg = self._make_cosmos_client_cfg()
         self.interactive_scene_cfg = InteractiveSceneCfg(
             num_envs=cfg.num_envs, env_spacing=cfg.env_spacing, replicate_physics=False
         )
@@ -154,6 +158,53 @@ class ArenaEnvBuilder:
         if embodiment is not None and embodiment.camera_config is not None:
             # Set the default too: the rig belongs to the environment, which a later build may reuse.
             embodiment.camera_config.set_renderer(self.cfg.cameras.renderer)
+
+    def _make_cosmos_client_cfg(self) -> Any | None:
+        """Prepare the optional client settings before the builder collects variations."""
+        cfg = self.cfg.cameras.cosmos
+        if cfg is None:
+            return None
+        if cfg.prompt_file is not None:
+            path = Path(cfg.prompt_file).expanduser()
+            assert path.suffix.lower() in (".txt", ".json"), "cameras.cosmos.prompt_file must be a .txt or .json file"
+            assert path.is_file(), f"Cosmos prompt file does not exist: {path}"
+        try:
+            from isaaclab_cosmos_transfer import CosmosTransferClientCfg
+        except ModuleNotFoundError as error:
+            if error.name not in ("isaaclab_cosmos_transfer", "isaaclab_neural_bridge"):
+                raise
+            raise ImportError(
+                "Cosmos cameras require the isaaclab_demos client packages. Install them from the Arena repository"
+                " root with 'uv sync --frozen --inexact --only-group cosmos-transfer'."
+            ) from error
+
+        client = CosmosTransferClientCfg(prompt_files=cfg.prompt_file)
+        if cfg.endpoint is not None:
+            client.endpoint = cfg.endpoint
+        return client
+
+    def _apply_cosmos_camera(self, env_cfg: IsaacLabArenaManagerBasedRLEnvCfg) -> None:
+        """Replace one scene camera's RGB with Cosmos output at the original observation size."""
+        cfg = self.cfg.cameras.cosmos
+        if cfg is None:
+            return
+        from isaaclab_cosmos_transfer import cosmos_camera, episode_frame_budget
+
+        # A callback or override can change the scene after the builder config was validated.
+        assert env_cfg.scene.num_envs == 1, "Cosmos Transfer requires scene.num_envs=1"
+        camera = getattr(env_cfg.scene, cfg.camera, None)
+        assert isinstance(camera, CameraCfg), (
+            f"cameras.cosmos.camera {cfg.camera!r} is not a scene camera. "
+            "Enable cameras in the environment and check the camera name."
+        )
+        client = self.cosmos_client_cfg
+        assert client is not None
+        # The callback and overrides can change both the episode duration and capture period.
+        _, _, client.max_episode_frames = episode_frame_budget(env_cfg, camera.update_period)
+        generated_camera = cosmos_camera(camera, client, near=cfg.near, far=cfg.far)
+        # The budget counts control steps. Eager sensors would also capture on physics substeps.
+        generated_camera.render_on_demand = True
+        setattr(env_cfg.scene, cfg.camera, generated_camera)
 
     @property
     def resolved_physics_backend(self) -> PhysicsBackend:
@@ -345,6 +396,10 @@ class ArenaEnvBuilder:
         # A failed build reports no placement diagnostics, so they are set only once the build succeeds.
         self.placement_diagnostics = None
         self._build_time_variation_samples = {}
+        # Start from the configured file even if a previous build sampled a different prompt.
+        if self.cfg.cameras.cosmos is not None:
+            assert self.cosmos_client_cfg is not None
+            self.cosmos_client_cfg.prompt_files = self.cfg.cameras.cosmos.prompt_file
         is_mdp2 = self.cfg.env_type is EnvType.MDP2
         if is_mdp2:
             from isaaclab_arena.mdp2.env_builder import assert_mdp2_buildable, build_mdp2_env_cfg
@@ -629,6 +684,7 @@ class ArenaEnvBuilder:
             env_cfg = self.arena_env.env_cfg_callback(env_cfg)
         if self.cfg.env_cfg_override:
             env_cfg = apply_env_cfg_override(env_cfg, self.cfg.env_cfg_override)
+        self._apply_cosmos_camera(env_cfg)
         if resolved_physics_backend is PhysicsBackend.PHYSX:
             assert isinstance(
                 env_cfg.sim.physics, OvPhysxCfg

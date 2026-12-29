@@ -120,6 +120,10 @@ isaaclab-from-source = [
 openpi = [
     "openpi-client",
 ]
+cosmos-transfer = [
+    "isaaclab-cosmos-transfer",
+    "isaaclab-neural-bridge",
+]
 gr00t-client = [
     "gr00t==0.1.0",
 ]
@@ -255,6 +259,16 @@ isaaclab-visualizers = [{ path = "submodules/IsaacLab/source/isaaclab_visualizer
 git = "https://github.com/Physical-Intelligence/openpi"
 rev = "c23745b5ad24e98f66967ea795a07b2588ed6c79"
 subdirectory = "packages/openpi-client"
+
+[tool.uv.sources.isaaclab-cosmos-transfer]
+git = "https://github.com/isaac-sim/isaaclab_demos.git"
+rev = "4209cb75368cfa664c22771e7a95204ea1a5fb9c"
+subdirectory = "packages/cosmos_transfer"
+
+[tool.uv.sources.isaaclab-neural-bridge]
+git = "https://github.com/isaac-sim/isaaclab_demos.git"
+rev = "4209cb75368cfa664c22771e7a95204ea1a5fb9c"
+subdirectory = "packages/neural_bridge"
 
 [[tool.uv.dependency-metadata]]
 name = "gr00t"
