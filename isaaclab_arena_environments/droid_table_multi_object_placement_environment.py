@@ -121,27 +121,12 @@ class DroidTableMultiObjectPlacementEnvironment(ArenaEnvironmentFactory[DroidTab
             ]
         )
 
-        episode_length_s = cfg.episode_length_s
-
-        def _configure_viewer_and_timeout(env_cfg):
-            env_cfg.viewer = ViewerCfg(eye=(1.9, 0.0, 1.6), lookat=(0.35, 0.0, 0.0))
-            if episode_length_s is not None:
-                import isaaclab.envs.mdp as mdp_isaac_lab
-                from isaaclab.managers import TerminationTermCfg
-
-                env_cfg.episode_length_s = episode_length_s
-                env_cfg.terminations.time_out = TerminationTermCfg(
-                    func=mdp_isaac_lab.time_out,
-                    time_out=True,
-                )
-            return env_cfg
-
+        viewer = ViewerCfg(eye=(1.9, 0.0, 1.6), lookat=(0.35, 0.0, 0.0))
         return IsaacLabArenaEnvironment(
             name=self.name,
             embodiment=embodiment,
             scene=scene,
-            task=NoTask(),
-            env_cfg_callback=_configure_viewer_and_timeout,
+            task=NoTask(episode_length_s=cfg.episode_length_s, viewer=viewer),
         )
 
     def _build_homogeneous_objects(self, table_reference: ObjectReference) -> list[Object]:
