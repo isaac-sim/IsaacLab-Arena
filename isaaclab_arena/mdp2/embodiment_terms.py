@@ -104,13 +104,23 @@ def randomize_joints_by_gaussian_offset_event(robot: mdp2.Entity, joint_names: s
     )
 
 
-def action_joint_targets(env, action):
-    """Bind a joint action's target buffer, joint indices and optional kinematics reader.
+def action_joint_targets(env, action, columns: slice):
+    """Bind readers for the processed action and optional gripper state.
 
     Return None when the policy input has no unambiguous mapping to joint targets.
     """
     if isinstance(action, mdp2.DirectAction):
         target, subset = action.target, action.subset
+        if action.offset == mdp2.Entity(target.entity).joint_pos and target.field == "joint_pos_target":
+            # A relative action records the commanded delta. The joint target also includes
+            # the live position at the last physics step, which has since changed.
+            if isinstance(action.scale, dict) or action.clip is not None:
+                return None
+
+            def joint_delta():
+                return env.actions.torch[:, columns] * action.scale
+
+            return joint_delta, None
     elif isinstance(action, mdp2.Action) and action.term is mdp2_mdp.binary_joint_position:
         target, subset = action.outputs["joint_pos_target"], action.inputs["joint_ids"]
     else:
@@ -121,8 +131,12 @@ def action_joint_targets(env, action):
             return None
         ids = env.scene[subset.entity].find_joints(list(subset.patterns))[0]
     targets = env.scene_data.data(target.entity, target.field).torch
+
+    def joint_targets():
+        return targets[:, ids]
+
     if isinstance(action, mdp2.DirectAction):
-        return targets, ids, None
+        return joint_targets, None
 
     # Store a binary gripper's measured position on the same open (0) to closed (1) scale as its command.
     positions = env.scene_data.data(target.entity, "joint_pos").torch
@@ -135,4 +149,4 @@ def action_joint_targets(env, action):
             return {"position": position[env_ids]}
         return {"position": position, "is_commanded_open": (targets[:, ids] == opened).all(dim=-1)}
 
-    return targets, ids, gripper_state
+    return joint_targets, gripper_state
