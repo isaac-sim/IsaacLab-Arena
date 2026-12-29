@@ -7,25 +7,10 @@
 
 import torch
 
-from isaaclab.utils.math import quat_apply
 from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import mdp
 
 from isaaclab_arena.mdp2 import embodiment_terms
-
-
-def _init_link_state(ctx: mdp2.TermContext) -> None:
-    robot = ctx.entity("body_link_pose_w")
-    ctx.cache["t_B_C"] = robot.data.body_com_pos_b.torch
-
-
-def _link_state(body_link_pose_w: torch.Tensor, body_com_vel_w: torch.Tensor, cache: dict) -> torch.Tensor:
-    # Lab publishes velocity at the center of mass C. The GR1 observation expects
-    # the velocity at the link origin B, so subtract the contribution from rotation.
-    t_B_C_in_W = quat_apply(body_link_pose_w[..., 3:7], cache["t_B_C"])
-    omega_W = body_com_vel_w[..., 3:]
-    velocity_W = body_com_vel_w[..., :3] - torch.linalg.cross(omega_W, t_B_C_in_W)
-    return torch.cat((body_link_pose_w, velocity_W, omega_W), dim=-1)
 
 
 def _hand_position(body_link_pose_w: torch.Tensor, body_ids: torch.Tensor, env_origins: torch.Tensor) -> torch.Tensor:
@@ -33,7 +18,7 @@ def _hand_position(body_link_pose_w: torch.Tensor, body_ids: torch.Tensor, env_o
 
 
 def observations(embodiment) -> dict[str, mdp2.ObservationGroup]:
-    """Keep links in world coordinates and root and hand positions relative to each environment's origin."""
+    """Report root and hand positions relative to each environment's origin."""
     robot = mdp2.Entity("robot")
 
     def positions(*patterns):
@@ -52,10 +37,6 @@ def observations(embodiment) -> dict[str, mdp2.ObservationGroup]:
             mdp.root_quat_w,
             inputs={"root_link_pose_w": robot.root_link_pose_w},
             params={"make_quat_unique": False},
-        ),
-        "robot_links_state": mdp2.Observation(
-            mdp2.Term(init=_init_link_state, torch=_link_state, shape=("worlds", "bodies", 13)),
-            inputs={"body_link_pose_w": robot.body_link_pose_w, "body_com_vel_w": robot.body_com_vel_w},
         ),
     }
     for side in ("left", "right"):
