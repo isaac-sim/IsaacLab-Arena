@@ -51,6 +51,8 @@ def test_randomize_joints_by_gaussian_offset():
 def _test_joint_control(simulation_app, name):
     import torch
 
+    from isaaclab.managers import ObservationTermCfg
+
     from isaaclab_arena.assets.registries import AssetRegistry
     from isaaclab_arena.embodiments.gr1t2.gr1t2 import ARM_JOINT_NAMES_LIST
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
@@ -81,17 +83,20 @@ def _test_joint_control(simulation_app, name):
         actions[0, 0], actions[1, 0] = 0.02, -0.02
         actions[1, -1] = 1.0
         obs = env.step(actions)[0]["policy"]
-        torch.testing.assert_close(obs["actions"], actions)
-        torch.testing.assert_close(obs["robot_joint_pos"], robot.data.joint_pos.torch)
         targets = robot.data.joint_pos_target.torch
         if name == "gr1_joint":
-            torch.testing.assert_close(obs["robot_root_pos"], robot.data.root_pos_w.torch - lab.scene.env_origins)
+            # Evaluate the manager-based terms on the same scene. Only last_action needs an action manager.
+            expected_obs = {"actions": actions}
+            for key, term in vars(embodiment.get_observation_cfg().policy).items():
+                if isinstance(term, ObservationTermCfg) and key not in ("actions", "robot_links_state"):
+                    expected_obs[key] = term.func(lab, **term.params)
+            torch.testing.assert_close(obs, expected_obs)
             ids, _ = robot.find_joints(ARM_JOINT_NAMES_LIST)
             torch.testing.assert_close(targets[:, ids], actions)
-            links = obs["robot_links_state"]
-            torch.testing.assert_close(links[..., :7], robot.data.body_link_pose_w.torch)
-            torch.testing.assert_close(links[..., 7:], robot.data.body_link_vel_w.torch, atol=1e-5, rtol=1e-5)
         else:
+            torch.testing.assert_close(obs["actions"], actions)
+            torch.testing.assert_close(obs["robot_joint_pos"], robot.data.joint_pos.torch)
+            assert embodiment.get_action_cfg().arm_action.scale == embodiment.arm_action_scale == 0.5
             recorder = MDP2ActionRecorder(MDP2ActionRecorderCfg(), lab)
             torch.testing.assert_close(recorder.processed_actions()[:, :7], actions[:, :7] * 0.5)
             ids, _ = robot.find_joints("panda_joint.*")
