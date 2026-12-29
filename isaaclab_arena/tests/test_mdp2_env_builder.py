@@ -53,7 +53,7 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
     def quantity(term: mdp2.Term) -> mdp2.Quantity:
         return mdp2.Quantity(term, inputs={"value": mdp2.Entity("robot").joint_pos})
 
-    # Placement and background physics resets are the only host events allowed.
+    # Only known reset callbacks may run outside the CUDA graph.
     _assert_terms_capturable(
         mdp2.TaskCfg(
             quantities={"zeros": quantity(capturable), "removed": None},
@@ -67,6 +67,7 @@ def _test_assert_terms_capturable(simulation_app) -> bool:
     rejected_task_cfgs = [
         mdp2.TaskCfg(quantities={"host_zeros": quantity(not_capturable)}),
         mdp2.TaskCfg(events={"host_event": mdp2.Event(not_capturable)}),
+        mdp2.TaskCfg(events={"randomize_asset_positions": mdp2.Event(not_capturable)}),
         mdp2.TaskCfg(observations={"policy": {"host_zeros": mdp2.Observation(not_capturable)}}),
         mdp2.TaskCfg(subtasks={"lift": mdp2.TaskCfg(quantities={"host_zeros": quantity(not_capturable)})}),
         # The exception covers the layout event only, not other terms with its name.

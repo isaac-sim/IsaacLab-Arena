@@ -126,8 +126,7 @@ class AssemblyTask(TaskBase):
         from isaaclab_experimental import mdp2
         from isaaclab_experimental.mdp2 import mdp as mdp2_mdp
 
-        from isaaclab_arena.mdp2.scene_events import scene_reset_event
-        from isaaclab_arena.tasks.events import reset_assembly_parts
+        from isaaclab_arena.tasks.events import reset_assembly_on_mask
         from isaaclab_arena.tasks.terms import metrics, spatial
         from isaaclab_arena.tasks.terms.spatial import object_dropped
 
@@ -158,8 +157,14 @@ class AssemblyTask(TaskBase):
                     outputs={"root_link_pose_w": entity.root_link_pose_w, "root_com_vel_w": entity.root_com_vel_w},
                     params={"pose_range": ((0.0, 0.0),) * 6, "velocity_range": ((0.0, 0.0),) * 6},
                 )
-        task.events["randomize_asset_positions"] = scene_reset_event(
-            lambda scene: partial(reset_assembly_parts, scene, **params)
+
+        def init(ctx: mdp2.TermContext) -> None:
+            ctx.cache["scene"] = ctx.scene_data.scene
+            ctx.cache["params"] = params
+
+        # Lab's assembly sampler uses Python to reject poses that put the parts too close together.
+        task.events["randomize_asset_positions"] = mdp2.Event(
+            mdp2.Term(init=init, torch=reset_assembly_on_mask, capturable=False)
         )
         return task
 

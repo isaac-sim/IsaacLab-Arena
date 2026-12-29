@@ -54,6 +54,13 @@ def randomize_poses_and_align_auxiliary_assets(
     )
 
 
+def reset_assembly_on_mask(mask: torch.Tensor, cache: dict) -> None:
+    """Run the assembly sampler only for the environments that MDP2 resets."""
+    env_ids = mask.nonzero().flatten()
+    if env_ids.numel():
+        reset_assembly_parts(cache["scene"], env_ids, **cache["params"])
+
+
 def reset_assembly_parts(
     scene: InteractiveScene,
     env_ids: torch.Tensor,
@@ -101,5 +108,5 @@ def reset_assembly_parts(
             T_W_O = torch.cat([positions, orientations], dim=-1)
             velocity = torch.zeros(1, 6, device=scene.device)
             for part in parts:
-                part.write_root_pose_to_sim(T_W_O, env_ids=ids)
-                part.write_root_velocity_to_sim(velocity, env_ids=ids)
+                part.write_root_pose_to_sim_index(root_pose=T_W_O, env_ids=ids)
+                part.write_root_velocity_to_sim_index(root_velocity=velocity, env_ids=ids)
