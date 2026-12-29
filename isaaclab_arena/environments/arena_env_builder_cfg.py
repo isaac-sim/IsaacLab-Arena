@@ -75,7 +75,7 @@ class EmbodimentCamerasCfg:
     """
 
     cosmos: CosmosCameraCfg | None = None
-    """Run Cosmos Transfer on one camera. None keeps every camera's rendered RGB."""
+    """Run Cosmos Transfer on one camera with num_envs=1. None keeps every camera's rendered RGB."""
 
     def __post_init__(self) -> None:
         self.resolution_mode = CameraResolutionMode(self.resolution_mode)
@@ -151,6 +151,7 @@ class ArenaEnvBuilderCfg:
         if self.presets is not None:
             self.presets = PhysicsBackend(self.presets)
         self.env_type = EnvType(self.env_type)
-        if self.env_type is EnvType.MDP2:
-            assert self.cameras.cosmos is None, "Cosmos Transfer requires a manager-based environment"
+        if self.cameras.cosmos is not None:
+            assert self.env_type is EnvType.MANAGER_BASED, "Cosmos Transfer requires a manager-based environment"
+            assert self.num_envs == 1, "Cosmos Transfer requires environment_builder.num_envs=1"
         assert not (self.mimic and self.env_type is EnvType.MDP2), "Mimic environments are manager-based, not MDP2"

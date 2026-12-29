@@ -190,6 +190,8 @@ class ArenaEnvBuilder:
             return
         from isaaclab_cosmos_transfer import cosmos_camera, episode_frame_budget
 
+        # A callback or override can change the scene after the builder config was validated.
+        assert env_cfg.scene.num_envs == 1, "Cosmos Transfer requires scene.num_envs=1"
         camera = getattr(env_cfg.scene, cfg.camera, None)
         assert isinstance(camera, CameraCfg), (
             f"cameras.cosmos.camera {cfg.camera!r} is not a scene camera. "
@@ -199,7 +201,10 @@ class ArenaEnvBuilder:
         assert client is not None
         # The callback and overrides can change both the episode duration and capture period.
         _, _, client.max_episode_frames = episode_frame_budget(env_cfg, camera.update_period)
-        setattr(env_cfg.scene, cfg.camera, cosmos_camera(camera, client, near=cfg.near, far=cfg.far))
+        generated_camera = cosmos_camera(camera, client, near=cfg.near, far=cfg.far)
+        # The budget counts control steps. Eager sensors would also capture on physics substeps.
+        generated_camera.render_on_demand = True
+        setattr(env_cfg.scene, cfg.camera, generated_camera)
 
     @property
     def resolved_physics_backend(self) -> PhysicsBackend:

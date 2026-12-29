@@ -15,9 +15,10 @@ Set up the services
 -------------------
 
 Start the :doc:`OpenPI server <../../quickstart/running_a_real_policy/openpi>` for pi0.5.
+For the Sim-Transfer server, check out Isaac Lab Demos at the revision linked below.
 In a separate environment, follow `Serve Cosmos
 <https://github.com/isaac-sim/isaaclab_demos/blob/4209cb75368cfa664c22771e7a95204ea1a5fb9c/packages/cosmos_transfer/README.md#serve-cosmos>`_
-to start the Sim-Transfer server. Use the linked revision to match Arena's client.
+to start the server. Arena installs only the client packages.
 
 From the repository root in your existing Arena environment or container, install the two
 optional client packages and write the prompt. The command keeps the rest of the environment
@@ -83,6 +84,11 @@ Run both conditions in order. Start with an empty output directory. If you chang
 Compare the external-camera recordings and check the replayed offsets in each Run's
 ``episode_results_rebuild0.jsonl``. See :doc:`recorded_variations` for details.
 
+The comparison includes both appearance and timing. After the initial frame, Cosmos updates
+every four captures. When pi0.5 requests its next action chunk at step 15, the external image
+can still be from step 12. To isolate a prompt change, compare two Cosmos Runs that replay
+the same native episodes and differ only in ``prompt_file``.
+
 Measure sensitivity to camera position
 --------------------------------------
 
@@ -103,12 +109,14 @@ continuous variation, compare the success rates in the runner's table.
 Camera requirements
 -------------------
 
+* Keep ``environment_builder.num_envs`` at its default of 1 for Cosmos. Parallel environments
+  can reset at different times, leaving a view black or exceeding its frame budget.
+  Increase ``rollout_limit.num_episodes`` to collect more episodes.
 * Choose a synchronous RGB-only camera with an uncalibrated pinhole lens and no tensor processors.
   Set ``near`` and ``far`` under ``cosmos`` to map scene depth to white and black
   (defaults 0.1 and 2.0 metres, respectively).
 * ``prompt_file`` names one text or JSON file relative to the working directory or by
   absolute path. The builder checks the file before scene creation. Omit it for depth alone.
-* Arena uses the final episode duration and camera update period to size the frame budget.
-  Reset within that duration. Cosmos generates the initial frame, then holds the last image
-  between updates every four captures. Independent resets across parallel environments
-  require a compiled Cosmos server.
+* Arena renders the selected camera on demand even when other sensors update every physics
+  step. It uses the final episode duration and camera update period to size the frame budget.
+  Reset within that duration.

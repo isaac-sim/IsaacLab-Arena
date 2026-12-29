@@ -25,6 +25,13 @@ def test_cosmos_camera_requires_manager_based_env():
         ArenaEnvBuilderCfg(env_type="mdp2", cameras=cameras)
 
 
+def test_cosmos_camera_requires_one_environment():
+    cameras = EmbodimentCamerasCfg(cosmos=CosmosCameraCfg(camera="external_camera"))
+    with pytest.raises(AssertionError, match="num_envs=1"):
+        ArenaEnvBuilderCfg(num_envs=2, cameras=cameras)
+    assert ArenaEnvBuilderCfg(num_envs=2).num_envs == 2
+
+
 def _make_builder(cosmos: CosmosCameraCfg | None = None):
     from isaaclab_arena.embodiments.droid.droid import DroidAbsoluteJointPositionEmbodiment
     from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
@@ -51,7 +58,7 @@ def _make_builder(cosmos: CosmosCameraCfg | None = None):
 
 
 def _test_cosmos_camera(simulation_app, monkeypatch, tmp_path):
-    generated = object()
+    generated = SimpleNamespace(render_on_demand=False)
     prompt_file = tmp_path / "studio.txt"
     prompt_file.write_text("Diffuse daylight.")
 
@@ -85,13 +92,20 @@ def _test_cosmos_camera(simulation_app, monkeypatch, tmp_path):
             far=2.0,
         )
     )
+    builder.cfg.env_cfg_override["scene"] = {"lazy_sensor_update": False}
     client_before_build = builder.cosmos_client_cfg
     assert client_before_build.prompt_files == str(prompt_file)
     env_cfg, _ = builder.build_env_cfg()
     scene = env_cfg.scene
+    assert not scene.lazy_sensor_update
     assert scene.external_camera is generated
+    assert scene.external_camera.render_on_demand
+    assert not scene.wrist_camera.render_on_demand
     assert scene.external_camera_2.data_types == ["rgb"]
     assert scene.wrist_camera.data_types == ["rgb"]
+    builder.cfg.env_cfg_override["scene"] = {"num_envs": 2}
+    with pytest.raises(AssertionError, match="num_envs=1"):
+        builder.build_env_cfg()
     with pytest.raises(AssertionError, match="missing_camera"):
         _make_builder(CosmosCameraCfg(camera="missing_camera")).build_env_cfg()
     return True

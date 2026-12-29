@@ -133,7 +133,11 @@ class apply_camera_intrinsics_from_sampler(ManagerTermBase):
         sampler: ContinuousSampler,
     ):
         if self._nominal_intrinsic_matrices is None:
-            self._nominal_intrinsic_matrices = self._camera.data.intrinsic_matrices.torch.clone()
+            # Camera.data would capture a frame and advance tensor processors before calibration.
+            # Isaac Lab fills the intrinsic matrices when it initializes the camera buffers.
+            camera_data = self._camera._data
+            assert camera_data is not None, "Camera buffers must be initialized before reset."
+            self._nominal_intrinsic_matrices = camera_data.intrinsic_matrices.torch.clone()
 
         sample = sampler.sample(num_samples=len(env_ids), env_ids=env_ids)
         # Focal lengths scale by (1 + d); deltas <= -1 would make them non-positive.
