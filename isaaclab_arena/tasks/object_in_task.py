@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import math
 from functools import partial
 
 from isaaclab.managers import SceneEntityCfg
@@ -47,11 +48,14 @@ class ObjectInTask(TaskBase):
             consecutive_success_steps: Consecutive steps the object must remain contained, touching the target, and settled.
             episode_length_s: Episode timeout in seconds; None uses the standard task default.
             task_description: Optional task description.
-            contact_force_threshold: Minimum destination contact force in newtons.
+            contact_force_threshold: Minimum destination contact force in newtons, finite and strictly positive.
             minimum_contained_fraction: Required object AABB volume fraction inside the target, in (0, 1].
         """
         super().__init__(episode_length_s=episode_length_s, task_description=task_description)
         assert 0 < minimum_contained_fraction <= 1
+        assert (
+            math.isfinite(contact_force_threshold) and contact_force_threshold > 0
+        ), "Contact force threshold must be positive and finite."
         self.minimum_contained_fraction = minimum_contained_fraction
         self.object = object
         self.target = target

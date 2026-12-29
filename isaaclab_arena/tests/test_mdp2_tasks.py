@@ -7,7 +7,127 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from isaaclab_arena.tests.utils.persistent_simulation_app import run_function_with_persistent_simulation_app
+
+
+def _test_task_configs(simulation_app):
+    from isaaclab_experimental import mdp2
+
+    from isaaclab_arena.assets.registries import AssetRegistry
+    from isaaclab_arena.mdp2.env_builder import build_mdp2_task_cfg
+    from isaaclab_arena.scene.scene import Scene
+    from isaaclab_arena.tasks.assembly_task import AssemblyTask
+    from isaaclab_arena.tasks.close_door_task import CloseDoorTask
+    from isaaclab_arena.tasks.goal_pose_task import GoalPoseTask
+    from isaaclab_arena.tasks.lift_object_task import LiftObjectTask
+    from isaaclab_arena.tasks.object_in_task import ObjectInTask
+    from isaaclab_arena.tasks.open_door_task import OpenDoorTask
+    from isaaclab_arena.tasks.place_upright_task import PlaceUprightTask
+    from isaaclab_arena.tasks.press_button_task import PressButtonTask
+    from isaaclab_arena.tasks.sorting_task import SortMultiObjectTask
+    from isaaclab_arena.tasks.turn_knob_task import TurnKnobTask
+    from isaaclab_arena.utils.physics_backend import PhysicsBackend
+    from isaaclab_arena.utils.pose import Pose
+
+    registry = AssetRegistry()
+    robot = registry.get_asset_by_name("droid_abs_joint_pos")()
+    robot.configure_physics_backend(PhysicsBackend.PHYSX)
+    table = registry.get_asset_by_name("table")()
+    mug = registry.get_asset_by_name("mug")(initial_pose=Pose.identity())
+    microwave = registry.get_asset_by_name("microwave")()
+    tasks = [
+        LiftObjectTask(mug, table),
+        GoalPoseTask(mug, target_z_range=(0.1, 0.2)),
+        PlaceUprightTask(mug),
+        ObjectInTask(mug, microwave),
+        SortMultiObjectTask([mug], [table], table),
+        OpenDoorTask(microwave),
+        CloseDoorTask(microwave),
+        PressButtonTask(registry.get_asset_by_name("coffee_machine")()),
+        TurnKnobTask(registry.get_asset_by_name("stand_mixer")(), target_level=1),
+        AssemblyTask(registry.get_asset_by_name("peg")(), registry.get_asset_by_name("hole")(), [], table),
+    ]
+    # Exercise the builder's reset checks and goal wiring without spawning ten simulations.
+    for task in tasks:
+        cfg = build_mdp2_task_cfg(Scene(), robot, task, None, mdp2.TaskCfg())
+        assert cfg.terminations["success"].inputs["value"] == mdp2.progress.done, type(task).__name__
+        assert cfg.terminations["time_out"].episode_length_s == task.episode_length_s
+    return True
+
+
+def test_standalone_task_configs():
+    assert run_function_with_persistent_simulation_app(_test_task_configs)
+
+
+def _test_contact_threshold(simulation_app):
+    from isaaclab_arena.tasks.object_in_task import ObjectInTask
+
+    for threshold in (0.0, -1.0, float("nan"), float("inf")):
+        with pytest.raises(AssertionError, match="Contact force threshold"):
+            ObjectInTask(SimpleNamespace(name="apple"), SimpleNamespace(name="bowl"), contact_force_threshold=threshold)
+    return True
+
+
+def test_object_in_requires_positive_finite_contact_threshold():
+    assert run_function_with_persistent_simulation_app(_test_contact_threshold)
+
+
+def _test_assembly_reset(simulation_app, mode):
+    import torch
+
+    from isaaclab_arena.assets.registries import AssetRegistry
+    from isaaclab_arena.environments.arena_env_builder import ArenaEnvBuilder
+    from isaaclab_arena.environments.arena_env_builder_cfg import ArenaEnvBuilderCfg
+    from isaaclab_arena.environments.isaaclab_arena_environment import IsaacLabArenaEnvironment
+    from isaaclab_arena.scene.scene import Scene
+    from isaaclab_arena.tasks.assembly_task import AssemblyTask
+    from isaaclab_arena.utils.pose import Pose
+
+    registry = AssetRegistry()
+    table = registry.get_asset_by_name("table")()
+    table.set_initial_pose(Pose.identity())
+    base = registry.get_asset_by_name("gear_base")(initial_pose=Pose(position_xyz=(0.0, 0.0, 1.5)))
+    held = registry.get_asset_by_name("medium_gear")(initial_pose=Pose(position_xyz=(0.5, 0.0, 1.5)))
+    aux = registry.get_asset_by_name("small_gear")(initial_pose=Pose(position_xyz=(0.0, 0.0, 2.5)))
+    robot = registry.get_asset_by_name("droid_abs_joint_pos")()
+    # Sample above the table so contacts cannot affect the first step.
+    task = AssemblyTask(
+        base, held, [aux], table, pose_range={"x": (-0.5, 0.5), "z": (1.5, 1.5)}, randomization_mode=mode
+    )
+    arena = IsaacLabArenaEnvironment("assembly_reset", Scene(assets=[table, base, held, aux]), robot, task)
+    cfg = ArenaEnvBuilderCfg(env_type="mdp2", num_envs=2, presets="physx", solve_relations=False, seed=42)
+    env = ArenaEnvBuilder(arena, cfg).make_registered()
+    try:
+        env.reset()
+        scene = env.unwrapped.scene
+        # Displace both auxiliary gears, then drop the held part in just the second environment.
+        moved = scene[aux.name].data.root_link_pose_w.torch.clone()
+        moved[:, 2] = 3.0
+        scene[aux.name].write_root_pose_to_sim_index(root_pose=moved)
+        dropped = scene[held.name].data.root_link_pose_w.torch.clone()
+        dropped[1, 2] = table.object_min_z - 1.0
+        scene[held.name].write_root_pose_to_sim_index(root_pose=dropped)
+        terminated = env.step(torch.zeros(env.action_space.shape, device=env.unwrapped.device))[2]
+        assert terminated.tolist() == [False, True]
+        T_W_B = scene[base.name].data.root_link_pose_w.torch[1]
+        T_W_H = scene[held.name].data.root_link_pose_w.torch[1]
+        T_W_A = scene[aux.name].data.root_link_pose_w.torch
+        assert T_W_H[2] == 1.5 and (T_W_H[:3] - T_W_B[:3]).norm() > 0.1
+        assert T_W_A[0, 2] > 2.9
+        if mode == "held_fixed_and_auxiliary":
+            torch.testing.assert_close(T_W_A[1], T_W_B)
+        else:
+            assert T_W_A[1, 2] == 2.5
+    finally:
+        env.close()
+    return True
+
+
+@pytest.mark.parametrize("mode", ["held_and_fixed_only", "held_fixed_and_auxiliary"])
+def test_assembly_only_resets_finished_envs(mode):
+    assert run_function_with_persistent_simulation_app(_test_assembly_reset, mode=mode)
 
 
 def _test_task_terms(simulation_app) -> bool:

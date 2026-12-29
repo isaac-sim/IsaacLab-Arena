@@ -183,9 +183,10 @@ def assert_mdp2_buildable(builder: ArenaEnvBuilder) -> None:
 
 
 def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
-    """Only background physics resets and relation placement may require a host callback."""
+    """Allow host callbacks only for placement, assembly sampling and background physics resets."""
     from isaaclab_arena.mdp2.placement import LAYOUT_EVENT_NAME
     from isaaclab_arena.mdp2.scene_events import reset_background_physics
+    from isaaclab_arena.tasks.events import reset_assembly_on_mask
 
     uses_by_name = {}
     for kind in ("actions", "commands", "quantities", "rewards", "terminations", "events"):
@@ -197,15 +198,16 @@ def _assert_terms_capturable(task_cfg: mdp2.TaskCfg) -> None:
             uses_by_name[f"observations/{group_name}/{name}"] = use
     # TODO(xyao, 2026-12-15): Remove the exception once relation placement's event is capturable.
     known_exceptions = {f"events/{LAYOUT_EVENT_NAME}"}
+    # TODO(peterd, 2026-12-28): Use masked writes for background physics resets to avoid
+    # synchronizing the GPU on each step to build a list of environment IDs.
+    host_resets = (reset_background_physics, reset_assembly_on_mask)
     not_capturable = []
     for name, use in uses_by_name.items():
         # Direct actions and time limits have no term; MDP2 generates their kernels.
         term = getattr(use, "term", None)
         if term is None or term.capturable or name in known_exceptions:
             continue
-        # TODO(peterd, 2026-12-28): Use masked writes for background physics resets to avoid
-        # synchronizing the GPU on each step to build a list of environment IDs.
-        if isinstance(use, mdp2.Event) and term.torch is not None and term.torch.compute is reset_background_physics:
+        if isinstance(use, mdp2.Event) and term.torch is not None and term.torch.compute in host_resets:
             continue
         not_capturable.append(name)
     for subtask in task_cfg.subtasks.values():
