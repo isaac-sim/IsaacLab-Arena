@@ -50,6 +50,29 @@ class RotateRevoluteJointTask(TaskBase):
         self.scene_config = None
         self.mimic_env_cfg = None
 
+    def _door_task_cfg(self):
+        """Share the joint reset, openness measurement and movement metric across door tasks."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.tasks.terms import joints
+
+        asset = mdp2.Entity(self.openable_object.name)
+        joint = self.openable_object.openable_joint_name
+        task = mdp2.TaskCfg()
+        task.events["reset_door"] = joints.reset_joint(asset, joint, self.reset_openness)
+        task.quantities["openness"] = joints.joint_fraction(asset, joint)
+        openness = mdp2.quantities.openness
+        task.quantities["revolute_joint_maximum_movement"] = mdp2.Quantity(
+            joints.peak_movement, inputs={"openness": openness}, params={"rest": self.reset_openness}, record=True
+        )
+        return task
+
+    @property
+    def _door_threshold(self) -> float:
+        if self.target_joint_percentage_threshold is None:
+            return self.openable_object.openable_threshold
+        return self.target_joint_percentage_threshold
+
     def get_scene_cfg(self):
         return self.scene_config
 

@@ -28,7 +28,7 @@ def get_pose_at_midpoint(env, object_name: str, target_name: str):
     return T_W_O
 
 
-def _test_apple_in_microwave(_simulation_app):
+def _test_apple_in_microwave(_simulation_app, mdp2=False):
     import torch
 
     from isaaclab_arena.assets.background import Background
@@ -58,10 +58,22 @@ def _test_apple_in_microwave(_simulation_app):
     arena_env = IsaacLabArenaEnvironment(
         name="apple_in_microwave_test",
         scene=Scene(assets=[microwave, apple]),
-        embodiment=FrankaJointPosEmbodiment(),
+        embodiment=registry.get_asset_by_name("droid_abs_joint_pos")() if mdp2 else FrankaJointPosEmbodiment(),
         # Sim 6.2 leaves this round apple with a small residual spin after the drop.
         task=ObjectInTask(apple, microwave, angular_velocity_threshold=0.2, episode_length_s=30.0),
     )
+    if mdp2:
+        # The static microwave has bounds and a world pose but no simulated root body.
+        cfg = ArenaEnvBuilderCfg(env_type="mdp2", presets="physx", num_envs=2, solve_relations=False)
+        env = ArenaEnvBuilder(arena_env, cfg).make_registered()
+        try:
+            env.reset()
+            actions = torch.zeros(env.action_space.shape, device=env.unwrapped.device)
+            assert not env.step(actions)[2].any()
+        finally:
+            env.close()
+        return True
+
     env = ArenaEnvBuilder(arena_env, ArenaEnvBuilderCfg(solve_relations=False)).make_registered()
     try:
         obs, _ = env.reset()
@@ -104,6 +116,10 @@ def _test_apple_in_microwave(_simulation_app):
             assert False, "Apple did not settle inside the microwave and trigger success"
     finally:
         env.close()
+
+
+def test_mdp2_static_background_target():
+    assert run_function_with_persistent_simulation_app(_test_apple_in_microwave, mdp2=True)
 
 
 def test_apple_in_microwave():

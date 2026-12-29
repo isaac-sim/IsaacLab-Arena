@@ -68,6 +68,20 @@ class LiftObjectTask(TaskBase):
     def get_viewer_cfg(self):
         return get_viewer_cfg_look_at_object(self.lift_object, offset=np.array([-1.5, -1.5, 1.5]))
 
+    def get_mdp2_task_cfg(self):
+        """Measure the lift from the object's first settled height, including randomized layouts."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.tasks.terms.spatial import lift_quantity, object_dropped
+
+        asset = mdp2.Entity(self.lift_object.name)
+        task = mdp2.compose(
+            lift_object=mdp2.sequence(object_is_above_height=mdp2.Milestone(mdp2.quantities.object_is_above_height)),
+        )
+        task.quantities["object_is_above_height"] = lift_quantity(asset, distance=self.minimum_lift_m)
+        task.terminations["object_dropped"] = object_dropped(asset, self.background_scene.object_min_z)
+        return task
+
     def get_termination_cfg(self) -> TaskTerminationCfg:
         return TaskTerminationCfg(
             timeout_s=self.episode_length_s,

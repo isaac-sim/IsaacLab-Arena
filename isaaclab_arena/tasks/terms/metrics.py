@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import torch
 
+from isaaclab_experimental import mdp2
 from isaaclab_experimental.mdp2 import State, Term
 
 
@@ -19,6 +20,11 @@ def _peak_speed(root_com_vel_w: torch.Tensor, peak_speed: torch.Tensor) -> torch
 
 peak_speed = Term(torch=_peak_speed, state={"peak_speed": State()})
 """Highest linear speed [m/s] the object reached during the episode."""
+
+
+def object_peak_speed(asset: mdp2.Entity) -> mdp2.Quantity:
+    """Record the highest linear speed of an object over the episode."""
+    return mdp2.Quantity(peak_speed, inputs={"root_com_vel_w": asset.root_com_vel_w}, record=True)
 
 
 def _maximum_displacement(

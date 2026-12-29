@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import math
 from functools import partial
 
 from isaaclab.managers import SceneEntityCfg
@@ -47,11 +48,14 @@ class ObjectInTask(TaskBase):
             consecutive_success_steps: Consecutive steps the object must remain contained, touching the target, and settled.
             episode_length_s: Episode timeout in seconds; None uses the standard task default.
             task_description: Optional task description.
-            contact_force_threshold: Minimum destination contact force in newtons.
+            contact_force_threshold: Minimum destination contact force in newtons, finite and strictly positive.
             minimum_contained_fraction: Required object AABB volume fraction inside the target, in (0, 1].
         """
         super().__init__(episode_length_s=episode_length_s, task_description=task_description)
         assert 0 < minimum_contained_fraction <= 1
+        assert (
+            math.isfinite(contact_force_threshold) and contact_force_threshold > 0
+        ), "Contact force threshold must be positive and finite."
         self.minimum_contained_fraction = minimum_contained_fraction
         self.object = object
         self.target = target
@@ -65,6 +69,43 @@ class ObjectInTask(TaskBase):
         sensor_cfg = self.object.get_contact_sensor_cfg(contact_against_object=self.target)
         scene_cfg_type = make_configclass("SceneCfg", [(self.contact_sensor_cfg.name, type(sensor_cfg), sensor_cfg)])
         return scene_cfg_type()
+
+    def get_mdp2_task_cfg(self):
+        """Remember entry, then require containment, contact and low speed throughout the hold."""
+        from isaaclab_experimental import mdp2
+
+        from isaaclab_arena.mdp2.object_reference_terms import pose_input
+        from isaaclab_arena.tasks.terms import containment
+
+        task = mdp2.compose(
+            object_in=mdp2.sequence(
+                object_in_target_aabb=mdp2.Milestone(mdp2.quantities.contained),
+                object_settled_in_target_aabb=mdp2.Milestone(
+                    mdp2.quantities.settled, hold=self.consecutive_success_steps
+                ),
+            ),
+        )
+        target_pose = pose_input(task.quantities, self.target, "target_pose_w")
+        asset = mdp2.Entity(self.object.name)
+        task.quantities["contained"] = mdp2.Quantity(
+            containment.contained,
+            inputs={"object_pose_w": asset.root_link_pose_w, "target_pose_w": target_pose},
+            params={"target_name": self.target.name, "minimum_fraction": self.minimum_contained_fraction},
+        )
+        task.quantities["settled"] = mdp2.Quantity(
+            containment.settled,
+            inputs={
+                "contained": mdp2.quantities.contained,
+                "velocity_w": asset.root_com_vel_w,
+                "forces_w": mdp2.Entity(self.contact_sensor_cfg.name).force_matrix_w,
+            },
+            params={
+                "force_threshold": self.contact_force_threshold,
+                "linear_speed": self.linear_velocity_threshold,
+                "angular_speed": self.angular_velocity_threshold,
+            },
+        )
+        return task
 
     def get_termination_cfg(self) -> TaskTerminationCfg:
         return TaskTerminationCfg(

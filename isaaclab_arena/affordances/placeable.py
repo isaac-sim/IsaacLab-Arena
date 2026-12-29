@@ -58,21 +58,8 @@ class Placeable(AffordanceBase):
         object_entity: RigidObject = env.scene[asset_cfg.name]
         object_quat = wp.to_torch(object_entity.data.root_quat_w)
 
-        upright_axis_world = get_object_axis_in_world_frame(object_quat, self.upright_axis_name)
-
-        world_up = torch.zeros_like(upright_axis_world)
-        world_up[..., 2] = 1.0
-
-        cos_angle = torch.sum(upright_axis_world * world_up, dim=-1).clamp(-1.0, 1.0)
-        angle_error = torch.acos(cos_angle)
-
-        orientation_threshold_tensor = torch.as_tensor(
-            orientation_threshold, device=object_quat.device, dtype=object_quat.dtype
-        )
-
-        success = angle_error < orientation_threshold_tensor
-
-        return success
+        threshold = torch.as_tensor(orientation_threshold, device=object_quat.device, dtype=object_quat.dtype)
+        return is_upright(object_quat, self.upright_axis_name, threshold)
 
     def place_upright(
         self,
@@ -109,6 +96,12 @@ class Placeable(AffordanceBase):
             env_ids=env_ids,
             upright_axis_name=self.upright_axis_name,
         )
+
+
+def is_upright(q_W_O: torch.Tensor, axis: str, threshold: float | torch.Tensor) -> torch.Tensor:
+    """Check whether the object's upright axis lies within the allowed angle of world +Z."""
+    axis_W = get_object_axis_in_world_frame(q_W_O, axis)
+    return torch.acos(axis_W[:, 2].clamp(-1, 1)) < threshold
 
 
 def get_object_axis_in_world_frame(object_quat: torch.tensor, upright_axis_name: str) -> torch.tensor:

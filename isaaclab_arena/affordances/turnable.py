@@ -12,7 +12,7 @@ from isaaclab.managers import SceneEntityCfg
 from isaaclab_arena.affordances.affordance_base import AffordanceBase
 from isaaclab_arena.utils.joint_utils import (
     get_unnormalized_joint_position,
-    normalize_value,
+    level_from_angle,
     set_unnormalized_joint_position,
 )
 
@@ -92,21 +92,17 @@ class Turnable(AffordanceBase):
         asset_cfg = self._add_joint_name_to_scene_entity_cfg(asset_cfg)
         theta = get_unnormalized_joint_position(env, asset_cfg)
 
-        # If in dead zone, return level -1
-        in_dead_zone = theta < self.min_level_angle_rad
+        return level_from_angle(theta, self.min_level_angle_rad, self.max_level_angle_rad, self.num_levels)
 
-        # Clamp to active range for level calculation
-        theta_clamped = torch.clamp(theta, self.min_level_angle_rad, self.max_level_angle_rad)
-        normalized_position = normalize_value(theta_clamped, self.min_level_angle_rad, self.max_level_angle_rad)
-
-        # Rounding ensures it switches levels at the halfway mark between level angles.
-        # Level 0 is at min_level_angle_rad, Level (num_levels-1) is at max_level_angle_rad
-        level = torch.floor(normalized_position * (self.num_levels - 1))
-
-        # Set level to -1 for dead zone positions
-        level = torch.where(in_dead_zone, torch.full_like(level, -1.0), level)
-
-        return level.to(int)
+    def angle_for_level(self, target_level: int) -> float:
+        """Choose the middle of the requested level's interval, or zero for the off position."""
+        assert -1 <= target_level < self.num_levels, f"target_level must be between -1 and {self.num_levels - 1}"
+        if target_level == -1:
+            return 0.0
+        if self.num_levels == 1:
+            return self.min_level_angle_rad
+        step = (self.max_level_angle_rad - self.min_level_angle_rad) / (self.num_levels - 1)
+        return self.min_level_angle_rad + step * int(target_level) + step / 2.0
 
     def turn_to_level(
         self,
@@ -126,22 +122,10 @@ class Turnable(AffordanceBase):
                    0 = first active level (sets joint to min_level_angle)
                    num_levels-1 = last active level (sets joint to max_level_angle)
         """
-        assert (
-            target_level >= -1 and target_level < self.num_levels
-        ), f"target_level must be between -1 and {self.num_levels - 1}"
-
+        theta = self.angle_for_level(target_level)
         if asset_cfg is None:
             asset_cfg = SceneEntityCfg(self.name)
         asset_cfg = self._add_joint_name_to_scene_entity_cfg(asset_cfg)
-        target_level = int(target_level)
-        if target_level == -1:
-            # Dead zone: set to 0°
-            theta = 0.0
-        else:
-            # Active range: map level [0, num_levels-1] to angle [min_level_angle, max_level_angle]
-            step_size = (self.max_level_angle_rad - self.min_level_angle_rad) / (self.num_levels - 1)
-            # set it to the the middle between levels (target_level and target_level + 1)
-            theta = self.min_level_angle_rad + step_size * target_level + step_size / 2.0
 
         set_unnormalized_joint_position(env, asset_cfg, theta, env_ids)
 
