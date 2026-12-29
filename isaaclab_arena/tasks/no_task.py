@@ -13,7 +13,11 @@ from isaaclab_arena.tasks.task_termination_cfg import TaskTerminationCfg
 
 @register_task
 class NoTask(TaskBase):
-    """Null object for environments without a task."""
+    """Run a scene without a task goal.
+
+    Set ``episode_length_s`` to reset the scene periodically. Leave it unset to disable
+    timeouts and use a step limit for evaluation.
+    """
 
     name = "no_task"
 
