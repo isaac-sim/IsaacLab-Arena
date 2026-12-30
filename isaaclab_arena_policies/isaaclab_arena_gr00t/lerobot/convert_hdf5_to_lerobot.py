@@ -512,9 +512,12 @@ def _write_episodes(
 
         # Only send paths across the process boundary. Each encoder opens its own
         # read-only handle, so the parent never materializes the camera array.
-        camera = trajectory["camera_obs"][config.pov_cam_name_sim]
+        # An external link's .name refers to the target file. Keep the lookup
+        # path relative to the original file so workers follow the same link.
+        camera_path = f"{trajectory_id}/camera_obs/{config.pov_cam_name_sim}"
+        camera = hdf5_data[camera_path]
         assert len(camera) == length + 1, f"Expected {length + 1} camera observations, got {len(camera)}"
-        enqueue((new_video_path, camera.name))
+        enqueue((new_video_path, f"/data/{camera_path}"))
 
         if example_data is None:
             example_data = df_ret_dict

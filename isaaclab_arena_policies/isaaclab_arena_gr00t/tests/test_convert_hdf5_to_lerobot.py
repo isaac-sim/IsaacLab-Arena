@@ -22,6 +22,14 @@ pytestmark = pytest.mark.gr00t_policy
 
 def test_export_queues_camera_paths(tmp_path, monkeypatch):
     config = create_g1_export_config(tmp_path, 2)
+    # The second camera is linked under a different name in a separate file.
+    with h5py.File(config.hdf5_file_path, "r+") as source, h5py.File(tmp_path / "camera.h5", "w") as target:
+        cameras = source["data/demo_1/camera_obs"]
+        name = config.pov_cam_name_sim
+        target["pixels"] = cameras[name][:]
+        del cameras[name]
+        cameras[name] = h5py.ExternalLink("camera.h5", "/pixels")
+
     jobs = []
     with h5py.File(config.hdf5_file_path, "r") as source:
         data = source["data"]
