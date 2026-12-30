@@ -34,6 +34,7 @@ Guidelines for modifications:
 
 * Ashley Chow <ashchow@nvidia.com> (NVIDIA)
 * Hui Kang <hkang@nvidia.com> (NVIDIA)
+* Kaimeng Jiang <K1mjiang>
 * Lance Li <Nyquist0, lancel@nvidia.com> (NVIDIA)
 * Mikhail Yurasov <myurasov-nv, myurasov@nvidia.com> (NVIDIA)
 * Rebecca Zhang <rebeccazhang0707, rebeccaz@nvidia.com> (NVIDIA)
