@@ -32,6 +32,7 @@ Guidelines for modifications:
 
 ## Contributors
 
+* Angus Forbes <angusforbes, aforbes@nvidia.com> (NVIDIA)
 * Ashley Chow <ashchow@nvidia.com> (NVIDIA)
 * Hui Kang <hkang@nvidia.com> (NVIDIA)
 * Lance Li <Nyquist0, lancel@nvidia.com> (NVIDIA)
